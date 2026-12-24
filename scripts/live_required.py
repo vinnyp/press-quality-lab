@@ -124,6 +124,13 @@ def build_ex(subject, mode='live', *, directory=Path('.'), observations=None, sc
             args.append(entry['per_grade_arg']['flag'] + '={PER_GRADE}')
         return dict(words=entry['words'], args=args)
 
+    def resolve_run(entry, args=None):
+        if entry is None or 'name' in entry:
+            return entry
+        words = entry['words'] + (entry['live_args'] if args is None else args)
+        key = max((w for w in offline if list(w) == words[:len(w)]), key=len, default=None)
+        return entries.get(key)
+
     def volatile(used):
         found = []
         seen = set()
@@ -166,7 +173,8 @@ def build_ex(subject, mode='live', *, directory=Path('.'), observations=None, sc
             pre.update(authored['pre'])
             empty, asserts = authored['empty'], authored['asserts']
         digest = ids.live_id(pre, credentials=live['credentials'], environment={})
-        blocked = [e for e in (runs if runs is not None else [entry]) if e and e.get('must_not_run')]
+        actual = runs if runs is not None else [resolve_run(entry)]
+        blocked = [e for e in actual if e and e.get('must_not_run')]
         if blocked:
             removed.append(dict(entries=blocked, family=family, probe=probe, dimension=dimension,
                                 crediting=credit, runbook=None))
@@ -202,9 +210,9 @@ def build_ex(subject, mode='live', *, directory=Path('.'), observations=None, sc
         selected = []
         for c in commands:
             entry = entries.get(tuple(c['words']))
-            if c['class'] != 'safe' or not allowed(entry):
+            if (c['class'] != 'safe' and not isinstance(c['class'], dict)) or not allowed(entry):
                 continue
-            qualifies = (entry is None or entry['local_writes'] is False) if family == 'store_unchanged' else c[family] is not None
+            qualifies = (entry is None or entry['local_writes'] is False or isinstance(entry['local_writes'], dict)) if family == 'store_unchanged' else c[family] is not None
             if qualifies:
                 selected.append((c, entry))
         if not selected:
@@ -273,13 +281,16 @@ def build_ex(subject, mode='live', *, directory=Path('.'), observations=None, sc
                 count = (len(observations['search_samples']) if observations is not None else None) if probe == 'search' else 3 if probe == 'enumeration' else 1
                 # QL67: the sync command takes every sync check with it, and the list, search
                 # or count command the checks that run it; the enumeration reads the list.
+                actual_runs = [resolve_run(run)]
+                if probe != 'run':
+                    actual_runs.append(resolve_run(target_entry, declaration.get('store_only_args', [])))
                 add('sync', probe, 'execution' if probe == 'run' else 'completeness-signaling' if probe in ('completeness', 'enumeration') else 'response-correctness',
-                    params, no_inv=True, count=count, used=[target_entry], credit=credit, runs=[run, target_entry])
+                    params, no_inv=True, count=count, used=[target_entry], credit=credit, runs=actual_runs)
         for c in reads:
             # QL53 changes the stimulus and home, never the live arguments.
             if c['prints_source'] is True and c['network_down'] == 'store':
                 add('source_label', 'store', 'provenance-honesty', live['source_field'], c,
-                    owner=offline.get(tuple(c['words'])), runs=[c, run])
+                    owner=offline.get(tuple(c['words'])), runs=[resolve_run(c), resolve_run(run)])
     add_runbooks(subject, live, entries, tools, offline, mode, directory, add, invocation, destructive, removed)
     add('key_leak', None, 'pii-secret-hygiene', dict(credentials=[{k: c[k] for k in ('env', 'location', 'secret')} for c in live['credentials']],
         floor=8, key_file=live['key_file'], store_max_bytes=live['store_max_bytes']))
@@ -340,6 +351,7 @@ def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, i
         args = [entry['per_grade_arg']['flag'] + '={PER_GRADE}'] if entry and entry['per_grade_arg'] else []
         return dict(words=call['words'], args=args), entry
 
+    owned = set()
     for rb in runbooks:
         cli_words = [s.get('call', {'words': s.get('words')}).get('words') for s in rb['steps']]
         targets = [max((w for w in offline if list(w) == words[:len(w)]), key=len, default=None)
@@ -368,8 +380,18 @@ def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, i
                     removed.append(dict(entries=blocked, family=None, probe=None, dimension=check['dimension'],
                                         crediting=authored_credit(check, step, rb, entry, resolved), runbook=rb['name']))
             continue
-        earlier = []
+        # QL15: the steps from a repeat of a run-once writer on leave; the steps before it stay.
+        kept, once = [], set()
         for step, (inv, entry) in zip(rb['steps'], resolved):
+            if entry and entry['remote_safe'] == 'once':
+                writer = ids.canon(key_of(entry))
+                if writer in owned or writer in once:
+                    break
+                once.add(writer)
+            kept.append((step, inv, entry))
+        owned.update(once)
+        earlier = []
+        for step, inv, entry in kept:
             current = []
             for index, check in enumerate(step['checks']):
                 if check['dimension'] in ('cli-mcp-parity', 'steering', 'tool-description-efficacy'):
@@ -397,7 +419,7 @@ def add_runbooks(subject, live, entries, tools, offline, mode, directory, add, i
                 params = dict(exit_codes=check['exit_codes'], expects_truncation=check.get('expects_truncation', False), compares=check.get('compares'))
                 current.append(add(None, None, dim, params, entry, inv=inv, credit=credit,
                     selector=rb['name'] + '/' + step['name'] + '/' + str(index),
-                    authored=dict(pre=pre, empty=empty, asserts=asserts)))
+                    authored=dict(pre=pre, empty=empty, asserts=asserts), runs=[entry]))
             earlier.extend(current)
 
 

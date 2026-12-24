@@ -109,6 +109,56 @@ class StatedPlan(unittest.TestCase):
             plan.digest(document)
         self.assertEqual(list(raised.exception.path), ["nonce"])
 
+    def test_excluded_arguments_and_once_ownership(self):
+        root = Path(__file__).resolve().parents[1]
+        base = json.loads((root / 'scripts/live-profiles/cli.json').read_text())
+        base['subject_file_version'] = '1.3'
+        check = dict(dimension='execution', predicate='exit_code', path=None, expected={'literal': 0},
+                     precondition=None, exit_codes=None, expects_truncation=False, compares=None)
+        def step(name, words):
+            return dict(name=name, call={'words': words}, budget_seconds=30, checks=[check])
+        for variant in ('live_args', 'store_only_args', 'once'):
+            subject = copy.deepcopy(base)
+            if variant == 'once':
+                subject['live']['commands'][4]['remote_safe'] = 'once'
+                subject['live']['commands'][1]['must_not_run'] = 'Do not run.'
+                subject['live']['runbooks'] = [
+                    dict(name='removed', modes=['live'], steps=[step('writer', ['create']), step('blocked', ['get'])]),
+                    dict(name='owner', modes=['live'], steps=[step('writer', ['create']), step('read', ['list'])]),
+                    dict(name='repeat', modes=['live'], steps=[
+                        step('before', ['list']), step('writer', ['create']), step('read', ['list'])])]
+            else:
+                longer = copy.deepcopy(subject['commands'][0])
+                longer['words'] = ['list', 'detail']
+                subject['commands'].append(longer)
+                entry = copy.deepcopy(subject['live']['commands'][0])
+                entry.update(words=longer['words'], must_not_run='Do not run.')
+                subject['live']['commands'].append(entry)
+                if variant == 'live_args':
+                    subject['live']['commands'][0]['live_args'] = ['detail']
+                else:
+                    subject['live']['sync']['list']['store_only_args'] = ['detail']
+                    subject['live']['sync']['enumeration'] = dict(
+                        request=dict(method='GET', path='widgets', query=[], body=None),
+                        paging='unpaged', end_marker=None, max_pages=1, seed_has_no_cursor=True)
+            with self.subTest(variant=variant), tempfile.TemporaryDirectory() as temporary:
+                directory = Path(temporary)
+                path = directory / 'subject.json'
+                path.write_text(json.dumps(subject))
+                artifact = directory / 'artifact'
+                artifact.write_bytes(b'synthetic')
+                document = plan.build(path, request='grade', scope=['conformance'], nonce='0' * 32,
+                    binary=artifact, relay=artifact, assets_directory=root / 'testdata/live-subject/assets')
+                counts = {tuple(r['target']['words']): r['invocations'] for r in document['invocations']}
+                if variant == 'live_args':
+                    self.assertEqual(counts[('list',)], 0)
+                elif variant == 'store_only_args':
+                    self.assertIn('completeness-signaling', document['gaps'])
+                    self.assertEqual(document['enumerations'], dict(count=0, max_pages=0))
+                else:
+                    self.assertEqual(counts[('create',)], 1)
+                    self.assertEqual(counts[('list',)], 10)
+
     def test_builder_examples(self):
         for number, subject_number in [(1, 11), (2, 13), (3, 14)]:
             with self.subTest(example=number), tempfile.TemporaryDirectory() as temporary:

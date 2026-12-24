@@ -78,6 +78,16 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
 
     destructive_scope = "destructive" in scope
 
+    def command_key(words):
+        best = max((w for w in offline if list(w) == words[:len(w)]), key=len, default=None)
+        return ('command', best)
+
+    def generated_key(entry, args=None):
+        return command_key(entry['words'] + (entry['live_args'] if args is None else args))
+
+    def excluded(key):
+        return entries.get(key, {}).get('must_not_run') is not None
+
     def runs(key):
         entry = entries[key]
         old = offline.get(key[1]) if key[0] == "command" else None
@@ -105,6 +115,22 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
     # QL67, applied after QL12, QL15 and QL16: a runbook that uses an entry that must not run leaves.
     runbooks = [r for r in runbooks if not any(entries.get(target(s), {}).get("must_not_run") for s in r["steps"])]
 
+    owned = set()
+    retained = []
+    for book in runbooks:
+        # QL15: the steps from a repeat of a run-once writer on leave; the steps before it stay.
+        kept, once = [], set()
+        for step in book['steps']:
+            key = target(step)
+            if entries.get(key, {}).get('remote_safe') == 'once':
+                if key in owned or key in once:
+                    break
+                once.add(key)
+            kept.append(step)
+        owned.update(once)
+        retained.append(dict(book, steps=kept))
+    runbooks = retained
+
     # QL11's canary entropy threshold, independent of the real environment.
     import math
     bits = {"alnum": math.log2(62), "alnum-lower": math.log2(36), "hex-lower": 4, "hex-upper": 4,
@@ -126,6 +152,7 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
         if not runs(key):
             continue
         old = offline.get(key[1])
+        generated = not excluded(generated_key(c))
         safe = old is not None and old["class"] == "safe"
         n = int(c["words"] == [])
         n += int(safe and old["byte_bound"] is not None) + int(safe and old["exit_codes"] is not None)
@@ -133,13 +160,14 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
         if c["remote_effect"] == "none":
             n += 2 + int(c["prints_source"])
         n += 2 + int(sync is not None and c["words"] == sync["command"])
+        n = n if generated else 0
         n += sum(target(s) == key for r in runbooks for s in r["steps"])
-        row["forwarded_retries"] = 2
-        if c["needs_credential"] and arm and (first or not basic):
+        row["forwarded_retries"] = 2 if generated else 0
+        if generated and c["needs_credential"] and arm and (first or not basic):
             row["bad_key_calls"] = 1
             first = False
         if c["remote_effect"] == "writes" and c["remote_safe"] == "once":
-            n, row["forwarded_retries"] = 1, 0
+            n, row["forwarded_retries"] = int(n > 0), 0
         row["invocations"] = n
         row["remote_write_runs"] = n if c["remote_effect"] == "writes" else 0
     for t in tools:
@@ -171,8 +199,8 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
     if mcp and mcp["revision"] is None:
         starts *= 2
     start_calls = starts * (mcp["calls_per_start"]["max"] if mcp else 0)
-    sync_key = ("command", tuple(sync["command"])) if sync else None
-    list_key = ("command", tuple(sync["list"]["words"])) if sync else None
+    sync_key = generated_key(next(c for c in commands if c["words"] == sync["command"])) if sync else None
+    list_key = command_key(sync["list"]["words"] + sync["list"]["store_only_args"]) if sync else None
     enums = 2 if (sync and sync["enumeration"] is not None and sync_key in entries and runs(sync_key)
                   and not entries.get(list_key, {}).get("must_not_run")) else 0
     pages = enums * sync["enumeration"]["max_pages"] if enums else 0
@@ -190,7 +218,7 @@ def _build(path, request, scope, nonce, binary, relay, mcp_executable, record_to
     # not keep from running, whatever placeholders the rest of its entry holds.
     def canary_arm(c):
         old = offline.get(tuple(c["words"]), {})
-        return (c["needs_credential"] is True and c.get("calls", {}) is not None and not c.get("must_not_run") and c["remote_safe"] is not False
+        return (c["needs_credential"] is True and c.get("calls", {}) is not None and not excluded(generated_key(c)) and c["remote_safe"] is not False
                 and (old.get("class") != "destructive" or "destructive" in scope))
     if any(canary_arm(c) for c in commands):
         notices.append("canary_failed_login")

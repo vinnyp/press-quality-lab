@@ -390,6 +390,58 @@ def version13(name='cli'):
 class CollectionFourTests(unittest.TestCase):
     """QL66, QL67, QL68, QP23: the clauses collection 1.4 adds to the required set."""
 
+    def test_placeholder_candidates_include_bare(self):
+        for bare in (False, True):
+            for field in ('class', 'local_writes'):
+                subject = version13()
+                if bare:
+                    subject['commands'][0]['words'] = []
+                    subject['live']['commands'][0]['words'] = []
+                    subject['live']['sync'] = 'none'
+                owner = subject['commands'][0] if field == 'class' else subject['live']['commands'][0]
+                owner[field] = {'placeholder': 'Supply the missing declaration.'}
+                selectors = {r['selector'] for r in checks(subject)}
+                for family in ('byte_bound', 'exit_codes', 'store_unchanged'):
+                    self.assertIn(family + '/' + ('bare' if bare else 'list'), selectors)
+
+    def test_arguments_resolve_excluded_command(self):
+        for source in ('live_args', 'store_only_args'):
+            subject = version13()
+            longer = json.loads(json.dumps(subject['commands'][0]))
+            longer['words'] = ['list', 'detail']
+            subject['commands'].append(longer)
+            entry = json.loads(json.dumps(subject['live']['commands'][0]))
+            entry['words'] = longer['words']
+            entry['must_not_run'] = 'Do not run this command.'
+            subject['live']['commands'].append(entry)
+            if source == 'live_args':
+                subject['live']['commands'][0]['live_args'] = ['detail']
+                missing = {'byte_bound/list', 'exit_codes/list', 'store_unchanged/list', 'determinism:list', 'source_label/remote:list'}
+            else:
+                subject['live']['sync']['list']['store_only_args'] = ['detail']
+                missing = {'sync/list', 'sync/completeness'}
+            rows, info = checks_ex(subject)
+            self.assertFalse(missing & {r['selector'] for r in rows})
+            self.assertTrue(any(r['entries'] == [entry] for r in info['removed']))
+
+    def test_removed_runbook_does_not_own_once_writer(self):
+        subject = version13()
+        writer = subject['live']['commands'][4]
+        writer['remote_safe'] = 'once'
+        subject['live']['commands'][1]['must_not_run'] = 'Do not run.'
+        check = dict(dimension='execution', predicate='exit_code', path=None, expected={'literal': 0},
+                     precondition=None, exit_codes=None, expects_truncation=False, compares=None)
+        def step(name, words):
+            return dict(name=name, call={'words': words}, budget_seconds=30, checks=[check])
+        subject['live']['runbooks'] = [
+            dict(name='removed', modes=['live', 'replay'], steps=[step('write', ['create']), step('blocked', ['get'])]),
+            dict(name='owner', modes=['live', 'replay'], steps=[step('write', ['create'])]),
+            dict(name='repeat', modes=['live', 'replay'],
+                 steps=[step('before', ['list']), step('write', ['create']), step('after', ['list'])])]
+        rows, info = checks_ex(subject)
+        self.assertEqual([r['selector'] for r in rows if r['family'] is None], ['owner/write/0', 'repeat/before/0'])
+        self.assertEqual([r['runbook'] for r in info['removed'] if r['runbook']], ['removed', 'removed'])
+
     def test_hint_check(self):
         # QL66 and QL43's table: one check, family mcp, probe hints, never crediting, placed after
         # the listing, with no invocation; its parameters name every declared tool, sorted.

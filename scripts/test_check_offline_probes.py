@@ -126,6 +126,43 @@ class OfflineProbeControls(unittest.TestCase):
         status, text = self.run_outcomes()
         self.assertEqual(status, 0, text)
 
+    def test_data_file_changes_include_created_side_files(self):
+        nonempty = hashlib.sha256(b'data').hexdigest()
+        empty = hashlib.sha256(b'').hexdigest()
+        for store in ('data.db', None):
+            subject = dict(store=store, bookkeeping=[])
+            for suffix in ('-wal', '-journal'):
+                for kind in ('created', 'modified'):
+                    change = dict(path='data.db' + suffix, kind='file', change=kind, sha256=nonempty)
+                    with self.subTest(store=store, suffix=suffix, change=kind):
+                        self.assertTrue(outcomes.is_data_change(change, subject, {'data.db'}))
+                for kind, digest in [('removed', None), ('created', empty)]:
+                    change = dict(path='data.db' + suffix, kind='file', change=kind, sha256=digest)
+                    self.assertEqual(outcomes.counted_changes(dict(home_changes=dict(changes=[change])), subject, {'data.db'}), [])
+            for kind in ('created', 'modified', 'removed'):
+                change = dict(path='data.db-shm', kind='file', change=kind, sha256=nonempty)
+                self.assertEqual(outcomes.counted_changes(dict(home_changes=dict(changes=[change])), subject, {'data.db'}), [])
+            for kind, expected in [('created', False), ('modified', True), ('removed', False)]:
+                self.assertEqual(outcomes.is_data_change(dict(path='data.db', kind='file', change=kind, sha256=nonempty), subject, {'data.db'}), expected)
+            self.assertFalse(outcomes.is_data_change(dict(path='data.db-wal', kind='link', change='created', sha256=None), subject, {'data.db'}))
+
+    def test_null_read_back_codes_mean_zero(self):
+        folder = self.copy('case-786')
+        pres = json.loads((folder / 'preimages.json').read_text())
+        pre = next(p for p in pres.values() if p['probe'] == 'refusal')
+        case = json.loads((folder / 'case.json').read_text())
+        subject = json.loads((folder / case['input']['subject_file']).read_text())
+        recording = json.loads((self.root / 'behaviour/remove-touches-store.json').read_text())
+        pre['parameters']['read_back']['exit_codes'] = None
+        seed = self.root / 'subjects/remove-touches-store/seed'
+        result = outcomes.refusal_probe(pre, subject, recording, case['input']['host'] or {}, seed)
+        self.assertEqual(result, (('held', None, None), None))
+        for entry in recording['invocations']:
+            if entry['key'].get('refusal', {}).get('role') in ('read_first', 'read_last', 'read_repeat'):
+                entry['confined'][0]['end']['code'] = 7
+        result = outcomes.refusal_probe(pre, subject, recording, case['input']['host'] or {}, seed)
+        self.assertEqual(result, (('not_observed', 'precondition_unmet', None), 'read_back_unusable'))
+
     # --- implied invocations
     def test_refusal_runs_are_listed(self):
         folder = self.copy('case-786')

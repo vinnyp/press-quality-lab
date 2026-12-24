@@ -327,6 +327,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py "$COLLECTION_K
 
 check_outcomes() {
 step outcomes 'cross-check collection case outcomes against recordings'
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_offline_probes.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-outcomes.py "$COLLECTION_KIT" "$COLLECTION_KIT/cases"
 }
 

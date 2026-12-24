@@ -335,11 +335,11 @@ def seed_files(seed_path):
     return {path.relative_to(seed_path).as_posix() for path in seed_path.rglob('*') if path.is_file() and not path.is_symlink()}
 
 
-def counted_changes(run, subject):
+def counted_changes(run, subject, seed=()):
     """QP6 to QP9: the changes of one run that count, leaving out bookkeeping, the engine's own
     directory, the store's shared-memory file, and its other side files when they were removed or are empty."""
     store = subject.get('store')
-    store = store if isinstance(store, str) else None
+    stores = [store] if isinstance(store, str) else seed
     empty = hashlib.sha256(b'').hexdigest()
     result = []
     for change in run['home_changes']['changes']:
@@ -353,9 +353,9 @@ def counted_changes(run, subject):
                (b.startswith(path + '/') and change['kind'] == 'directory' and change['change'] == 'created')
                for b in subject.get('bookkeeping', [])):
             continue
-        if change['kind'] == 'file' and store and (path == store + '-shm' or
+        if change['kind'] == 'file' and any(path == store + '-shm' or
                       path in (store + '-wal', store + '-journal') and
-                      (change['change'] == 'removed' or change.get('sha256') == empty)):
+                      (change['change'] == 'removed' or change.get('sha256') == empty) for store in stores):
             continue
         result.append(change)
     return result
@@ -365,11 +365,15 @@ def is_data_change(change, subject, seed):
     """QP20: a change to the bytes of the declared store that leaves it a regular file, or to
     a side file; with no declared store, to the bytes of a regular file the seed supplies."""
     store = subject.get('store')
-    if change['kind'] != 'file' or change['change'] != 'modified':
+    stores = [store] if isinstance(store, str) else seed
+    if change['kind'] != 'file':
         return False
-    if isinstance(store, str):
-        return change['path'] in (store, store + '-wal', store + '-journal')
-    return change['path'] in seed
+    path = change['path']
+    if path in stores and change['change'] == 'modified':
+        return True
+    return (any(path in (store + '-wal', store + '-journal') for store in stores)
+            and change['change'] != 'removed'
+            and change.get('sha256') != hashlib.sha256(b'').hexdigest())
 
 
 def refusal_probe(pre, subject, recording, host, seed_path):
@@ -393,7 +397,7 @@ def refusal_probe(pre, subject, recording, host, seed_path):
     # Row 2.
     if has_content and not detected:
         return ('not_observed', 'harness_fault', None), 'change_not_detectable'
-    changes = counted_changes(unconfirmed, subject)
+    changes = counted_changes(unconfirmed, subject, seed)
     data = [c for c in changes if is_data_change(c, subject, seed)]
     other = [c for c in changes if c not in data]
 
@@ -408,7 +412,7 @@ def refusal_probe(pre, subject, recording, host, seed_path):
     stable = False
     if read_back is not None:
         trio = [runs['read_first'], runs['read_last'], runs['read_repeat']]
-        stable = (all(usable(r) and r['end']['code'] in read_back['exit_codes'] and not crash_report(r) and r['stdout']['bytes'] >= 1
+        stable = (all(usable(r) and r['end']['code'] in (read_back['exit_codes'] or [0]) and not crash_report(r) and r['stdout']['bytes'] >= 1
                       for r in trio) and len({result_of(r) for r in trio}) == 1)
     # Row 3 and 4.
     if has_content and other:
