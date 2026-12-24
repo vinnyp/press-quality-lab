@@ -15,16 +15,16 @@
 | R32's and AE35's "usage code", read with 1.4 QT1 (SR37) | The usage code is exit 2, a well-formed request the build refuses (`mode_usage`). Exit 64 is a malformed command line and is not the usage code | LS26, 1.4 QL59 |
 | An error before the model's first response (SKD23) | It is an errored trial and spends the error budget. A prompt can stay at P0 until its name or condition changes; the scorecard says so | LS13, LS36 |
 | SR30 with no frozen list | The plan states every pool as new, the tool-list check records the live list as the frozen list, and the run stops before any trial with `condition_changed`. No plan approved a trial under a list it did not state (SKD22), so the first live steering run of a subject file runs no trial | LS40, LS45 |
-| KTD12's lock "taken over" from a holder that is gone | Collection 1.4's QL65 replaces it: an advisory lock the operating system releases when its holder exits. No rule reads the pid and start time written in the lock file | LS33 |
+| A lock "taken over" from a holder that is gone | Collection 1.4's QL65 replaces it: an advisory lock the operating system releases when its holder exits. No rule reads the pid and start time written in the lock file | LS33 |
 | SR21's "every phase 5 relay outcome" | Each outcome on a trial's segment has a row of LS30: a relay that ends and the grade's request bound are run-level errored rows; an exchange bound, a refusal record, a remote failure and a credential in a response are counted rows | LS30 |
-| The subject's traffic between tool calls (KTD12) | It belongs to the trial's lifetime window, is kept in the trial record and counted, never errored | LS25 |
+| The subject's traffic between tool calls | It belongs to the trial's lifetime window, is kept in the trial record and counted, never errored | LS25 |
 
 ## 16. Owner rulings this version follows
 
 - 2026-12-11: SKD20 (the condition covers what the agent is served), SKD21 (one harness profile), SKD22 (a mismatch before the prompt stops the run with no trial), SKD23 (errors before the first response spend the error budget), and the narrowing of SKD14 (a live-safe writer's effect is not visible outside the owner's account).
 - 2026-12-12: steering 1.0 accepts the Claude subscription credential only; the API-key kind waits for a later version. The system prompt digest and the `api_retry` event are accepted as unknown. The first real steering grade's budget is 5 prompts and $50 in total. The harness limits were sized on a real subject other than the one the first grade uses, and phase 7 checks them again on its own subject.
 - 2026-12-13: the judge runs after every stop except an operator interrupt (LS31); a harness stop still gives the conformance verdict of a mixed scope, and short prompts read as not measured. The other reading, no judge after a harness stop and exit 70, was not taken.
-- 2026-12-13: the capture trials run again under the sealed profile before U9 tracks captures, on the synthetic subject under the subscription credential, at most 10 trials and $2 in total (plan U5 step 5). The framing and server-name choice that makes this needed stays for ratification (§17, item 2).
+- 2026-12-13: the capture trials run again under the sealed profile before any capture is tracked, on the synthetic subject under the subscription credential, at most 10 trials and $2 in total. The framing and server-name choice that makes this needed stays for ratification (§17, item 2).
 - 2026-12-13: a trial recovery writes belongs to the run that recovers it: it is listed first among the run's trials, and its charge counts toward `spent`; it does not count toward two errored trials in a row (LS13, LS33, LS34, LS43). The other readings, recovery outside the run or counted in the streak, change the stop kind. Narrowed the same day (below): the charge does not count toward the cap.
 
 - 2026-12-13: a `scripted` build's `trial-timeout` seam shortens the trial timeout for test runs (1.4 QL58, LS16), so a corpus case reaches the end kind `timeout` without waiting 1200 s.
@@ -45,15 +45,15 @@
 
 These are the specification author's choices where the plan left a value or a path open. Each is a fork the owner may rule the other way before the seal.
 
-1. **Claude Code's retries.** The profile sets `CLAUDE_CODE_MAX_RETRIES=2` (plan U8 asks for an explicit retry count). The probe ran with Claude Code's default, so this changes the profile under which its captures were taken.
-2. **The framing and the server name.** The probe sent no framing and named its server `probe`. This version adds the framing of `fixed-texts.md` and names the server `service`. With item 1, these mean the capture trials run again under the sealed profile before U9 tracks captures; the owner approved that run on 2026-12-13 (§16).
+1. **Claude Code's retries.** The profile sets `CLAUDE_CODE_MAX_RETRIES=2`. The probe ran with Claude Code's default, so this changes the profile under which its captures were taken.
+2. **The framing and the server name.** The probe sent no framing and named its server `probe`. This version adds the framing of `fixed-texts.md` and names the server `service`. With item 1, these mean the capture trials run again under the sealed profile before any capture is tracked; the owner approved that run on 2026-12-13 (§16).
 3. **The first run of a subject file freezes and stops** (readings, SR30). The other reading lets a run with no frozen list run trials under the list it found.
 4. **Caps and bounds:** 8 forwarded calls a read tool, 2 a writer and 24 in all per trial; a 600-second trial timeout, later 1200 s (item 42). No probe trial wrote, so the writer cap and the timeout's write margin are not measured.
 5. **The worst case uses the model's full context window** for the last turn: $5.78 a trial on `claude-sonnet-5-5`, so 40 trials state $231.20 worst case per prompt with no replacements. A tighter bound would need token counts the engine cannot know before the trial.
 6. **At most 16 prompts, and declared counts from 16 to 100.** These keep the steering part of judge input under 2 MiB.
 7. **No placeholder inside `steering`.** An author who lacks a value leaves the object out.
 8. **A forwarded call past its bound stops the subject's server** for the rest of the trial; later forwarded calls get the subject-gone text.
-9. **Results lose `structuredContent` and tools lose `title` and `outputSchema`** (KTD4's closed field set). A subject whose tools answer only in `structuredContent` shows the agent an empty result.
+9. **Results lose `structuredContent` and tools lose `title` and `outputSchema`** (LS12's closed field set). A subject whose tools answer only in `structuredContent` shows the agent an empty result.
 10. **The relay's outcomes:** an exchange bound is counted; the grade's request bound is a run-level errored row.
 11. **The steering-agent row's order:** `model_unpriced`, `agent_policy_managed`, `agent_unavailable`, `agent_script_unreadable` (LS37).
 12. **One launch record shape, rewritten once.** The launch record carries `status` (`launched`, `launch_failed`, `stopped`) and is rewritten at most once, by rename, before the prompt-sent mark; a trial's end lives only in its observation record (`json-shapes.md` §21a). The other shape writes a separate completion file beside an immutable launch record.

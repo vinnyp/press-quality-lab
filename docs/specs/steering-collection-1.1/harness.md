@@ -64,7 +64,7 @@
   | `DISABLE_ERROR_REPORTING` | `1` |
   | `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | `1` |
 
-  `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are never set. Claude Code runs in its own session and process group, which the trial's process record (`process.json`, json-shapes §21a) names once it has started (LS32). The gateway's helper refuses to start, as the launch row `launch_helper`, when its environment holds any of `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`, or the Claude credential's declared variable name (KTD2). On Linux the helper makes itself non-dumpable at entry. The trial's token is 32 lowercase hexadecimal digits from a cryptographic source, fresh for each trial; the gateway compares a hello's token with it in constant time, and the token is masked as a secret value in everything stored (LS23).
+  `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are never set. Claude Code runs in its own session and process group, which the trial's process record (`process.json`, json-shapes §21a) names once it has started (LS32). The gateway's helper refuses to start, as the launch row `launch_helper`, when its environment holds any of `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`, or the Claude credential's declared variable name. On Linux the helper makes itself non-dumpable at entry. The trial's token is 32 lowercase hexadecimal digits from a cryptographic source, fresh for each trial; the gateway compares a hello's token with it in constant time, and the token is masked as a secret value in everything stored (LS23).
 
 - **LS18. The session report and the isolation proof.** Isolation is proven for each trial from Claude Code's own report, before the prompt, never from its launch flags (SR11). `pql` reads the report through Claude Code's stream-json control protocol, which calls no model and leaves the conversation untouched (the probe's finding of 2026-12-12); it never sends a slash command.
   1. After the helper's hello (LS24), `pql` writes a `control_request` of subtype `initialize` and reads its `control_response`.
@@ -98,7 +98,7 @@
 
 ## 5. The gateway
 
-- **LS20. The gateway's protocol.** The gateway speaks MCP revision 2025-11-25 only, as a server, over the helper's socket (KTD2, KTD3).
+- **LS20. The gateway's protocol.** The gateway speaks MCP revision 2025-11-25 only, as a server, over the helper's socket.
   - It answers `initialize` with that revision, the capability `{"tools": {"listChanged": false}}` alone, the server info `{"name": "service", "version": "1"}`, and the served list's `instructions` when not `null`.
   - It answers `ping`, `tools/list` (one page, the served list's tools) and `tools/call`, and accepts `notifications/initialized`. Every other request, `server/discover` included, gets the JSON-RPC error `-32601` with the message of `fixed-texts.md`; a malformed request gets `-32600`. Other notifications are ignored.
   - It accepts string and integer request ids, and answers with the id it was given.
@@ -126,7 +126,7 @@
 
 ## 6. One trial's launch
 
-- **LS24. The launch sequence.** For each trial, in this order, each step waiting for its peer's acknowledgement within its own bound (KTD14):
+- **LS24. The launch sequence.** For each trial, in this order, each step waiting for its peer's acknowledgement within its own bound:
 
   | Step | Action | Bound | Failure |
   |---|---|---|---|
@@ -142,13 +142,13 @@
   | 10 | send the text of LS19 | none | — |
 
   - Any failure before step 9 is a launch failure: no trial, no index, and the run stops (SR26, LS31 `launch_failed`). The launch record is completed as a launch failure naming the row of LS30.
-  - A stop at step 3 or step 8 (`condition_changed`, `model_changed`) is not a launch failure: the launch record is completed as stopped, with no index, step 3's new served list is recorded as the frozen list (KTD11), and the run stops with that stop kind (LS31).
+  - A stop at step 3 or step 8 (`condition_changed`, `model_changed`) is not a launch failure: the launch record is completed as stopped, with no index, step 3's new served list is recorded as the frozen list, and the run stops with that stop kind (LS31).
   - Claude Code exiting before step 9, for any reason, its own start or authentication failure included, is `launch_agent`.
   - A hello with a wrong token or another build id is refused, and `pql` writes one line naming the refusal to standard error; the listener keeps accepting, and with no correct hello by the bound the step fails. A connection with another trial's token is refused the same way and does not touch this trial. No store file records a refused connection.
   - After step 6 the listener keeps accepting until the trial ends. A second connection with this trial's token, as when Claude Code restarts a helper that exited, is refused and makes the trial errored under `gateway_failure` (LS30) once the prompt has been sent, or fails the launch under `launch_helper` before it. The row records it; the gateway journal holds tool calls only (§22), so no journal entry is written and call pairing (LS27) never sees it.
   - Step 8's model check: the `resolvedModel` strings of the `initialize` reply's `models` (LS18) are the models Claude Code can serve; a plan model equal to none of them stops the run with `model_changed`, no trial. When the launch also has a launch row (the isolation proof fails, or an earlier step's row), the launch row applies and the model list is not read: a report that fails LS18 is not evidence.
 
-- **LS25. Relay segments and windows.** Each trial has its own relay segment on the run's one relay (1.4 QL29), opened at step 2 of LS24. On it, two window kinds attribute the subject's traffic (KTD15):
+- **LS25. Relay segments and windows.** Each trial has its own relay segment on the run's one relay (1.4 QL29), opened at step 2 of LS24. On it, two window kinds attribute the subject's traffic:
   - **The lifetime window** opens with the segment, before the subject's server starts, and stays active until the trial ends. Every exchange on the segment outside a tool-call window belongs to it: the server's start, its listing, and any traffic between calls.
   - **A tool-call window** opens on the lifetime window when the gateway forwards a call and closes when that call's result, past-bound text or subject-gone text is decided. The relay attributes each request to the innermost active window. At most one tool-call window is open at a time (R92).
   - **Bound on the lifetime window.** Its traffic outside every tool-call window is capped at the subject's declared `calls_per_start.max` (1.4 QL13, R54). Past the cap the relay forwards no further request outside a tool-call window: it answers each with HTTP status 409, the status 1.4's QL34 gives a request between calls, and hands `pql` the refused request, which `pql` scans and counts. The refusal is kept in no recording set (1.4 QL64), and no file of the trial store holds its path, query or headers. The trial is kept: the refusal is a counted row (LS30, `relay_refused`). 1.4 itself refuses no request past a server start's declared calls; its QL38 ends such an invocation at the time ceiling with `calls_exceeded`, so this refusal is steering's own.

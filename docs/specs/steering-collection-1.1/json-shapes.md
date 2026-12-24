@@ -338,4 +338,4 @@ The three position lists identify calls by position, never by repeating a call o
 
 ## 27. Cases
 
-The case shape is U9's: this text implies none beyond the inputs 1.4's case schema already carries (`input.agent`, `input.steering_cap`, the agent script file and the seams).
+This text implies no case shape beyond the inputs 1.4's case schema already carries (`input.agent`, `input.steering_cap`, the agent script file and the seams).

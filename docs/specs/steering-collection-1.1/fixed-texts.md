@@ -1,6 +1,6 @@
 # Fixed texts
 
-**What this file holds.** Every text the engine or its gateway writes to the agent under test, and every sentence the scorecard writes for a steering disclosure. The owner reads them here at ratification (plan U8). They bind byte for byte. Each text is the content of the fenced block under its heading, as UTF-8, without the block's final line feed. The framing digest covers the agent-facing texts (LS11); a change to any of them changes every condition and so starts every pool again.
+**What this file holds.** Every text the engine or its gateway writes to the agent under test, and every sentence the scorecard writes for a steering disclosure. The owner reads them here at ratification. They bind byte for byte. Each text is the content of the fenced block under its heading, as UTF-8, without the block's final line feed. The framing digest covers the agent-facing texts (LS11); a change to any of them changes every condition and so starts every pool again.
 
 **Rules the texts meet.** No agent-facing text names a tool, a set, a criterion, the subject, a test or a grade. None tells the agent to stop or to go on. The refusal reads the same for a tool outside the forwarded set and for a call past a cap (SR17).
 
