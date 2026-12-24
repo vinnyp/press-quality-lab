@@ -1368,8 +1368,8 @@ def expect_step(tables, case_step, subject, script_bytes, listing, store=None,
     rule = subject_refusal(subject)
     if rule:
         result = refused(rule, None)
-        result['report'].update(report_version='3', host='not_determined',
-            baseline_standing=None, withdrawn=[], mode='live', live=None, refusal=None)
+        result['report'].update(report_version='4', host='not_determined',
+            baseline_standing=None, withdrawn=[], mode='live', live=None, refusal=None, listed=None)
         return result
     if case_step.get('script', script_bytes) is None and facts.get('claude_code') is None:
         return refused('QL1', 'mode_usage')

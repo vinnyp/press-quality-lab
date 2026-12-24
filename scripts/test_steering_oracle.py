@@ -854,9 +854,9 @@ class RunTests(unittest.TestCase):
                                        store=started['store'])
                 self.assertEqual(result['exit_code'], 2)
                 if cause == 'schema':
-                    self.assertEqual(result['report'], dict(report_version='3', host='not_determined',
+                    self.assertEqual(result['report'], dict(report_version='4', host='not_determined',
                         standing='not_determined', baseline_standing=None, withdrawn=[],
-                        mode='live', live=None, refusal=None, steering=None))
+                        mode='live', live=None, refusal=None, listed=None, steering=None))
                 else:
                     rule, refusal_cause = expected[cause]
                     self.assertEqual(result['report']['refusal'], dict(rule=rule, cause=refusal_cause))
