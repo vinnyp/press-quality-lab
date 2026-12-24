@@ -46,6 +46,7 @@ func ParseWithFiles(data []byte, inspect func(File) []string) (File, *Error) {
 	if _, exists := root["steering"]; exists && root["subject_file_version"] != "1.2" && root["subject_file_version"] != "1.3" {
 		failures["QS1"] = true
 	}
+	version13Availability(root, failures)
 	tree := subjectShape()
 	if root["subject_file_version"] == "1.1" || root["subject_file_version"] == "1.2" || root["subject_file_version"] == "1.3" {
 		if _, exists := root["live"]; exists {

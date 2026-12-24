@@ -158,3 +158,28 @@ func version13LiveEntry(c File, bad map[string]bool) {
 		bad["QL12"] = true
 	}
 }
+
+// version13Availability attributes version-specific declarations to QS1 before
+// schema validation attributes other unknown members to QS2.
+func version13Availability(s File, bad map[string]bool) {
+	if s["subject_file_version"] == "1.3" {
+		return
+	}
+	check := func(value any, members ...string) {
+		for _, member := range members {
+			if _, present := obj(value)[member]; present {
+				bad["QS1"] = true
+			}
+		}
+	}
+	for _, command := range arr(s["commands"]) {
+		check(command, "probe_opt_outs", "refusal", "rows")
+	}
+	live := obj(s["live"])
+	for _, command := range arr(live["commands"]) {
+		check(command, "must_not_run")
+	}
+	for _, tool := range arr(obj(live["mcp"])["tools"]) {
+		check(tool, "must_not_run", "destructive", "rows")
+	}
+}

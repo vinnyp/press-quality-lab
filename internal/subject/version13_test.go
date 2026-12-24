@@ -184,7 +184,7 @@ func TestVersion13OlderUnknownMembers(t *testing.T) {
 				case "rows":
 					v13Read(s)[member] = "none"
 				}
-				checkFixture(t, s, "QS2")
+				checkFixture(t, s, "QS1")
 			})
 		}
 	}
@@ -264,14 +264,19 @@ func TestVersion13SteeringDeclarations(t *testing.T) {
 }
 
 func TestVersion13LiveOlderUnknownMembers(t *testing.T) {
-	for _, version := range []string{"1.1", "1.2"} {
+	for _, version := range []string{"1.0", "1.1", "1.2"} {
 		for _, member := range []string{"must_not_run", "destructive", "rows"} {
 			t.Run("version_"+strings.ReplaceAll(version, ".", "_")+"_"+member, func(t *testing.T) {
 				s := version13Fixture(t)
 				s["subject_file_version"] = version
 				c := v13Tool()
 				obj(s["live"])["mcp"] = v13MCP(c)
+				live := s["live"]
+				if version == "1.0" {
+					delete(s, "live")
+				}
 				checkFixture(t, s, "")
+				s["live"] = live
 				switch member {
 				case "must_not_run":
 					c[member] = "personal input"
@@ -280,7 +285,7 @@ func TestVersion13LiveOlderUnknownMembers(t *testing.T) {
 				case "rows":
 					c[member] = "none"
 				}
-				checkFixture(t, s, "QS2")
+				checkFixture(t, s, "QS1")
 			})
 		}
 	}
@@ -293,7 +298,7 @@ func TestVersion13BoundsAndShapes(t *testing.T) {
 	}{
 		{"QS6_confirmation_empty", "QS6", func(s File) { obj(obj(v13Command(s)["refusal"])["confirm"])["args"] = strictjson.Array{} }},
 		{"QS6_confirmation_position", "QS6", func(s File) { obj(obj(v13Command(s)["refusal"])["confirm"])["position"] = "before_words" }},
-		{"QS6_refusal_text_short", "QS6", func(s File) { obj(v13Command(s)["refusal"])["text"] = "short" }},
+		{"QS6_refusal_text_short", "QS6", func(s File) { obj(v13Command(s)["refusal"])["text"] = "1234567" }},
 		{"QS6_refusal_text_long", "QS6", func(s File) { obj(v13Command(s)["refusal"])["text"] = strings.Repeat("x", 1025) }},
 		{"QS5_refusal_args_placeholder", "QS5", func(s File) { obj(v13Command(s)["refusal"])["args"] = File{"placeholder": "Supply arguments."} }},
 		{"QS6_opt_out_reason_empty", "QS6", func(s File) { v13Read(s)["probe_opt_outs"] = File{"unknown_flag": ""} }},
@@ -395,5 +400,61 @@ func TestVersion13TypedRowsAndReasons(t *testing.T) {
 	d := parsed.Tools[0]
 	if d.Destructive == nil || *d.Destructive || d.MustNotRun == nil || *d.MustNotRun != "personal input" || d.Rows == nil || d.Rows.MayBeEmpty == nil || *d.Rows.MayBeEmpty != "empty workspace" || d.Rows.Offline != nil || d.Rows.Live == nil || d.Rows.Live.Source != "structured" || d.Rows.Live.Format != "json" || d.Rows.Live.Pointer != "/items" {
 		t.Fatal(d)
+	}
+}
+
+func TestVersion13ReadBackBareDeclared(t *testing.T) {
+	s := version13Fixture(t)
+	v13Read(s)["words"] = strictjson.Array{}
+	v13Command(s)["refusal"] = v13Refusal()
+	obj(obj(v13Command(s)["refusal"])["read_back"])["words"] = strictjson.Array{}
+	checkFixture(t, s, "")
+	v13Read(s)["words"] = strictjson.Array{"read"}
+	checkFixture(t, s, "QS6")
+}
+
+func TestVersion13RefusalEnvironmentNames(t *testing.T) {
+	for _, name := range []string{"bad-name", "1BAD", "HOME", "__CF_USER_TEXT_ENCODING", "HtTp_PrOxY", "SSL_CERT_FILE", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "GODEBUG", "GOFLAGS", "PQL_TEST"} {
+		t.Run(name, func(t *testing.T) {
+			s := version13Fixture(t)
+			v13Command(s)["refusal"] = v13Refusal()
+			checkFixture(t, s, "")
+			obj(v13Command(s)["refusal"])["env"] = File{name: "dummy"}
+			checkFixture(t, s, "QS7")
+		})
+	}
+}
+
+func TestVersion13UnknownMemberStaysStrict(t *testing.T) {
+	for _, version := range []string{"1.0", "1.1", "1.2", "1.3"} {
+		t.Run(version, func(t *testing.T) {
+			s := version13Fixture(t)
+			s["subject_file_version"] = version
+			if version == "1.0" {
+				delete(s, "live")
+			}
+			checkFixture(t, s, "")
+			v13Read(s)["unknown_member"] = true
+			checkFixture(t, s, "QS2")
+		})
+	}
+}
+
+func TestVersion13OlderLiveCommandExclusion(t *testing.T) {
+	for _, version := range []string{"1.0", "1.1", "1.2"} {
+		t.Run(version, func(t *testing.T) {
+			s := version13Fixture(t)
+			s["subject_file_version"] = version
+			live := obj(s["live"])
+			if version == "1.0" {
+				delete(s, "live")
+			}
+			checkFixture(t, s, "")
+			entry := v13Entry()
+			entry["must_not_run"] = "personal input"
+			live["commands"] = strictjson.Array{entry}
+			s["live"] = live
+			checkFixture(t, s, "QS1")
+		})
 	}
 }
