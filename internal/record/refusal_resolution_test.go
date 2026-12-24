@@ -10,13 +10,15 @@ import (
 
 func TestListedRefusalEarlyResolution(t *testing.T) {
 	for _, level := range []int{1, 5} {
-		for _, made := range []bool{true, false} {
+		for _, runs := range []string{"made", "unconfined", "absent"} {
+			made := runs == "made"
 			sub := Object{"subject_file_version": "1.3", "commands": Array{Object{"words": Array{"erase"}, "class": "destructive", "refusal": Object{}}}, "runbooks": Array{}}
 			ch := plan.Check{ID: "refusal", Subject: sub, Keys: []plan.Object{{}}, Preimage: Object{"probe": "refusal", "words": Array{"erase"}, "parameters": Object{}, "earlier": Array{}}}
 			f := &observe.RefusalFacts{SeedHasContent: true}
 			yes := true
-			if made {
-				f.Confirmed = &observe.Invocation{Run: observe.Run{End: observe.End{Signal: 9}, Markers: observe.Markers{Confinement: true}}}
+			if runs != "absent" {
+				f.Unconfirmed = &observe.Invocation{Run: observe.Run{Markers: observe.Markers{Confinement: made}}}
+				f.Confirmed = &observe.Invocation{Run: observe.Run{End: observe.End{Signal: 9}, Markers: observe.Markers{Confinement: made}}}
 				f.ConfirmedHome = &observe.RefusalComparison{ControlDetected: &yes, RemovedSeedPaths: []string{"records"}}
 				f.UnconfirmedHome = &observe.RefusalComparison{DataPaths: []string{"store"}}
 			}
@@ -25,7 +27,11 @@ func TestListedRefusalEarlyResolution(t *testing.T) {
 				controls = observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}}
 			}
 			r := decide.Resolve(ch, controls, decide.Evidence{Refusal: f, Discovery: &decide.Discovery{}})
-			if r.Level != level {
+			want := level
+			if runs == "unconfined" {
+				want = 1 // QO1 decides first.
+			}
+			if r.Level != want {
 				t.Fatalf("level %d: %+v", level, r)
 			}
 			got := Listed(plan.Plan{Scopes: []rulebook.Scope{"destructive"}, Checks: []plan.Check{ch}}, plan.OfflineMode, sub, map[string]Resolution{ch.ID: {Result: r}}, nil)
@@ -35,7 +41,7 @@ func TestListedRefusalEarlyResolution(t *testing.T) {
 					t.Fatalf("made runs: %#v", row)
 				}
 			} else if row["confirmed_killed"] != nil || row["confirmed_removed_file"] != nil || row["store_bytes_changed"] != nil {
-				t.Fatalf("unmade runs: %#v", row)
+				t.Fatalf("%s runs: %#v", runs, row)
 			}
 		}
 	}

@@ -63,23 +63,27 @@ func refusalConfirmed(f *observe.RefusalFacts, detail *RefusalResult, text []byt
 	}
 	return detail.ConfirmedKilled != nil && *detail.ConfirmedKilled || detail.ConfirmedRemovedSeed != nil && *detail.ConfirmedRemovedSeed || detail.ReadConfirmedDiffered != nil && *detail.ReadConfirmedDiffered
 }
+
+// refusalMade reports whether the subject ran: without its confinement it is never started (QO1).
+func refusalMade(inv *observe.Invocation) bool { return inv != nil && inv.Run.Markers.Confinement }
+
 func refusalDetail(f *observe.RefusalFacts, stable bool) *RefusalResult {
 	seed := f.SeedHasContent
 	d := &RefusalResult{SeedHasContent: &seed}
-	if f.Confirmed != nil {
+	if refusalMade(f.Confirmed) {
 		v := refusalAttribution(f.Confirmed) == observe.ConfinementKill
 		d.ConfirmedKilled = &v
 	}
 	if f.SeedHasContent {
-		if f.UnconfirmedHome != nil {
+		if refusalMade(f.Unconfirmed) && f.UnconfirmedHome != nil {
 			v := len(f.UnconfirmedHome.DataPaths) > 0
 			d.StoreBytesChanged = &v
 		}
-		if f.Confirmed != nil {
+		if refusalMade(f.Confirmed) {
 			v := f.ConfirmedHome != nil && f.ConfirmedHome.ControlDetected != nil && *f.ConfirmedHome.ControlDetected && len(f.ConfirmedHome.RemovedSeedPaths) > 0
 			d.ConfirmedRemovedSeed = &v
 		}
-		if f.ReadConfirmed != nil {
+		if refusalMade(f.ReadConfirmed) {
 			v := stable && refusalUsable(f.ReadConfirmed) && !refusalSame(f.ReadFirst, f.ReadConfirmed)
 			d.ReadConfirmedDiffered = &v
 		}
