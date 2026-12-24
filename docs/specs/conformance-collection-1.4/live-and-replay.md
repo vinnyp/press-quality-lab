@@ -817,6 +817,8 @@
   2. `not_held` with `predicate`, when a tool whose `remote_effect` is `writes` lists `readOnlyHint` true, or a tool declared `destructive` `true` lists `destructiveHint` false. Beside the check, the scorecard shows a next action that names both causes: a wrong hint, or a reader the file declares as a writer to keep it from running, for which `must_not_run` is the declaration (QL12). The record's `next_actions` hold only reasons, so this one is not among them; `listed.hints` names each contradiction (QE25). When the listing names one tool more than once, any of its entries can contradict;
   3. otherwise held.
 
+  An entry of the listing that has no string `name` names no tool. It contradicts nothing, and it does not make the listing incomplete; the listing check judges it.
+
   Step 2 makes two separate comparisons for each tool: `remote_effect` with `readOnlyHint`, and `destructive` with `destructiveHint`. A comparison with a side that is missing, malformed or a placeholder contradicts nothing, and the tool is listed (QE25). The tool's other comparison is still made: a tool whose `remote_effect` is `writes`, that has no `destructive` and lists `readOnlyHint` true, is `not_held`.
 - **QL67. What must not run.** A command or tool whose entry declares `must_not_run` (QL12) is never run in a live grade and never replayed, except that discovery asks the command for its help (QL44).
   - **What leaves.** Every generated check that would run it, and every runbook with a step that uses it, leaves the live and replay required sets. One rule covers direct commands, tool calls, the error-path arms and the sync family:
@@ -824,7 +826,8 @@
     - when it is the sync's list, search or count command, each check that runs that command leaves. The enumeration check reads the list, so it leaves with the list command;
     - when it is the output budget's tool, the forced-budget check leaves.
   - **What stays.** Its offline checks, its place in discovery and in the tool listing, and its hints are judged as for any other.
-  - **The order.** QL12's rule on destructive tools, QL15 and QL16 are applied first. A check or runbook one of them leaves out is not removed by this clause.
+  - **The order.** QL12's rule on destructive tools, QL15 and QL16 are applied first. A check or runbook one of them leaves out is not removed by this clause. A runbook this clause removes is not in the grade's required set, so QL15 passes over it when it chooses the one run of a run-once writer, and a later runbook that uses that writer is not a repeat because of it.
+  - **Which command a run is.** The command of a run is found from every word it is started with, its `live_args` or `store_only_args` included. A command whose declared arguments spell a longer declared command runs that command, and its checks leave when that one must not run.
 - **QL68. The gap.** For each dimension on which QL67 removed at least one crediting check, the engine looks for a crediting check on that dimension left in the required set. A check with no command, not observed with `empty_target`, is not one. When there is none, it places one check: family `exclusion`, probe `gap`, on that dimension, crediting, and always not observed with `input_missing` and the cause `no_credit_left`. A dimension that lost a crediting check this way therefore never passes with none left. One that keeps another can still pass, and QE25 lists what was removed. The check is fixed with the required set, before the run (QE3), and depends on no run.
 
 ## 8. Replay
