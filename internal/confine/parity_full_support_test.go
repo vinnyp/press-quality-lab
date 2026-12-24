@@ -84,7 +84,7 @@ func parityReplayContext(t *testing.T, p plan.Plan, key observe.Key) (plan.Check
 	for _, ch := range p.Checks {
 		for _, candidate := range ch.Keys {
 			match := true
-			for _, name := range []string{"words", "home", "runbook", "step", "computation"} {
+			for _, name := range []string{"words", "home", "runbook", "step", "computation", "refusal"} {
 				match = match && parityJSON(candidate[name]) == parityJSON(key[name])
 			}
 			if match {
@@ -356,7 +356,7 @@ func TestParityUnservedReplay(t *testing.T) {
 		}
 	}
 	t.Logf("replayed=%d unservable=%d", served, unservable)
-	if served != 239 || unservable != 0 || namedWitness != 30 || liveWitness != 9 {
+	if served != 429 || unservable != 0 || namedWitness != 46 || liveWitness != 9 {
 		t.Fatalf("replayed=%d unservable=%d named=%d live=%d", served, unservable, namedWitness, liveWitness)
 	}
 }
@@ -538,4 +538,15 @@ func parityReplayRunbook(p plan.Plan, record parityRecord, target observe.Key) (
 		}
 	}
 	return p, ""
+}
+
+func TestParityRefusalContext(t *testing.T) {
+	key := observe.Key{"words": plan.Array{"remove", "gear"}, "home": "seed", "refusal": plan.Object{"command": plan.Array{"remove"}, "role": "unconfirmed", "env": plan.Object{"LOGIN": "digest"}}}
+	other := parityPlanKey(key)
+	other["refusal"] = plan.Object{"command": plan.Array{"remove"}, "role": "unconfirmed", "env": plan.Object{}}
+	p := plan.Plan{Checks: []plan.Check{{ID: "without_environment", Keys: []plan.Object{other}}, {ID: "with_environment", Keys: []plan.Object{parityPlanKey(key)}}}}
+	ch, reason := parityReplayContext(t, p, key)
+	if reason != "" || ch.ID != "with_environment" {
+		t.Fatalf("selected %s: %s", ch.ID, reason)
+	}
 }

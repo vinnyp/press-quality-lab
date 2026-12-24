@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
@@ -176,7 +177,7 @@ func behaviourReadPlan(data []byte, form string) (behaviourPlan, error) {
 
 func TestBehaviourHomeStore(t *testing.T) {
 	root := behaviourRoot(t)
-	seed := parityRead(t, root+"/docs/specs/conformance-collection-1.3/subjects/ignores-home/seed/data.json")
+	seed := parityRead(t, root+"/docs/specs/conformance-collection-1.4/subjects/ignores-home/seed/data.json")
 	if parityJSON(json.RawMessage(behaviourHomeStore())) == parityJSON(json.RawMessage(seed)) {
 		t.Fatal("home store equals seed")
 	}
@@ -191,7 +192,7 @@ func TestBehaviourHomeStore(t *testing.T) {
 
 func TestBehaviourAdditionalContext(t *testing.T) {
 	root := behaviourRoot(t)
-	p := parityDestructivePlan(t, parityLoadSubjectPlan(t, root+"/docs/specs/conformance-collection-1.3/subjects/known-good"))
+	p := parityDestructivePlan(t, parityLoadSubjectPlan(t, root+"/docs/specs/conformance-collection-1.4/subjects/known-good"))
 	key := observe.Key{"words": []any{"count"}, "offline_args": []any{"--offline"}, "env": []any{}, "home": "planted", "runbook": nil, "step": nil, "computation": nil}
 	if _, reason := parityReplayContext(t, p, key); reason != "recorded key absent from authored plan" {
 		t.Fatal(reason)
@@ -282,8 +283,8 @@ func TestBehaviourAdditionalContext(t *testing.T) {
 
 func TestBehaviourCutComputation(t *testing.T) {
 	root := behaviourRoot(t)
-	p := parityLoadSubjectPlan(t, root+"/docs/specs/conformance-collection-1.3/subjects/huge-output")
-	record, err := parityReadRecord(parityRead(t, root+"/docs/specs/conformance-collection-1.3/behaviour/huge-output.json"))
+	p := parityLoadSubjectPlan(t, root+"/docs/specs/conformance-collection-1.4/subjects/huge-output")
+	record, err := parityReadRecord(parityRead(t, root+"/docs/specs/conformance-collection-1.4/behaviour/huge-output.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +308,7 @@ func TestBehaviourCutComputation(t *testing.T) {
 	}
 	for _, row := range []string{"uncut", "other_step", "other_book", "one_uncut_repeat"} {
 		t.Run(row, func(t *testing.T) {
-			twin, err := parityReadRecord(parityRead(t, root+"/docs/specs/conformance-collection-1.3/behaviour/huge-output.json"))
+			twin, err := parityReadRecord(parityRead(t, root+"/docs/specs/conformance-collection-1.4/behaviour/huge-output.json"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -364,7 +365,7 @@ func (f behaviourObserveFunc) Controls() (observe.Controls, error) { return obse
 
 func TestBehaviourAuthoredControls(t *testing.T) {
 	root := behaviourRoot(t)
-	p := parityDestructivePlan(t, parityLoadSubjectPlan(t, root+"/docs/specs/conformance-collection-1.3/subjects/known-good"))
+	p := parityDestructivePlan(t, parityLoadSubjectPlan(t, root+"/docs/specs/conformance-collection-1.4/subjects/known-good"))
 	facts, err := behaviourReadPlan(parityRead(t, root+"/testdata/collection-subject/plans/known-good.json"), "known-good")
 	if err != nil {
 		t.Fatal(err)
@@ -399,4 +400,45 @@ func TestBehaviourAuthoredControls(t *testing.T) {
 	if controlled == 0 {
 		t.Fatal("no authored controls exercised")
 	}
+}
+
+// A joined recording can contain refusal environments declared by different
+// subject files. Resolve each key against its own declaration, never a clone
+// with its environment rewritten to fit the recording.
+func behaviourKeyPlan(t *testing.T, root, form string, canonical plan.Plan, key observe.Key) plan.Plan {
+	t.Helper()
+	if key["refusal"] == nil || behaviourPlanHasKey(canonical, key) {
+		return canonical
+	}
+	kit := filepath.Join(root, "docs/specs/conformance-collection-1.4")
+	files, err := filepath.Glob(filepath.Join(kit, "cases/*/case.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		var c caseassembly.Case
+		if err := caseassembly.Read(file, &c); err != nil {
+			t.Fatal(err)
+		}
+		if c.Input.Form != form || c.Input.Mode != "offline" {
+			continue
+		}
+		p := parityDestructivePlan(t, parityLoadSubjectFilePlan(t, filepath.Join(kit, "subjects", form), filepath.Join(filepath.Dir(file), c.Input.SubjectFile)))
+		if behaviourPlanHasKey(p, key) {
+			return p
+		}
+	}
+	t.Fatalf("no subject declares refusal key %s", parityJSON(key))
+	return plan.Plan{}
+}
+
+func behaviourPlanHasKey(p plan.Plan, key observe.Key) bool {
+	for _, ch := range p.Checks {
+		for _, candidate := range ch.Keys {
+			if parityJSON(candidate) == parityJSON(key) {
+				return true
+			}
+		}
+	}
+	return false
 }

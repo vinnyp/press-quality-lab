@@ -16,8 +16,8 @@ import (
 
 func TestBehaviourSealedAcceptance(t *testing.T) {
 	root := behaviourRoot(t)
-	files, err := filepath.Glob(root + "/docs/specs/conformance-collection-1.3/behaviour/*.json")
-	if err != nil || len(files) != 54 {
+	files, err := filepath.Glob(root + "/docs/specs/conformance-collection-1.4/behaviour/*.json")
+	if err != nil || len(files) != 86 {
 		t.Fatalf("recordings=%d error=%v", len(files), err)
 	}
 	for _, file := range files {
@@ -27,10 +27,11 @@ func TestBehaviourSealedAcceptance(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			p := parityDestructivePlan(t, parityLoadSubjectPlan(t, root+"/docs/specs/conformance-collection-1.3/subjects/"+form))
+			p := parityDestructivePlan(t, parityLoadSubjectPlan(t, root+"/docs/specs/conformance-collection-1.4/subjects/"+form))
 			contexts := map[string]plan.Check{}
 			for _, row := range facts.Invocations {
-				ch, reason := behaviourContext(t, p, facts, row.Key)
+				keyPlan := behaviourKeyPlan(t, root, form, p, row.Key)
+				ch, reason := behaviourContext(t, keyPlan, facts, row.Key)
 				if reason != "" {
 					t.Fatalf("%s: %s", parityJSON(row.Key), reason)
 				}

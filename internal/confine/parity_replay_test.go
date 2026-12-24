@@ -9,6 +9,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"io/fs"
 	"os"
@@ -36,10 +37,15 @@ func parityPhysical(t *testing.T, path string) string {
 
 func parityLoadPlan(t *testing.T, root, form string) plan.Plan {
 	t.Helper()
-	return parityLoadSubjectPlan(t, filepath.Join(root, kitpath.Collection10+"/subjects", form))
+	return parityLoadSubjectPlan(t, filepath.Join(root, kitpath.Active+"/subjects", form))
 }
 
 func parityLoadSubjectPlan(t *testing.T, source string) plan.Plan {
+	t.Helper()
+	return parityLoadSubjectFilePlan(t, source, filepath.Join(source, "subject.json"))
+}
+
+func parityLoadSubjectFilePlan(t *testing.T, source, subjectFile string) plan.Plan {
 	t.Helper()
 	// Copy sealed fixtures to owned storage: scripts need execute bits and the
 	// profile must name physical paths. The sealed tree is never chmod'ed.
@@ -69,36 +75,42 @@ func parityLoadSubjectPlan(t *testing.T, source string) plan.Plan {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
-	s, parseErr := subject.Parse(parityRead(t, filepath.Join(directory, "subject.json")))
+	selected := parityRead(t, subjectFile)
+	if err := os.WriteFile(filepath.Join(directory, "subject.json"), selected, 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, parseErr := subject.Parse(selected)
 	if parseErr != nil {
 		t.Fatal(parseErr)
 	}
 	var entries []plan.Entry
 	seedName, ok := s["seed"].(string)
-	if !ok {
-		t.Fatal("smoke subject has no seed")
+	if !ok && s["seed"] != nil {
+		t.Fatal("subject seed is neither a path nor null")
 	}
 	seed := filepath.Join(directory, seedName)
-	err = filepath.WalkDir(seed, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if path == seed {
+	if ok {
+		err = filepath.WalkDir(seed, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if path == seed {
+				return nil
+			}
+			rel, err := filepath.Rel(seed, path)
+			if err != nil {
+				return err
+			}
+			entry := plan.Entry{Path: filepath.ToSlash(rel), Directory: d.IsDir()}
+			if !d.IsDir() {
+				entry.Data = parityRead(t, path)
+			}
+			entries = append(entries, entry)
 			return nil
-		}
-		rel, err := filepath.Rel(seed, path)
+		})
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		entry := plan.Entry{Path: filepath.ToSlash(rel), Directory: d.IsDir()}
-		if !d.IsDir() {
-			entry.Data = parityRead(t, path)
-		}
-		entries = append(entries, entry)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	p, err := plan.Build(plan.Input{SubjectDirectory: directory, Subject: s, Seed: entries, Files: files, Scopes: []rulebook.Scope{rulebook.ConformanceScope}})
 	if err != nil {
@@ -165,5 +177,34 @@ func TestParityReplayFixtures(t *testing.T) {
 				t.Fatalf("runs=%d calls=%d want=%d err=%v", len(runs), f.calls, row.count, err)
 			}
 		})
+	}
+}
+
+func TestParitySubjectPlanWithoutSeed(t *testing.T) {
+	root := behaviourRoot(t)
+	canonical := parityLoadPlan(t, root, "remove-checks-key")
+	if len(canonical.Checks) == 0 || canonical.Checks[0].Subject["subject_file_version"] != "1.3" {
+		t.Fatal("active subject declaration was not loaded")
+	}
+	source := filepath.Join(root, kitpath.Active, "subjects/remove-checks-key")
+	s, err := subject.Parse(parityRead(t, filepath.Join(source, "subject.json")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s["seed"], s["store"] = nil, nil
+	file := filepath.Join(t.TempDir(), "subject.json")
+	if err := os.WriteFile(file, strictjson.Write(s), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p := parityLoadSubjectFilePlan(t, source, file)
+	owned, err := subject.Parse(parityRead(t, filepath.Join(p.SubjectDirectory, "subject.json")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if owned["seed"] != nil {
+		t.Fatal("owned subject differs from selected declaration")
+	}
+	if len(p.Checks) == 0 || p.Checks[0].Subject["seed"] != nil || len(p.Checks[0].Seed) != 0 {
+		t.Fatal("null seed did not produce an empty seed plan")
 	}
 }
