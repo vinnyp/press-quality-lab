@@ -80,11 +80,8 @@
     }
   ],
   "gaps": [
-    "execution",
     "graceful-failure",
     "robustness",
-    "determinism",
-    "bounding",
-    "side-effect-integrity"
+    "determinism"
   ]
 }

@@ -71,12 +71,12 @@
       "remote_write_runs": 1,
       "max_calls_per_invocation": 1,
       "calls_per_start": null,
-      "bad_key_calls": 0,
+      "bad_key_calls": 1,
       "forwarded_retries": 0,
       "forced_budget_calls": 0,
       "cost_per_call": "0.002",
-      "max_calls": 1,
-      "max_cost": "0.002"
+      "max_calls": 2,
+      "max_cost": "0.004"
     },
     {
       "target": {
@@ -88,12 +88,12 @@
       "remote_write_runs": 2,
       "max_calls_per_invocation": 1,
       "calls_per_start": null,
-      "bad_key_calls": 1,
+      "bad_key_calls": 0,
       "forwarded_retries": 2,
       "forced_budget_calls": 0,
       "cost_per_call": "0.002",
-      "max_calls": 3,
-      "max_cost": "0.006"
+      "max_calls": 2,
+      "max_cost": "0.004"
     },
     {
       "target": {
@@ -153,7 +153,7 @@
       "invocations": 0,
       "remote_write_runs": 0,
       "max_calls_per_invocation": 0,
-      "calls_per_start": 0,
+      "calls_per_start": 1,
       "bad_key_calls": 0,
       "forwarded_retries": 0,
       "forced_budget_calls": 0,
@@ -219,7 +219,6 @@
   "gaps": [
     "provenance-honesty",
     "completeness-signaling",
-    "flag-conformance",
-    "bounding"
+    "flag-conformance"
   ]
 }

@@ -242,6 +242,140 @@ class RequiredTests(unittest.TestCase):
                     self.assertTrue(common.plan_derivation(root))
 
 
+class PlanDerivationFourTests(unittest.TestCase):
+    def fixture(self, number):
+        root = ROOT / 'docs/specs/conformance-collection-1.4/examples'
+        subject = json.loads((root / ('subject-file-' + str(number + 3) + '.json')).read_text())
+        plan = json.loads((root / ('stated-plan-' + str(number) + '.json')).read_text())
+        # Literal corrections derived from QL26, QL43, QS5, QL67 and QL68.
+        if number == 100:
+            plan['gaps'] = ['graceful-failure', 'robustness', 'determinism']
+        else:
+            plan['invocations'][1].update(bad_key_calls=1, max_calls=2, max_cost='0.004')
+            plan['invocations'][2].update(bad_key_calls=0, max_calls=2, max_cost='0.004')
+            plan['invocations'][6]['calls_per_start'] = 1
+            plan['gaps'] = ['provenance-honesty', 'completeness-signaling', 'flag-conformance']
+        return subject, plan
+
+    def verify(self, subject, plan):
+        schema = json.loads((ROOT / 'docs/specs/conformance-collection-1.4/schema/subject-file.schema.json').read_text())
+        mirror.jsonschema.Draft202012Validator(schema).validate(subject)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = json.dumps(subject).encode()
+            plan['digests']['subject_file'] = hashlib.sha256(raw).hexdigest()
+            (root / 'subject.json').write_bytes(raw)
+            (root / 'plan.json').write_text(json.dumps(plan))
+            with patch.object(common, 'PLAN_DERIVATIONS', {'plan.json': 'subject.json'}):
+                self.assertEqual(common.plan_derivation(root), [])
+
+    def test_offline_and_placeholder_placements(self):
+        subject, plan = self.fixture(100)
+        self.verify(subject, plan)
+        # A filled safe declaration without a live entry also retains these checks.
+        subject['commands'][0].update({'class': 'safe', 'writes': False})
+        self.verify(subject, plan)
+        # Without the undeclared-live candidate, those gaps return.
+        subject['commands'] = subject['commands'][1:]
+        plan['gaps'] = ['execution', 'graceful-failure', 'robustness', 'determinism', 'bounding', 'side-effect-integrity']
+        self.verify(subject, plan)
+
+    def test_excluded_null_calls(self):
+        subject, plan = self.fixture(100)
+        subject['live']['commands'][0]['calls'] = None
+        plan['gaps'] = []
+        self.verify(subject, plan)
+
+    def test_once_arms_and_tool_start(self):
+        self.verify(*self.fixture(101))
+
+    def test_once_arms_retain_credit(self):
+        subject, plan = self.fixture(100)
+        writer_subject, writer_plan = self.fixture(101)
+        # No other retained command can supply graceful-failure or robustness.
+        subject['live']['commands'].append(writer_subject['live']['commands'][1])
+        plan['invocations'].append(writer_plan['invocations'][1])
+        plan['gaps'] = ['determinism']
+        plan['totals'].update(calls=2, cost='0.004')
+        plan['worst_case']['cost'] = '131.072'
+        plan['notices'] += ['canary_failed_login', 'remote_writes']
+        self.verify(subject, plan)
+
+    def test_removed_runbook_does_not_claim_once_writer(self):
+        subject, plan = self.fixture(101)
+        check = dict(dimension='idempotency', predicate='exit_code', path=None, expected={'literal': 0},
+                     precondition=None, exit_codes=None, expects_truncation=False, compares=None)
+        writer = dict(name='write', call={'words': ['add']}, budget_seconds=30, checks=[check])
+        # The removed book must not make the later writer or its checks a repeat.
+        subject['live']['runbooks'] = [
+            dict(name='removed', modes=['live'], steps=[writer, dict(name='read', call={'words': ['list']}, budget_seconds=30, checks=[dict(check, dimension='execution')])]),
+            dict(name='kept', modes=['live'], steps=[writer, dict(name='after', call={'words': ['purge']}, budget_seconds=30, checks=[dict(check, dimension='execution')])])]
+        plan['gaps'] = ['provenance-honesty', 'completeness-signaling']
+        plan['digests']['declared_files'] = plan['digests']['declared_files'][:3]
+        plan['invocations'][2].update(invocations=3, remote_write_runs=3, max_calls=3, max_cost='0.006')
+        plan['totals'].update(calls=32, cost='0.064')
+        self.verify(subject, plan)
+
+    def test_runbook_command_uses_all_declared_words(self):
+        subject, plan = self.fixture(100)
+        subject['commands'].append(dict(words=['list', '--nested'], **{'class': 'safe'},
+            writes=False, exit_codes=None, byte_bound=None, budget_seconds=30))
+        subject['live']['runbooks'] = [dict(name='nested', modes=['live'], steps=[dict(
+            name='read', call={'words': ['list', '--nested']}, budget_seconds=30, checks=[dict(
+                dimension='idempotency', predicate='exit_code', path=None, expected={'literal': 0},
+                precondition=None, exit_codes=None, expects_truncation=False, compares=None)])])]
+        # The longer declared command has no live entry. It is not the excluded list.
+        self.verify(subject, plan)
+
+    def test_generated_command_resolves_live_arguments(self):
+        subject, plan = self.fixture(101)
+        # add's generated argv spells a longer excluded command.
+        old = dict(subject['commands'][1], words=['add', '--json'])
+        subject['commands'].append(old)
+        excluded = dict(subject['live']['commands'][0], words=['add', '--json'], live_args=[])
+        subject['live']['commands'].append(excluded)
+        row = dict(plan['invocations'][0], target={'words': ['add', '--json']})
+        plan['invocations'].insert(6, row)
+        plan['exclusions'].insert(1, dict(entry={'words': ['add', '--json']}, reason=excluded['must_not_run']))
+        plan['invocations'][1].update(invocations=0, remote_write_runs=0, bad_key_calls=0, max_calls=0, max_cost='0')
+        plan['invocations'][2].update(bad_key_calls=1, max_calls=3, max_cost='0.006')
+        plan['totals'].update(calls=30, cost='0.060')
+        self.verify(subject, plan)
+
+    def test_bare_command_resolves_live_arguments(self):
+        subject, plan = self.fixture(100)
+        bare = dict(subject['live']['commands'][0], words=[], live_args=['list'],
+            calls=None, cost_per_call='0', needs_credential=False)
+        del bare['must_not_run']
+        subject['live']['commands'].insert(0, bare)
+        plan['invocations'].insert(0, dict(plan['invocations'][0], target={'words': []}))
+        plan['gaps'] = ['availability', 'execution', 'graceful-failure', 'robustness',
+                        'determinism', 'bounding', 'side-effect-integrity']
+        self.verify(subject, plan)
+
+    def test_sync_command_resolves_store_arguments(self):
+        subject, plan = self.fixture(101)
+        subject['commands'].append(dict(subject['commands'][1], words=['list', '--local', '--all']))
+        # The complete store-only argv names the longer command, not excluded list.
+        plan['gaps'] = ['provenance-honesty', 'flag-conformance']
+        plan['enumerations'] = dict(count=2, max_pages=100)
+        plan['totals'].update(calls=131, cost='0.262')
+        self.verify(subject, plan)
+
+    def test_excluded_command_price_maximum(self):
+        subject, plan = self.fixture(101)
+        subject['live']['commands'][0]['cost_per_call'] = '0.009'
+        plan['worst_case']['cost'] = '589.824'
+        self.verify(subject, plan)
+
+    def test_excluded_tool_price_maxima(self):
+        subject, plan = self.fixture(101)
+        subject['live']['mcp']['tools'][0]['cost_per_call'] = '0.007'
+        plan['totals']['cost'] = '0.067'
+        plan['worst_case']['cost'] = '458.752'
+        self.verify(subject, plan)
+
+
 def checks_ex(subject, name='cli', mode='live', scope=('conformance',)):
     return mirror.build_ex(subject, mode, directory=ROOT / 'testdata/live-subject/assets',
         observations=mirror.ids.load(PROFILES / (name + '.observations.json')), scope=scope)

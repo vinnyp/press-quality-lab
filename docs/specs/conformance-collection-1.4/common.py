@@ -774,7 +774,7 @@ def plan_derivation(examples):
             if "tool" in call:
                 return ("tool", call["tool"])
             words = call["words"]
-            best = max((w for w in live_entries if list(w) == words[:len(w)]), key=len, default=None)
+            best = max((w for w in offline if list(w) == words[:len(w)]), key=len, default=None)
             return ("command", best)
 
         runbooks = [rb for rb in subject.get("runbooks", []) if any(m["runbook"] == rb["name"] and "live" in m["modes"] for m in live["modes"])]
@@ -791,8 +791,26 @@ def plan_derivation(examples):
                     return False
             return True
 
-        declared_runbooks = runbooks
-        runbooks = [rb for rb in runbooks if conformance and runbook_runs(rb)]
+        # QL15 chooses from the required runbooks, passing over QL67 removals.
+        once_used = set()
+        declared_runbooks = []
+        for rb in runbooks:
+            kept = []
+            removed_book = not runbook_runs(rb)
+            local_once = set()
+            for step in rb["steps"]:
+                kind, key = step_target(step)
+                entry = tool_entries.get(key) if kind == "tool" else live_entries.get(key)
+                if entry is not None and entry["remote_safe"] == "once":
+                    target = (kind, key)
+                    if target in once_used or target in local_once:
+                        break
+                    local_once.add(target)
+                kept.append(step)
+            declared_runbooks.append(dict(rb, steps=kept))
+            if not removed_book:
+                once_used.update(local_once)
+        runbooks = [rb for rb in declared_runbooks if conformance and runbook_runs(rb)]
         budget_tool = tool_entries.get(budget["tool"]) if budget else None
         forced_required = (conformance and budget_tool is not None
                            and "must_not_run" not in budget_tool
@@ -818,29 +836,43 @@ def plan_derivation(examples):
             rows = entry.get("rows")
             return not (isinstance(rows, dict) and "live" in rows and rows["may_be_empty"] is not None)
 
+        def command_key(words):
+            best = max((w for w in offline if list(w) == words[:len(w)]), key=len, default=None)
+            return ("command", best)
+
         place("discoverability")
-        place("availability", [("command", ())])
+        bare_entry = live_entries.get(())
+        place("availability", [command_key(bare_entry["live_args"] if bare_entry else [])])
         place("pii-secret-hygiene")
-        for entry in live["commands"]:
-            key = ("command", tuple(entry["words"]))
-            old = offline.get(tuple(entry["words"]))
-            if not allowed(entry, old):
+        # QS5 places candidates before placeholders can block their invocations.
+        for words, old in offline.items():
+            entry = live_entries.get(words)
+            if entry is not None and not allowed(entry, old):
                 continue
-            safe = old is not None and old["class"] == "safe"
-            credits = row_credits(old or {})
+            safe = old["class"] == "safe" or placeholder(old["class"])
+            args = entry["live_args"] if entry is not None else []
+            key = command_key(list(words) + args)
+            credits = row_credits(old)
             if safe and old["byte_bound"] is not None:
                 place("bounding", [key], credits)
             if safe and old["exit_codes"] is not None:
                 place("execution", [key], credits)
-            if safe and entry["local_writes"] is False and subject["facts"]["store_backed"] is not False:
+            local_writes = entry["local_writes"] if entry is not None else old["writes"]
+            if safe and local_writes is not True and subject["facts"]["store_backed"] is not False:
                 place("side-effect-integrity", [key], credits)
-            # An excluded entry can omit calls; its removed placements follow its read declaration.
-            reaches = "must_not_run" in entry or entry.get("calls") is not None
-            if reaches and entry["remote_safe"] != "once":
+        for entry in live["commands"]:
+            old = offline.get(tuple(entry["words"]))
+            if not allowed(entry, old):
+                continue
+            key = command_key(entry["words"] + entry["live_args"])
+            credits = row_credits(old or {})
+            reaches = "calls" not in entry or entry["calls"] is not None
+            if reaches:
                 if entry["remote_effect"] == "none":
                     place("determinism", [key], credits)
                     if entry["prints_source"] is True:
                         place("provenance-honesty", [key], credits)
+                # QL15 retains key-unset, canary and closed-port for once writers.
                 place("robustness", [key])
                 if entry["needs_credential"] is not False:
                     place("graceful-failure", [key])
@@ -860,14 +892,14 @@ def plan_derivation(examples):
         if budget and budget_tool is not None and allowed(budget_tool) and budget_tool["remote_safe"] != "once":
             place("completeness-signaling", [("tool", budget["tool"])])
         if sync:
-            sync_key = ("command", tuple(sync["command"]))
             sync_decl = live_entries.get(tuple(sync["command"]))
+            sync_key = command_key(sync["command"] + (sync_decl["live_args"] if sync_decl else []))
             if sync_decl is None or allowed(sync_decl, offline.get(tuple(sync["command"]))):
                 place("execution", [sync_key])
                 for member in ("list", "search", "count"):
                     declaration = sync.get(member)
                     if isinstance(declaration, dict):
-                        deps = [sync_key, ("command", tuple(declaration["words"]))]
+                        deps = [sync_key, command_key(declaration["words"] + declaration["store_only_args"])]
                         place("response-correctness", deps)
                         if member == "list":
                             place("completeness-signaling", deps)
@@ -947,12 +979,15 @@ def plan_derivation(examples):
             c["forwarded_retries"] = 2
             if sync and tuple(entry["words"]) == sync_words:
                 n += 1  # the sync's own run
+            generated_allowed = command_key(entry["words"] + entry["live_args"]) not in excluded_keys
+            if not generated_allowed:
+                n, c["forwarded_retries"] = 0, 0
             steps = [s for rb in runbooks for s in rb["steps"] if step_target(s) == key]
             n += len(steps)
-            if entry["needs_credential"] and entry["remote_safe"] != "once" and arm_placed and (first_bad_key[0] or not basic_pair):
+            if generated_allowed and entry["needs_credential"] and arm_placed and (first_bad_key[0] or not basic_pair):
                 c["bad_key_calls"] = 1
                 first_bad_key[0] = False
-            if writer and entry["remote_safe"] == "once":
+            if writer and entry["remote_safe"] == "once" and n:
                 # QL15: one run per grade; every repeat leaves the required set.
                 n, c["forwarded_retries"] = 1, 0
             c["invocations"] = n
@@ -991,9 +1026,9 @@ def plan_derivation(examples):
                 want(label + " " + field, value, entry[field])
             want(label + " max_calls_per_invocation", calls["max"] if calls else 0, entry["max_calls_per_invocation"])
             want(label + " cost_per_call", price, entry["cost_per_call"])
-            want(label + " calls_per_start", 0 if excluded and per_start is not None else per_start, entry["calls_per_start"])
-            if not excluded:
-                prices.append(Decimal(price))
+            want(label + " calls_per_start", per_start, entry["calls_per_start"])
+            if "cost_per_call" in decl:
+                prices.append(Decimal(decl["cost_per_call"]))
             made = entry["invocations"] * entry["max_calls_per_invocation"] + entry["bad_key_calls"] + entry["forced_budget_calls"]
             want(label + " max_calls", made, entry["max_calls"])
             want(label + " max_cost", Decimal(entry["max_calls"]) * Decimal(entry["cost_per_call"]), Decimal(entry["max_cost"]))
@@ -1009,13 +1044,14 @@ def plan_derivation(examples):
                 count *= 2
         want("server_starts.count", count, starts["count"])
         want("server_starts.max_calls", starts["count"] * (mcp["calls_per_start"]["max"] if mcp else 0), starts["max_calls"])
-        tool_price = max((Decimal(t["cost_per_call"]) for t in tools if "must_not_run" not in t), default=Decimal(0))
+        tool_price = max((Decimal(t["cost_per_call"]) for t in tools if "cost_per_call" in t), default=Decimal(0))
 
         enum = plan["enumerations"]
         sync_entry = live_entries.get(sync_words) if sync else None
-        sync_runs = sync_entry is not None and runs_live(sync_entry, offline.get(sync_words))
-        list_entry = live_entries.get(tuple(sync["list"]["words"])) if sync else None
-        enumeration_required = conformance and (list_entry is None or "must_not_run" not in list_entry)
+        sync_runs = (sync_entry is not None and runs_live(sync_entry, offline.get(sync_words))
+                     and command_key(sync_entry["words"] + sync_entry["live_args"]) not in excluded_keys)
+        enumeration_required = (conformance and (not sync or command_key(
+            sync["list"]["words"] + sync["list"]["store_only_args"]) not in excluded_keys))
         if sync and sync["enumeration"] is not None and sync_runs and enumeration_required:
             want("enumerations", {"count": 2, "max_pages": 2 * sync["enumeration"]["max_pages"]}, enum)
             enum_price = Decimal(sync_entry["cost_per_call"])
