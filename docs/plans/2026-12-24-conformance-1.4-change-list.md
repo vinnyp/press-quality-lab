@@ -230,7 +230,7 @@ What these numbers do not show:
 - **A1.** QE1 and LS0 say that the rulings in the errata of 1.2 and of steering 1.0 bind the clauses the new versions keep. Without this, the rulings the engine follows would not apply to it.
 - **A2.** The record and the report hold what C27 lists in one member, `listed`, with `probes`, `refusals`, `rows`, `hints` and `exclusions`.
 - **A3.** A new behaviour recording with no `refusal` key may still be written as version 1.0.
-- **A4.** In the stated plan, an excluded entry has the counts and the costs zero and enters no highest price.
+- **A4.** In the stated plan, an excluded entry has its counts and its costs at zero. Its `calls_per_start` is as for any other entry, and a `cost_per_call` it declares still counts among the highest prices (QL26).
 - **A5.** QE2 gains two worked ids, for the unknown flag and the refusal.
 
 ## Trace of wrong outcomes
