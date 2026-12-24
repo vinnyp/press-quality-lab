@@ -267,6 +267,7 @@ What these numbers do not show:
 - **A20.** QE18's masking covers the report. A refusal check's environment names follow QL21's list of names never passed.
 - **A21.** QP19's rule for a cut standard error also covers the ordinary run of the QP16 to QP18 checks: when that run ended with a declared code other than 0 and its standard error was cut with no row matching, a check that would hold is not observed with `stream_cut`.
 - **A21.** QE25 states when each member of `listed` is `null`, and the order of its arrays.
+- **A22.** QE25 lists `store_bytes_changed` for every refusal check, as QP20's data-file change and `null` when the seed has no content, and counts `safe_commands` whatever `store_backed` is.
 - **A22.** QO7 agrees with QP21's first row: a rejected invocation of any run decides the refusal check.
 - **A23.** QH25 states the bounds the engine already keeps when it compares homes: 100,000 entries, a depth of 256 and 30 seconds.
 - **A24.** A reader who saw only the specification derived every row of the refusal, flag and row tables as intended, and recomputed both worked ids. The nine places that reader could take two ways now have one reading. A placeholder `store_backed` places none of QP15's checks; an `ndjson` line without the pointer is not a row; `read_confirmed` is not made when the confirmed call is not.
