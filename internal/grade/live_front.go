@@ -74,7 +74,9 @@ func liveDeclarationsWithCredentials(o Options, s subject.File, masker *record.M
 				return refuse("QL26", "live_declarations_missing")
 			}
 		}
-		if unfilled(c["cost_per_call"]) {
+		_, pricePresent := c["cost_per_call"]
+		_, excluded := c["must_not_run"]
+		if unfilled(c["cost_per_call"]) && (pricePresent || !excluded) {
 			return refuse("QL26", "live_declarations_missing")
 		}
 	}
@@ -616,7 +618,7 @@ func liveJudgeCounts(p plan.Plan, output strictjson.Object, live strictjson.Obje
 	summary := subjectObject(live["summary"])
 	summary["authored"] = strictjson.Object{"judged": n(authored.judged), "not_measured": n(authored.unmeasured)}
 	summary["families"] = strictjson.Array{}
-	for _, family := range []string{"discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "source_label", "error_path", "mcp", "sync", "key_leak"} {
+	for _, family := range []string{"discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "source_label", "error_path", "mcp", "sync", "key_leak", "exclusion"} {
 		c := families[family]
 		if c.judged+c.unmeasured == 0 {
 			continue

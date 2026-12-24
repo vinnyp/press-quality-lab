@@ -239,8 +239,8 @@ func TestLiveExcludedForcedBudgetPlan(t *testing.T) {
 			}
 		}
 	}
-	if obj(doc["worst_case"])["cost"] != "0" {
-		t.Fatal("excluded price entered highest price")
+	if obj(doc["worst_case"])["cost"] != "6488064" {
+		t.Fatal("excluded declared price missing from highest price")
 	}
 }
 

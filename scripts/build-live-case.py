@@ -571,7 +571,7 @@ def rows_listed(subject, rows, scope, counts):
                 result['may_be_empty'].append(dict(entry=entry, reason=declared['may_be_empty']))
             result['locations'].append(dict(entry=entry, location=declared['live'], counts=[
                 dict(check_id=row['id'], run=run, rows=value)
-                for row in readers[ids.canon(entry)] for run, value in enumerate(counts.get(row['selector'], []), 1)]))
+                for row in sorted(readers[ids.canon(entry)], key=lambda r: r['id']) for run, value in enumerate(counts.get(row['selector'], []), 1)]))
         else:
             result['unproven'].append(entry)
     return result
@@ -809,17 +809,14 @@ def build_derivation(spec, case_id, binary, directory, subject):
         withdrawn=[], mode=spec['mode'], live=dict(grade_id=None, summary=summary) if plan else None, refusal=refusal)
     if spec['mode'] == 'live' and 'steering' in spec['scope'] and plan is None:
         report['steering'] = None
-    # QL60, QE3, QE25: `listed` is `null` in a run refused before the required set is fixed, and
-    # an object where the plan was stated: the plan-only run and a refusal after the plan.
-    after = bool(plan)
+    # QL60, QE3, QE25: `listed` is `null` in a run refused before the required set is fixed. The
+    # set is fixed before the host facts are read, so it is an object from that row of QL59 on.
+    after = bool(plan) or standing == 'none'
     report['listed'] = None
     if after:
         _, rows, info = enumerate_spec(spec)
         report['listed'] = listed_object(subject, dict(spec, outcomes={}), rows, info, [], [], [(r['preimage'], r['id']) for r in rows],
-                                         spec['scope'], observed=dict(hints={}))
-        if report['listed']['hints'] is not None:
-            # No listing was read, so the pages read name no tool (QE25 Hints).
-            report['listed']['hints'] = dict(writers_compared=0, destructive_compared=0, tools=[])
+                                         spec['scope'], observed=dict(hints='none_listed'))
     live = dict(fixture=spec['fixture'], switches=spec['switches'], plan='plan.json' if plan else None,
         approval=spec['approval'] if plan else 'not_needed', recording=spec.get('recording') if spec['mode'] == 'replay' else None,
         replay_twin=None, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')]

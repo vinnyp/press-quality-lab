@@ -163,14 +163,14 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 			return nil, &Fault{"QL26", "unpriced declaration"}
 		}
 		price := text(c["cost_per_call"])
-		if excluded(c) {
-			price = "0"
-		}
 		if decimal(price).Cmp(decimal(highest)) > 0 {
 			highest = price
 		}
 		if tool && decimal(price).Cmp(decimal(toolHighest)) > 0 {
 			toolHighest = price
+		}
+		if excluded(c) {
+			price = "0"
 		}
 		target := Object{"words": c["words"]}
 		if tool {
@@ -280,9 +280,6 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 		if tool {
 			perStart = m["calls_per_start"]
 			perStart = number(intValue(obj(perStart)["max"]))
-			if excluded(c) {
-				perStart = number(0)
-			}
 		}
 		entries = append(entries, Object{"target": target, "invocations": number(count), "remote_write_runs": number(runs), "max_calls_per_invocation": number(maximum), "calls_per_start": perStart, "bad_key_calls": number(bad), "forwarded_retries": number(retries), "forced_budget_calls": number(forced), "cost_per_call": price, "max_calls": number(calls), "max_cost": decimalText(entryCost)})
 	}

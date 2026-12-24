@@ -1004,21 +1004,6 @@
               },
               "counts": [
                 {
-                  "check_id": "a0ccb1bd7fcb93074954bf4612562a36e9bf0f15811b8eec678befee8c262804",
-                  "run": 1,
-                  "rows": 0
-                },
-                {
-                  "check_id": "acd9c4c165b3d5cb13960b939cd3062c0781d478f14f947160cfe77a15b57d79",
-                  "run": 1,
-                  "rows": 0
-                },
-                {
-                  "check_id": "3b67eada26ac798fe3f74a3d34cf9c5d86f11c135016284bbdc90dce6f5f64c6",
-                  "run": 1,
-                  "rows": 0
-                },
-                {
                   "check_id": "33fb97ff88fd6364fc1c57624735bd2a6c51c9575505c2af7330cdb76823cc01",
                   "run": 1,
                   "rows": 0
@@ -1029,7 +1014,22 @@
                   "rows": 0
                 },
                 {
+                  "check_id": "3b67eada26ac798fe3f74a3d34cf9c5d86f11c135016284bbdc90dce6f5f64c6",
+                  "run": 1,
+                  "rows": 0
+                },
+                {
                   "check_id": "45d9dcd48a0e524c56731f90e92e4388a7ef81879e63211c662d143e83c1ea52",
+                  "run": 1,
+                  "rows": 0
+                },
+                {
+                  "check_id": "a0ccb1bd7fcb93074954bf4612562a36e9bf0f15811b8eec678befee8c262804",
+                  "run": 1,
+                  "rows": 0
+                },
+                {
+                  "check_id": "acd9c4c165b3d5cb13960b939cd3062c0781d478f14f947160cfe77a15b57d79",
                   "run": 1,
                   "rows": 0
                 }

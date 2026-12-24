@@ -83,11 +83,7 @@
           "may_be_empty": [],
           "locations": []
         },
-        "hints": {
-          "writers_compared": 0,
-          "destructive_compared": 0,
-          "tools": []
-        },
+        "hints": null,
         "exclusions": {
           "declared": 10,
           "ran": 0,

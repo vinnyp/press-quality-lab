@@ -931,7 +931,7 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual(plan['totals']['cost'], '14')
         report = case['expect']['report']
         self.assertEqual(report['listed']['exclusions']['ran'], 0)
-        self.assertEqual(report['listed']['hints'], {'writers_compared': 0, 'destructive_compared': 0, 'tools': []})
+        self.assertIsNone(report['listed']['hints'])
 
     def test_gap_check_family_in_summary(self):
         case = self.built('cli-must-not-run-sync')['case-850']

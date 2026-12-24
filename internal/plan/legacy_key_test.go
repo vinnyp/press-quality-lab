@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
@@ -13,14 +14,27 @@ import (
 )
 
 func TestLegacyRecordingKeysUnchanged(t *testing.T) {
-	paths, err := filepath.Glob(filepath.Join("../..", kitpath.Active, "behaviour", "*.json"))
+	paths, err := filepath.Glob(filepath.Join("../..", kitpath.Collection13Dir, "behaviour", "*.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(paths) != 54 {
 		t.Fatalf("recordings=%d", len(paths))
 	}
-	for _, path := range paths {
+	for _, legacyPath := range paths {
+		path := filepath.Join("../..", kitpath.Active, "behaviour", filepath.Base(legacyPath))
+		legacyRaw, err := os.ReadFile(legacyPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var legacy struct {
+			Invocations []struct {
+				Key map[string]any `json:"key"`
+			} `json:"invocations"`
+		}
+		if err := json.Unmarshal(legacyRaw, &legacy); err != nil {
+			t.Fatal(err)
+		}
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
@@ -29,7 +43,21 @@ func TestLegacyRecordingKeysUnchanged(t *testing.T) {
 		if !ok {
 			t.Fatal("fixture JSON")
 		}
-		for _, item := range arr(obj(v)["invocations"]) {
+		for _, earlier := range legacy.Invocations {
+			var item any
+			for _, candidate := range arr(obj(v)["invocations"]) {
+				var key map[string]any
+				if err := json.Unmarshal(strictjson.Write(obj(candidate)["key"]), &key); err != nil {
+					t.Fatal(err)
+				}
+				if reflect.DeepEqual(key, earlier.Key) {
+					item = candidate
+					break
+				}
+			}
+			if item == nil {
+				t.Fatalf("%s: legacy invocation missing or changed: %v", filepath.Base(path), earlier.Key)
+			}
 			key := obj(obj(item)["key"])
 			var want bytes.Buffer
 			encoder := json.NewEncoder(&want)
