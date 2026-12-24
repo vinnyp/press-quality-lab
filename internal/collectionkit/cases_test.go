@@ -306,10 +306,22 @@ func corpusRuleConcerns(rule string, probe *string) (bool, bool) {
 			return *probe == "store_unchanged", true
 		case number >= 10 && number <= 14:
 			return *probe == "planted_secret", true
+		case number == 15 || number == 19:
+			return *probe == "unknown_flag" || *probe == "flag_named" || *probe == "long_argument" || number == 19 && *probe == "refusal", true
+		case number == 16:
+			return *probe == "unknown_flag" || *probe == "flag_named", true
+		case number == 17:
+			return *probe == "flag_named", true
+		case number == 18:
+			return *probe == "long_argument", true
+		case number == 20 || number == 21:
+			return *probe == "refusal", true
+		case number == 22 || number == 23:
+			return *probe == "exit_codes" || *probe == "byte_bound" || *probe == "store_unchanged", true
 		}
 		return false, false
 	}
-	if rule == "QL6" {
+	if rule == "QL6" || rule == "QL9" {
 		return true, true
 	}
 	if strings.HasPrefix(rule, "QD") {
@@ -383,6 +395,13 @@ func checkCorpus(root string) ([]string, []string) {
 		fail("read live-and-replay.md: %v", err)
 	}
 	expected := corpusTags(texts["credit-and-routes.md"], texts["collection-rules.md"], texts["collection-contract.md"])
+	liveText, liveErr := os.ReadFile(filepath.Join(root, "live-and-replay.md"))
+	if liveErr != nil && !os.IsNotExist(liveErr) {
+		fail("read live coverage: %v", liveErr)
+	}
+	for tag := range corpusGeneratedTags(texts["collection-rules.md"], texts["collection-contract.md"], string(liveText)) {
+		expected[tag] = true
+	}
 	// QT6 extends coverage to offline steering refusals in collection 1.3.
 	if strings.Contains(texts["collection-contract.md"], "mode:<mode>:<scope>:<outcome>") {
 		expected["mode:offline:steering:refused"] = true
@@ -487,6 +506,9 @@ func checkCorpus(root string) ([]string, []string) {
 				fail("CASES.md: %s is listed and covered by %s", tag, id)
 			}
 		}
+		for _, message := range corpusGeneratedCoverage(root, path, c, expected) {
+			fail("%s: %s", id, message)
+		}
 		mode := corpusString(c.Input["mode"])
 		if mode == "live" || mode == "replay" {
 			continue
@@ -575,8 +597,14 @@ func checkCorpus(root string) ([]string, []string) {
 					}
 				}
 			}
-			if red != 1 || !namedRed {
-				fail("%s: must be red on named check only", id)
+			namedUnobserved := false
+			for _, check := range c.Expect.Output.Checks {
+				if check.ID == *c.Named && check.Result == "unobserved" {
+					namedUnobserved = true
+				}
+			}
+			if !(red == 1 && namedRed || red == 0 && namedUnobserved) {
+				fail("%s: must be red on named check only or name an unobserved check", id)
 			}
 		}
 	}
@@ -698,9 +726,6 @@ func checkCorpus(root string) ([]string, []string) {
 					held = true
 					break
 				}
-				if result != "unobserved" {
-					break
-				}
 				next = candidate.Twin
 			}
 			if !held && !cycled {
@@ -818,12 +843,14 @@ func TestCorpusTwinChains(t *testing.T) {
 		name, last, want string
 		cycle            bool
 		neverCredits     bool
+		middleFailed     bool
 	}{
-		{"repaired", "held_crediting", "", false, false},
-		{"non crediting", "held_non_crediting", "case-001: twin counterpart a must be held and crediting", false, false},
-		{"never credits", "held_non_crediting", "", false, true},
-		{"ended", "unobserved", "case-003: twin counterpart c must be held and crediting", false, false},
-		{"cycle", "unobserved", "case-001: twin chain cycles at case-001", true, false},
+		{"repaired", "held_crediting", "", false, false, false},
+		{"intermediate failure", "held_crediting", "", false, false, true},
+		{"non crediting", "held_non_crediting", "case-001: twin counterpart a must be held and crediting", false, false, false},
+		{"never credits", "held_non_crediting", "", false, true, false},
+		{"ended", "unobserved", "case-003: twin counterpart c must be held and crediting", false, false, false},
+		{"cycle", "unobserved", "case-001: twin chain cycles at case-001", true, false, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := scratchCorpus(t)
@@ -847,6 +874,9 @@ func TestCorpusTwinChains(t *testing.T) {
 				result := "unobserved"
 				if i == count {
 					result = test.last
+				}
+				if test.middleFailed && i == 2 {
+					result = "failed"
 				}
 				corpusMap(corpusMap(c["expect"])["judge_output"])["checks"] = []any{map[string]any{"id": check, "result": result}}
 				writeCorpus(t, root, "cases/"+id+"/case.json", c)

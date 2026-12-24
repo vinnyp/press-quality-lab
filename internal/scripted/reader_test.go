@@ -75,14 +75,13 @@ func same(t *testing.T, got any, want any) {
 	}
 }
 func TestCorpusProjection(t *testing.T) {
+	testRecordingInventory(t)
 	// QT3, QT4, QT5: every first confined run and every host project field for field.
 	paths, err := filepath.Glob(filepath.Join(kit, "behaviour", "*.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(paths) != 54 {
-		t.Fatalf("recordings: %d", len(paths))
-	}
+	checkRecordingSubjects(t, paths)
 	for _, path := range paths {
 		t.Run(strings.ReplaceAll(strings.TrimSuffix(filepath.Base(path), ".json"), "-", "_"), func(t *testing.T) {
 			b := readFile(t, path)
@@ -139,6 +138,25 @@ func TestCorpusProjection(t *testing.T) {
 		}
 		projected["variants"] = map[string]any{"subject": variant(controls.SubjectVariant), "computation": variant(controls.ComputationVariant)}
 		expected := decode(t, strictjson.Write(in["host"]))
+		// QT4 places this optional seam on the unconfirmed invocation, not Controls.
+		inspection := expected["home_inspection"]
+		delete(expected, "home_inspection")
+		if inspection != nil {
+			recording := decode(t, readFile(t, filepath.Join(kit, "behaviour", textValue(in["form"])+".json")))
+			for _, value := range arr(recording["invocations"]) {
+				key := obj(obj(value)["key"])
+				if obj(key["refusal"])["role"] != "unconfirmed" {
+					continue
+				}
+				observed, err := s.Observe(map[string]any(key), observe.Spec{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if observed.Details.Home.Incomplete != (inspection == "not_finished") {
+					t.Fatalf("%s: home inspection seam did not project to unconfirmed call", path)
+				}
+			}
+		}
 		if obj(expected["system"])["kind"] != "macos" || obj(expected["system"])["arch"] != "arm64" {
 			expected["self_test"] = "failed"
 		}
@@ -613,9 +631,7 @@ func TestAttributionSeam(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(recordings) != 54 {
-		t.Fatalf("recordings %d", len(recordings))
-	}
+	checkRecordingSubjects(t, recordings)
 	for _, path := range recordings {
 		if !forms[strings.TrimSuffix(filepath.Base(path), ".json")] {
 			t.Fatal("recording not attributed", filepath.Base(path))
@@ -690,6 +706,16 @@ func TestOutcomeLedgerCases(t *testing.T) {
 				switch pre["probe"] {
 				case "discovery":
 					keys = append(keys, plan.DiscoveryKey(plan.Array{}))
+				case "unknown_flag", "flag_named", "long_argument":
+					words := arr(pre["words"])
+					keys = append(keys, plan.SubjectKey(subject, words, "seed", nil, nil))
+					argument := "--pql-no-such-flag-7b3e"
+					if pre["probe"] == "long_argument" {
+						argument = strings.Repeat("a", 4096)
+					}
+					target := append(append(array{}, words...), argument)
+					keys = append(keys, plan.SubjectKey(subject, words, "seed", nil, nil))
+					keys[1]["words"] = target
 				case "planted_secret":
 					for _, v := range arr(obj(pre["parameters"])["commands"]) {
 						keys = append(keys, plan.SubjectKey(subject, arr(obj(v)["words"]), "planted", nil, nil))
@@ -712,7 +738,12 @@ func TestOutcomeLedgerCases(t *testing.T) {
 					runs = append(runs, r)
 				}
 				t.Run(textValue(e["check_id"]), func(t *testing.T) {
-					CheckInvocationDecision(t, pre, runs, controls, textValue(e["outcome"]), textValue(e["reason"]), textValue(e["failure_kind"]))
+					switch pre["probe"] {
+					case "unknown_flag", "flag_named", "long_argument":
+						CheckArgumentDecision(t, subject, pre, keys, runs, controls, textValue(e["outcome"]), textValue(e["reason"]), textValue(e["failure_kind"]))
+					default:
+						CheckInvocationDecision(t, pre, runs, controls, textValue(e["outcome"]), textValue(e["reason"]), textValue(e["failure_kind"]))
+					}
 				})
 				n++
 			}
@@ -734,4 +765,69 @@ func expectedHostControls(t *testing.T, raw, host object) object {
 		planted["control_end"] = nil
 	}
 	return expected
+}
+
+// Inventory comes from subject directories, independently of the recording glob.
+func checkRecordingSubjects(t *testing.T, recordings []string) {
+	t.Helper()
+	if err := recordingSubjectError(kit, recordings); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func recordingSubjectError(root string, recordings []string) error {
+	subjects, err := os.ReadDir(filepath.Join(root, "subjects"))
+	if err != nil {
+		return err
+	}
+	want := map[string]bool{}
+	for _, entry := range subjects {
+		if entry.IsDir() {
+			want[entry.Name()] = true
+		}
+	}
+	got := map[string]bool{}
+	for _, path := range recordings {
+		got[strings.TrimSuffix(filepath.Base(path), ".json")] = true
+	}
+	if len(want) < 54 || !reflect.DeepEqual(got, want) {
+		return fmt.Errorf("recordings do not match subject folders: recordings=%v subjects=%v", got, want)
+	}
+	return nil
+}
+
+func testRecordingInventory(t *testing.T) {
+	t.Helper()
+	root := t.TempDir()
+	var recordings []string
+	for n := 0; n < 54; n++ {
+		name := fmt.Sprintf("synthetic-%02d", n)
+		if err := os.MkdirAll(filepath.Join(root, "subjects", name), 0700); err != nil {
+			t.Fatal(err)
+		}
+		recordings = append(recordings, filepath.Join(root, "behaviour", name+".json"))
+	}
+	if err := recordingSubjectError(root, recordings); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []struct {
+		name  string
+		paths []string
+	}{
+		{"missing", recordings[:53]},
+		{"extra", append(append([]string{}, recordings...), filepath.Join(root, "behaviour", "foreign.json"))},
+	} {
+		t.Run("inventory/"+row.name, func(t *testing.T) {
+			if err := recordingSubjectError(root, row.paths); err == nil {
+				t.Fatal("mismatched recording set passed")
+			}
+		})
+	}
+	small := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(small, "subjects", "synthetic"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := recordingSubjectError(small, []string{"synthetic.json"}); err == nil {
+		t.Fatal("inventory below the floor passed")
+	}
 }
