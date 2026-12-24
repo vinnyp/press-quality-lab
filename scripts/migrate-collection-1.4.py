@@ -771,9 +771,10 @@ def migrate_offline_judge(source_root, target_root, kit_14, binary, log):
 def migrate(kit_13, kit_14, binary, assets):
     source_root = Path(kit_13) / 'cases'
     target_root = Path(kit_14) / 'cases'
-    if target_root.exists():
-        shutil.rmtree(target_root)
-    target_root.mkdir(parents=True)
+    # The draft's cases were extended by hand after this ran, so it never replaces them.
+    if target_root.exists() and any(target_root.iterdir()):
+        raise SystemExit(f'refusing to replace the cases in {target_root}: use an empty folder')
+    target_root.mkdir(parents=True, exist_ok=True)
     notes = []
     counts = {}
     for source in sorted(p for p in source_root.iterdir() if p.is_dir()):

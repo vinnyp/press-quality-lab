@@ -1368,6 +1368,18 @@ class Migration14Tests(unittest.TestCase):
                         "--judge", str(judge_binary(cls.scratch.name))],
                        check=True, capture_output=True)
 
+    def test_refuses_to_replace_cases(self):
+        with tempfile.TemporaryDirectory(prefix="collection-14-existing-") as scratch:
+            kept = Path(scratch) / "cases" / "case-001" / "case.json"
+            kept.parent.mkdir(parents=True)
+            kept.write_text("kept", encoding="utf-8")
+            run = subprocess.run([sys.executable, "-I", "-B", str(ROOT / "scripts/migrate-collection-1.4.py"),
+                                  "--kit-1-3", str(self.source), "--kit-1-4", scratch, "--judge", "unused"],
+                                 capture_output=True, text=True)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn("refusing to replace the cases", run.stderr)
+            self.assertEqual(kept.read_text(encoding="utf-8"), "kept")
+
     @staticmethod
     def load(path):
         return json.loads(Path(path).read_text(encoding="utf-8"))
