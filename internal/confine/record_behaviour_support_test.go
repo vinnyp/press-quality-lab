@@ -136,13 +136,3 @@ func behaviourCompare(a, b map[string]any) (differences, metadata []string) {
 func behaviourFields() []string {
 	return append(append([]string(nil), parityFields...), "home_changes.control_detected")
 }
-
-func behaviourPublish(root, path string, data []byte, runs []map[string]any, differences []string, refusal error) error {
-	if refusal != nil {
-		return refusal
-	}
-	if len(differences) != 0 {
-		return fmt.Errorf("behaviour differences; recording not written")
-	}
-	return behaviourWrite(root, path, data, runs)
-}

@@ -258,6 +258,7 @@ step recording-tests 'test synthetic recording generator and checker'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_validate_corpus_records.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_make_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_recordings.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_behaviour.py
 }
 
 check_steering_captures() {

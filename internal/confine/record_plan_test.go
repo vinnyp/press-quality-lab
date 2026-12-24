@@ -98,7 +98,7 @@ func behaviourReplayRunbook(p plan.Plan, record parityRecord, target observe.Key
 					if parityJSON(comp["argv"]) != parityJSON(key["computation"]) {
 						continue
 					}
-					for _, capture := range comp["captures"].(plan.Array) {
+					for _, capture := range behaviourAs[plan.Array](comp["captures"]) {
 						for _, inv := range record.Invocations {
 							if inv.Key["runbook"] != key["runbook"] || inv.Key["step"] != capture || inv.Key["computation"] != nil {
 								continue
@@ -278,17 +278,17 @@ func TestBehaviourCutComputation(t *testing.T) {
 				switch row {
 				case "uncut":
 					for _, run := range inv.Confined {
-						run["stdout"].(map[string]any)["cut"] = false
+						behaviourAs[map[string]any](run["stdout"])["cut"] = false
 					}
 				case "one_uncut_repeat":
-					inv.Confined[0]["stdout"].(map[string]any)["cut"] = false
+					behaviourAs[map[string]any](inv.Confined[0]["stdout"])["cut"] = false
 				case "other_step", "other_book":
 					var extra parityRecordedInvocation
 					if err := json.Unmarshal([]byte(parityJSON(inv)), &extra); err != nil {
 						t.Fatal(err)
 					}
 					for _, run := range inv.Confined {
-						run["stdout"].(map[string]any)["cut"] = false
+						behaviourAs[map[string]any](run["stdout"])["cut"] = false
 					}
 					if row == "other_step" {
 						extra.Key["step"] = "unrelated"

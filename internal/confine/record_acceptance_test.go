@@ -206,7 +206,7 @@ func behaviourComputationInputs(key observe.Key, pre plan.Object, runs []observe
 		if parityJSON(comp["argv"]) != parityJSON(key["computation"]) {
 			continue
 		}
-		for _, name := range comp["captures"].(plan.Array) {
+		for _, name := range behaviourAs[plan.Array](comp["captures"]) {
 			for _, inv := range runs {
 				if inv.Key["computation"] == nil && inv.Key["runbook"] == key["runbook"] && inv.Key["step"] == name && (inv.Run.StdoutCut || inv.Run.OutputCutAfterExit) {
 					return fmt.Errorf("requested computation input capture was cut: %s", name)
@@ -228,4 +228,14 @@ func behaviourGuardCapture(capture *parityCapture) {
 		}
 		return nil
 	}
+}
+
+func behaviourPublish(root, path string, data []byte, runs []map[string]any, differences []string, refusal error) error {
+	if refusal != nil {
+		return refusal
+	}
+	if len(differences) != 0 {
+		return fmt.Errorf("behaviour differences; recording not written")
+	}
+	return behaviourWrite(root, path, data, runs)
 }

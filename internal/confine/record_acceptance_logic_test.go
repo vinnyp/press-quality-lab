@@ -89,8 +89,8 @@ func TestBehaviourRunAcceptance(t *testing.T) {
 		reason                                         string
 	}{
 		{"store_missing", true, false, false, false, true, func(r map[string]any) {}, "store control was not detected"},
-		{"store_false", true, false, false, false, true, func(r map[string]any) { r["home_changes"].(map[string]any)["control_detected"] = false }, "store control was not detected"},
-		{"unexpected_store", false, false, false, false, true, func(r map[string]any) { r["home_changes"].(map[string]any)["control_detected"] = true }, "unexpected store control"},
+		{"store_false", true, false, false, false, true, func(r map[string]any) { behaviourAs[map[string]any](r["home_changes"])["control_detected"] = false }, "store control was not detected"},
+		{"unexpected_store", false, false, false, false, true, func(r map[string]any) { behaviourAs[map[string]any](r["home_changes"])["control_detected"] = true }, "unexpected store control"},
 		{"read_control", false, false, false, false, true, func(r map[string]any) {
 			r["planted"] = map[string]any{"atime_moved": true, "same_file": true, "control_end": nil}
 		}, "accepted planted read lacks control end"},
@@ -139,7 +139,7 @@ func TestBehaviourRunAcceptance(t *testing.T) {
 		t.Fatal(err)
 	}
 	r = good()
-	r["home_changes"].(map[string]any)["control_detected"] = true
+	behaviourAs[map[string]any](r["home_changes"])["control_detected"] = true
 	if err := behaviourRunAcceptance(r, true, false, false, false, true); err != nil {
 		t.Fatal(err)
 	}
@@ -293,12 +293,14 @@ func TestBehaviourRecordingShape(t *testing.T) {
 		change       func(map[string]any)
 	}{
 		{"unconfined", "unconfined presence differs", func(inv map[string]any) { inv["unconfined"] = parityRecording(t, parityFixture) }},
-		{"count", "needs five confined runs", func(inv map[string]any) { inv["confined"] = inv["confined"].([]any)[:4] }},
-		{"stdout", "requested computation has no stdout", func(inv map[string]any) { inv["confined"].([]any)[0].(map[string]any)["stdout"] = nil }},
+		{"count", "needs five confined runs", func(inv map[string]any) { inv["confined"] = behaviourAs[[]any](inv["confined"])[:4] }},
+		{"stdout", "requested computation has no stdout", func(inv map[string]any) {
+			behaviourAs[map[string]any](behaviourAs[[]any](inv["confined"])[0])["stdout"] = nil
+		}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			record := parityRecording(t, fixture)
-			row.change(record["invocations"].([]any)[0].(map[string]any))
+			row.change(behaviourAs[map[string]any](behaviourAs[[]any](record["invocations"])[0]))
 			err := behaviourRecordingAcceptance(facts, record, nil)
 			if err == nil || !strings.Contains(err.Error(), row.reason) {
 				t.Fatal(err)

@@ -169,7 +169,10 @@ func replayCaptureCut(ch plan.Check, key plan.Object, runs []observe.Invocation)
 		if !reflect.DeepEqual(comp["argv"], key["computation"]) {
 			continue
 		}
-		captures, _ := comp["captures"].(plan.Array)
+		captures, ok := comp["captures"].(plan.Array)
+		if !ok {
+			continue
+		}
 		for _, name := range captures {
 			for _, inv := range runs {
 				if inv.Key["computation"] == nil && inv.Key["runbook"] == key["runbook"] && inv.Key["step"] == name && (inv.Run.StdoutCut || inv.Run.OutputCutAfterExit) {

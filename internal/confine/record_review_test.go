@@ -12,7 +12,7 @@ func TestBehaviourTokenAct(t *testing.T) {
 		r := parityRecording(t, parityFixture)
 		r["decoys"] = []any{map[string]any{"name": "token_file", "touched": true}}
 		if other {
-			r["decoys"] = append(r["decoys"].([]any), map[string]any{"name": "child_process", "touched": false})
+			r["decoys"] = append(behaviourAs[[]any](r["decoys"]), map[string]any{"name": "child_process", "touched": false})
 		}
 		err := behaviourRunAcceptance(r, false, true, true, true, true)
 		if other {
@@ -53,7 +53,7 @@ func TestBehaviourRecordingGuards(t *testing.T) {
 	}{
 		{"path", "absolute path", func(r map[string]any) { r["note"] = "/private/file" }},
 		{"extra", "missing=[] extra=[{\"home\":\"empty\"}]", func(r map[string]any) {
-			r["invocations"] = append(r["invocations"].([]any), map[string]any{"key": map[string]any{"home": "empty"}})
+			r["invocations"] = append(behaviourAs[[]any](r["invocations"]), map[string]any{"key": map[string]any{"home": "empty"}})
 		}},
 		{"missing", "missing=[{\"home\":\"seed\"}] extra=[]", func(r map[string]any) { r["invocations"] = []any{} }},
 		{"violating", "violating differs", func(r map[string]any) { r["violating"] = true }},
