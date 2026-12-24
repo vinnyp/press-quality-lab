@@ -30,7 +30,7 @@ func read(t testing.TB, path string) []byte {
 // repository root; form uses the recording's hyphenated name.
 func Build(t testing.TB, root, form string) (string, []byte) {
 	t.Helper()
-	recording := read(t, filepath.Join(root, kitpath.Collection10+"/behaviour", form+".json"))
+	recording := read(t, filepath.Join(root, kitpath.Active+"/behaviour", form+".json"))
 	var record struct {
 		FormSHA string `json:"form_sha256"`
 	}

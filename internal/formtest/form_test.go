@@ -27,7 +27,7 @@ func TestChangedFormRejected(t *testing.T) {
 		return
 	}
 	root := t.TempDir()
-	for _, name := range []string{"go.mod", "testdata/collection-subject/main.go", "testdata/collection-subject/form_known_good.go", kitpath.Collection10 + "/behaviour/known-good.json"} {
+	for _, name := range []string{"go.mod", "testdata/collection-subject/main.go", "testdata/collection-subject/form_known_good.go", kitpath.Active + "/behaviour/known-good.json"} {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			t.Fatal(err)
