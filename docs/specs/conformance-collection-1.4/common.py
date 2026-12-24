@@ -1398,6 +1398,7 @@ def draft(root):
                     optional.add("steering_cap")
                 # QS13, QP15, QP21, QL12: optional declaration members at exact sites.
                 optional_sites = {
+                    ("schema/case.schema.json", "/$defs/host"): {"home_inspection"},
                     ("schema/subject-file.schema.json", "/$defs/command"): {'probe_opt_outs', 'rows', 'refusal'},
                     ("schema/subject-file.schema.json", "/$defs/refusal"): {'env', 'read_back'},
                     ("schema/subject-file.schema.json", "/$defs/command/properties/probe_opt_outs"): {'unknown_flag', 'long_argument'},

@@ -275,3 +275,7 @@ What these numbers do not show:
 - **A25.** No run of the refusal check is recorded without the confinement, in a violating form either, because its confirmed call deletes. The kill itself shows that the form acted.
 - **A26.** QL60 says when the required set of a refused run counts as fixed: before the host facts are read. `subject_locked` and `recording_unreadable` therefore report a `listed` object. The case writer had read these rows as `null`.
 - **A27.** QE25's `not_measured` is `null` for a probe that has a check when the grade ended before any check was decided. A count of 0 there read as if every check had been measured.
+- **A28.** "The order of the required set" in QE25 is the order of the ids, as the judge input lists `required`. The text could also be read as the order in which checks are placed.
+- **A28.** A case's `invocations` name the ordinary run of QP15 and every run of a refusal check.
+- **A28.** The scripted host has an optional `home_inspection`, so that a case can reach row 5 of QP21.
+- **A28.** `seed_has_content` does not depend on a run, so a refusal check that QO1 decides still states it.

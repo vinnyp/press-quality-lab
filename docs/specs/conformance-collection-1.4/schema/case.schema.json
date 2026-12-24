@@ -509,6 +509,12 @@
             "not_detected"
           ]
         },
+        "home_inspection": {
+          "enum": [
+            "finished",
+            "not_finished"
+          ]
+        },
         "read_control": {
           "enum": [
             "killed",
