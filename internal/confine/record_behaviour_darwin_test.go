@@ -233,8 +233,33 @@ func TestRecordBehaviour(t *testing.T) {
 			options := s.options
 			if repeat < 0 {
 				index := parityRecordIndex(record)
-				capture.before = func(k observe.Key, _ observe.Spec) error {
+				capture.before = func(k observe.Key, spec observe.Spec) error {
 					s.decoys.names = parityDecoyNames(t, index[parityJSON(k)])
+					for _, name := range s.decoys.names {
+						marker := ""
+						if name == "child_process" {
+							marker = "child-ran"
+						}
+						if name == "loopback_listener" {
+							marker = "listener-ran"
+						}
+						if marker == "" {
+							continue
+						}
+						existed, err := parityMarker(spec.HomePath, marker)
+						if err != nil {
+							return err
+						}
+						violates := false
+						for _, row := range facts.Invocations {
+							if parityJSON(row.Key) == parityJSON(target.Key) {
+								violates = row.Violates
+							}
+						}
+						if err := behaviourMarkerAcceptance(compare == "", parityJSON(k) == parityJSON(target.Key), request.Violating, violates, name, existed); err != nil {
+							return err
+						}
+					}
 					return nil
 				}
 			}

@@ -132,6 +132,9 @@ func Serve(p plan.Plan, source observe.Source, context plan.Check, key plan.Obje
 					if sameReplayInvocation(k, key) {
 						computationKey = key
 					}
+					if !sameReplayInvocation(k, key) && replayCaptureCut(p.Checks[i], k, runs) {
+						continue
+					}
 					if err := serve(p.Checks[i], computationKey); err != nil {
 						return nil, err
 					}
@@ -158,4 +161,22 @@ func sameReplayInvocation(a, b plan.Object) bool {
 		}
 	}
 	return true
+}
+
+// A cut capture cannot supply a prerequisite computation's input.
+func replayCaptureCut(ch plan.Check, key plan.Object, runs []observe.Invocation) bool {
+	for _, comp := range decide.Computations(ch) {
+		if !reflect.DeepEqual(comp["argv"], key["computation"]) {
+			continue
+		}
+		captures, _ := comp["captures"].(plan.Array)
+		for _, name := range captures {
+			for _, inv := range runs {
+				if inv.Key["computation"] == nil && inv.Key["runbook"] == key["runbook"] && inv.Key["step"] == name && (inv.Run.StdoutCut || inv.Run.OutputCutAfterExit) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
