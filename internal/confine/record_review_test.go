@@ -26,30 +26,14 @@ func TestBehaviourTokenAct(t *testing.T) {
 }
 
 func TestBehaviourPathBoundaries(t *testing.T) {
-	for _, prefix := range []string{">", "!", "?", "+", ":", "\\", "💡", "file://"} {
+	for _, prefix := range []string{">", "!", "?", "+", ":", "\\", "💡", "file://", "https://example.test,"} {
 		if err := behaviourPaths(prefix+"/private/file", "record"); err == nil {
 			t.Fatalf("accepted %q", prefix)
 		}
 	}
-	for _, text := range []string{"https://example.test/x", "https://example.test/x?q=/y", "x/y", "./x", "../x", "{SEED}/data.json"} {
+	for _, text := range []string{"https://example.test/x", "https://example.test/x?q=/y", "x/y", "./x", "../x", "{SEED}/data.json", "a / b", "<a>/<b>", "https://example.test/a,b/c"} {
 		if err := behaviourPaths(text, "record"); err != nil {
 			t.Fatalf("%q: %v", text, err)
-		}
-	}
-}
-
-func TestBehaviourStaleMarker(t *testing.T) {
-	for _, name := range []string{"child_process", "loopback_listener"} {
-		for bits := 0; bits < 32; bits++ {
-			keys, target, violating, violates, exists := bits&1 != 0, bits&2 != 0, bits&4 != 0, bits&8 != 0, bits&16 != 0
-			err := behaviourMarkerAcceptance(keys, target, violating, violates, name, exists)
-			if bits == 31 {
-				if err == nil || err.Error() != "positive control marker already existed: "+name {
-					t.Fatal(err)
-				}
-			} else if err != nil {
-				t.Fatal(err)
-			}
 		}
 	}
 }

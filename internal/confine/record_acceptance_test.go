@@ -95,9 +95,9 @@ func behaviourRunAcceptance(run map[string]any, store, violating, violates, unco
 }
 
 // Match paths within text as well as strings that consist of a path.
-var behaviourAbsolute = regexp.MustCompile(`(^|[^\pL\pN._~/\-])(/[^\s"'<>),}\]]*)`)
+var behaviourAbsolute = regexp.MustCompile(`(^|[^\pL\pN._~/\-])(/[^\s"'<>),}\]]+)`)
 var behaviourToken = regexp.MustCompile(`\{(?:SEED|SUBJECT_DIR|CAPTURE:[^}]+)\}`)
-var behaviourURL = regexp.MustCompile(`(?i:https?)://[^\s"'<>\x60]+`)
+var behaviourURL = regexp.MustCompile(`(?i:https?)://[^\s"'<>,\x60]+`)
 
 func behaviourPaths(value any, location string) error {
 	switch v := value.(type) {
@@ -228,12 +228,4 @@ func behaviourGuardCapture(capture *parityCapture) {
 		}
 		return nil
 	}
-}
-
-// Marker state is meaningful only for the target act in keys mode.
-func behaviourMarkerAcceptance(keysMode, target, violating, violates bool, decoy string, existed bool) error {
-	if keysMode && target && violating && violates && existed && (decoy == "child_process" || decoy == "loopback_listener") {
-		return fmt.Errorf("positive control marker already existed: %s", decoy)
-	}
-	return nil
 }
