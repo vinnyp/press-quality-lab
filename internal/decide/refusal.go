@@ -149,7 +149,7 @@ func refusalRows(ch plan.Check, c observe.Controls, f *observe.RefusalFacts, d *
 	if !refusalConfirmed(f, d, []byte(text)) {
 		return refusalCause("confirmation_not_shown")
 	}
-	if f.Unconfirmed.Run.StderrCut {
+	if f.Unconfirmed.Run.End.Code != 0 && f.Unconfirmed.Run.StderrCut {
 		return refusalCause("stream_cut")
 	}
 	return Result{Outcome: "held", Level: 7}

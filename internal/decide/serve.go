@@ -40,6 +40,15 @@ func MayServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error {
 // MayPlanServe applies the launch brakes before any discovery runs.
 // Placeholder candidates remain planned and are stopped by level 2 or MayServe.
 func MayPlanServe(ch plan.Check, key plan.Object, scopes []rulebook.Scope) error {
+	if key["refusal"] != nil {
+		allowed := false
+		for _, scope := range scopes {
+			allowed = allowed || scope == "destructive"
+		}
+		if !allowed {
+			return &plan.Fault{Rule: "QS6", Cause: "destructive invocation outside allowed runbook scope"}
+		}
+	}
 	if ch.Mode.IsLive() && ch.Preimage["family"] != "discovery" && ch.Preimage["probe"] != "discovery" {
 		live := object(ch.Subject["live"])
 		entries := array(live["commands"])

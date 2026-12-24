@@ -1,6 +1,9 @@
 package subject
 
-import "strings"
+import (
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"strings"
+)
 
 // version13Shape adds only declarations allowed by QS1. Absent and null are
 // distinct: the new optional declarations do not accept an explicit null.
@@ -70,6 +73,7 @@ func version13Semantic(s File, bad map[string]bool) {
 		}
 		if value, present := c["refusal"]; present {
 			r := obj(value)
+			refusalCommands(s, c, r, bad)
 			if c["class"] != "destructive" {
 				bad["QS6"] = true
 			}
@@ -181,5 +185,43 @@ func version13Availability(s File, bad map[string]bool) {
 	}
 	for _, tool := range arr(obj(live["mcp"])["tools"]) {
 		check(tool, "must_not_run", "destructive", "rows")
+	}
+}
+
+// refusalCommands checks the full call words, including arguments, under QS6.
+// The planner imports subject, so this boundary cannot import its resolver.
+func refusalCommands(s, command, r File, bad map[string]bool) {
+	join := func(parts ...strictjson.Array) strictjson.Array {
+		out := strictjson.Array{}
+		for _, part := range parts {
+			out = append(out, part...)
+		}
+		return out
+	}
+	resolves := func(words strictjson.Array, expected any) bool {
+		var selected File
+		best := -1
+		for _, value := range arr(s["commands"]) {
+			c := obj(value)
+			prefix := arr(c["words"])
+			if len(prefix) > best && len(prefix) <= len(words) && strictjson.EqualJSON(prefix, words[:len(prefix)]) {
+				selected, best = c, len(prefix)
+			}
+		}
+		return selected != nil && strictjson.EqualJSON(selected["words"], expected)
+	}
+	words, args := arr(command["words"]), arr(r["args"])
+	confirm := obj(r["confirm"])
+	confirmed := join(words, args, arr(confirm["args"]))
+	if confirm["position"] == "after_words" {
+		confirmed = join(words, arr(confirm["args"]), args)
+	}
+	for _, call := range []strictjson.Array{join(words, args), join(words, strictjson.Array{"--pql-no-such-flag-7b3e"}, args), confirmed} {
+		if !resolves(call, command["words"]) {
+			bad["QS6"] = true
+		}
+	}
+	if read := obj(r["read_back"]); read != nil && !resolves(join(arr(read["words"]), arr(read["args"])), read["words"]) {
+		bad["QS6"] = true
 	}
 }

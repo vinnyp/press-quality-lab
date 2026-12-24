@@ -82,8 +82,16 @@ func RefusalHome(seed HomeSnapshot, store string, bookkeeping []string, home Hom
 // RefusalSeedFile returns the first content-bearing seed file after exclusions.
 func RefusalSeedFile(seed HomeSnapshot, store string, bookkeeping []string) string {
 	first := ""
+	shared := map[string]bool{}
+	if store == "" {
+		for _, e := range seed.Entries {
+			if e.Kind == "file" {
+				shared[e.Path+"-shm"] = true
+			}
+		}
+	}
 	for _, e := range seed.Entries {
-		if e.Kind != "file" || e.Size <= 0 || e.Unreadable || refusalExcluded(e.Path, e.Kind, "", store, bookkeeping) {
+		if e.Kind != "file" || e.Size <= 0 || e.Unreadable || shared[e.Path] || refusalExcluded(e.Path, e.Kind, "", store, bookkeeping) {
 			continue
 		}
 		if first == "" || e.Path < first {

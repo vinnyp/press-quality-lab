@@ -78,6 +78,14 @@ func Resolve(ch plan.Check, controls observe.Controls, facts Evidence) Result {
 			if ch.Mode.IsLive() && (r.Outcome == "held" || r.Outcome == "not_held") {
 				r.Unasserted4xx = unasserted4xx(ch, facts)
 			}
+			if RefusalProbe(ch) && facts.Refusal != nil && r.Refusal == nil {
+				for _, inv := range refusalRuns(facts.Refusal) {
+					if inv != nil {
+						r.Refusal = refusalDetail(facts.Refusal, refusalBaseline(ch, facts.Refusal))
+						break
+					}
+				}
+			}
 			return rowsResult(ch, facts, authoredFields(ch, facts, r))
 		}
 	}
