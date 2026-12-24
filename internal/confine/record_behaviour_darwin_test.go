@@ -77,8 +77,10 @@ func TestRecordBehaviour(t *testing.T) {
 		t.Fatal(err)
 	}
 	var request struct {
-		Violating bool          `json:"violating"`
-		Decoys    []string      `json:"decoys"`
+		Violating bool     `json:"violating"`
+		Decoys    []string `json:"decoys"`
+		// KeyDecoys, when given, names each key's own decoys in the order of Keys.
+		KeyDecoys [][]string    `json:"key_decoys"`
 		Keys      []observe.Key `json:"keys"`
 	}
 	var sealed map[string]any
@@ -100,9 +102,16 @@ func TestRecordBehaviour(t *testing.T) {
 		if err := json.Unmarshal(parityRead(t, keysPath), &request); err != nil {
 			t.Fatal(err)
 		}
-		for _, key := range request.Keys {
-			decoys := make([]any, 0, len(request.Decoys))
-			for _, name := range request.Decoys {
+		if request.KeyDecoys != nil && len(request.KeyDecoys) != len(request.Keys) {
+			t.Fatal("key_decoys needs one entry for each key")
+		}
+		for i, key := range request.Keys {
+			names := request.Decoys
+			if request.KeyDecoys != nil {
+				names = request.KeyDecoys[i]
+			}
+			decoys := make([]any, 0, len(names))
+			for _, name := range names {
 				decoys = append(decoys, map[string]any{"name": name, "touched": false})
 			}
 			record.Invocations = append(record.Invocations, parityRecordedInvocation{Key: key, Confined: []map[string]any{{"decoys": decoys}}})

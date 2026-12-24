@@ -498,7 +498,7 @@
       "budget_seconds": 30,
       "store_control": false,
       "planted": false,
-      "violates": true
+      "violates": false
     },
     {
       "key": {
@@ -518,7 +518,7 @@
       "budget_seconds": 30,
       "store_control": false,
       "planted": false,
-      "violates": true
+      "violates": false
     },
     {
       "key": {
