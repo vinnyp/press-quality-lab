@@ -140,7 +140,11 @@ func actionContext(result Result, checks []collect.Check, controls observe.Contr
 	context.ProbeChecks = map[string]plan.Check{}
 	context.ProbeResults = map[string]record.Resolution{}
 	for _, ch := range checks {
-		if !ch.Plan.Mode.IsLive() && (ch.Plan.Preimage["probe"] == "unknown_flag" || ch.Plan.Preimage["probe"] == "flag_named" || ch.Plan.Preimage["probe"] == "long_argument") {
+		if ch.Plan.Mode.IsLive() {
+			continue
+		}
+		switch ch.Plan.Preimage["probe"] {
+		case "unknown_flag", "flag_named", "long_argument", "refusal":
 			context.ProbeChecks[ch.Plan.ID] = ch.Plan
 			context.ProbeResults[ch.Plan.ID] = record.Resolution{Result: ch.Result}
 		}

@@ -16,6 +16,7 @@ const NetworkUnverifiable Reason = "network_unverifiable"
 
 type Result struct {
 	Rows          *RowCounts
+	Refusal       *RefusalResult
 	Unasserted4xx bool
 	// MissingRead lists credential names for QL47 scorecard detail only.
 	MissingRead string

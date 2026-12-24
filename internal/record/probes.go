@@ -6,6 +6,8 @@ func probeAction(subject Object, context ActionContext, id string) (string, stri
 		return "", "", false
 	}
 	switch ch.Preimage["probe"] {
+	case "refusal":
+		return refusalAction(context, id)
 	case "unknown_flag", "flag_named", "long_argument":
 	default:
 		return "", "", false
