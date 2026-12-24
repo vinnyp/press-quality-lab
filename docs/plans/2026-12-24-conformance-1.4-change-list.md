@@ -263,6 +263,7 @@ What these numbers do not show:
 - **A17.** The hint check follows its own order after QL42's step 19, so a shortfall or a cut result cannot hide a contradiction.
 - **A18.** The parts of a crash signature may stand in any order. Node.js prints its stack before its version line.
 - **A19.** The errata that bind are named by entry, so a later entry cannot change a sealed version.
+- **A20.** Readings an independent case writer raised, settled in the text: a placeholder in `refusal` is rejected by QS5, a bad environment name in it by QS7, and a new member in an earlier file by QS1; `read_back` names the bare binary only when it is declared; a `null` seed has no content. QP21 has 14 rows, with `home_not_inspected` as the fifth, and `refusal`'s parameters hold `exit_codes`: the text, not this list, is complete there.
 - **A20.** QE18's masking covers the report. A refusal check's environment names follow QL21's list of names never passed.
 - **A21.** QE25 states when each member of `listed` is `null`, and the order of its arrays.
 - **A22.** QO7 agrees with QP21's first row: a rejected invocation of any run decides the refusal check.

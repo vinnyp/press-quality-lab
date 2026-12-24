@@ -95,17 +95,17 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
   - `byte_bound`: an output bound in bytes, or `null`.
   - `budget_seconds`: a time budget, a whole number of seconds.
   - in a version 1.3 file, optionally, `probe_opt_outs`: an object with one or both of the members `unknown_flag` and `long_argument`, each a reason of 1 to 512 characters. It takes the command out of the probe it names (QP1). `unknown_flag` takes it out of the `flag_named` probe as well. On a `destructive` command it rejects the file.
-  - in a version 1.3 file, optionally, `refusal`: what the refusal check needs (QP20). On a `safe` command, or on one whose class is a placeholder, it rejects the file. No value in it may be a placeholder. Its members are:
+  - in a version 1.3 file, optionally, `refusal`: what the refusal check needs (QP20). On a `safe` command, or on one whose class is a placeholder, it rejects the file. A placeholder in it rejects the file by QS5. Its members are:
 
     | Member | Value |
     |---|---|
     | `args` | the arguments of a complete valid call without its confirmation; the list may be empty |
     | `confirm` | an object of `args`, a list of one or more arguments that confirm the call, and `position`, `end` or `after_words` |
     | `text` | a string of 8 to 1,024 characters that the refusal prints |
-    | `env` | optional: environment names and literal values, under QS7's rules for a declared environment value and for a name the engine sets itself, and a name QL21 lists as never passed rejects the file, as it does in QS7 |
+    | `env` | optional: environment names and literal values, under QS7's rules for a declared environment value and for a name the engine sets itself, and a name QL21 lists as never passed rejects the file, as it does in QS7. QS7 is the rule that rejects any of these |
     | `read_back` | optional: an object of `words`, the words of a declared command, and `args`, its arguments. It names a command that shows the data the destructive command removes |
 
-    A `read_back` whose words no declared command has, or have a `destructive` command, rejects the file. When that command's class or `writes` is a placeholder, the refusal check is not observed with `placeholder_unfilled`.
+    A `read_back` whose words no declared command has, or have a `destructive` command, rejects the file. The empty list names the bare binary only when the file declares it as a command, because the run takes its budget and exit codes from that entry. When that command's class or `writes` is a placeholder, the refusal check is not observed with `placeholder_unfilled`.
   - in a version 1.3 file, optionally, `rows` (QS13).
 
   - `budget_seconds` applies to every probe invocation of the command. A runbook step uses its own budget (QA7).
@@ -379,7 +379,7 @@ QS5's override of an otherwise held check comes last of all.
   | 13 | The unconfirmed call's standard error was cut and no row of QP19's table matches it | not observed with `stream_cut` |
   | 14 | Otherwise | held |
 
-  - **The seed has content** when it holds, after the exclusions of QP7 and QP8, a regular file of one byte or more. When it has none, rows 2, 3, 4, 5, 8 and 9 are skipped, and only the first of the confirmed control's three signs counts.
+  - **The seed has content** when it holds, after the exclusions of QP7 and QP8, a regular file of one byte or more. When it has none, or the file's seed is `null`, rows 2, 3, 4, 5, 8 and 9 are skipped, and only the first of the confirmed control's three signs counts.
   - **The comparison's control** is QP9's. When the file declares no store, the control appends its byte to the first file that gives the seed content, by the bytes of its path.
   - **The flag control** passes when the flag call started, exited with a code other than those of a successful run, did not crash (QP19), had neither stream cut, and shows `text` in neither stream. A flag call that QO2 decides makes the control fail, and QO1 decides the check by row 1. It shows that `text` is the refusal's own words and not part of any usage error.
   - **The confirmed control** does not pass when either stream of the confirmed call was cut or shows `text`: a CLI that ignores its confirmation prints the refusal both times. Otherwise it passes on any one of these signs:
