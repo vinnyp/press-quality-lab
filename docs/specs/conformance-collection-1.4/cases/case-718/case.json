@@ -304,13 +304,7 @@
         "refusals": null,
         "rows": null,
         "hints": null,
-        "exclusions": {
-          "declared": 10,
-          "ran": 0,
-          "entries": [],
-          "gaps": [],
-          "destructive_tools": []
-        }
+        "exclusions": null
       }
     },
     "machine_facts": true

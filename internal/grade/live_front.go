@@ -55,6 +55,11 @@ func liveDeclarationsWithCredentials(o Options, s subject.File, masker *record.M
 		}
 	}
 	if o.Mode == plan.ReplayMode {
+		var environment []string
+		for _, value := range subjectObject(l["env"]) {
+			environment = append(environment, stringValue(value))
+		}
+		masker.SetLive(livemask.NewSupplied(nil, environment))
 		return nil, nil
 	}
 	if unfilled(s["binary"]) || unfilled(l["cost_unit"]) {

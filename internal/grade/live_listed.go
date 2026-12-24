@@ -13,6 +13,7 @@ func listedFacts(p plan.Plan, mode plan.Mode, subject strictjson.Object, checks 
 	results := map[string]record.Resolution{}
 	for _, ch := range checks {
 		runs = append(runs, ch.Invocations...)
+		runs = append(runs, ch.Captures...)
 		results[ch.Plan.ID] = record.Resolution{Result: ch.Result}
 	}
 	return record.MaskListed(record.Listed(p, mode, subject, results, runs), masker)

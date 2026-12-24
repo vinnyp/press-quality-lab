@@ -27,7 +27,7 @@ func renderListedProbes(p *printer, probes object) {
 	}
 	for _, v := range arr(probes["opt_outs"]) {
 		out := obj(v)
-		p.line("  opted out: " + words(out["words"]) + " from " + text(out["probe"]) + ": " + text(out["reason"]))
+		p.line("  opted out: " + entryName(out) + " from " + text(out["probe"]) + ": " + text(out["reason"]))
 	}
 }
 
@@ -53,7 +53,7 @@ func renderListedRefusals(p *printer, refusals object) {
 		confirm := obj(check["confirm"])
 		read := "none"
 		if back := obj(check["read_back"]); back != nil {
-			read = words(back["words"])
+			read = entryName(back)
 			if len(arr(back["args"])) > 0 {
 				read += " " + words(back["args"])
 			}

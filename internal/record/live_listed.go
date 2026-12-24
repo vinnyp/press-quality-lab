@@ -64,6 +64,9 @@ func LiveListed(p plan.Plan, runs []observe.Invocation) Object {
 		}
 		listed["hints"] = Object{"writers_compared": listedNumber(writers), "destructive_compared": listedNumber(destructive), "tools": tools}
 	}
+	if listedScope(p, "steering") && !listedScope(p, "conformance") && !listedScope(p, "destructive") {
+		return listed
+	}
 	entries := Array{}
 	gaps := Array{}
 	destructiveTools := Array{}

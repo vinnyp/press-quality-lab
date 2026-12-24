@@ -21,7 +21,7 @@ func TestListedSteeringOnlyPlan(t *testing.T) {
 	d.Result = r
 	doc, _ := frontPlan(t, o, d)
 	listed := subjectObject(r.Report()["listed"])
-	if listed == nil || listed["rows"] != nil || listed["probes"] != nil || listed["refusals"] != nil || listed["hints"] != nil || listed["exclusions"] == nil {
+	if listed == nil || listed["rows"] != nil || listed["probes"] != nil || listed["refusals"] != nil || listed["hints"] != nil || listed["exclusions"] != nil {
 		t.Fatal(listed)
 	}
 	if doc["plan_version"] != "3" || len(subjectArray(doc["exclusions"])) != 0 || len(subjectArray(doc["gaps"])) != 0 {
@@ -55,7 +55,7 @@ func TestListedPublishedSteeringOnly(t *testing.T) {
 		t.Fatalf("%d %v", code, err)
 	}
 	listed := saved.Listed
-	if listed == nil || listed["rows"] != nil || listed["probes"] != nil || listed["refusals"] != nil || listed["hints"] != nil || listed["exclusions"] == nil {
+	if listed == nil || listed["rows"] != nil || listed["probes"] != nil || listed["refusals"] != nil || listed["hints"] != nil || listed["exclusions"] != nil {
 		t.Fatal(listed)
 	}
 	if !strictjson.EqualJSON(saved.Document()["listed"], d.Result.Report()["listed"]) {

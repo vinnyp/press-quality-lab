@@ -125,7 +125,8 @@ func listedRefusals(p plan.Plan, sub Object, results map[string]Resolution) Obje
 			env = append(env, name)
 		}
 		row := Object{"check_id": ch.ID, "words": ch.Preimage["words"], "args": declaration["args"], "env_names": env, "text": declaration["text"], "confirm": declaration["confirm"], "read_back": declaration["read_back"], "seed_has_content": nil, "store_bytes_changed": nil, "confirmed_killed": nil, "confirmed_removed_file": nil, "read_back_differed": nil, "changed_paths": Array{}, "remote_effect_not_seen": false}
-		if len(results) > 0 {
+		_, seedPlaceholder := object(sub["seed"])["placeholder"]
+		if len(results) > 0 && !seedPlaceholder {
 			row["seed_has_content"] = listedSeedHasContent(ch)
 		}
 		if detail := results[ch.ID].Result.Refusal; detail != nil {

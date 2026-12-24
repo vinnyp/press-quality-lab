@@ -281,8 +281,13 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		}
 	}
 	p.line("Directories on the way to bookkeeping paths are also left out.")
+	shortNames := map[string]bool{}
 	for _, v := range arr(input["evidence"]) {
 		for _, name := range arr(evidence[text(obj(v)["check_id"])]["short_env_names"]) {
+			if shortNames[text(name)] {
+				continue
+			}
+			shortNames[text(name)] = true
 			p.line(text(name) + ": not masked: shorter than 8 bytes")
 		}
 	}

@@ -21,7 +21,7 @@ func refusalAction(context ActionContext, id string) (string, string, bool) {
 	case "stream_cut":
 		action = "The command printed more than 1 MiB, so its error could not be read in full. Make its error shorter, or write an authored check."
 	case "confined_kill":
-		action = InvocationActions()["confined_kill"] + " The command may have gone ahead without its confirmation."
+		action = "Cause: confined_kill. " + InvocationActions()["confined_kill"] + " The command may have gone ahead without its confirmation."
 		if context.Flagged {
 			action += " This release is not named and the kill may be the release's own."
 		}

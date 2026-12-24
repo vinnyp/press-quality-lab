@@ -24,7 +24,7 @@ func probeAction(subject Object, context ActionContext, id string) (string, stri
 	case "stream_cut":
 		action = "The command printed more than 1 MiB, so its error could not be read in full. Make its error shorter, or opt it out."
 	case "confined_kill":
-		action = InvocationActions()["confined_kill"] + " Or opt the command out of this probe with a reason."
+		action = "Cause: confined_kill. " + InvocationActions()["confined_kill"] + " Or opt the command out of this probe with a reason."
 		if context.Flagged {
 			action += " This release is not named and the kill may be the release's own."
 		}

@@ -387,3 +387,6 @@ func maskEngineValue(v any, m *Masker) any {
 		return v
 	}
 }
+
+// MaskReport masks display values while retaining the report's engine-owned members.
+func MaskReport(v Object, m *Masker) Object { return object(maskEngineValue(v, m)) }

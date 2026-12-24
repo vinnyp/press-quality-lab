@@ -42,7 +42,7 @@ func TestListedModeNulls(t *testing.T) {
 		sub := Object{"live": Object{"commands": Array{}, "mcp": "none"}}
 		p := plan.Plan{Scopes: []rulebook.Scope{"steering"}}
 		got := Listed(p, mode, sub, nil, nil)
-		if got["probes"] != nil || got["refusals"] != nil || got["rows"] != nil || got["hints"] != nil || got["exclusions"] == nil {
+		if got["probes"] != nil || got["refusals"] != nil || got["rows"] != nil || got["hints"] != nil || got["exclusions"] != nil {
 			t.Fatal(got)
 		}
 	}
