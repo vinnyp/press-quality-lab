@@ -390,6 +390,21 @@ func Build(in Input) (Plan, error) {
 			}
 		}
 	}
+	if in.includes("destructive-guard") {
+		declarations := subject.Declarations(s).Commands
+		for index, value := range arr(s["commands"]) {
+			command := obj(value)
+			if command["class"] != "destructive" || obj(command["refusal"]) == nil {
+				continue
+			}
+			params, keys := refusalPlan(s, command, declarations[index].Refusal)
+			pre := base("refusal", "destructive-guard", command["words"], command["budget_seconds"], params)
+			pre["offline_args"], pre["env"] = Array{}, Object{}
+			if _, err := add(pre, true, false, keys); err != nil {
+				return Plan{}, err
+			}
+		}
+	}
 	for _, rv := range arr(s["runbooks"]) {
 		r := obj(rv)
 		steps := arr(r["steps"])

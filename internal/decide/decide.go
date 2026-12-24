@@ -34,6 +34,7 @@ type Result struct {
 
 // Evidence contains only runs actually made for this check, never planned keys.
 type Evidence struct {
+	Refusal *observe.RefusalFacts
 	// exchangeKey belongs to the invocation currently being decided.
 	exchangeKey    observe.Key
 	KeyLeak        *observe.KeyLeakFacts

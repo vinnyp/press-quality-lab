@@ -21,6 +21,7 @@ type HomeChange struct {
 	Digest             *string
 }
 type HomeChanges struct {
+	Incomplete      bool
 	Unreadable      bool
 	Changes         []HomeChange
 	ControlDetected *bool

@@ -72,6 +72,11 @@ func ParseSubject(data []byte) (*Subject, *Error) {
 	if err != nil {
 		return nil, err
 	}
+	return Declarations(file), nil
+}
+
+// Declarations retains typed declarations from a file already validated by Parse.
+func Declarations(file File) *Subject {
 	s := &Subject{File: file}
 	for _, v := range arr(file["commands"]) {
 		c := obj(v)
@@ -104,7 +109,7 @@ func ParseSubject(data []byte) (*Subject, *Error) {
 		}
 		s.Tools = append(s.Tools, d)
 	}
-	return s, nil
+	return s
 }
 func declarationWords(v any) []string {
 	values := arr(v)

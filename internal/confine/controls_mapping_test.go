@@ -26,7 +26,7 @@ func (s *selfTestSource) Observe(observe.Key, observe.Spec) (observe.Run, error)
 }
 
 func TestSelfTestFailedAllChecks(t *testing.T) {
-	// QH9, QO1 and E-15: a failed clean program reaches level 1 for all 29
+	// QH9, QO1 and E-15: a failed clean program reaches level 1 for all 44
 	// required checks, plus no-command checks, before any subject invocation.
 	root := "../../" + kitpath.Collection10
 	b, err := os.ReadFile(filepath.Join(root, "cases/case-004/subject.json"))
@@ -56,8 +56,8 @@ func TestSelfTestFailedAllChecks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Checks) != 29 {
-		t.Fatalf("checks %d want 29", len(p.Checks))
+	if len(p.Checks) != 44 {
+		t.Fatalf("checks %d want 44", len(p.Checks))
 	}
 	for _, probe := range []string{"store_unchanged", "byte_bound", "planted_secret"} {
 		p.Checks = append(p.Checks, plan.Check{Subject: sub, Preimage: plan.Object{"probe": probe}, Required: plan.Object{}})
@@ -75,7 +75,7 @@ func TestSelfTestFailedAllChecks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(checks) != 32 || source.observations != 0 {
+	if len(checks) != 47 || source.observations != 0 {
 		t.Fatalf("checks %d observations %d", len(checks), source.observations)
 	}
 	for _, ch := range checks {

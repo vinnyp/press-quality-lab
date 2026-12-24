@@ -110,6 +110,15 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 			// QP15's first run is a control, never a target.
 			subjectKeys = subjectKeys[len(subjectKeys)-1:]
 		}
+		if !in.Mode.IsLive() && ch.Preimage["probe"] == "refusal" {
+			target := []Object{}
+			for _, key := range subjectKeys {
+				if object(key["refusal"])["role"] == "unconfirmed" {
+					target = append(target, key)
+				}
+			}
+			subjectKeys = target
+		}
 		keys = subjectKeys
 		targets := Array{}
 		tier := "offline"

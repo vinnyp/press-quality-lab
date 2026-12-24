@@ -283,6 +283,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				}
 			} else {
 				for _, key := range ch.Keys {
+					if ch.Preimage["probe"] == "refusal" && (refusalRole(key) == "confirmed" || refusalRole(key) == "read_confirmed") && source.refusalBlocked(ch.ID) {
+						continue
+					}
 					shared := !ch.Mode.IsLive() && (ch.Preimage["probe"] == "unknown_flag" || ch.Preimage["probe"] == "flag_named" || ch.Preimage["probe"] == "long_argument")
 					cacheKey := string(strictjson.Write(plan.Array{ch.Preimage["words"], key}))
 					inv, found := probeRuns[cacheKey]
@@ -298,6 +301,12 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 					}
 					facts.Invocations = append(facts.Invocations, inv)
 				}
+			}
+		}
+		if !ch.Mode.IsLive() && ch.Preimage["probe"] == "refusal" {
+			facts.Refusal = &source.refusalState(ch.ID).facts
+			if err := source.finishRefusal(ch.ID); err != nil {
+				return decided(), err
 			}
 		}
 		if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" {

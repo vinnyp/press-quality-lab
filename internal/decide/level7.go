@@ -8,6 +8,9 @@ import (
 )
 
 func level7(ch plan.Check, c observe.Controls, e Evidence) Result {
+	if !ch.Mode.IsLive() && ch.Preimage["probe"] == "refusal" {
+		panic(&plan.Fault{Rule: "QP21", Cause: "refusal outcome is not implemented"})
+	}
 	if argumentProbe(ch) {
 		return probes(ch, c, e)
 	}

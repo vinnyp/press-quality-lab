@@ -27,12 +27,14 @@ type homeFile interface {
 }
 type homeOpener func(*os.Root, string) (homeFile, error)
 type homeHooks struct {
-	entryLimit    int
-	open          homeOpener
-	chmod         func(*os.Root, string, os.FileMode) error
-	now           func() time.Time
-	openRoot      func(*os.Root, string) (*os.Root, error)
-	openDirectory func(*os.Root) (*os.File, error)
+	listed          func(string)
+	missingMetadata func(string)
+	entryLimit      int
+	open            homeOpener
+	chmod           func(*os.Root, string, os.FileMode) error
+	now             func() time.Time
+	openRoot        func(*os.Root, string) (*os.Root, error)
+	openDirectory   func(*os.Root) (*os.File, error)
 }
 
 func defaultHomeHooks(open homeOpener) homeHooks {
@@ -146,14 +148,25 @@ func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry,
 		if err := f.Close(); err != nil {
 			return errors.Join(errHomeUnreadable, err)
 		}
+		if h.listed != nil {
+			h.listed(prefix)
+		}
 		sort.Strings(names)
 		var unreadable error
-		for _, name := range names {
+		for nameIndex, name := range names {
 			if err := b.check(true); err != nil {
+				if h.missingMetadata != nil {
+					for _, remaining := range names[nameIndex:] {
+						h.missingMetadata(path.Join(prefix, remaining))
+					}
+				}
 				return errors.Join(unreadable, err)
 			}
 			info, e := parent.Lstat(name)
 			if e != nil {
+				if h.missingMetadata != nil {
+					h.missingMetadata(path.Join(prefix, name))
+				}
 				unreadable = errHomeUnreadable
 				continue
 			}
@@ -213,6 +226,8 @@ func snapshotHomeKnown(home string, hooks homeHooks, knownName, knownDigest stri
 		return out, nil
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
+	hooks.listed = func(name string) { out.ListedDirectories = append(out.ListedDirectories, name) }
+	hooks.missingMetadata = func(name string) { out.MissingMetadata = append(out.MissingMetadata, name) }
 	out.Entries, err = homeNamesWith(root, true, hooks)
 	if err != nil {
 		out.Unreadable = true

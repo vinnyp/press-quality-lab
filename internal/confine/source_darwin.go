@@ -112,16 +112,23 @@ func (s *Source) observe(key observe.Key, spec observe.Spec) (result observe.Run
 	if err != nil {
 		return observe.Run{}, err
 	}
-	changes, unreadable := throwaway.CompareHomes(spec.Before, after)
-	run.Details.Home.Unreadable = unreadable
-	run.Details.Home.ControlDetected = spec.StoreControl
-	for _, change := range changes {
-		var digest *string
-		if change.Kind == "file" && change.Change != "removed" && change.Digest != "" {
-			value := change.Digest
-			digest = &value
+	if key["refusal"] != nil {
+		run.Details.Home, err = refusalHomeChanges(key, spec, after)
+		if err != nil {
+			return observe.Run{}, err
 		}
-		run.Details.Home.Changes = append(run.Details.Home.Changes, observe.HomeChange{Path: change.Path, Kind: change.Kind, Change: change.Change, Digest: digest})
+	} else {
+		changes, unreadable := throwaway.CompareHomes(spec.Before, after)
+		run.Details.Home.Unreadable = unreadable
+		run.Details.Home.ControlDetected = spec.StoreControl
+		for _, change := range changes {
+			var digest *string
+			if change.Kind == "file" && change.Change != "removed" && change.Digest != "" {
+				value := change.Digest
+				digest = &value
+			}
+			run.Details.Home.Changes = append(run.Details.Home.Changes, observe.HomeChange{Path: change.Path, Kind: change.Kind, Change: change.Change, Digest: digest})
+		}
 	}
 	if spec.Canary != "" {
 		var forms []throwaway.ScanForm

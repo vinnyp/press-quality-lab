@@ -41,6 +41,11 @@ func level2(ch plan.Check, _ observe.Controls, _ Evidence) Result {
 		} else if ch.Preimage["words"] != nil {
 			words = append(words, array(ch.Preimage["words"]))
 		}
+		if probe == "refusal" {
+			if read := object(object(ch.Preimage["parameters"])["read_back"]); read != nil {
+				words = append(words, array(read["words"]))
+			}
+		}
 		for _, comp := range Computations(ch) {
 			for _, name := range array(comp["captures"]) {
 				for _, b := range array(s["runbooks"]) {

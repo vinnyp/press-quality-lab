@@ -25,6 +25,7 @@ type preparation struct {
 }
 
 type homeSource struct {
+	refusals       map[string]*refusalState
 	syncHome       string
 	preparation    preparation
 	source         observe.Source
@@ -301,6 +302,9 @@ func assertBackdated(spec observe.Spec) error {
 	return nil
 }
 func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe.Run, err error) {
+	if ch, ok := s.checks[spec.CheckID]; ok && !ch.Mode.IsLive() && ch.Preimage["probe"] == "refusal" {
+		return s.observeRefusal(ch, key, spec)
+	}
 	if refusal, ok := s.source.(interface{ BeforeHome() error }); ok {
 		if err := refusal.BeforeHome(); err != nil {
 			return observe.Run{}, err
