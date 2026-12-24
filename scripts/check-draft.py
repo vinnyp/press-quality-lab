@@ -2,11 +2,11 @@
 import importlib.util
 import json
 import os
+from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
-from pathlib import Path
+import sys
 
 scripts = Path(__file__).resolve().parent
 source = Path(__file__).resolve().parents[1] / "docs/specs/conformance-collection-1.0"
@@ -106,7 +106,6 @@ else:
                 if result.returncode != (2 if repaired else 0) or (repaired and diagnostic not in result.stderr):
                     raise RuntimeError("QL12 refusal control: " + directory.name + ": " + result.stdout + result.stderr)
             print("QL12 refusal control: " + directory.name + ": loads; repaired declarations refused")
-
 
 for mutation, message in (
     ("unchanged", ""),
@@ -465,8 +464,8 @@ with tempfile.TemporaryDirectory(prefix="pql-id-controls-") as temporary:
     record["required"][0]["id"] = digest
     evidence["check_id"] = digest
     case["input"]["host"] = {"confinement": {"applied": False}}
-    help_keys = [{"words": words + ["--help"], "offline_args": [], "env": [], "runbook": None,
-                      "step": None, "computation": None, "home": "empty"}
+    help_keys = [dict(words=words + ["--help"], offline_args=[], env=[], runbook=None,
+                      step=None, computation=None, home="empty")
                  for words in ([], ["one"], ["two"], ["three"], ["four"], ["five"])]
     case["invocations"] = help_keys
     template = behaviour["invocations"][0]
@@ -810,7 +809,7 @@ with tempfile.TemporaryDirectory(prefix="pql-discovery-bound-control-") as tempo
     record['required'] = [e for e in record['required'] if e['id'] == evidence['check_id']]
     preimages = {evidence['check_id']: preimages[evidence['check_id']]}
     (directory / 'preimages.json').write_text(json.dumps(preimages))
-    evidence['targets'] = [{"kind": 'invocation', "id": evidence['check_id'] + '#' + str(i + 1), "tier": 'scripted'} for i in range(65)]
+    evidence['targets'] = [dict(kind='invocation', id=evidence['check_id'] + '#' + str(i + 1), tier='scripted') for i in range(65)]
     recording_path = root / 'behaviour' / (case['input']['form'] + '.json')
     recording = json.loads(recording_path.read_text())
     template = recording['invocations'][0]
@@ -820,7 +819,7 @@ with tempfile.TemporaryDirectory(prefix="pql-discovery-bound-control-") as tempo
     import hashlib
     for depth in range(65):
         entry = json.loads(json.dumps(template))
-        entry['key'] = {"words": ['down'] * depth + ['--help'], "offline_args": [], "env": [], "runbook": None, "step": None, "computation": None, "home": 'empty'}
+        entry['key'] = dict(words=['down'] * depth + ['--help'], offline_args=[], env=[], runbook=None, step=None, computation=None, home='empty')
         text = 'COMMANDS:\n  down\n' + ('  sibling\n' if depth == 0 else '')
         raw = text.encode()
         entry['confined'][0]['stdout'].update(bytes=len(raw), cut=False, head=text, kept=base64.b64encode(raw).decode(), sha256=hashlib.sha256(raw).hexdigest())
@@ -891,15 +890,15 @@ with tempfile.TemporaryDirectory(prefix="pql-branch-controls-") as temporary:
             elif label == 'help crash':
                 entry = next(e for e in recording['invocations'] if e['key']['words'] == ['--help'])
                 for run in entry['confined']:
-                    run['end'] = {"kind": 'signal', "signal": 'SIGABRT', "by": None}
+                    run['end'] = dict(kind='signal', signal='SIGABRT', by=None)
             else:
                 template = recording['invocations'][0]
                 recording['invocations'] = []
                 for index in range(4097):
                     entry = json.loads(json.dumps(template))
                     words = [] if index == 0 else ['command' + str(index)]
-                    entry['key'] = {"words": words + ['--help'], "offline_args": [], "env": [],
-                                        "runbook": None, "step": None, "computation": None, "home": 'empty'}
+                    entry['key'] = dict(words=words + ['--help'], offline_args=[], env=[],
+                                        runbook=None, step=None, computation=None, home='empty')
                     text = 'COMMANDS:\n' + ''.join('  command' + str(i) + '\n' for i in range(1, 4097)) if index == 0 else 'Usage\n'
                     raw = text.encode()
                     for run in entry['confined']:
@@ -914,7 +913,7 @@ with tempfile.TemporaryDirectory(prefix="pql-branch-controls-") as temporary:
                 if len(keys) != 4096 or not status.get('bounded'):
                     raise RuntimeError('request bound control did not stop after 4096 requests')
                 case['invocations'] = keys
-                evidence['targets'] = [{"kind": 'invocation', "id": evidence['check_id'] + '#' + str(i + 1), "tier": 'scripted'} for i in range(4096)]
+                evidence['targets'] = [dict(kind='invocation', id=evidence['check_id'] + '#' + str(i + 1), tier='scripted') for i in range(4096)]
         (directory / 'case.json').write_text(json.dumps(case))
         subject_path.write_text(json.dumps(subject))
         (directory / 'preimages.json').write_text(json.dumps(preimages))
