@@ -48,6 +48,26 @@ What these numbers do not show:
 - The Go crash signature was corrected after one of these samples, the stack-overflow form, did not match. So 22 of 22 is a fit to the samples and not a test on unseen crashes.
 - The rule as tried differs from the text below. The third baseline run, the test for the refusal text in the confirmed call, and the rules for a read-back that fails were added afterwards. Stored runs were re-scored for the second only. The engine trial covers the rest.
 
+### The engine trial
+
+The engine built from the draft graded the same five tools offline, each with its first file and with a version 1.3 copy that uses the new declarations. It also graded two synthetic programs, and replayed three existing recordings. Nothing ran live, and no key or model was used.
+
+| Measure | Result |
+|---|---|
+| Verdicts checked by hand outside the engine | 117, all agree with the engine |
+| Unknown-flag checks measured on the five tools | 250 of 279 with the first files, 266 of 279 with the 1.3 copies; every measured one holds |
+| Declared delete refusals on the printed tools | 45 of 46 hold; the other is the delete that lists and exits 0 |
+| The same tool's 39 remote deletes with no read command | all not measured, `read_back_missing` |
+| Hint checks in the three replays | 2 hold; 1 red, where an older file calls two readers writers to keep them from running |
+| Each grade made twice | identical, but for one check in one replay |
+
+- The red hint check goes away when the file moves to version 1.3 and declares the two tools `must_not_run`. The same recording is accepted, and the replay's four other reds stay.
+- The one check that differed is an older one, determinism in a runbook. The command prints how long it ran, and in one replay the two times were equal.
+- One of the five tools is killed by the confinement at almost every start, so 10 of its 11 commands are not measured.
+- 96 of 148 and 41 of 65 commands of two printed tools stay unproven for rows, most because their offline output is a dry-run answer.
+- No rule changed. The two user guides gained what a remote delete should declare, what a tool the confinement kills can say, which output has no location, and how to correct an older file.
+- Live grades, steering and the refusal check on a tool of another generator were not tried.
+
 ## Offline probes
 
 - **C1. QP1, the probes placed.** "Exactly six probes" becomes "exactly ten": the six of 1.3, then `unknown_flag`, `flag_named`, `long_argument` and `refusal`. The first three are placed only when the subject fact `store_backed` is `true`, one check of each for every declared `safe` command that has not opted out, the bare binary's entry included. A command whose class or `writes` is a placeholder is a candidate, as QS5 says. A probe left with no command places no check, unlike 1.3's empty checks. `refusal` is placed, in a scope that includes `destructive`, once for each `destructive` command that declares one.

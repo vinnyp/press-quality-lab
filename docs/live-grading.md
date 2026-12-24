@@ -66,6 +66,8 @@ The check is red only when a hint contradicts the file. A tool is compared twice
 
 The scorecard's next action for a red check names two causes: the server's hint is wrong, or you declared a reader as a writer to keep it from running. For the second, declare it `must_not_run` instead. That next action is on the scorecard only. The record's `next_actions` hold reasons, and `listed.hints` names each contradiction.
 
+A file written before version 1.3 can turn red here in a replay that used to be green, because declaring a reader as a writer was then the only way to keep it from running. To correct it, move the file to version 1.3, set the tool's `remote_effect` to `none` and its `remote_safe` and `per_grade_arg` to `null`, and add `must_not_run` with the reason. You can replay the corrected file against the same recording set. You do not have to record again.
+
 ### Commands and tools that must not run
 
 Some commands read only, yet cannot be called in a live grade: an expensive scan, or a read that costs real money. Declare `must_not_run` with a reason of 1 to 512 characters. The entry's `remote_effect` must be `none`, or the file is rejected.

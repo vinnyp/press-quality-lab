@@ -140,6 +140,8 @@ An opt-out is a reason of 1 to 512 characters, per probe. `unknown_flag` also re
 }
 ```
 
+Some tools cannot run under the confinement at all: it kills them at every start, so every check of every command is not measured with `confined_kill`. Opting out of these checks leaves the tool's other checks not measured. If you do opt out, give the real reason, such as "The confinement kills this tool when it starts."
+
 The facts a file needs for these checks:
 
 ```json
@@ -247,6 +249,8 @@ A delete that reaches a remote service tries the network, and the confinement ki
 - If the unconfirmed call is refused cleanly and the confirmed call is killed, the check is green. That shows the confirmed call did something the confinement refuses and the unconfirmed call did not. It does not show what the delete would have removed, or that it would have succeeded.
 - A kill for another reason before the refusal text prints looks the same. The check cannot tell the two apart.
 
+Declare a `read_back` for such a delete too, though it cannot show remote data. A CLI that opens a local database at every start changes the store's bytes even when it refuses, and without a read command that is not measured, `read_back_missing`. Any `safe` command that prints local data, the same each time, will do.
+
 When a pass rests on the kill alone, the scorecard says "The remote effect was not seen." It also names the read command and says it was not shown to see what the delete removes.
 
 ### Other limits of the check
@@ -279,6 +283,11 @@ The output is the command's standard output.
 | `ndjson` | a non-empty line that is not one JSON value | unreadable |
 
 A summary line in which the pointer also names a value counts as a row. Point at a member that only rows have.
+
+Two kinds of output have no location to declare. Leave `rows` out for both, and the command is listed as unproven:
+
+- plain lines of text, because only `json` and `ndjson` can be counted;
+- the placeholder answer that some API clients print offline, such as `{"dry_run": true}`. It holds no rows, so a location that points into it is `rows_unreadable`. Declare the `live` location alone if you also grade live.
 
 ### What each declaration does
 
