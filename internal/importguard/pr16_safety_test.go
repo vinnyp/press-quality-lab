@@ -408,7 +408,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/hidden_test.go":                           "47dd89f11748d6a3a0de755ee78f2ddbcdc6b11718d8e82c5b9cdb1e3e0654d2",
 	"cmd/pql/main_test.go":                             "1ff394d6cd06d4ebe1aa86ba0abfb6c1498b08550e5bdb7140501c37bd29ebe7",
 	"cmd/pql/pipeline_test.go":                         "bc44963fd59f1df091aa243cb5082a62a43668c5bd54f0143bcfb9cd249017e9",
-	"internal/collectionkit/subject_test.go":           "53110e88669c9f9d98297db190e54394d85589a826fc8c1028e9fa4826b74f8b",
+	"internal/collectionkit/subject_test.go":           "027d55ab52bc03c7af9732a8999384f9259db4d08ad7f04094e30538fc74c504",
 	"internal/corpusrunner/controls_test.go":           "9fca8968781716b07cdf54cf35ec912169af7973b3131459e06e4f860db70c6a",
 	"internal/corpusrunner/fakeclaude_test.go":         "f0c6abd9c6b42ad578cf2845ca4f5a143525c87d3ea9dc187c1006fa5138c1bc",
 	"internal/corpusrunner/placeholders_test.go":       "d6220f817d185ead8625af990923242d66a012d1508f0d68466034b0ac72d27b",

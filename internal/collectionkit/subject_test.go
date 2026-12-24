@@ -222,11 +222,6 @@ func TestCollectionSubject(t *testing.T) {
 					}
 				}
 				suitebuild.Build(t, "testdata/collection-subject", tag, binary)
-				if slices.Contains(additionalForms14, strings.TrimPrefix(tag, "form_")) {
-					// Supplemental forms have direct behavior tests, not sealed recordings.
-					testSubjectHelp(t, binary)
-					return
-				}
 				if form == "known-good" {
 					testKnownGoodSubject(t, binary)
 				} else {
