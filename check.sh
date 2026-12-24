@@ -352,6 +352,10 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -
 
 check_corpus_records() {
 step corpus-records 'run scripted corpus and validate stored copies'
+for pending_file in internal/corpusrunner/pending.txt internal/corpusrunner/steering-pending.txt; do
+ pending_count=$(awk 'NF && $1 !~ /^#/ {n++} END {print n+0}' "$pending_file")
+ echo "$pending_file: $pending_count pending cases"
+done
 (
  corpus_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-corpus-records.XXXXXX")
  trap 'rm -rf "$corpus_copies"' EXIT

@@ -4,6 +4,7 @@ package main_test
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"path/filepath"
 	"testing"
 
@@ -23,7 +24,7 @@ func TestSteeringTeardownOrdinaryStopProcess(t *testing.T) {
 	if err := suitebuild.CompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
 		t.Fatal(err)
 	}
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
 	f.args = append([]string{"-test.run=^TestSteeringDescriptionProcess$", "--"}, f.args...)
 	args, _ := f.approve(t, "5.78")
@@ -58,7 +59,7 @@ func TestSteeringTeardownCredentialStopProcess(t *testing.T) {
 	if err := suitebuild.CompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
 		t.Fatal(err)
 	}
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
 	f.args = append([]string{"-test.run=^TestSteeringDescriptionProcess$", "--"}, f.args...)
 	args, _ := f.approve(t, "5.78")

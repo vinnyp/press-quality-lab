@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -106,7 +107,7 @@ func newReleasedSteering(t *testing.T) releasedSteering {
 	t.Helper()
 	// Every build happens first: the steps below replace HOME and PATH.
 	engine := pql.U18ReleaseBinary(t, "")
-	subjectBinary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	subjectBinary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	dir := t.TempDir()
 	installed := filepath.Join(dir, "claude", "bin", "claude")
 	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", installed)
@@ -144,7 +145,7 @@ func newReleasedSteering(t *testing.T) releasedSteering {
 	if err = os.WriteFile(filepath.Join(subjectDir, "bin", "subject"), raw, 0700); err != nil {
 		t.Fatal(err)
 	}
-	s := releasedRead(t, "../../docs/specs/steering-collection-1.0/cases/case-018/subject.json")
+	s := releasedRead(t, "../../"+kitpath.Steering+"/cases/case-018/subject.json")
 	releasedObject(s["live"])["origin"] = api.URL
 	subjectPath := filepath.Join(subjectDir, "subject.json")
 	if err = os.WriteFile(subjectPath, strictjson.Write(s), 0600); err != nil {

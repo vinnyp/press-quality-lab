@@ -13,7 +13,7 @@ for path in schemas.glob('*.json'):
     document = json.loads(path.read_text())
     registry = registry.with_resource(document.get('$id', path.name),
                                       Resource.from_contents(document))
-steering = Path(__file__).resolve().parents[1] / 'docs/specs/steering-collection-1.0/schema'
+steering = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('steering-kitpath.txt').read_text().strip() + '/schema')
 schema = json.loads((schemas / 'stated-plan.schema.json').read_text())
 document = json.loads(Path(sys.argv[1]).read_text())
 Draft202012Validator(schema, registry=registry).validate(document)

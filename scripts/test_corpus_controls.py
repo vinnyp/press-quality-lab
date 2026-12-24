@@ -273,7 +273,7 @@ class TwinTests(unittest.TestCase):
         self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
 
     def mixed_scope_fixture(self):
-        kit = ROOT / 'docs/specs/conformance-collection-1.3/cases'
+        kit = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip() + '/cases')
         for old, new in [('case-719', 'renamed-live'), ('case-729', 'renamed-replay')]:
             for filename in ('case.json', 'input.json', 'preimages.json', 'subject.json'):
                 data = json.loads((kit / old / filename).read_text())

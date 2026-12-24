@@ -4,6 +4,7 @@ package main_test
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,7 +16,7 @@ import (
 
 func TestSteeringRunRelayEndsDuringCall(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{15}, 0, false, "case-052")
 	f.args = append(f.args, "--seam", "relay-stop=2")
 	code, out, report, _ := f.run(t, "100", true)

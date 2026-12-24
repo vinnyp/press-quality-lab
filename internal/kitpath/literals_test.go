@@ -31,7 +31,7 @@ func legacyLiterals(fsys fs.FS, allowed map[string]bool, version string) ([]stri
 		if err != nil {
 			return err
 		}
-		if strings.Contains(string(data), "conformance-collection-"+version) && !allowed[name] {
+		if strings.Contains(string(data), legacyKitName(version)) && !allowed[name] {
 			problems = append(problems, name)
 		}
 		return nil
@@ -40,15 +40,15 @@ func legacyLiterals(fsys fs.FS, allowed map[string]bool, version string) ([]stri
 }
 
 func TestLegacyKitLiterals(t *testing.T) {
-	for _, version := range []string{"1.1", "1.2"} {
-		t.Run(version, func(t *testing.T) {
+	for _, version := range []string{"1.1", "1.2", "1.3", "steering-1.0"} {
+		t.Run(strings.NewReplacer(".", "_", "-", "_").Replace(version), func(t *testing.T) {
 			testLegacyKitLiterals(t, version)
 		})
 	}
 }
 
 func testLegacyKitLiterals(t *testing.T, version string) {
-	data, err := os.ReadFile(map[string]string{"1.1": "legacy-literals.txt", "1.2": "legacy-literals-1.2.txt"}[version])
+	data, err := os.ReadFile(map[string]string{"1.1": "legacy-literals.txt", "1.2": "legacy-literals-1.2.txt", "1.3": "legacy-literals-1.3.txt", "steering-1.0": "legacy-steering-literals-1.0.txt"}[version])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,8 +68,8 @@ func testLegacyKitLiterals(t *testing.T, version string) {
 }
 
 func TestLegacyKitLiteralControls(t *testing.T) {
-	for _, version := range []string{"1.1", "1.2"} {
-		t.Run(version, func(t *testing.T) {
+	for _, version := range []string{"1.1", "1.2", "1.3", "steering-1.0"} {
+		t.Run(strings.NewReplacer(".", "_", "-", "_").Replace(version), func(t *testing.T) {
 			testLegacyKitLiteralControls(t, version)
 		})
 	}
@@ -84,11 +84,18 @@ func testLegacyKitLiteralControls(t *testing.T, version string) {
 		{"new", false, []string{"sample.go"}}, {"legacy", true, nil},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			source := fstest.MapFS{"sample.go": &fstest.MapFile{Data: []byte("conformance-collection-" + version)}}
+			source := fstest.MapFS{"sample.go": &fstest.MapFile{Data: []byte(legacyKitName(version))}}
 			got, err := legacyLiterals(source, map[string]bool{"sample.go": row.allowed}, version)
 			if err != nil || !reflect.DeepEqual(got, row.want) {
 				t.Fatalf("got %v, %v; want %v", got, err, row.want)
 			}
 		})
 	}
+}
+
+func legacyKitName(version string) string {
+	if strings.HasPrefix(version, "steering-") {
+		return "steering-collection-" + strings.TrimPrefix(version, "steering-")
+	}
+	return "conformance-collection-" + version
 }

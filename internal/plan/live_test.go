@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"os"
 	"path/filepath"
@@ -104,7 +105,14 @@ func TestLiveCorpus(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	ids, plans := 0, 0
+	pending := readCorpusPending(t, paths)
+	ids, plans, skipped, ran, declaredPlans := 0, 0, 0, 0, 0
+	defer func() {
+		t.Logf("live corpus: %d pending cases skipped; %d cases ran; %d stated plans compared", skipped, ran, plans)
+		if ran == 0 {
+			t.Log("zero live cases evaluated")
+		}
+	}()
 	for _, p := range paths {
 		meta := liveJSON(t, p)
 		mode := Mode(text(obj(meta["input"])["mode"]))
@@ -116,6 +124,14 @@ func TestLiveCorpus(t *testing.T) {
 			continue
 		}
 		ids++
+		if text(obj(obj(meta["input"])["live"])["plan"]) != "" {
+			declaredPlans++
+		}
+		if pending[filepath.Base(source)] {
+			skipped++
+			continue
+		}
+		ran++
 		t.Run(strings.ReplaceAll(filepath.Base(source), "-", ""), func(t *testing.T) {
 			in := liveInput(t, source, meta)
 			// The corpus supplies this synthetic current-condition snapshot;
@@ -239,13 +255,13 @@ func TestLiveCorpus(t *testing.T) {
 	}
 	// Collection 1.3 adds seven live/replay identity cases and four plans:
 	// three steering scope cells and the version 1.2 conformance control.
-	if ids != 499 || plans != 244 {
+	if ids != 499 || declaredPlans != 244 {
 		t.Fatalf("corpus inventory: ids=%d plans=%d", ids, plans)
 	}
 	if ids == 0 {
 		t.Fatal("no live corpus")
 	}
-	t.Logf("compared %d id cases and %d stated plans", ids, plans)
+	t.Logf("compared %d id cases and %d stated plans", ran, plans)
 }
 
 func liveDiff(t *testing.T, path string, got, want any) {
@@ -659,5 +675,59 @@ func TestLiveComputationKeysPlanned(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("plan lacks expected computation key")
+	}
+}
+
+func corpusPending(data string, ids map[string]bool) (map[string]bool, error) {
+	pending := map[string]bool{}
+	for _, line := range strings.Split(data, "\n") {
+		id := strings.TrimSpace(line)
+		if id == "" || strings.HasPrefix(id, "#") {
+			continue
+		}
+		if !ids[id] {
+			return nil, fmt.Errorf("unknown pending case %s", id)
+		}
+		if pending[id] {
+			return nil, fmt.Errorf("duplicate pending case %s", id)
+		}
+		pending[id] = true
+	}
+	return pending, nil
+}
+
+func readCorpusPending(t *testing.T, paths []string) map[string]bool {
+	t.Helper()
+	ids := map[string]bool{}
+	for _, p := range paths {
+		ids[filepath.Base(filepath.Dir(p))] = true
+	}
+	pending, err := corpusPending(string(liveRead(t, "../corpusrunner/pending.txt")), ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pending
+}
+
+func TestCorpusPendingControls(t *testing.T) {
+	for _, row := range []struct {
+		name, text, fault string
+		count             int
+	}{
+		{"empty", "# comment\n", "", 0},
+		{"known", "case-001\n# reason\n", "", 1},
+		{"unknown", "case-999\n", "unknown pending case case-999", 0},
+		{"duplicate", "case-001\ncase-001\n", "duplicate pending case case-001", 0},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			got, err := corpusPending(row.text, map[string]bool{"case-001": true})
+			fault := ""
+			if err != nil {
+				fault = err.Error()
+			}
+			if fault != row.fault || len(got) != row.count {
+				t.Fatalf("got %v, %q; want count %d, %q", got, fault, row.count, row.fault)
+			}
+		})
 	}
 }

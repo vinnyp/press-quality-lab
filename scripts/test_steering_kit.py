@@ -8,7 +8,7 @@ import sys
 import unittest
 from unittest import mock
 
-KIT = Path(__file__).resolve().parents[1] / 'docs/specs/steering-collection-1.0'
+KIT = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('steering-kitpath.txt').read_text().strip())
 sys.path.insert(0, str(KIT))
 import runner
 import common
@@ -89,7 +89,7 @@ class KitTests(unittest.TestCase):
             self.assertEqual(check(command), ["cases/case-001/subject.json: QL12: live command is not declared: ['absent']"])
 
     def test_live_call_ranges(self):
-        spec = importlib.util.spec_from_file_location('call_ranges', KIT.parent / 'conformance-collection-1.3' / 'common.py')
+        spec = importlib.util.spec_from_file_location('call_ranges', Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip() / 'common.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         subject = json.loads((KIT / 'cases/case-001/subject.json').read_text())
@@ -526,7 +526,7 @@ class KitTests(unittest.TestCase):
 
     def test_clock_calendar_and_spelling(self):
         import jsonschema
-        for kit in (KIT, KIT.parent / 'conformance-collection-1.3'):
+        for kit in (KIT, Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip()):
             schema = json.loads((kit / 'schema/case.schema.json').read_text())
             nodes = ([schema['$defs']['seam']] if kit == KIT else
                      [schema['$defs'][kind]['properties']['seams']['items']

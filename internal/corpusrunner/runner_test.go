@@ -535,6 +535,7 @@ func runCorpus(t *testing.T, binary, kit string, active bool) {
 	if active {
 		pending = pendingSet(string(data))
 	}
+	t.Logf("corpus: %d pending cases; pending failures are not passes", len(pending))
 	found := map[string]bool{}
 	var real []string
 	for _, entry := range entries {

@@ -4,6 +4,7 @@ package grade
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"os"
 	"path/filepath"
@@ -94,7 +95,7 @@ func TestSteeringAgentBeforeCredentials(t *testing.T) {
 	if parseErr != nil {
 		t.Fatal(parseErr)
 	}
-	template, parseErr := subject.Parse(mustReadSteeringPlan(t, "../../docs/specs/conformance-collection-1.3/cases/case-718/subject.json"))
+	template, parseErr := subject.Parse(mustReadSteeringPlan(t, "../../"+kitpath.Active+"/cases/case-718/subject.json"))
 	if parseErr != nil {
 		t.Fatal(parseErr)
 	}

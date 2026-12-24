@@ -2,6 +2,7 @@ package grade
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ func TestSteeringCapApprovalBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	template, err := subject.Parse(mustReadSteeringPlan(t, "../../docs/specs/conformance-collection-1.3/cases/case-718/subject.json"))
+	template, err := subject.Parse(mustReadSteeringPlan(t, "../../"+kitpath.Active+"/cases/case-718/subject.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +32,7 @@ func TestSteeringCapApprovalBinding(t *testing.T) {
 	o.Scope = []string{"conformance", "steering"}
 	o.Agent, o.SteeringCap = "scripted", "100"
 	o.AgentScript = filepath.Join(t.TempDir(), "script.json")
-	if err := os.WriteFile(o.AgentScript, mustReadSteeringPlan(t, "../../docs/specs/steering-collection-1.0/cases/case-006/script.json"), 0600); err != nil {
+	if err := os.WriteFile(o.AgentScript, mustReadSteeringPlan(t, "../../"+kitpath.Steering+"/cases/case-006/script.json"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	doc, approval := frontPlan(t, o, d)

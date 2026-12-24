@@ -788,6 +788,7 @@ func TestExampleRecords(t *testing.T) {
 	if len(files) == 0 {
 		t.Fatal("no records")
 	}
+	steeringOnly := 0
 	for _, file := range files {
 		t.Run(strings.ReplaceAll(filepath.Base(file), ".", "_"), func(t *testing.T) {
 			var record struct {
@@ -839,6 +840,18 @@ func TestExampleRecords(t *testing.T) {
 				} `json:"evidence"`
 			}
 			decode(t, record.Input, &evidence)
+			// A steering-only grade places no conformance check, so it has no probe to match.
+			var scope struct {
+				Scope []string `json:"scope"`
+			}
+			decode(t, record.Input, &scope)
+			if reflect.DeepEqual(scope.Scope, []string{"steering"}) {
+				if probes["bounding"] != "" || probes["execution"] != "" {
+					t.Error("steering-only record requires a conformance probe")
+				}
+				steeringOnly++
+				return
+			}
 			matched := map[string]bool{}
 			for _, item := range evidence.Evidence {
 				if item.ID == probes["bounding"] && item.Expected["bound"] == float64(subject.Commands[0].Bound) {
@@ -862,10 +875,13 @@ func TestExampleRecords(t *testing.T) {
 			}
 		})
 	}
+	if steeringOnly == len(files) {
+		t.Error("no record example holds the conformance probes")
+	}
 }
 
 func TestClockSeamInBothKits(t *testing.T) {
-	for _, path := range []string{"../../docs/specs/conformance-collection-1.3/schema/case.schema.json", "../../docs/specs/steering-collection-1.0/schema/case.schema.json"} {
+	for _, path := range []string{"../../" + kitpath.Active + "/schema/case.schema.json", "../../" + kitpath.Steering + "/schema/case.schema.json"} {
 		var root any
 		decode(t, read(t, path), &root)
 		count := 0

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"net/http"
 	"os"
@@ -49,7 +50,7 @@ func (*steeringObservations) OwnInterval(string, int64, bool, time.Duration) err
 func (*steeringObservations) Fault(string, string) error                           { return nil }
 
 func TestSteeringGatewaySubject(t *testing.T) {
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	workspace, err := throwaway.BeginAt(filepath.Join(t.TempDir(), "work"))
 	if err != nil {
 		t.Fatal(err)

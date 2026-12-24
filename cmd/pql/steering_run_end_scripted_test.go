@@ -4,6 +4,7 @@ package main_test
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"testing"
@@ -24,7 +25,7 @@ func TestSteeringRunUnconfirmedStopEndsRun(t *testing.T) {
 	if err := suitebuild.CompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
 		t.Fatal(err)
 	}
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
 	f.args = append([]string{"-test.run=^TestSteeringDescriptionProcess$", "--"}, f.args...)
 	code, out, report, _ := f.run(t, "100", true)
@@ -50,7 +51,7 @@ func TestSteeringRunStorageInterruptWinsModelStop(t *testing.T) {
 	if err := suitebuild.CompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
 		t.Fatal(err)
 	}
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
 	script := steeringRead(t, f.script)
 	launch := liveObject(liveArray(script["launches"])[0])

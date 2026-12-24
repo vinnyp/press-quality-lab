@@ -3,6 +3,7 @@ package record_test
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -238,14 +239,14 @@ func decode(t *testing.T, raw []byte) any {
 	return value
 }
 func TestSteeringShapesExamples(t *testing.T) {
-	indexRaw, err := os.ReadFile("../../docs/specs/steering-collection-1.0/examples/index.json")
+	indexRaw, err := os.ReadFile("../../" + kitpath.Steering + "/examples/index.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	index := object(decode(t, indexRaw))
 	for name, check := range map[string]shape{"record-steering": recordShape, "report-steering": reportShape, "pool-counts": poolShape, "earlier-pool": earlierShape} {
 		for _, invalid := range []bool{false, true} {
-			dir := "../../docs/specs/steering-collection-1.0/examples"
+			dir := "../../" + kitpath.Steering + "/examples"
 			if invalid {
 				dir += "/invalid"
 			}

@@ -1,6 +1,7 @@
 package subject
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,7 +11,7 @@ import (
 )
 
 func TestSteeringExamples(t *testing.T) {
-	root := "../../docs/specs/steering-collection-1.0/examples"
+	root := "../../" + kitpath.Steering + "/examples"
 	data, err := os.ReadFile(filepath.Join(root, "index.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +56,7 @@ func TestSteeringExamples(t *testing.T) {
 }
 
 func TestSteeringSubjectVersions(t *testing.T) {
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.3/examples/subject-file-80.json")
+	data, err := os.ReadFile("../../" + kitpath.Active + "/examples/subject-file-80.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +82,7 @@ func TestSteeringSubjectVersions(t *testing.T) {
 }
 
 func TestSteeringSubjectRuleOrder(t *testing.T) {
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.3/examples/subject-file-80.json")
+	data, err := os.ReadFile("../../" + kitpath.Active + "/examples/subject-file-80.json")
 	if err != nil {
 		t.Fatal(err)
 	}

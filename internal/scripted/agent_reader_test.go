@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/vinnyp/press-quality-lab/internal/agent"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -16,7 +17,7 @@ import (
 )
 
 func TestAgentScriptExamples(t *testing.T) {
-	const root = "../../docs/specs/steering-collection-1.0/examples"
+	const root = "../../" + kitpath.Steering + "/examples"
 	b, err := os.ReadFile(filepath.Join(root, "index.json"))
 	if err != nil {
 		t.Fatal(err)

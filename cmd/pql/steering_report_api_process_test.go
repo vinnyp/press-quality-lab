@@ -4,6 +4,7 @@ package main_test
 
 import (
 	"context"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -29,7 +30,7 @@ func TestSteeringArrivingReports(t *testing.T) {
 		t.Fatal(err)
 	}
 	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
-	subject := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	subject := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	for _, scenario := range []string{"before", "exchange_after", "refusal_after", "relay_between"} {
 		t.Run(scenario, func(t *testing.T) {
 			work := t.TempDir()

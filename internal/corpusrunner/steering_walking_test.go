@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"io/fs"
 	"maps"
@@ -36,13 +37,14 @@ func TestSteeringWalkingCorpus(t *testing.T) {
 	started := time.Now()
 	defer func() { t.Logf("steering walk wall time: %s", time.Since(started)) }()
 	engine := steeringBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	raw, err := os.ReadFile("steering-pending.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
 	pending := steeringPending(t, string(raw))
-	special := formtest.BuildLiveFromManifestWithFile(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering", steeringOverlayFile)
+	t.Logf("steering corpus: %d pending cases; pending failures are not passes", len(pending))
+	special := formtest.BuildLiveFromManifestWithFile(t, kitpath.Steering+"/subjects/steer-forms.json", "steering", steeringOverlayFile)
 	phases := steeringPhases(t, steeringKit)
 	ids := make([]string, 0, len(phases))
 	for id := range phases {

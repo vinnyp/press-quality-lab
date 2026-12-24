@@ -1,0 +1,5 @@
+# Draft clauses awaiting coverage of their new or changed rules.
+LS0
+LS1
+LS11
+LS4

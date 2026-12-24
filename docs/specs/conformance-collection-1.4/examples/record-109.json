@@ -172,9 +172,9 @@
       },
       {
         "dimension": "tool-description-efficacy",
-        "reason": null,
-        "rule": "D8",
-        "state": "UNCOVERED"
+        "reason": "live_not_run",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
       }
     ],
     "earlier_pools": [],

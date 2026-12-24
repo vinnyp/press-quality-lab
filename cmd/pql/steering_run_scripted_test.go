@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -77,9 +78,9 @@ func newSteeringRunFixture(t *testing.T, engine, binary string, counts []int, er
 	if e = os.WriteFile(filepath.Join(dir, "bin", "subject"), raw, 0700); e != nil {
 		t.Fatal(e)
 	}
-	caseDir := "../../docs/specs/steering-collection-1.0/cases/case-018"
+	caseDir := "../../" + kitpath.Steering + "/cases/case-018"
 	if len(caseNames) > 0 {
-		caseDir = "../../docs/specs/steering-collection-1.0/cases/" + caseNames[0]
+		caseDir = "../../" + kitpath.Steering + "/cases/" + caseNames[0]
 	}
 	subjectName := "subject.json"
 	if len(caseNames) > 1 {
@@ -288,8 +289,8 @@ func (f steeringRunFixture) run(t *testing.T, cap string, jsonOutput bool) (int,
 
 func TestSteeringRunCase018(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
-	caseInput := steeringRead(t, "../../docs/specs/steering-collection-1.0/cases/case-018/case.json")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
+	caseInput := steeringRead(t, "../../"+kitpath.Steering+"/cases/case-018/case.json")
 	seed := liveObject(liveArray(liveObject(caseInput["seed"])["pools"])[0])
 	repeat := liveObject(liveArray(seed["trials"])[0])["repeat"]
 	count, e := strconv.Atoi(fmt.Sprint(repeat))
@@ -297,7 +298,7 @@ func TestSteeringRunCase018(t *testing.T) {
 		t.Fatalf("seed repeat %v", repeat)
 	}
 	f := newSteeringRunFixture(t, engine, binary, []int{count}, 0, false)
-	raw, err := os.ReadFile("../../docs/specs/steering-collection-1.0/cases/case-018/subject.json")
+	raw, err := os.ReadFile("../../" + kitpath.Steering + "/cases/case-018/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +334,7 @@ func TestSteeringRunCase018(t *testing.T) {
 
 func TestSteeringRunStops(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	for _, row := range []struct {
 		name, cap, stop, spent string
 		counts                 []int
@@ -371,7 +372,7 @@ func TestSteeringRunStops(t *testing.T) {
 
 func TestSteeringRunStoreFault(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	for _, fault := range []string{"scan", "transcript", "launch", "sent", "pools", "observation"} {
 		t.Run(fault, func(t *testing.T) {
 			seed := 15
@@ -423,7 +424,7 @@ func TestSteeringRunStoreFault(t *testing.T) {
 
 func TestSteeringRunRemainingStops(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	for _, row := range []struct {
 		name, fixture, subject, stop string
 		trials, failures, launches   int
@@ -436,7 +437,7 @@ func TestSteeringRunRemainingStops(t *testing.T) {
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false, row.fixture, row.subject)
-			raw, err := os.ReadFile(filepath.Join("../../docs/specs/steering-collection-1.0/cases", row.fixture, row.subject))
+			raw, err := os.ReadFile(filepath.Join("../../"+kitpath.Steering+"/cases", row.fixture, row.subject))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -494,7 +495,7 @@ func TestSteeringRunRemainingStops(t *testing.T) {
 
 func TestSteeringRunFreezesChangedList(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false, "case-010")
 	// A different frozen list stands for the preceding condition; the served
 	// subject and script remain the sealed case's files.
@@ -522,7 +523,7 @@ func TestSteeringRunFreezesChangedList(t *testing.T) {
 
 func TestSteeringRunDeclaredToolAbsent(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false, "case-010")
 	s := steeringRead(t, f.path)
 	tools := liveArray(liveObject(liveObject(s["live"])["mcp"])["tools"])
@@ -547,7 +548,7 @@ func TestSteeringRunDeclaredToolAbsent(t *testing.T) {
 
 func TestSteeringRunDiscoveryFailure(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	for _, frozen := range []bool{false, true} {
 		name := "first_run"
 		if frozen {
@@ -596,7 +597,7 @@ func TestSteeringRunDiscoveryFailure(t *testing.T) {
 
 func TestSteeringRunInterrupt(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false, "case-070")
 	args, _ := f.approve(t, "100")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -651,7 +652,7 @@ func TestSteeringRunInterrupt(t *testing.T) {
 
 func TestSteeringLockedSubjectThroughGrade(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
 	// The same subject states a plan when the lock is available.
 	f.approve(t, "100")
@@ -685,7 +686,7 @@ func TestSteeringLockedSubjectThroughGrade(t *testing.T) {
 
 func TestSteeringRunChangedListAtLaunch(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false, "case-016", "subject-2.json")
 	before, err := f.trials.ReadFrozen(f.path, 0)
 	if err != nil {
@@ -711,7 +712,7 @@ func TestSteeringRunChangedListAtLaunch(t *testing.T) {
 
 func TestSteeringRecordToScopeRefusalThroughGrade(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
 	parent, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -736,7 +737,7 @@ func TestSteeringRecordToScopeRefusalThroughGrade(t *testing.T) {
 
 func TestSteeringRunCase013(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false, "case-013")
 	f.root = filepath.Join(t.TempDir(), "trials")
 	var err error
@@ -761,10 +762,10 @@ func TestSteeringRunCase013(t *testing.T) {
 			f.args[i] = "account-home=" + account
 		}
 	}
-	steps := liveArray(steeringRead(t, "../../docs/specs/steering-collection-1.0/cases/case-013/case.json")["steps"])
+	steps := liveArray(steeringRead(t, "../../"+kitpath.Steering+"/cases/case-013/case.json")["steps"])
 	for _, value := range steps {
 		step := liveObject(value)
-		raw, err := os.ReadFile(filepath.Join("../../docs/specs/steering-collection-1.0/cases/case-013", liveString(step["subject_file"])))
+		raw, err := os.ReadFile(filepath.Join("../../"+kitpath.Steering+"/cases/case-013", liveString(step["subject_file"])))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -865,7 +866,7 @@ func TestSteeringRunRequestBound(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("lowered relay: %v %s", err, out)
 	}
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
 	script := steeringRead(t, f.script)
 	message := liveObject(liveArray(liveObject(liveArray(script["launches"])[0])["messages"])[0])
@@ -905,7 +906,7 @@ func TestSteeringRunMixedCases(t *testing.T) {
 	for _, name := range []string{"case_719", "case_720"} {
 		t.Run(name, func(t *testing.T) {
 			f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
-			caseDir := "../../docs/specs/conformance-collection-1.3/cases/" + strings.ReplaceAll(name, "_", "-")
+			caseDir := "../../" + kitpath.Active + "/cases/" + strings.ReplaceAll(name, "_", "-")
 			meta := steeringRead(t, filepath.Join(caseDir, "case.json"))
 			input := liveObject(meta["input"])
 			raw, err := os.ReadFile(filepath.Join(caseDir, "subject.json"))
@@ -974,7 +975,7 @@ func TestSteeringRunMixedCases(t *testing.T) {
 
 func TestSteeringMixedRecordingExcludesTrialTraffic(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{15}, 0, false)
 	for i, arg := range f.args {
 		if arg == "--scope" {
@@ -1038,7 +1039,7 @@ func TestSteeringMixedRecordingExcludesTrialTraffic(t *testing.T) {
 
 func TestSteeringClockStoredTimes(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{15}, 0, false)
 	const fixed = "2026-12-13T00:00:00Z"
 	f.args = append(f.args, "--seam", "clock="+fixed)
@@ -1061,7 +1062,7 @@ func TestSteeringClockStoredTimes(t *testing.T) {
 
 func TestSteeringPromptTimestampAfterLaunch(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{15}, 0, false)
 	s := steeringRead(t, f.path)
 	env := liveObject(liveObject(s["live"])["env"])
@@ -1106,7 +1107,7 @@ func TestSteeringLiveDescription(t *testing.T) {
 	if err := suitebuild.CompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
 		t.Fatal(err)
 	}
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{16}, 0, false)
 	f.args = append([]string{"-test.run=^TestSteeringDescriptionProcess$", "--"}, f.args...)
 	script := steeringRead(t, f.script)

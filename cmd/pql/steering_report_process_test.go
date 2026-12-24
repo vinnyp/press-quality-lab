@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"net"
 	"os"
@@ -148,7 +149,7 @@ func TestSteeringReportScenario(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../docs/specs/steering-collection-1.0/cases/case-018/script.json")
+	raw, err := os.ReadFile("../../" + kitpath.Steering + "/cases/case-018/script.json")
 	if err != nil {
 		t.Fatal(err)
 	}

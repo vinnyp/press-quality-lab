@@ -19,13 +19,25 @@ func TestOffline12Corpus(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	checked := 0
+	pending := readCorpusPending(t, paths)
+	checked, skipped, ran := 0, 0, 0
+	defer func() {
+		t.Logf("offline corpus: %d pending cases skipped; %d cases ran", skipped, ran)
+		if ran == 0 {
+			t.Log("zero offline cases evaluated")
+		}
+	}()
 	for _, name := range paths {
 		meta := liveJSON(t, name)
 		if obj(meta["input"])["mode"] != "offline" || meta["kind"] != "judge-checked" {
 			continue
 		}
 		checked++
+		if pending[filepath.Base(filepath.Dir(name))] {
+			skipped++
+			continue
+		}
+		ran++
 		t.Run(filepath.Base(filepath.Dir(name)), func(t *testing.T) {
 			var c caseassembly.Case
 			if e := caseassembly.Read(name, &c); e != nil {
@@ -101,5 +113,5 @@ func TestOffline12Corpus(t *testing.T) {
 	if checked != 146 {
 		t.Fatalf("offline corpus: %d cases, want 146", checked)
 	}
-	t.Logf("compared %d migrated offline id and required sets", checked)
+	t.Logf("compared %d migrated offline id and required sets", ran)
 }

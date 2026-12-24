@@ -5,6 +5,7 @@ package corpusrunner
 import (
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -192,8 +193,8 @@ func TestSteeringSpecialCasesNeedTheirBehaviour(t *testing.T) {
 		t.Skip("full corpus runs in check.sh")
 	}
 	engine := steeringBinary(t)
-	sealed := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
-	overlay := formtest.BuildLiveFromManifestWithFile(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering", steeringOverlayFile)
+	sealed := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
+	overlay := formtest.BuildLiveFromManifestWithFile(t, kitpath.Steering+"/subjects/steer-forms.json", "steering", steeringOverlayFile)
 	runs := []struct {
 		name   string
 		id     string

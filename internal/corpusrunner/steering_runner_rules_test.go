@@ -5,6 +5,7 @@ package corpusrunner
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"strings"
@@ -178,7 +179,7 @@ func TestSteeringControlReplyOrder(t *testing.T) {
 }
 
 func TestSteeringAbsentLiveAgentContent(t *testing.T) {
-	raw, err := os.ReadFile("../../docs/specs/steering-collection-1.0/cases/case-148/case.json")
+	raw, err := os.ReadFile("../../" + kitpath.Steering + "/cases/case-148/case.json")
 	if err != nil {
 		t.Fatal(err)
 	}
