@@ -15,7 +15,7 @@ func TestBuildLiveForms(t *testing.T) {
 	if err := json.Unmarshal(read(t, kitpath.Resolve(".", kitpath.Active)+"/subjects/live-forms.json"), &manifest); err != nil {
 		t.Fatal(err)
 	}
-	if len(manifest) != 120 {
+	if len(manifest) != 126 {
 		t.Fatalf("form count %d", len(manifest))
 	}
 	for form := range manifest {
