@@ -153,7 +153,7 @@ func TestRefusalControlsAndBaseline(t *testing.T) {
 func TestRefusalSigns(t *testing.T) {
 	for _, seed := range []bool{false, true} {
 		for sign := 0; sign < 3; sign++ {
-			t.Run(fmt.Sprintf("seed_%t/sign_%d", seed, sign), func(t *testing.T) {
+			t.Run(fmt.Sprintf("seed_%t_sign_%d", seed, sign), func(t *testing.T) {
 				ch, f := refusalFixture()
 				f.SeedHasContent = seed
 				f.Confirmed.Run.End = observe.End{}

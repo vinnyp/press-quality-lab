@@ -21,7 +21,7 @@ func TestProbeTargets(t *testing.T) {
 			args     Array
 			tier     string
 		}{{"live", false, Array{}, "live"}, {"offline", false, Array{"--offline"}, "offline"}, {"scripted", true, Array{}, "scripted"}} {
-			t.Run(probe+"/"+row.name, func(t *testing.T) {
+			t.Run(probe+"_"+row.name, func(t *testing.T) {
 				ch := plan.Check{ID: "probe", Required: Object{}, Preimage: Object{"probe": probe}, Keys: []Object{{"words": Array{"list"}, "offline_args": row.args}, {"words": Array{"list", "argument"}, "offline_args": row.args}}}
 				doc, _, err := Build(Input{Plan: plan.Plan{Checks: []plan.Check{ch}}, Scripted: row.scripted, Results: map[string]Resolution{"probe": {Result: decide.Result{Outcome: "held"}}}})
 				if err != nil {
@@ -94,7 +94,7 @@ func TestProbeMaximum(t *testing.T) {
 func TestProbeActionVariants(t *testing.T) {
 	for _, version := range []string{"1.0", "1.1", "1.2", "1.3"} {
 		for _, cause := range []string{"ordinary_run_failed", "rejection_is_success", "stream_cut", "confined_kill"} {
-			t.Run(version+"/"+cause, func(t *testing.T) {
+			t.Run(version+"_"+cause, func(t *testing.T) {
 				reason := "precondition_unmet"
 				if cause == "stream_cut" {
 					reason = "harness_fault"

@@ -19,7 +19,7 @@ func TestBehaviourVersions(t *testing.T) {
 			if version == "1.0" && role != "" {
 				continue
 			}
-			t.Run(version+"/"+role, func(t *testing.T) {
+			t.Run(version+"_"+role, func(t *testing.T) {
 				doc := decode(t, original)
 				doc["behaviour_version"] = version
 				invocation := obj(arr(doc["invocations"])[0])
@@ -62,7 +62,7 @@ func TestBehaviourCutBytes(t *testing.T) {
 		{"1.1", "", "--pql-no-such-flag-7b3e", true, true}, {"1.1", "", "--pql-no-such-flag-7b3e", false, false},
 		{"1.1", "", strings.Repeat("a", 4096), true, true}, {"1.1", "", strings.Repeat("a", 4096), false, false},
 	} {
-		t.Run(fmt.Sprintf("%s/%s/%s/kept=%v", row.version, row.role, row.argument[:min(len(row.argument), 10)], row.kept), func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s_%s_%s_kept=%v", row.version, row.role, row.argument[:min(len(row.argument), 10)], row.kept), func(t *testing.T) {
 			doc := decode(t, original)
 			doc["behaviour_version"] = row.version
 			invocation := obj(arr(doc["invocations"])[0])

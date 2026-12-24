@@ -65,5 +65,5 @@ func TestListedPublishedOffline(t *testing.T) {
 	if !bytes.Contains(outputs[0], []byte("PLANTED_ENV")) || !bytes.Contains(outputs[2], []byte("PLANTED_ENV")) {
 		t.Fatal("environment names absent")
 	}
-	validateListedDocuments(t, strictjson.Array{listedSchemaDocument("record.schema.json", saved.Document()), listedSchemaDocument("json-report.schema.json", report)})
+	validateListedDocuments(t, "schemas_record", strictjson.Array{listedSchemaDocument("record.schema.json", saved.Document()), listedSchemaDocument("json-report.schema.json", report)})
 }

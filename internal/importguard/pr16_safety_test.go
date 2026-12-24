@@ -303,7 +303,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/collectionkit/forms14_additional_test.go":    "91f6ba65e825653c158abaa7823827c1082b3348b803ab589c3f517d8d91387d",
 	"internal/collectionkit/forms14_refusal_test.go":       "a4de9b840c12849bef44750a647beffa93aeb920418b447a947c455b238d3a76",
 	"internal/collectionkit/forms14_test.go":               "869fd6a20fb56c3e7032af5bbf477d2bf4a6676fd8c451c78268c42d952fca7c",
-	"internal/grade/listed_schema_test.go":                 "774a5334267d0705e32df43f1d76bda021ebdc56d09f8403b215038023f84c34",
+	"internal/grade/listed_schema_test.go":                 "9734a82f99680604e008b5f3869cb798831d89ad817d56b0fce1da6a88c02da0",
 	"cmd/pql/steering_credential_wiring_test.go":           "d5a4c71957d473cfc4285781db4924b3434be8067a78e76f5ddd0b152b66fbf2",
 	"cmd/pql/steering_process_fault_test.go":               "660b96a335a9b057f440693af95da085a0f6813f43eb1ba61d89c85b250b81a7",
 	"cmd/pql/steering_launch_scan_test.go":                 "f94ee9756af1fdced2650dc42072eb0eecd99783c4a23f237201577f7e00e1ea",

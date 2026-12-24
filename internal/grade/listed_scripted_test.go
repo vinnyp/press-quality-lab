@@ -33,7 +33,7 @@ func TestListedSteeringOnlyPlan(t *testing.T) {
 	if _, ok := r.Report()["steering"].(strictjson.Object); !ok {
 		t.Fatal("steering member missing")
 	}
-	validateListedDocuments(t, strictjson.Array{listedSchemaDocument("stated-plan.schema.json", doc), listedSchemaDocument("json-report.schema.json", r.Report())})
+	validateListedDocuments(t, "schemas_plan", strictjson.Array{listedSchemaDocument("stated-plan.schema.json", doc), listedSchemaDocument("json-report.schema.json", r.Report())})
 }
 
 func TestListedPublishedSteeringOnly(t *testing.T) {
@@ -61,5 +61,5 @@ func TestListedPublishedSteeringOnly(t *testing.T) {
 	if !strictjson.EqualJSON(saved.Document()["listed"], d.Result.Report()["listed"]) {
 		t.Fatal("steering snapshots differ")
 	}
-	validateListedDocuments(t, strictjson.Array{listedSchemaDocument("record.schema.json", saved.Document()), listedSchemaDocument("json-report.schema.json", d.Result.Report())})
+	validateListedDocuments(t, "schemas_record", strictjson.Array{listedSchemaDocument("record.schema.json", saved.Document()), listedSchemaDocument("json-report.schema.json", d.Result.Report())})
 }

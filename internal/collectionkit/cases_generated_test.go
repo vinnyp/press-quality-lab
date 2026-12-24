@@ -603,7 +603,7 @@ func TestGeneratedCorpusControls(t *testing.T) {
 		{"QP23", "exit_codes"}, {"QP23", "byte_bound"}, {"QP23", "store_unchanged"},
 		{"QL9", "byte_bound"},
 	} {
-		t.Run("concerns/"+row.rule+"/"+row.probe, func(t *testing.T) {
+		t.Run("concerns_"+row.rule+"_"+row.probe, func(t *testing.T) {
 			root := scratchCorpus(t)
 			mutateCorpus(t, root, "cases/case-001/case.json", func(v map[string]any) {
 				v["rules"] = []string{row.rule}
@@ -643,7 +643,7 @@ func TestGeneratedCorpusControls(t *testing.T) {
 			if !tags[tag] {
 				continue
 			}
-			t.Run("shown/"+tag, func(t *testing.T) {
+			t.Run("shown_"+tag, func(t *testing.T) {
 				c.ID = "case-999"
 				c.Covers = []string{tag}
 				if failures := corpusGeneratedCoverage(kit, filepath.Dir(path), &c, tags); len(failures) != 0 {
@@ -755,7 +755,7 @@ func TestGeneratedRowControls(t *testing.T) {
 		{"destructive false", "none", "missing", "false", true, true},
 		{"independent comparisons", "writes", "true", "malformed", true, true},
 	} {
-		t.Run("hints/"+test.name, func(t *testing.T) {
+		t.Run("hints_"+test.name, func(t *testing.T) {
 			tool := map[string]any{"remote_effect": test.effect, "read_only_hint": reportedHint(test.readOnly), "destructive": test.destructive, "destructive_hint": reportedHint(test.destructiveHint)}
 			g := corpusGenerated{raw: map[string]any{"expect": map[string]any{"report": map[string]any{"listed": map[string]any{"hints": map[string]any{"tools": []any{tool}}}}}}}
 			outcome, failure, want := "held", "", "QL66.3"
@@ -825,7 +825,7 @@ func TestGeneratedListedRowControls(t *testing.T) {
 			{"red populated", "not_held", "", "failed", "", []any{float64(2)}, false},
 			{"red unreadable", "not_held", "", "failed", "", []any{"unreadable"}, false},
 		} {
-			t.Run(family+"/"+test.name, func(t *testing.T) {
+			t.Run(family+"_"+test.name, func(t *testing.T) {
 				counts := []any{map[string]any{"check_id": "foreign", "rows": "cut"}}
 				for _, count := range test.counts {
 					counts = append(counts, map[string]any{"check_id": "a", "rows": count})
@@ -858,7 +858,7 @@ func TestGeneratedDuplicateHintControls(t *testing.T) {
 					continue
 				}
 				for _, outcome := range []string{"held", "not_held", "not_observed"} {
-					t.Run(fmt.Sprintf("%s/first=%t/aggregate=%t/%s", mode, firstHint, contradicts, outcome), func(t *testing.T) {
+					t.Run(fmt.Sprintf("%s_first=%t_aggregate=%t_%s", mode, firstHint, contradicts, outcome), func(t *testing.T) {
 						tool := map[string]any{"remote_effect": "writes", "read_only_hint": firstHint, "contradicts": contradicts}
 						g := corpusGenerated{raw: map[string]any{"expect": map[string]any{"report": map[string]any{"listed": map[string]any{"hints": map[string]any{"tools": []any{tool}}}}}}, causes: map[string]string{"a": ""}}
 						evidence := map[string]any{"outcome": outcome, "failure_kind": ""}

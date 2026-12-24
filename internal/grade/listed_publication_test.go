@@ -20,7 +20,7 @@ import (
 func TestListedPublishedLive(t *testing.T) {
 	o, d, r := frontFixture(t)
 	doc, approval := frontPlan(t, o, d)
-	validateListedDocuments(t, strictjson.Array{listedSchemaDocument("stated-plan.schema.json", doc), listedSchemaDocument("json-report.schema.json", r.Report())})
+	validateListedDocuments(t, "schemas_plan", strictjson.Array{listedSchemaDocument("stated-plan.schema.json", doc), listedSchemaDocument("json-report.schema.json", r.Report())})
 	o.PlanOnly, o.Approve = false, approval
 	d.LiveSource = func(Planned, *throwaway.Workspace, *record.Masker) (observe.LiveSource, func() error, error) {
 		return endingLiveSource{&testRelayEnd{errors.New("synthetic relay end")}}, func() error { return nil }, nil
@@ -32,7 +32,7 @@ func TestListedPublishedLive(t *testing.T) {
 		t.Fatalf("%d %v", code, err)
 	}
 	assertListedLiveRecord(t, saved, r.Report())
-	validateListedDocuments(t, strictjson.Array{listedSchemaDocument("record.schema.json", saved.Document()), listedSchemaDocument("json-report.schema.json", r.Report())})
+	validateListedDocuments(t, "schemas_record", strictjson.Array{listedSchemaDocument("record.schema.json", saved.Document()), listedSchemaDocument("json-report.schema.json", r.Report())})
 }
 
 // QE25: assertions below cover the rules named in the proof ledger.
@@ -50,7 +50,7 @@ func TestListedPublishedReplay(t *testing.T) {
 		t.Fatalf("%d %v", code, err)
 	}
 	assertListedLiveRecord(t, saved, r.Report())
-	validateListedDocuments(t, strictjson.Array{listedSchemaDocument("record.schema.json", saved.Document()), listedSchemaDocument("json-report.schema.json", r.Report())})
+	validateListedDocuments(t, "schemas_record", strictjson.Array{listedSchemaDocument("record.schema.json", saved.Document()), listedSchemaDocument("json-report.schema.json", r.Report())})
 }
 
 func assertListedLiveRecord(t *testing.T, saved store.Record, report strictjson.Object) {
@@ -84,5 +84,5 @@ func TestListedRejectedRecord(t *testing.T) {
 	if !reflect.DeepEqual(saved.Document()["listed"], result.Report()["listed"]) {
 		t.Fatal("rejected record lost listed")
 	}
-	validateListedDocuments(t, strictjson.Array{listedSchemaDocument("record.schema.json", saved.Document()), listedSchemaDocument("json-report.schema.json", result.Report())})
+	validateListedDocuments(t, "schemas_record", strictjson.Array{listedSchemaDocument("record.schema.json", saved.Document()), listedSchemaDocument("json-report.schema.json", result.Report())})
 }

@@ -88,7 +88,7 @@ func TestHomeInspectionDecision(t *testing.T) {
 		{"not_finished", "start", "not_observed", ""},
 		{"not_finished", "unconfined", "not_observed", ""},
 	} {
-		t.Run(row.inspection+"/"+row.change, func(t *testing.T) {
+		t.Run(row.inspection+"_"+row.change, func(t *testing.T) {
 			p, checks := collectInspectionFixture(t, row.inspection, row.change)
 			assertInspectionDecision(t, p, checks, row.inspection, row.change, row.outcome, row.cause)
 		})

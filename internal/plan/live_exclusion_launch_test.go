@@ -69,7 +69,7 @@ func TestExcludedBookCannotOwnOnceWriter(t *testing.T) {
 	for _, mode := range []Mode{LiveMode, ReplayMode} {
 		for _, toolWriter := range []bool{false, true} {
 			for _, blockedTool := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s/writer_tool_%v/blocked_tool_%v", mode, toolWriter, blockedTool), func(t *testing.T) {
+				t.Run(fmt.Sprintf("%s_writer_tool_%v_blocked_tool_%v", mode, toolWriter, blockedTool), func(t *testing.T) {
 					in := liveFixture(t, "case-184")
 					in.Mode = mode
 					l := obj(in.Subject["live"])
@@ -194,7 +194,7 @@ func TestDestructiveToolScopePlan(t *testing.T) {
 func TestExclusionSyncLaunchWords(t *testing.T) {
 	for _, mode := range []Mode{LiveMode, ReplayMode} {
 		for _, role := range []string{"sync", "list", "search", "count"} {
-			t.Run(string(mode)+"/"+role, func(t *testing.T) {
+			t.Run(string(mode)+"_"+role, func(t *testing.T) {
 				in := liveFixture(t, "case-184")
 				in.Mode = mode
 				l := obj(in.Subject["live"])

@@ -817,7 +817,7 @@ func testRecordingInventory(t *testing.T) {
 		{"missing", recordings[:53]},
 		{"extra", append(append([]string{}, recordings...), filepath.Join(root, "behaviour", "foreign.json"))},
 	} {
-		t.Run("inventory/"+row.name, func(t *testing.T) {
+		t.Run("inventory_"+row.name, func(t *testing.T) {
 			if err := recordingSubjectError(root, row.paths); err == nil {
 				t.Fatal("mismatched recording set passed")
 			}

@@ -79,7 +79,7 @@ func TestProbeRunPrecedence(t *testing.T) {
 				{"crash_code", observe.Run{Markers: good.Markers, End: observe.End{Code: 3}, Stderr: []byte("panic: bad\ngoroutine 1 [running]:\n")}, "not_held", "", "crashed", ""},
 				{"signal", observe.Run{Markers: good.Markers, End: observe.End{Signal: 11}}, "not_held", "", "crashed", ""},
 			} {
-				t.Run(probe+"/"+string(rune('0'+position))+"/"+row.name, func(t *testing.T) {
+				t.Run(probe+"_"+string(rune('0'+position))+"_"+row.name, func(t *testing.T) {
 					target := good
 					target.End.Code = 2
 					target.Stderr = []byte("pql-no-such-flag-7b3e")

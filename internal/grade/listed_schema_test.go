@@ -11,9 +11,9 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
-func validateListedDocuments(t *testing.T, documents strictjson.Array) {
+func validateListedDocuments(t *testing.T, name string, documents strictjson.Array) {
 	t.Helper()
-	t.Run("schemas", func(t *testing.T) {
+	t.Run(name, func(t *testing.T) {
 		var command []string
 		if python, err := exec.LookPath("python3"); err == nil {
 			if exec.Command(python, "-I", "-B", "-c", "import jsonschema, referencing").Run() == nil {
