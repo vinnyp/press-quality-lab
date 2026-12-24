@@ -20,6 +20,15 @@ func TestLiveHintFacts(t *testing.T) {
 	if string(strictBytes(got["hints"])) != `{"destructive_compared":1,"tools":[{"contradicts":true,"destructive":true,"destructive_hint":true,"read_only_hint":false,"remote_effect":"writes","tool":"erase"}],"writers_compared":1}` {
 		t.Fatalf("hints: %s", strictBytes(got["hints"]))
 	}
+	key := observe.Key{"kind": "server_start", "family": "mcp", "occurrence": strictjson.Number("1")}
+	bare := observe.Invocation{Key: key, Run: observe.Run{Live: &observe.LiveFacts{MCP: &observe.MCPFacts{Kind: "result"}}}}
+	shared := LiveListed(p, []observe.Invocation{bare, {Key: key, Run: observe.Run{Live: &observe.LiveFacts{MCP: m}}}})
+	if !reflect.DeepEqual(shared["hints"], got["hints"]) {
+		t.Fatalf("hints after a start without its listing: %s", strictBytes(shared["hints"]))
+	}
+	if LiveListed(p, []observe.Invocation{bare})["hints"] != nil {
+		t.Fatal("a start with no listing reported hints")
+	}
 	m.Hints = nil
 	got = LiveListed(p, []observe.Invocation{{Key: observe.Key{"kind": "server_start", "family": "mcp", "occurrence": strictjson.Number("1")}, Run: observe.Run{Live: &observe.LiveFacts{MCP: m}}}})
 	if !reflect.DeepEqual(object(got["hints"])["tools"], Array{}) {

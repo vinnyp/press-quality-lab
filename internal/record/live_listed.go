@@ -21,14 +21,15 @@ func LiveListed(p plan.Plan, runs []observe.Invocation) Object {
 	for _, ch := range p.Checks {
 		if ch.Preimage["family"] == "mcp" && ch.Preimage["probe"] == "hints" {
 			for _, inv := range runs {
-				if inv.Key["kind"] == "server_start" && inv.Key["family"] == "mcp" && inv.Key["occurrence"] == strictjson.Number("1") && inv.Run.Live != nil {
+				// The start check keeps a copy of this run without its listing.
+				if inv.Key["kind"] == "server_start" && inv.Key["family"] == "mcp" && inv.Key["occurrence"] == strictjson.Number("1") && inv.Run.Live != nil && inv.Run.Live.MCP != nil && inv.Run.Live.MCP.ListingObserved {
 					hints = inv.Run.Live.MCP
 					break
 				}
 			}
 		}
 	}
-	if hints != nil && hints.ListingObserved {
+	if hints != nil {
 		tools := Array{}
 		writers, destructive := 0, 0
 		for _, v := range array(mcp["tools"]) {

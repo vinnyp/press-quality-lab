@@ -273,3 +273,4 @@ What these numbers do not show:
 - **A23.** QH25 states the bounds the engine already keeps when it compares homes: 100,000 entries, a depth of 256 and 30 seconds.
 - **A24.** A reader who saw only the specification derived every row of the refusal, flag and row tables as intended, and recomputed both worked ids. The nine places that reader could take two ways now have one reading. A placeholder `store_backed` places none of QP15's checks; an `ndjson` line without the pointer is not a row; `read_confirmed` is not made when the confirmed call is not.
 - **A25.** No run of the refusal check is recorded without the confinement, in a violating form either, because its confirmed call deletes. The kill itself shows that the form acted.
+- **A26.** QL60 says when the required set of a refused run counts as fixed: before the host facts are read. `subject_locked` and `recording_unreadable` therefore report a `listed` object. The case writer had read these rows as `null`.
