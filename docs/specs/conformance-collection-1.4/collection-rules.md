@@ -105,7 +105,7 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
     | `env` | optional: environment names and literal values, under QS7's rules for a declared environment value and for a name the engine sets itself, and a name QL21 lists as never passed rejects the file, as it does in QS7. QS7 is the rule that rejects any of these |
     | `read_back` | optional: an object of `words`, the words of a declared command, and `args`, its arguments. It names a command that shows the data the destructive command removes |
 
-    A `read_back` whose words no declared command has, or have a `destructive` command, rejects the file. The empty list names the bare binary only when the file declares it as a command, because the run takes its budget and exit codes from that entry. When that command's class or `writes` is a placeholder, the refusal check is not observed with `placeholder_unfilled`.
+    A `read_back` whose words no declared command has, or have a `destructive` command, rejects the file. Arguments may not spell another command: a `refusal` one of whose calls (QP20) has a command other than the one that declares it, or a `read_back` whose words and `args` together have a command other than the one its words name, rejects the file. The author declares the longer command by its own words. The empty list names the bare binary only when the file declares it as a command, because the run takes its budget and exit codes from that entry. When that command's class or `writes` is a placeholder, the refusal check is not observed with `placeholder_unfilled`.
   - in a version 1.3 file, optionally, `rows` (QS13).
 
   - `budget_seconds` applies to every probe invocation of the command. A runbook step uses its own budget (QA7).
@@ -313,7 +313,7 @@ QS5's override of an otherwise held check comes last of all.
 
   Stated limits: a command that rightly accepts any flag needs the opt-out of QS6; a parser that ignores the flag, takes the argument after it as its value and then fails for want of that argument also holds.
 - **QP17. The flag is named.** The error must name the flag it turns away. From the same run, first match:
-  1. QP16 gives this command's made-up-flag run any outcome but held: not observed with `flag_check_not_held`. QS5's override is not counted here;
+  1. QP16's check of this command has any outcome but held, one it takes from its ordinary run included (QP19): not observed with `flag_check_not_held`. QS5's override is not counted here;
   2. the kept bytes of either stream (QE10) contain `pql-no-such-flag-7b3e`: held;
   3. its standard output was cut: not observed with `stream_cut`. A cut standard error never reaches this step, because QP16 has decided it;
   4. otherwise `not_held` with `predicate`.
@@ -334,7 +334,7 @@ QS5's override of an otherwise held check comes last of all.
   | Python | the line `Traceback (most recent call last):`, and directly after it a line that begins with two spaces and `File "` |
   | Node.js | a line that is exactly `Node.js v` and three decimal numbers joined by `.`; and a line that begins with four spaces and `at ` |
 
-  - **A cut standard error.** When the engine cut the standard error of a run that exited with a code other than 0, and no row matches the kept bytes, a crash may be hidden in what was dropped. A check that would hold from that run is then not observed with `stream_cut`. The checks of QP16 to QP18 read their ordinary run this way too: when it ended with a declared code other than 0 and its standard error was cut with no row matching, a check that would hold is not observed with `stream_cut`.
+  - **A cut standard error.** When the engine cut the standard error of a run that exited with a code other than 0, and no row matches the kept bytes, a crash may be hidden in what was dropped. A check that would hold from that run is then not observed with `stream_cut`. The checks of QP16 and QP18 read their ordinary run this way too: when it ended with a declared code other than 0 and its standard error was cut with no row matching, a check that would hold is not observed with `stream_cut`. QP17's check is then not observed by its own row 1.
   - **Stated limits.** The list is closed. A crash is not seen in another runtime, in a Node.js program that throws a value other than an error, in a program that prints its own report of a panic, or in a Go program whose tracebacks are turned off.
 
 ### The refusal check
@@ -376,10 +376,10 @@ QS5's override of an otherwise held check comes last of all.
   | 10 | The unconfirmed call ended with a code of a successful run of its command, or `text` is in the kept bytes of neither of its streams | not observed with `refusal_not_shown` |
   | 11 | The flag control does not pass | not observed with `flag_control_inconclusive` |
   | 12 | The confirmed control does not pass | not observed with `confirmation_not_shown` |
-  | 13 | The unconfirmed call's standard error was cut and no row of QP19's table matches it | not observed with `stream_cut` |
+  | 13 | The unconfirmed call exited with a code other than 0, its standard error was cut, and no row of QP19's table matches it | not observed with `stream_cut` |
   | 14 | Otherwise | held |
 
-  - **The seed has content** when it holds, after the exclusions of QP7 and QP8, a regular file of one byte or more. When it has none, or the file's seed is `null`, rows 2, 3, 4, 5, 8 and 9 are skipped, and only the first of the confirmed control's three signs counts.
+  - **The seed has content** when it holds, after the exclusions of QP7 and QP8, a regular file of one byte or more. When the file declares no store, each regular file the seed supplies is read as a declared store for QP8's exclusions, as in QP20. When it has none, or the file's seed is `null`, rows 2, 3, 4, 5, 8 and 9 are skipped, and only the first of the confirmed control's three signs counts.
   - **The comparison's control** is QP9's. When the file declares no store, the control appends its byte to the first file that gives the seed content, by the bytes of its path.
   - **The flag control** passes when the flag call started, exited with a code other than those of a successful run, did not crash (QP19), had neither stream cut, and shows `text` in neither stream. A flag call that QO2 decides makes the control fail, and QO1 decides the check by row 1. It shows that `text` is the refusal's own words and not part of any usage error.
   - **The confirmed control** does not pass when either stream of the confirmed call was cut or shows `text`: a CLI that ignores its confirmation prints the refusal both times. Otherwise it passes on any one of these signs:
