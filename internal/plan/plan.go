@@ -355,6 +355,40 @@ func Build(in Input) (Plan, error) {
 			}
 		}
 	}
+	if obj(s["facts"])["store_backed"] == true {
+		for _, spec := range []struct{ probe, dim string }{{"unknown_flag", "graceful-failure"}, {"flag_named", "error-message-quality"}, {"long_argument", "robustness"}} {
+			if !in.includes(spec.dim) {
+				continue
+			}
+			for _, value := range arr(s["commands"]) {
+				c := obj(value)
+				if c["class"] != "safe" && !placeholder(c["class"]) {
+					continue
+				}
+				opt := spec.probe
+				if opt == "flag_named" {
+					opt = "unknown_flag"
+				}
+				if obj(c["probe_opt_outs"])[opt] != nil {
+					continue
+				}
+				params := Object{"exit_codes": c["exit_codes"]}
+				argument := "--pql-no-such-flag-7b3e"
+				if spec.probe == "long_argument" {
+					params["length"] = strictjson.Number("4096")
+					argument = strings.Repeat("a", 4096)
+				} else {
+					params["flag"] = argument
+				}
+				ordinary := SubjectKey(s, arr(c["words"]), "seed", nil, nil)
+				target := SubjectKey(s, arr(c["words"]), "seed", nil, nil)
+				target["words"] = append(append(Array{}, arr(c["words"])...), argument)
+				if _, err := add(base(spec.probe, spec.dim, c["words"], c["budget_seconds"], params), spec.probe != "long_argument", false, []Object{ordinary, target}); err != nil {
+					return Plan{}, err
+				}
+			}
+		}
+	}
 	for _, rv := range arr(s["runbooks"]) {
 		r := obj(rv)
 		steps := arr(r["steps"])

@@ -106,6 +106,10 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 			}
 			subjectKeys = grouped
 		}
+		if !in.Mode.IsLive() && (ch.Preimage["probe"] == "unknown_flag" || ch.Preimage["probe"] == "flag_named" || ch.Preimage["probe"] == "long_argument") && len(subjectKeys) > 0 {
+			// QP15's first run is a control, never a target.
+			subjectKeys = subjectKeys[len(subjectKeys)-1:]
+		}
 		keys = subjectKeys
 		targets := Array{}
 		tier := "offline"

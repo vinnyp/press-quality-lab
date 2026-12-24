@@ -7,6 +7,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
@@ -132,6 +133,14 @@ func (r Result) standingNotes() []string {
 
 func actionContext(result Result, checks []collect.Check, controls observe.Controls) record.ActionContext {
 	context := record.ActionContext{Flagged: result.Standing.Standing == "flagged", InvocationCauses: map[string]record.Cause{}}
+	context.ProbeChecks = map[string]plan.Check{}
+	context.ProbeResults = map[string]record.Resolution{}
+	for _, ch := range checks {
+		if !ch.Plan.Mode.IsLive() && (ch.Plan.Preimage["probe"] == "unknown_flag" || ch.Plan.Preimage["probe"] == "flag_named" || ch.Plan.Preimage["probe"] == "long_argument") {
+			context.ProbeChecks[ch.Plan.ID] = ch.Plan
+			context.ProbeResults[ch.Plan.ID] = record.Resolution{Result: ch.Result}
+		}
+	}
 	if result.Mode == "live" || result.Mode == "replay" {
 		context.LiveResults = map[string]record.Resolution{}
 		for _, check := range checks {

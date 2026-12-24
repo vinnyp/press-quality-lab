@@ -102,9 +102,9 @@ func TestPassingHost(t *testing.T) {
 func TestGradeWide(t *testing.T) {
 	// QO1: the grade-wide conditions, including E-15's no-run check.
 	// QH2: both variant facts are required independently.
-	// QH9: failed self-test decides all 29 case-004 checks.
+	// QH9: failed self-test decides all 44 case-004 checks.
 	p := corpusPlan(t, "case-004")
-	if len(p.Checks) != 29 {
+	if len(p.Checks) != 44 {
 		t.Fatalf("checks %d", len(p.Checks))
 	}
 	p.Checks = append(p.Checks, plan.Check{Preimage: plan.Object{"probe": "byte_bound", "words": nil}, Required: plan.Object{}})
@@ -169,7 +169,7 @@ func TestInvocationConfinement(t *testing.T) {
 
 func TestOwnRuleNames(t *testing.T) {
 	// QD2: discovery's own rule faults when discovery evidence is absent.
-	kinds := map[any]bool{nil: true, "discovery": true, "bare": true, "byte_bound": true, "exit_codes": true, "store_unchanged": true, "planted_secret": true}
+	kinds := map[any]bool{nil: true, "discovery": true, "bare": true, "byte_bound": true, "exit_codes": true, "store_unchanged": true, "planted_secret": true, "unknown_flag": true, "flag_named": true, "long_argument": true}
 	seen := map[any]bool{}
 	for _, ch := range corpusPlan(t, "case-004").Checks {
 		probe := ch.Preimage["probe"]
@@ -188,10 +188,12 @@ func TestOwnRuleNames(t *testing.T) {
 }
 
 func TestInvocationTriggers(t *testing.T) {
-	// QO7, QO2: absent discovery facts fault; other invocation rules accept empty facts.
+	// QO7, QO2, QP15: discovery and shared probes require their run facts.
 	for _, ch := range corpusPlan(t, "case-004").Checks {
 		if ch.Preimage["probe"] == "discovery" {
 			assertPlanFault(t, "QO7", func() { level7(ch, passing(), Evidence{}) })
+		} else if argumentProbe(ch) {
+			assertPlanFault(t, "QP15", func() { level7(ch, passing(), Evidence{}) })
 		} else if r := level7(ch, passing(), Evidence{}); r != (Result{}) {
 			t.Fatal(r)
 		}

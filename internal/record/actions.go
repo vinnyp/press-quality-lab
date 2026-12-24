@@ -1,5 +1,7 @@
 package record
 
+import "github.com/vinnyp/press-quality-lab/internal/plan"
+
 // NextActions returns QE12's literal table; U18 attaches actions to judge results.
 func NextActions() map[string]string {
 	return map[string]string{
@@ -34,6 +36,8 @@ const (
 
 // ActionContext supplies grade-time causes without a dependency on standing.
 type ActionContext struct {
+	ProbeChecks      map[string]plan.Check
+	ProbeResults     map[string]Resolution
 	LiveResults      map[string]Resolution
 	GateCause        Cause
 	InvocationCauses map[string]Cause

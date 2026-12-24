@@ -265,6 +265,7 @@ What these numbers do not show:
 - **A19.** The errata that bind are named by entry, so a later entry cannot change a sealed version.
 - **A20.** Readings an independent case writer raised, settled in the text: a placeholder in `refusal` is rejected by QS5, a bad environment name in it by QS7, and a new member in an earlier file by QS1; `read_back` names the bare binary only when it is declared; a `null` seed has no content. QP21 has 14 rows, with `home_not_inspected` as the fifth, and `refusal`'s parameters hold `exit_codes`: the text, not this list, is complete there.
 - **A20.** QE18's masking covers the report. A refusal check's environment names follow QL21's list of names never passed.
+- **A21.** QP19's rule for a cut standard error also covers the ordinary run of the QP16 to QP18 checks: when that run ended with a declared code other than 0 and its standard error was cut with no row matching, a check that would hold is not observed with `stream_cut`.
 - **A21.** QE25 states when each member of `listed` is `null`, and the order of its arrays.
 - **A22.** QO7 agrees with QP21's first row: a rejected invocation of any run decides the refusal check.
 - **A23.** QH25 states the bounds the engine already keeps when it compares homes: 100,000 entries, a depth of 256 and 30 seconds.

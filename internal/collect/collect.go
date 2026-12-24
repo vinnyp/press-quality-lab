@@ -212,6 +212,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		}
 		return nil
 	}
+	probeRuns := map[string]observe.Invocation{}
 	// QP1's probes keep their existing serving procedure and order.
 	for i, ch := range p.Checks {
 		if scheduled[i] || ch.Mode.IsLive() && ch.Preimage["family"] == "key_leak" {
@@ -282,9 +283,18 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				}
 			} else {
 				for _, key := range ch.Keys {
-					inv, err := serve(key, ch)
-					if err != nil {
-						return decided(), err
+					shared := !ch.Mode.IsLive() && (ch.Preimage["probe"] == "unknown_flag" || ch.Preimage["probe"] == "flag_named" || ch.Preimage["probe"] == "long_argument")
+					cacheKey := string(strictjson.Write(plan.Array{ch.Preimage["words"], key}))
+					inv, found := probeRuns[cacheKey]
+					if !shared || !found {
+						var err error
+						inv, err = serve(key, ch)
+						if err != nil {
+							return decided(), err
+						}
+						if shared {
+							probeRuns[cacheKey] = inv
+						}
 					}
 					facts.Invocations = append(facts.Invocations, inv)
 				}

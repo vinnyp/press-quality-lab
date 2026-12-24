@@ -108,6 +108,19 @@ func TestCase004(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// QL6 preserves every check the earlier specification also places.
+	legacy := make([]plan.Check, 0, len(p.Checks))
+	for _, ch := range p.Checks {
+		switch ch.Preimage["probe"] {
+		case "unknown_flag", "flag_named", "long_argument":
+		default:
+			legacy = append(legacy, ch)
+		}
+	}
+	if len(legacy) != 29 || len(p.Checks)-len(legacy) != 15 {
+		t.Fatalf("legacy=%d added=%d", len(legacy), len(p.Checks)-len(legacy))
+	}
+	p.Checks = legacy
 	results := map[string]Resolution{}
 	for _, ch := range p.Checks {
 		results[ch.ID] = Resolution{Result: decide.Resolve(ch, observe.Controls{ConfinementApplied: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}}, decide.Evidence{})}

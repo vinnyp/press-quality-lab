@@ -45,7 +45,12 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 					action = cell.Action
 				}
 			}
-			actions = append(actions, Object{"check_id": ch["id"], "dimension": nil, "reason": reason, "action": action})
+			entry := Object{"check_id": ch["id"], "dimension": nil, "reason": reason, "action": action}
+			if cause, probeText, ok := probeAction(subject, context, actionCheckID(ch["id"])); ok {
+				entry["cause"] = cause
+				entry["action"] = probeText
+			}
+			actions = append(actions, entry)
 		}
 	}
 	if context.LiveResults != nil {

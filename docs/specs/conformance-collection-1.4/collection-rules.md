@@ -334,7 +334,7 @@ QS5's override of an otherwise held check comes last of all.
   | Python | the line `Traceback (most recent call last):`, and directly after it a line that begins with two spaces and `File "` |
   | Node.js | a line that is exactly `Node.js v` and three decimal numbers joined by `.`; and a line that begins with four spaces and `at ` |
 
-  - **A cut standard error.** When the engine cut the standard error of a run that exited with a code other than 0, and no row matches the kept bytes, a crash may be hidden in what was dropped. A check that would hold from that run is then not observed with `stream_cut`.
+  - **A cut standard error.** When the engine cut the standard error of a run that exited with a code other than 0, and no row matches the kept bytes, a crash may be hidden in what was dropped. A check that would hold from that run is then not observed with `stream_cut`. The checks of QP16 to QP18 read their ordinary run this way too: when it ended with a declared code other than 0 and its standard error was cut with no row matching, a check that would hold is not observed with `stream_cut`.
   - **Stated limits.** The list is closed. A crash is not seen in another runtime, in a Node.js program that throws a value other than an error, in a program that prints its own report of a panic, or in a Go program whose tracebacks are turned off.
 
 ### The refusal check
