@@ -17,7 +17,10 @@ Ids in this plan carry a `B` prefix (BR, BKD, BF, BAE), so the repository's cita
 - **Objective.** The owner can grade a real tool against its live API and learn whether it got worse since the last accepted grade.
 - **Means.** Corrected subject files under collection 1.4, a rehearsal in replay, then a live anchor of tool 1 and a live grade compared with it, and a free test that a broken build is caught.
 - **Product authority.** The owner approves each live run separately, with its exact plan and call count. The next collection version, new model prices for steering and the test reliability fixes are not active scope.
-- **Open blockers.** None.
+- **Execution profile.** One documents-only pull request. The subject files, scripts, baseline and recordings stay in a private folder outside the repository. Tool 1's units run in order, and U8 can run beside them.
+- **Stop conditions.** Stop before any live call without the owner's approval of that run's exact plan. Stop when BR14 applies, when a run's plan differs from the approved one, or after three live runs.
+- **Who finishes.** The executing agent opens the pull request, has it reviewed and merges it under the owner's standing merge approval. That approval covers no live run.
+- **Open blockers.** None. The two live approvals are gates (Open Questions).
 
 ---
 
@@ -199,15 +202,11 @@ This plan covers the first live baseline only. The rest is the current understan
 - The seed, the live arguments and one bounded sync are together enough to meet BR4. A subject file declares one sync command and one record shape, so the sync alone may not fit several kinds of data. If BR4 cannot be met for some command, planning returns to the owner before a weaker declaration is used.
 - Two live runs close together return similar enough data to compare. BR10 says what happens when they do not.
 
-### Outstanding Questions
+### Open Questions
 
-**Deferred to Planning**
-
-- Which of the three commands with no live entry has a truthful bounded run.
-- Which seed records, live arguments and sync arguments give each store read its rows, and how many calls a changed sync adds.
-- Which live arguments reliably return rows.
-- Which break and which check BR17 uses.
-- Where a live baseline is kept, so that it lasts and stays private.
+- **Gate on U5:** the owner approves the live anchor's plan and call count.
+- **Gate on U6:** the owner approves the compared grade's plan and call count. A spare run is a third approval.
+- **Deferred to implementation:** what the live API returns for the arguments that have never been used live (KTD4). Only a live run answers this, so BR15 lists them as having no evidence.
 
 ### Sources / Research
 
@@ -218,3 +217,251 @@ This plan covers the first live baseline only. The rest is the current understan
 - `docs/specs/conformance-collection-1.4/live-and-replay.md`: QL12, QL66 to QL68. `docs/specs/conformance-collection-1.4/collection-rules.md`: QS13, QP22, QP23.
 - `docs/solutions/best-practices/read-what-a-plan-only-run-lists-before-spending-the-live-run.md`: what to read before a live run.
 - `docs/live-grading.md`: approvals, baseline lanes and replay.
+
+---
+
+## Planning Contract
+
+**Product Contract preservation:** no requirement, decision, flow or example changed. The questions deferred to planning are answered below. The gates on the live runs are in the Product Contract's Open Questions.
+
+Names of commands and tools are left out here because this file is public. They are in the private folder's research notes: `tool1.md`, `tools23.md`, `procedure.md` and `learnings.md`. Each unit says which note to read.
+
+### Key Technical Decisions
+
+- KTD1. **The corrected file gets its final path before anything is anchored, and never moves.** The engine finds a baseline by the subject file's canonical path, so a moved file finds none. The baseline is written to the engine's own store in the owner's home. A copy goes to the private folder straight after the anchor, with its SHA-256. No baseline exists today for tool 1 in the live lane, so the first anchor meets no older one.
+- KTD2. **Every run uses the existing build of `pql` and `pql-relay` from commit 46b27174.** Its code under `cmd/` and `internal/` is the same as `main`'s, and it was built from a clean tree. Both files are made read-only and hashed before each run, which meets BR9's one-build condition.
+- KTD3. **The three commands with no live entry are readers that must not run live.** They have no option for a parameter the API's specification requires, so a real call can only end in an error and spend quota. One of them also polls without end by default. The two tools behind the hint contradiction, the command that mirrors one of them, and five more tools wrongly declared as writers become readers as well, each with its own true reason. Two of the five act on a stored suggestion, which KTD7 seeds. Their reason is that they change a record another check lists, not that the seed holds none. This adds no calls. The missing option is a defect of the tool, and excluding the three commands takes it out of the grade. The approval request and the close-out therefore both name it as a defect the baseline does not cover.
+- KTD4. **Dated arguments are left out where the source shows them to be optional, and otherwise moved as late as their evidence allows.** Two tool calls carry dates that pass in January 2027. Their replacements have never been recorded, so they count as "no evidence" in BR15.
+- KTD5. **The baseline is accepted with a last valid day of about 2027-02-01.** One command and one tool need a trip id, and the recorded trips leave on 2027-02-02. A later id can only come from a live answer. The private note records one from the new recording for the next anchor. It is not put into this file, because that would change check ids after the baseline.
+- KTD6. **Tools that read the local store are called with their age hint switched off.** The hint is a second text item that makes the result unreadable for a row check. The tool's own argument for a maximum age of zero removes it. BAE2 still governs a tool whose hint cannot be removed.
+- KTD7. **Two empty lists get one seeded record each, and one gets a reason.** The records are made by the tool's own commands on a copy of the seed. The third list holds only what a user submits, so it may truthfully be empty. This reason is separate from the one BKD6 gives for two other commands, where the tool's filter is at fault. The look-back command gets a ten-year window (BAE3), whose last valid day is 2036-11-28.
+- KTD8. **The broken build drops one row from a list and still exits with success.** The check is the authored row count of the live runbook that reads that list, which compares the output with the API's recorded answer. An unmodified build is made in the same throwaway place as the control, because the build path changes the binary's bytes.
+- KTD9. **A small private script produces the three counts of BR15 and the digest comparison of BR9.** No field of the engine's report gives either. It takes the list of required checks, their commands or tools, their results, the row counts and the subject file's digest from the stored record of the replay grade. It takes the digests, totals and remote write runs from the plan, which holds no list of checks. It refuses when the two digests of the subject file differ.
+- KTD10. **The command-line program that tool 1's MCP server starts is the copy inside the subject folder, and is hashed by hand.** The present file names it by a path in an older folder, where a cleanup could remove it. The subject folder already holds an identical copy. The path is part of the environment that enters check ids, so it is set before the anchor and never changed afterwards. No plan digest covers the program at either path. BR9's comparison is not used if its hash differs between the runs.
+- KTD11. **Tools 2 and 3 keep their empty stores and their known defects.** Row locations are taken over from the earlier row trial, whose counts were checked by hand. Empty local reads are listed with their cause. Tool 3's MCP tool that never ends stays declared as it is and stays red: the tool drops the argument that should end it, so excluding it would hide a defect of the tool. Tool 1's three commands are excluded all the same (KTD3), because a call to them spends quota and can only fail, and their defect is reported instead.
+
+### High-Level Technical Design
+
+The file is fixed once and then only read. Everything after the anchor depends on it being byte for byte the same.
+
+```mermaid
+flowchart TB
+  F[Corrected file at its final path] --> R[Rehearsal: offline, replay, plan-only]
+  O[Recording of the earlier live grade] --> R
+  R --> Q[Approval request with three counts]
+  Q --> A[Live anchor]
+  A --> B[Baseline in the engine's store, copied to the private folder]
+  A --> N[New recording]
+  B --> G[Live grade compared with the baseline]
+  F --> G
+  N --> X[Replay: unmodified build and broken build]
+  G --> C[Public close-out and private note]
+  X --> C
+```
+
+### Assumptions
+
+- The three excluded commands would fail live. This rests on the tool's source and the API's specification, and no recording shows it.
+- The owner's key and quota are as BR15 needs. The engine cannot read the remaining quota, so the owner or the provider's page supplies it.
+- An argument that is changed cannot match the old recording. The rehearsal then shows an unmatched request, which BR14 treats as explained by the replay alone.
+
+### Risks
+
+| Risk | What limits it |
+|---|---|
+| An unrecorded argument returns nothing live, and the anchor is refused | It is listed by name before approval (BR15), and the spare covers one corrected anchor (BR11) |
+| The recording masks a value and breaks the body, so two commands and their tools cannot be read in replay (FR-1) | Their rows were counted once from the repaired bytes. They are listed under other evidence, not as shown in replay |
+| Live data changes between the two live runs | Both runs are made as close together as the quota allows, and BR10 traces the cause |
+| New ids remove the recorded outcome that marks a check as diverged, so a replay after the second pass of U2 can show reds that the first pass showed as not measured (FR-1) | The replay before that pass shows them apart, and BAE4 says how each is explained |
+| The file is edited after approval | The plan's digest no longer matches the approval, and the engine refuses the run |
+
+---
+
+## Implementation Units
+
+### U1. Set up the private folder and pin what the runs use
+
+- **Goal:** One private place holds the file, seed, programs and scripts, and every later run can prove it used the same ones.
+- **Requirements:** BR9, BR16; KTD1, KTD2, KTD10.
+- **Dependencies:** none.
+- **Files:** none in the repository. Private folder: `subject/`, `bin/`, `recordings/`, `records/`, `pins.txt`.
+- **Approach:**
+  1. Copy tool 1's version 1.3 subject folder to its final path, with its seed, computations and programs.
+  2. Copy the two engine programs, make them read-only, and write their hashes to `pins.txt` with the hash of the program from KTD10.
+  3. Run one offline grade and one replay of the unedited copy, to show the move changed nothing.
+- **Patterns to follow:** `procedure.md` items 1 to 3.
+- **Test scenarios:**
+  - The unedited copy replayed against the earlier recording gives the known result: 180 held, 10 not measured, 1 red.
+  - The offline grade gives the same results as the last offline grade.
+- **Verification:** Both runs match the earlier ones, and `pins.txt` lists every program.
+
+### U2. Correct tool 1's file
+
+- **Goal:** The file says truthfully what must not run, where rows are and which arguments last.
+- **Requirements:** BR1 to BR6, BAE1 to BAE3; BKD5, BKD6; KTD3 to KTD7.
+- **Dependencies:** U1.
+- **Files:** none in the repository. Private folder: `subject/subject.json`, `subject/seed/`, `records/declarations.md`.
+- **Approach:**
+  1. Make every edit that leaves the seed alone, following the tables in `tool1.md` sections 1 to 4.
+  2. Write one BR5 record for each edit as it is made.
+  3. Replay the file, so the effect of these edits is known by itself (BR7).
+  4. In a second pass, add the two seeded records and set the path of KTD10. Both change the id of nearly every check. Check that the records hold no real personal data.
+  5. Read every reason again against the new seed, and correct its record where the seed made it untrue.
+- **Execution note:** Observe each store read on a throwaway copy of the seed, with a dummy key and the network denied.
+- **Test scenarios:**
+  - Covers BAE1. The two contradicted tools are declared as readers that must not run, and the hint check holds in replay.
+  - Covers BAE3. The look-back command returns rows from the seed.
+  - Each declared location is counted by hand in recorded or observed output, and the engine's count is the same wherever replay can read it.
+  - Each entry declared `none` has output that shows a single object, text or counts, and no list of results.
+  - The command whose live and stored shapes differ stays undeclared, with that cause.
+- **Verification:** Every live command and tool has one state of BR3. Every difference from the unedited file has a record. The file holds no date without a last valid day.
+
+### U3. Rehearse and prepare the approval request
+
+- **Goal:** The owner can judge the live anchor from evidence gathered for free.
+- **Requirements:** BR7, BR14, BR15, BAE4, BAE6; KTD9.
+- **Dependencies:** U2.
+- **Files:** none in the repository. Private folder: `scripts/evidence.py`, `scripts/test_evidence.py`, `records/rehearsal.md`.
+- **Approach:**
+  1. State a free plan for the file of the earlier row trial. Write the script, and test it on that plan and the trial's stored replay record.
+  2. Run the offline grade, the replay and the plan-only anchor of the final file.
+  3. Explain each red, each unmeasured check and each difference, matched by family, probe and command or tool.
+  4. Check that each applicable dimension keeps a crediting check. Research found that none loses its last one.
+  5. Write the request with the items of BR15, and name the defect of KTD3.
+- **Test scenarios:**
+  - On the earlier replay with rows, the script reports the known totals: 23 locations, 11 `none`, 31 unproven and 65 row reads.
+  - A plan with one relay digest changed makes the digest comparison fail and name the field.
+  - A plan with one remote write run makes the script stop.
+  - A truncated record, a missing file or an empty list of checks makes the script fail, never report zero.
+  - A plan and a replay record of two different files are refused.
+  - Covers BAE4. A check that is red only because a masked value broke the body is counted under other evidence or none, not as shown in replay.
+- **Verification:** The three counts add up to the number of required checks in the replay record. A hand count of one family gives the same numbers. Nothing stops the request under BR14.
+
+### U4. Name the break and build both versions
+
+- **Goal:** The broken-build test is fixed in writing before the live anchor's result is known.
+- **Requirements:** BR17; BKD8; KTD8.
+- **Dependencies:** U1. It must finish before U5.
+- **Files:** none in the repository. Private folder: `records/broken-build.md`.
+- **Approach:**
+  1. Record the break and the check that should notice it.
+  2. Copy tool 1's source to a throwaway folder and build the unmodified and the broken version there, offline.
+  3. Run both on a copy of the seed with the network denied.
+- **Test scenarios:**
+  - Both versions build and exit with success.
+  - The broken version prints one row fewer than the unmodified one, and nothing else differs.
+- **Verification:** The record names the source line, the check and the expected cause, and is dated before the anchor.
+
+### U5. Run the live anchor
+
+- **Goal:** Tool 1 has an accepted live baseline and a usable recording.
+- **Requirements:** BR8, BR10, BR11, BR15, BR16; BF1, BF2; BKD4; KTD1.
+- **Dependencies:** U3, U4 and the owner's approval.
+- **Files:** none in the repository. Private folder: `scripts/live-run.sh`, `recordings/`, `records/live-1.md`, `baseline/`.
+- **Approach:**
+  1. State the plan with the key set, and ask the owner to approve that exact plan. A stated plan lasts 24 hours.
+  2. Give the script the exact approval the owner granted. It never states a plan and approves it in one run. It checks the pins and stops before any call when one differs.
+  3. Run the anchor once. The engine refuses an approval that was used before or that belongs to another plan, so the script adds no check of its own for either.
+  4. Confirm the recording by replaying it, and copy the baseline out with its hash.
+  5. If the anchor is refused or ends early, follow BF2.
+- **Execution note:** Write a new script from the pattern of the earlier one. The earlier script is never run again.
+- **Test scenarios:**
+  - With no approval, the script states the plan and makes no call.
+  - With a pinned program changed, it stops before any call.
+- **Verification:** The anchor's exit code and report say it was accepted, the baseline copy has the stored hash, and the replay of the new recording works. Planned and observed calls are written down.
+
+### U6. Run the compared grade
+
+- **Goal:** A second live grade is compared with the baseline.
+- **Requirements:** BR9, BR10, BR11, BR16, BAE5, BAE7; BF3; BKD1, BKD7; KTD9, KTD10.
+- **Dependencies:** U5 with an accepted anchor, and the owner's approval.
+- **Files:** none in the repository. Private folder: `recordings/`, `records/live-2.md`.
+- **Approach:**
+  1. State the grade's plan and compare its digests and the pins with those of U5.
+  2. Ask for approval, then run the grade once.
+  3. Count the entries that are the same, regressed, missing and not compared, and trace every entry that is not the same.
+  4. For an unmeasured or interrupted result, follow BF3.
+- **Test scenarios:**
+  - The digest comparison fails on a plan stated from a file with one byte changed.
+  - The counts of compared entries add up to the number of entries in the baseline.
+- **Verification:** The report names the baseline it was compared with. The result is stated in the words of the Success Criteria.
+
+### U7. Grade the broken build in replay
+
+- **Goal:** It is known whether the named check notices a worse tool.
+- **Requirements:** BR17, BAE8; BKD8; KTD8.
+- **Dependencies:** U4, U5. When U5 leaves no usable recording, the result is "not tested".
+- **Files:** none in the repository. Private folder: `records/broken-build.md`.
+- **Approach:**
+  1. Confirm that the named check is a held entry of the baseline, when there is one. If it is not, choose another check before the broken build is graded, and record the first as a try. If none fits, the result is "not tested".
+  2. Replay the new recording with the unmodified build and then with the broken build. Only the path of the binary differs in the file.
+  3. Record the outcome as BR17 defines it, then delete both builds and the source copy.
+- **Test scenarios:**
+  - Covers BAE8. The unmodified build holds the named check, with the same check id as in the baseline.
+  - The broken build is red on that id, and the evidence shows one row fewer than the recorded answer.
+  - Every other check that changed is listed, so that an unrelated failure is not read as the catch.
+- **Verification:** One of the three outcomes is recorded with the evidence of both runs, and no broken build remains.
+
+### U8. Correct the files of tools 2 and 3
+
+- **Goal:** Both files are as truthful as free evidence allows, and what remains is listed by cause.
+- **Requirements:** BR12, and BR1 to BR3 and BR5 as it applies them; KTD11.
+- **Dependencies:** U1 for the pinned programs. It does not hold up U5 or U6.
+- **Files:** none in the repository. Private folder: `tool-2/`, `tool-3/`, `records/tools-2-3.md`.
+- **Approach:**
+  1. Start from the files of the earlier row trial, which differ from the present ones only in their row declarations.
+  2. Tool 2: give the one reader with a true reason to be empty that reason. List the 49 commands that need missing values.
+  3. Tool 3: declare the printed duration of two commands and the printed temporary paths of one as varying. Check the exact fields in both recorded runs first.
+  4. Tool 3: list the command that exits with a declared success code on an empty store as not correctable without a live run. The recording has no answer for it.
+  5. Give each remaining live command and tool a state of BR3 or list it with its cause. List the byte bound of both tools as not declarable.
+  6. Grade both files offline and in replay.
+- **Patterns to follow:** `tools23.md` sections 2 to 9.
+- **Test scenarios:**
+  - Tool 2 stays at 0 red in replay.
+  - Tool 3's two duration reds and its path red turn green in replay, and its 17 known defects stay red.
+  - No check that held before turns red, or the cause is shown.
+  - Changing a field that is not declared as varying still turns the determinism check red.
+- **Verification:** Each correction BR12 names is made or listed with a reason. The remaining reds and unmeasured checks add up to the replay reports' totals.
+
+### U9. Write the close-out and land it
+
+- **Goal:** A reader can see what the baseline shows and does not show, and the owner can repeat it.
+- **Requirements:** BR13; BKD6; the Success Criteria.
+- **Dependencies:** U6, U7 and U8, or the point where the work stopped.
+- **Files:** `docs/plans/<date>-first-live-baseline-close-out.md`, `docs/specs/conformance-collection-1.4-findings.md`, `docs/live-grading.md` when a run showed it to be wrong, and this plan with its review log. Private folder: `summary.md`.
+- **Approach:**
+  1. Write the private note first, with names, digests, places and the date to anchor again.
+  2. Derive the public note from it, with counts only. Name the defect of KTD3 without the commands' names.
+  3. Add each new gap in the rules or the engine to the findings note.
+  4. State the result against each success criterion, including the ones not met.
+- **Test expectation:** none, because no code changes. The checks of the Verification Contract apply.
+- **Verification:** Every item of BR13 is present, or the note says why not. A reviewer who did not write it checks the numbers against the private records.
+
+---
+
+## Verification Contract
+
+| Check | How | Applies to |
+|---|---|---|
+| Script tests | `python3 -I -B scripts/test_evidence.py` in the private folder | U3, U6 |
+| Offline grade and replay of each file | The pinned `pql`, as `procedure.md` item 1 gives them | U1, U2, U3, U8 |
+| Baseline and recording usable | A replay of the new recording, and the baseline copy's hash | U5, U6 |
+| Citations and paths in documents | `go test -count=1 ./internal/docrefs` | U9 |
+| Private names | `scripts/private-text-scan.py deny` with the private list, over the changed files | U9 |
+| Emails, home paths and secrets | `SCAN_COMMITS=origin/main..HEAD ./scan.sh` | U9 |
+| Pull request | The required checks `gate`, `cases`, `scan` and `promotion`, green on the exact head | U9 |
+
+The repository's own gate proves nothing about the live runs. Their evidence is the reports, the recordings and the private records.
+
+---
+
+## Definition of Done
+
+- Each success criterion is met, or the close-out says that it is not and why.
+- No live run was made without its own approval, and no more than three were made.
+- When an anchor was accepted, its baseline has a copy with its hash in the private folder, and the private note says when to anchor again. Otherwise the private note and the close-out say that no accepted baseline exists.
+- The broken-build test has one recorded outcome, with every try listed.
+- Tools 2 and 3 have each correction made or listed, and no live run.
+- The public files hold no name of a real tool, command or subject, and no digest of one.
+- Throwaway builds, homes and source copies are deleted.
+- The pull request is merged with green checks, `main`'s checks pass afterwards, and the branch is removed.
