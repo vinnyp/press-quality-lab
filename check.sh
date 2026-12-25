@@ -403,7 +403,7 @@ run_step judge-cases check_judge_cases
 run_step collection-legacy-kit-1.0 check_legacy_kit docs/specs/conformance-collection-1.0
 run_step collection-legacy-kit-1.1 check_legacy_kit docs/specs/conformance-collection-1.1
 run_step collection-legacy-kit-1.2 check_legacy_kit docs/specs/conformance-collection-1.2
-for legacy_kit in docs/specs/conformance-collection-1.3 docs/specs/steering-collection-1.0; do
+for legacy_kit in docs/specs/conformance-collection-1.3 docs/specs/conformance-collection-1.4 docs/specs/steering-collection-1.0 docs/specs/steering-collection-1.1; do
  if [[ "$legacy_kit" == "$BASELINE_SCHEMA_KIT" || "$legacy_kit" == "$STEERING_SCHEMA_KIT" ]]; then continue; fi
  run_step collection-legacy-kit-"${legacy_kit##*/}" check_legacy_kit "$legacy_kit"
 done

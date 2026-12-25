@@ -7,7 +7,7 @@ This guide is for someone who grades their own command-line tool offline with `p
 - a way to say where a command's rows are, so that an empty answer earns no credit;
 - the opt-outs and declarations that go with them.
 
-The rules are in `docs/specs/conformance-collection-1.4/collection-rules.md`: QP15 to QP23, and QS6 and QS13 for the declarations. Collection 1.4 is in draft until the owner seals it. Where this guide and the specification differ, the specification governs. The causes and next actions the scorecard shows are QE24, and what the report lists is QE25, in `collection-contract.md`.
+The rules are in `docs/specs/conformance-collection-1.4/collection-rules.md`: QP15 to QP23, and QS6 and QS13 for the declarations. Collection 1.4 is sealed; its seal note is `docs/specs/conformance-collection-1.4-seal.md`. Where this guide and the specification differ, the specification governs. The causes and next actions the scorecard shows are QE24, and what the report lists is QE25, in `collection-contract.md`.
 
 Every example below is a piece of a subject file of version 1.3. `pql create` writes a 1.3 file, but it writes none of the members shown here, because each is a claim only you can make. A file of an older version cannot hold them. To use one, set `subject_file_version` to `1.3`. A 1.3 file must have a `live` section, so a 1.0 file needs one added first. Each example was checked against `schema/subject-file.schema.json` of collection 1.4, inside a complete valid file.
 

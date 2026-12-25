@@ -40,7 +40,7 @@ With --json, the last line of standard error is a JSON report of the grade's sta
 An anchor's exit 0 is not a green run.
 The report's `report_version` is 4 in every mode, offline included. Any anchor, offline included, writes a baseline of version 1.4, which an older binary refuses. Subject files are version 1.3, which `pql create` writes; older files are still read.
 
-Collection specification 1.4 and steering specification 1.1 are drafts until the owner seals them. An offline grade under 1.4 places every check that 1.3 placed, with the same id and outcome, except where a command declares `rows`. It also places new checks on bad input, delete refusals and empty results. A tool that graded green under 1.3 can now end PROVISIONAL with exit 4. See [`docs/offline-checks.md`](docs/offline-checks.md) for what each check does and what to declare.
+`pql` grades under collection specification 1.4 and steering specification 1.1, both sealed. An offline grade under 1.4 places every check that 1.3 placed, with the same id and outcome, except where a command declares `rows`. It also places new checks on bad input, delete refusals and empty results. A tool that graded green under 1.3 can now end PROVISIONAL with exit 4. See [`docs/offline-checks.md`](docs/offline-checks.md) for what each check does and what to declare.
 
 The minimum is 16 trials and the default is 40; for a prompt with a true success rate of 95%, the chance of green is 44% at 16 trials and 86% at 40.
 

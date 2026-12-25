@@ -2,7 +2,7 @@
 
 A steering grade measures whether an agent under test picks a subject's tools for an authored prompt. This guide covers what a steering grade measures, how to run it with Claude Code, how it is scoped, planned, approved and stored, what its scorecard shows, and how to run the scripted form the test corpus uses.
 
-The rules are steering collection specification 1.1, `docs/specs/steering-collection-1.1/` (clauses LS0 to LS46), together with conformance collection specification 1.4, `docs/specs/conformance-collection-1.4/` (family QL, `live-and-replay.md`). The two pair: a collector conforms to either only together with the other. Both are in draft until the owner seals them. Their predecessors, steering 1.0 and conformance 1.3, are sealed. Where this guide and a specification differ, the specification governs.
+The rules are steering collection specification 1.1, `docs/specs/steering-collection-1.1/` (clauses LS0 to LS46), together with conformance collection specification 1.4, `docs/specs/conformance-collection-1.4/` (family QL, `live-and-replay.md`). The two pair: a collector conforms to either only together with the other. Both are sealed. Their predecessors are steering 1.0 and conformance 1.3. Where this guide and a specification differ, the specification governs.
 
 ## What steering 1.1 changes for you
 
