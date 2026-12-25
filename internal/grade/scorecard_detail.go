@@ -11,6 +11,9 @@ import (
 
 const directNetworkAction = "`pql` verifies TLS against the system's roots only and dials the origin directly, so live grading is not available behind a mandatory proxy, or an inspecting proxy whose root the operating system does not trust; grade from a network that reaches the origin directly."
 
+// hintContradictionAction names QL66's two causes of a contradicted hint.
+const hintContradictionAction = "A tool's hint says something else than the subject file. Correct the server's `readOnlyHint` or `destructiveHint`; or, if the tool only reads and the file declares it a writer to keep it from running, declare `must_not_run` instead."
+
 // addScorecardDetails retains observations outside the stored document and
 // judge input. It explains a decision already made by the predicate layer.
 func addScorecardDetails(display record.EvidenceCopy, checks []collect.Check, masker *record.Masker) {
@@ -70,6 +73,9 @@ func addScorecardDetails(display record.EvidenceCopy, checks []collect.Check, ma
 				}
 				detail = append(detail, fmt.Sprintf("run %d: answered exchanges with a body=%d", i+1, answered))
 			}
+		}
+		if ch.Plan.Preimage["family"] == "mcp" && ch.Plan.Preimage["probe"] == "hints" && ch.Result.Outcome == "not_held" {
+			detail = append(detail, "next action: "+hintContradictionAction)
 		}
 		value := display[ch.Plan.ID]
 		for _, line := range detail {

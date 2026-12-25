@@ -182,6 +182,7 @@
     "error_path/closed_port:sync": "held",
     "mcp/start": "held",
     "mcp/listing": "held",
+    "mcp/hints": "held",
     "mcp/call:list_items": {
       "not_observed": "harness_fault",
       "cause": "result_cut"

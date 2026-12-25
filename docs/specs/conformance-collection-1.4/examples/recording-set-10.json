@@ -1,0 +1,20 @@
+{
+  "part": "refusal",
+  "key": {
+    "kind": "step",
+    "runbook": "list over the API",
+    "step": "list",
+    "position": 1,
+    "words": [
+      "list",
+      "--json"
+    ],
+    "env": [
+      "WIDGETS_COLOR"
+    ]
+  },
+  "rule": "QL34",
+  "status": null,
+  "request": null,
+  "incomplete": true
+}

@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "report-steering.schema.json",
+  "title": "Steering collection 1.1 report steering",
+  "description": "LS35: the closed object defined in json-shapes.md; relationships beyond the keyword subset are checked on examples by the draft runner.",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "stop": {
+          "anyOf": [
+            {
+              "enum": [
+                "completed",
+                "cap_reached",
+                "condition_changed",
+                "prompt_tool_absent",
+                "prompt_vacuous",
+                "model_changed",
+                "launch_failed",
+                "run_error",
+                "errored_in_a_row",
+                "request_bound",
+                "interrupt"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trials": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "launch_failures": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "errored": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "spent": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "allOf": [
+            {
+              "not": {
+                "pattern": "[\r\n]"
+              }
+            }
+          ]
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "stop",
+        "trials",
+        "launch_failures",
+        "errored",
+        "spent",
+        "complete"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "stop": {
+                "const": null
+              }
+            },
+            "required": [
+              "stop"
+            ]
+          },
+          "then": {
+            "properties": {
+              "complete": {
+                "const": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "stop": {
+                "const": "completed"
+              }
+            },
+            "required": [
+              "stop"
+            ]
+          },
+          "then": {
+            "properties": {
+              "complete": {
+                "const": true
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "complete": {
+                "const": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

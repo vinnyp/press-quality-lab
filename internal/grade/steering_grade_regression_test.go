@@ -5,6 +5,7 @@ package grade
 import (
 	"bytes"
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"strings"
@@ -166,7 +167,7 @@ func TestMixedLivePromptBaselineRoundTrip(t *testing.T) {
 	id := "a67de18ed86abc0dd126017868e93adc8f6145c7c7e5bc7264bafc76f3adf6f8"
 	// Exercise baseline construction with plain live entries and a prompt, then
 	// publish and read the result through the durable store.
-	raw, err := os.ReadFile("../../docs/specs/conformance-collection-1.3/cases/case-468/baseline.json")
+	raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
 	if err != nil {
 		t.Fatal(err)
 	}

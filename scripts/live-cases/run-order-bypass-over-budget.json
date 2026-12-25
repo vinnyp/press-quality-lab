@@ -65,8 +65,7 @@
   ],
   "covers": [
     "order:QL42.15>QL42.16",
-    "cause:record_key_unexplained",
-    "cause:host_slow"
+    "cause:record_key_unexplained"
   ],
   "named": "byte_bound/list",
   "twin": null,

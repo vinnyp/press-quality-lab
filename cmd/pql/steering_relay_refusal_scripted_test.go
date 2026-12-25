@@ -5,6 +5,7 @@ package main_test
 import (
 	"bytes"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"strings"
 	"testing"
 
@@ -18,7 +19,7 @@ import (
 // with exit 70 and the steering lines, not an engine fault.
 func TestSteeringLiveRelayRefusalThroughGrade(t *testing.T) {
 	engine := walkingBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	for _, cause := range []string{"relay_bind", "copy_changed"} {
 		t.Run(cause, func(t *testing.T) {
 			f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)

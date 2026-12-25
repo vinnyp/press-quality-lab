@@ -25,7 +25,7 @@ func TestCreate(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got["binary"] != "bin/subject" || got["subject_file_version"] != "1.1" {
+	if got["binary"] != "bin/subject" || got["subject_file_version"] != "1.3" {
 		t.Fatal(got)
 	}
 	for _, key := range []string{"declared_count", "seed", "store", "secret"} {

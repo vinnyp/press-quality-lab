@@ -1,0 +1,152 @@
+{
+  "profile": "mcp",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/subject_file_version",
+      "value": "1.3"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/mcp/tools/3/remote_safe",
+      "value": false
+    },
+    {
+      "op": "add",
+      "path": "/live/commands/5/must_not_run",
+      "value": "Reads a record the owner has not allowed the grade to fetch, although it changes nothing."
+    },
+    {
+      "op": "remove",
+      "path": "/live/commands/5/calls"
+    },
+    {
+      "op": "remove",
+      "path": "/live/commands/5/cost_per_call"
+    },
+    {
+      "op": "add",
+      "path": "/live/mcp/tools/0/must_not_run",
+      "value": "Reads a record the owner has not allowed the grade to fetch, although it changes nothing."
+    },
+    {
+      "op": "add",
+      "path": "/live/mcp/tools/2/must_not_run",
+      "value": "Reads a record the owner has not allowed the grade to fetch, although it changes nothing."
+    },
+    {
+      "op": "replace",
+      "path": "/live/mcp/tools/2/cost_per_call",
+      "value": "7"
+    },
+    {
+      "op": "replace",
+      "path": "/live/mcp/calls_per_start",
+      "value": {
+        "min": 0,
+        "max": 2
+      }
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL12",
+    "QL67",
+    "QL68",
+    "QL26",
+    "QL58",
+    "QL60",
+    "QE25",
+    "QT6"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {},
+  "observed": {
+    "calls": [],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": false,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "A plan-only live run states the plan and exits 6 before any process starts (QL26, QL58); the case is derivation-only and has no record. Its subject file declares `must_not_run` on the sync command and on the tools list_items and search_items.",
+    "`exclusions` holds the commands first and then the tools, each in file order: sync, list_items, search_items, each with its reason (QL26). `gaps` holds response-correctness and completeness-signaling, in the order of credit-and-routes §2: the sync checks left, and so did the forced budget, which list_items' exclusion removes (QL67), and no check credits either dimension any more (QL68).",
+    "Each entry that must not run has 0 for `invocations`, `remote_write_runs`, `max_calls_per_invocation`, `bad_key_calls`, `forwarded_retries`, `forced_budget_calls` and `max_calls`, and \"0\" for `cost_per_call` and `max_cost`, whatever it declares. search_items declares a `cost_per_call` of \"7\", which the plan shows as \"0\" for the entry and still counts among the highest prices, so a server start is priced at 7 (QL26): the file declares 2 calls per start, so the one start the plan keeps, the MCP family's (the forced budget's three are gone with list_items), costs 2 × 7 = 14 and is the plan's whole cost.",
+    "The report is the plan-only report of QL60 with `listed` an object: the plan is stated, so the required set is fixed (QE3, QE25). Its `listed.exclusions` names the three entries with the checks each removed, and its `listed.hints` is null because no listing was read."
+  ],
+  "plan_item": "U5.3:must-not-run",
+  "plan_only": true
+}

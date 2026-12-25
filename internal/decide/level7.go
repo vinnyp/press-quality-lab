@@ -8,6 +8,12 @@ import (
 )
 
 func level7(ch plan.Check, c observe.Controls, e Evidence) Result {
+	if RefusalProbe(ch) {
+		return refusal(ch, c, e)
+	}
+	if ArgumentProbe(ch) {
+		return probes(ch, c, e)
+	}
 	if ch.Preimage["probe"] == "discovery" {
 		if e.Discovery == nil {
 			panic(&plan.Fault{Rule: "QO7", Cause: "discovery check lacks discovery facts"})

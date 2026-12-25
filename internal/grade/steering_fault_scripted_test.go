@@ -4,6 +4,7 @@ package grade
 
 import (
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"os"
 	"path/filepath"
@@ -26,7 +27,7 @@ func steeringFaultFixture(t *testing.T) (Options, Dependencies) {
 	if parseErr != nil {
 		t.Fatal(parseErr)
 	}
-	template, parseErr := subject.Parse(mustReadSteeringPlan(t, "../../docs/specs/conformance-collection-1.3/cases/case-718/subject.json"))
+	template, parseErr := subject.Parse(mustReadSteeringPlan(t, "../../"+kitpath.Active+"/cases/case-718/subject.json"))
 	if parseErr != nil {
 		t.Fatal(parseErr)
 	}
@@ -42,7 +43,7 @@ func steeringFaultFixture(t *testing.T) (Options, Dependencies) {
 	o.Agent = "scripted"
 	o.SteeringCap = "100"
 	o.AgentScript = filepath.Join(t.TempDir(), "script.json")
-	if e = os.WriteFile(o.AgentScript, mustReadSteeringPlan(t, "../../docs/specs/steering-collection-1.0/cases/case-006/script.json"), 0600); e != nil {
+	if e = os.WriteFile(o.AgentScript, mustReadSteeringPlan(t, "../../"+kitpath.Steering+"/cases/case-006/script.json"), 0600); e != nil {
 		t.Fatal(e)
 	}
 	return o, d

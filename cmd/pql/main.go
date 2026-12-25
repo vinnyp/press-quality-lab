@@ -82,7 +82,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 	masker := record.NewMasker(nil, nil)
 	defer func() {
 		if jsonReport {
-			if _, err := record.RawWriter(stderr).Write([]byte(masker.Mask(string(strictjson.Write(result.Report()))))); err != nil {
+			if _, err := record.RawWriter(stderr).Write(strictjson.Write(record.MaskReport(result.Report(), masker))); err != nil {
 				code = exitSoftware
 			}
 		}

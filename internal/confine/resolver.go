@@ -1,6 +1,8 @@
 package confine
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"path/filepath"
 	"slices"
 
@@ -43,6 +45,9 @@ func (r Resolver) Resolve(key observe.Key, spec observe.Spec) (Invocation, error
 	inv.Directory = spec.HomePath
 	inv.Words = nil
 	inv.Env = nil
+	if _, refusal := key["refusal"]; refusal {
+		return r.resolveRefusal(key, inv)
+	}
 	if key["computation"] == nil {
 		words, err := keyStrings(key["words"])
 		if err != nil {
@@ -149,4 +154,59 @@ func seedEntries(p grade.Planned) []plan.Entry {
 		return nil
 	}
 	return p.Plan.Checks[0].Seed
+}
+
+// resolveRefusal takes values from the declaration, never from a key or caller's
+// environment. The digests bind every role to that exact declaration.
+func (r Resolver) resolveRefusal(key observe.Key, inv Invocation) (Invocation, error) {
+	refusal, ok := key["refusal"].(plan.Object)
+	if !ok {
+		return inv, resolverFault("invalid refusal key")
+	}
+	command, err := keyStrings(refusal["command"])
+	if err != nil {
+		return inv, err
+	}
+	declaration := plan.DeclaredCommand(r.Planned.Subject, plan.Array(toAny(command)))
+	if declaration == nil || !planEqual(declaration["words"], refusal["command"]) {
+		return inv, resolverFault("missing refusal command")
+	}
+	settings, ok := declaration["refusal"].(plan.Object)
+	if !ok {
+		return inv, resolverFault("missing refusal declaration")
+	}
+	values := plan.Object{}
+	if raw, present := settings["env"]; present {
+		var valid bool
+		values, valid = raw.(plan.Object)
+		if !valid {
+			return inv, resolverFault("invalid refusal environment")
+		}
+	}
+	digests, ok := refusal["env"].(plan.Object)
+	if !ok || len(digests) != len(values) {
+		return inv, resolverFault("refusal environment mismatch")
+	}
+	names := make([]string, 0, len(values))
+	for name, raw := range values {
+		value, ok := raw.(string)
+		if !ok || digests[name] != fmt.Sprintf("%x", sha256.Sum256([]byte(value))) {
+			return inv, resolverFault("refusal environment mismatch")
+		}
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		value, ok := values[name].(string)
+		if !ok {
+			return inv, resolverFault("invalid refusal environment")
+		}
+		inv.Env = append(inv.Env, name+"="+value)
+	}
+	words, err := keyStrings(key["words"])
+	if err != nil {
+		return inv, err
+	}
+	inv.Words = words
+	return inv, nil
 }

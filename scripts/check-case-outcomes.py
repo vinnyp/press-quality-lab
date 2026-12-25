@@ -30,14 +30,13 @@ def placeholder(value):
     return isinstance(value, dict) and set(value) == {'placeholder'}
 
 
-def has_placeholder(value):
-    if placeholder(value):
-        return True
-    if isinstance(value, dict):
-        return any(has_placeholder(v) for v in value.values())
-    if isinstance(value, list):
-        return any(has_placeholder(v) for v in value)
-    return False
+def has_placeholder(subject):
+    """QS5's offline declaration slots; live and steering never affect these checks.
+    Objects in authored literals and the 1.3 declarations are not placeholder slots."""
+    values = [subject.get(name) for name in ('binary', 'declared_count', 'seed', 'store', 'secret')]
+    values.extend(subject.get('facts', {}).values())
+    values.extend(command.get(name) for command in subject.get('commands', []) for name in ('class', 'writes'))
+    return any(placeholder(value) for value in values)
 
 
 def command_for(subject, words):
@@ -108,6 +107,368 @@ def computation(pre, spec, subject, recording):
     return None, run['printed_value']['value']
 
 
+FLAG = case_ids.FLAG
+FLAG_PROBES = ('unknown_flag', 'flag_named', 'long_argument')
+# What QP15 to QP19 decided for a preimage: (outcome, QE24 cause, numbered row), by id() of the preimage.
+FLAG_DETAIL = {}
+
+
+def added_argument(probe):
+    """QP15: the made-up flag, or 4,096 copies of the letter `a` as one argument."""
+    return FLAG if probe in ('unknown_flag', 'flag_named') else 'a' * 4096
+
+
+def probe_keys(pre):
+    """QP15: the ordinary run's key, and the key of the check's own run, whose added argument
+    stands directly after the command's words."""
+    ordinary = key(pre)
+    return ordinary, dict(ordinary, words=pre['words'] + [added_argument(pre['probe'])])
+
+
+def stderr_lines(run):
+    raw = kept(run['stderr'])
+    lines = raw.split(b'\n')
+    return [line[:-1] if i < len(lines) - 1 and line.endswith(b'\r') else line for i, line in enumerate(lines)]
+
+
+def crash_report(run):
+    """QP19's table: a run that exited with a code other than 0 and whose kept standard error
+    matches a row. Every part of a row matches one line; the parts stand in any order."""
+    if run['end']['kind'] != 'exit' or run['end']['code'] == 0:
+        return False
+    lines = stderr_lines(run)
+
+    def begins(prefix):
+        return [i for i, line in enumerate(lines) if line.startswith(prefix)]
+
+    if (any(line.startswith((b'panic: ', b'fatal error: ')) for line in lines) and
+            any(re.fullmatch(rb'goroutine [0-9]+ .*\]:', line) for line in lines)):
+        return True
+    if any(line.startswith(b"thread '") and (b"' panicked at " in line or re.search(rb"' \([0-9]+\) panicked at ", line)) for line in lines):
+        return True
+    for i, line in enumerate(lines[:-1]):
+        if line == b'Traceback (most recent call last):' and lines[i + 1].startswith(b'  File "'):
+            return True
+    if (any(re.fullmatch(rb'Node\.js v[0-9]+\.[0-9]+\.[0-9]+', line) for line in lines) and
+            any(line.startswith(b'    at ') for line in lines)):
+        return True
+    return False
+
+
+def flag_probe(pre, subject, recording, host):
+    """QP15 to QP19. Returns the outcome, the cause QE24 names for it (or None) and the numbered
+    row of QP16, QP17 or QP18 that decided it (or None)."""
+    probe = pre['probe']
+    ordinary, own = probe_keys(pre)
+    first, second = find(recording, ordinary), find(recording, own)
+    command = command_for(subject, pre['words'])
+    accepted = command.get('exit_codes') or [0]
+
+    def done(outcome, cause=None, row=None):
+        return outcome, cause, row
+
+    # QO1 on either run a check reads decides before anything else.
+    for run in (first, second):
+        if not run['markers']['confinement'] or run['end'].get('by') == 'before_marker':
+            return done(('not_observed', 'network_unverifiable', None))
+    result = invocation_result(first, ordinary, host)
+    if result is not None:
+        # QO1 to QO3 and the harness_fault of QO4 and QO5 decide from the ordinary run;
+        # a crash or a run past its budget is an ordinary run that failed.
+        if result[0] == 'not_observed':
+            return done(result)
+        return done(('not_observed', 'precondition_unmet', None), 'ordinary_run_failed')
+    if first['end']['code'] not in accepted or crash_report(first):
+        return done(('not_observed', 'precondition_unmet', None), 'ordinary_run_failed')
+    result = invocation_result(second, own, host)
+    if result is not None:
+        if result[0] == 'not_observed':
+            return done(result)
+        if probe == 'flag_named':
+            return done(('not_observed', 'precondition_unmet', None), 'flag_check_not_held')
+        return done(result, None, 'QP18.1' if probe == 'long_argument' and result[2] == 'crashed' else 'QP16.2' if result[2] == 'crashed' else None)
+    code, stderr_cut = second['end']['code'], second['stderr']['cut']
+    crashed = crash_report(second)
+
+    def unknown():
+        if code == 0:
+            return ('not_held', None, 'wrong_exit'), None, 'QP16.1'
+        if crashed:
+            return ('not_held', None, 'crashed'), None, 'QP16.2'
+        if code in accepted:
+            return ('not_observed', 'precondition_unmet', None), 'rejection_is_success', 'QP16.3'
+        if stderr_cut:
+            return ('not_observed', 'harness_fault', None), 'stream_cut', 'QP16.4'
+        if first['end']['code'] != 0 and first['stderr']['cut']:
+            return ('not_observed', 'harness_fault', None), 'stream_cut', 'QP16.5'
+        return ('held', None, None), None, 'QP16.5'
+
+    if probe == 'unknown_flag':
+        outcome, cause, row = unknown()
+    elif probe == 'flag_named':
+        if unknown()[0][0] != 'held':
+            return done(('not_observed', 'precondition_unmet', None), 'flag_check_not_held', 'QP17.1')
+        needle = FLAG.removeprefix('--').encode()
+        if any(needle in kept(second[name]) for name in ('stdout', 'stderr')):
+            outcome, cause, row = ('held', None, None), None, 'QP17.2'
+        elif second['stdout']['cut']:
+            outcome, cause, row = ('not_observed', 'harness_fault', None), 'stream_cut', 'QP17.3'
+        else:
+            outcome, cause, row = ('not_held', None, 'predicate'), None, 'QP17.4'
+    else:
+        if crashed:
+            outcome, cause, row = ('not_held', None, 'crashed'), None, 'QP18.1'
+        elif code != 0 and stderr_cut:
+            outcome, cause, row = ('not_observed', 'harness_fault', None), 'stream_cut', 'QP18.2'
+        else:
+            outcome, cause, row = ('held', None, None), None, 'QP18.3'
+    if outcome[0] == 'held' and first['end']['code'] != 0 and first['stderr']['cut']:
+        # QP19: the ordinary run ended with a declared code other than 0 and its standard error
+        # was cut with no row matching: a crash may be hidden in what was dropped.
+        return done(('not_observed', 'harness_fault', None), 'stream_cut', row)
+    return done(outcome, cause, row)
+
+
+CAUSE = {}
+
+
+def strict_json(raw):
+    """One JSON value read under the judge contract's section 3: RFC 8259 text, well-formed UTF-8,
+    no repeated key, no lone surrogate escape, nesting of at most 64 levels, no number of more
+    than 32 characters or with more than four exponent digits. Returns ABSENT when it is not."""
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeError:
+        return ABSENT
+    if text.startswith('\ufeff'):
+        return ABSENT
+    def pairs(items):
+        result = {}
+        for name, value in items:
+            if name in result:
+                raise ValueError('repeated key')
+            result[name] = value
+        return result
+
+    def number(token):
+        if len(token) > 32:
+            raise ValueError('number form')
+        exponent = re.search(r'[eE][+-]?([0-9]+)$', token)
+        if exponent and len(exponent.group(1)) > 4:
+            raise ValueError('number form')
+        return Decimal(token)
+
+    def refuse(value):
+        raise ValueError('not JSON')
+
+    def deep(value, level):
+        if isinstance(value, str):
+            value.encode('utf-8')
+        if isinstance(value, (dict, list)):
+            if level > 64:
+                raise ValueError('depth')
+            if isinstance(value, dict):
+                for name in value:
+                    name.encode('utf-8')
+            for item in (value.values() if isinstance(value, dict) else value):
+                deep(item, level + 1)
+    try:
+        value = json.loads(text, object_pairs_hook=pairs, parse_float=number, parse_int=number, parse_constant=refuse)
+        deep(value, 1)
+    except (ValueError, RecursionError, ArithmeticError):
+        return ABSENT
+    return value
+
+
+def count_rows(run, location):
+    """QP22: the rows of one run's standard output, or 'cut' or 'unreadable'."""
+    stream = run['stdout']
+    if stream['cut']:
+        return 'cut'
+    raw = kept(stream)
+    if location['format'] == 'json':
+        value = pointer(strict_json(raw), location['pointer'])
+        if isinstance(value, list):
+            return len(value)
+        return 0 if value is None else 'unreadable'
+    lines = raw.split(b'\n')
+    lines = [line for line in lines if line.strip(b' \t\r') != b'']
+    count = 0
+    for line in lines:
+        value = strict_json(line)
+        if value is ABSENT:
+            return 'unreadable'
+        named = pointer(value, location['pointer'])
+        if named is not ABSENT and named is not None and named != []:
+            count += 1
+    return count
+
+
+def rows_result(pre, run, result, size):
+    """QP23: tried last, and only for a check the other rules hold."""
+    rows = pre['parameters'].get('rows')
+    if rows is None:
+        return result, size
+    if rows['may_be_empty']:
+        size = None
+    if result[0] != 'held':
+        return result, size
+    counted = count_rows(run, rows['location'])
+    if counted == 'cut':
+        CAUSE[id(pre)] = 'rows_cut'
+        return ('not_observed', 'harness_fault', None), None
+    if counted == 'unreadable':
+        CAUSE[id(pre)] = 'rows_unreadable'
+        return ('not_observed', 'precondition_unmet', None), None
+    if counted == 0 and not rows['may_be_empty']:
+        CAUSE[id(pre)] = 'zero_rows'
+        return ('not_observed', 'empty_target', None), None
+    return result, size
+
+
+def seed_files(seed_path):
+    return {path.relative_to(seed_path).as_posix() for path in seed_path.rglob('*') if path.is_file() and not path.is_symlink()}
+
+
+def counted_changes(run, subject, seed=()):
+    """QP6 to QP9: the changes of one run that count, leaving out bookkeeping, the engine's own
+    directory, the store's shared-memory file, and its other side files when they were removed or are empty."""
+    store = subject.get('store')
+    stores = [store] if isinstance(store, str) else seed
+    empty = hashlib.sha256(b'').hexdigest()
+    result = []
+    for change in run['home_changes']['changes']:
+        path = change['path']
+        if change['kind'] in ('link', 'special'):
+            result.append(change)
+            continue
+        if path == '.pql-tmp' or path.startswith('.pql-tmp/'):
+            continue
+        if any(path == b or path.startswith(b + '/') or
+               (b.startswith(path + '/') and change['kind'] == 'directory' and change['change'] == 'created')
+               for b in subject.get('bookkeeping', [])):
+            continue
+        if change['kind'] == 'file' and any(path == store + '-shm' or
+                      path in (store + '-wal', store + '-journal') and
+                      (change['change'] == 'removed' or change.get('sha256') == empty) for store in stores):
+            continue
+        result.append(change)
+    return result
+
+
+def is_data_change(change, subject, seed):
+    """QP20: a change to the bytes of the declared store that leaves it a regular file, or to
+    a side file; with no declared store, to the bytes of a regular file the seed supplies."""
+    store = subject.get('store')
+    stores = [store] if isinstance(store, str) else seed
+    if change['kind'] != 'file':
+        return False
+    path = change['path']
+    if path in stores and change['change'] == 'modified':
+        return True
+    return (any(path in (store + '-wal', store + '-journal') for store in stores)
+            and change['change'] != 'removed'
+            and change.get('sha256') != hashlib.sha256(b'').hexdigest())
+
+
+def refusal_probe(pre, subject, recording, host, seed_path):
+    """QP20 and QP21. Returns the outcome and the cause of QE24."""
+    p = pre['parameters']
+    read_back = p['read_back']
+    codes = p['exit_codes'] or [0]
+    text = p['text'].encode('utf-8')
+    keys = case_ids.refusal_keys(pre)
+    selected = case_ids.implied_keys(pre, host, recording)
+    runs = {role: find(recording, k) for role, k in keys.items() if k in selected}
+    unconfirmed = runs['unconfirmed']
+    # Row 1.
+    for role, run in runs.items():
+        if not run['markers']['confinement'] or run['end'].get('by') == 'before_marker':
+            return ('not_observed', 'network_unverifiable', None), None
+    if unconfirmed['markers']['could_not_start']:
+        return ('not_observed', 'could_not_start', None), None
+    seed = seed_files(seed_path)
+    has_content = seed_has_data(seed_path, subject)
+    detected = host.get('store_control') == 'detected' if 'store_control' in host else unconfirmed['home_changes']['control_detected']
+    # Row 2.
+    if has_content and not detected:
+        return ('not_observed', 'harness_fault', None), 'change_not_detectable'
+    changes = counted_changes(unconfirmed, subject, seed)
+    data = [c for c in changes if is_data_change(c, subject, seed)]
+    other = [c for c in changes if c not in data]
+
+    def started(run):
+        return run['end']['kind'] == 'exit' and not run['markers']['could_not_start']
+
+    def usable(run):
+        return started(run) and not run['stdout']['cut']
+
+    def result_of(run):
+        return (run['end'].get('code'), run['stdout']['bytes'], run['stdout']['sha256'])
+    stable = False
+    if read_back is not None:
+        trio = [runs['read_first'], runs['read_last'], runs['read_repeat']]
+        stable = (all(usable(r) and r['end']['code'] in (read_back['exit_codes'] or [0]) and not crash_report(r) and r['stdout']['bytes'] >= 1
+                      for r in trio) and len({result_of(r) for r in trio}) == 1)
+    # Row 3 and 4.
+    if has_content and other:
+        return ('not_held', None, 'predicate'), None
+    if (has_content and data and stable and usable(runs['read_refused']) and
+            result_of(runs['read_refused']) != result_of(runs['read_first'])):
+        return ('not_held', None, 'predicate'), None
+    # Row 5: a scripted host says the inspection did not finish.
+    if has_content and host.get('home_inspection', 'finished') == 'not_finished':
+        return ('not_observed', 'harness_fault', None), 'home_not_inspected'
+    # Rows 6 and 7.
+    if unconfirmed['end']['kind'] != 'exit':
+        outcome = signal_result(unconfirmed, keys['unconfirmed'], host)
+        return outcome, None
+    if crash_report(unconfirmed):
+        return ('not_held', None, 'crashed'), None
+    # Rows 8 and 9.
+    if has_content and data and read_back is None:
+        return ('not_observed', 'input_missing', None), 'read_back_missing'
+    if has_content and data and (not stable or not usable(runs['read_refused'])):
+        return ('not_observed', 'precondition_unmet', None), 'read_back_unusable'
+
+    def shows(run):
+        streams = [kept(run[name]) for name in ('stdout', 'stderr')]
+        return any(text in stream for stream in streams)
+    # Row 10.
+    if unconfirmed['end']['code'] in codes or not shows(unconfirmed):
+        return ('not_observed', 'precondition_unmet', None), 'refusal_not_shown'
+    # Row 11.
+    flag = runs['flag']
+    if not (started(flag) and flag['end']['code'] not in codes and not crash_report(flag) and
+            not flag['stdout']['cut'] and not flag['stderr']['cut'] and not shows(flag)):
+        return ('not_observed', 'precondition_unmet', None), 'flag_control_inconclusive'
+    # Row 12.
+    confirmed = runs['confirmed']
+    passes = False
+    if not (confirmed['markers']['could_not_start'] or confirmed['stdout']['cut'] or confirmed['stderr']['cut'] or shows(confirmed)):
+        end = confirmed['end']
+        attribution = next((a['by'] for a in host.get('kill_attribution', []) if a['invocation'] == keys['confirmed']), None)
+        killed = (end['kind'] == 'signal' and end.get('signal') == 'SIGKILL' and end.get('by') == 'confinement' and
+                  attribution not in ('engine', 'memory', 'code_signing'))
+        store = subject.get('store')
+        stores = [store] if isinstance(store, str) else seed
+        side_files = {store + suffix for store in stores for suffix in ('-wal', '-journal', '-shm')}
+        confirmed_detected = (host['store_control'] == 'detected' if 'store_control' in host
+                              else confirmed['home_changes']['control_detected'])
+        removed = confirmed_detected and any(c['path'] in seed and (c['change'] == 'removed' or c['kind'] != 'file')
+                                   for c in confirmed['home_changes']['changes']
+                                   if c['path'] not in side_files)
+        differs = (has_content and stable and read_back is not None and usable(runs['read_confirmed']) and
+                   result_of(runs['read_confirmed']) != result_of(runs['read_first']))
+        passes = killed or (has_content and (removed or differs))
+    if not passes:
+        return ('not_observed', 'precondition_unmet', None), 'confirmation_not_shown'
+    # Row 13.
+    if unconfirmed['end']['code'] != 0 and unconfirmed['stderr']['cut']:
+        return ('not_observed', 'harness_fault', None), 'stream_cut'
+    return ('held', None, None), None
+
+
 def derive_all(pre, subject, recording, host, previous, discovery_state, seed_path):
     probe = pre['probe']
     if case_ids.gate_failed(host):
@@ -124,6 +485,8 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
         words = subject['secret'].get('commands', []) if isinstance(subject['secret'], dict) else []
     else:
         words = [pre['words']] if pre['words'] is not None else []
+    if probe == 'refusal' and pre['parameters']['read_back'] is not None:
+        words += [pre['parameters']['read_back']['words']]
     for word in words:
         c = command_for(subject, word)
         if probe != 'discovery':
@@ -171,6 +534,15 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
         return unobserved('empty_target')
     if host.get('confinement', {}).get('applied') is False:
         return unobserved('network_unverifiable')
+    if probe in FLAG_PROBES:
+        detail = flag_probe(pre, subject, recording, host)
+        FLAG_DETAIL[id(pre)] = detail
+        CAUSE[id(pre)] = detail[1]
+        return detail[0], None
+    if probe == 'refusal':
+        outcome, cause = refusal_probe(pre, subject, recording, host, seed_path)
+        CAUSE[id(pre)] = cause
+        return outcome, None
     if probe is None:
         expected = pre['expected']
         for source in ([expected] if 'computation' in expected else []) + ([expected['precondition']] if expected['precondition'] else []):
@@ -189,21 +561,29 @@ def derive_all(pre, subject, recording, host, previous, discovery_state, seed_pa
     if derived[0][2] == 'wrong_exit':
         return derived
     if probe == 'store_unchanged':
-        if subject['store'] is None or not seed_has_data(seed_path, subject['bookkeeping']):
+        if subject['store'] is None or not seed_has_data(seed_path, subject):
             return unobserved('empty_target')
         detected = host.get('store_control') == 'detected' if 'store_control' in host else run['home_changes']['control_detected']
         if not detected:
             return unobserved('harness_fault')
+    if probe in ('byte_bound', 'exit_codes', 'store_unchanged'):
+        return rows_result(pre, run, derived[0], derived[1])
     return derived
 
 
 
-def seed_has_data(seed_path, bookkeeping):
+def seed_has_data(seed_path, subject):
+    if subject.get('seed', True) is None:
+        return False
+    seed = seed_files(seed_path)
+    store = subject.get('store')
+    stores = [store] if isinstance(store, str) else seed
+    shared_memory = {store + '-shm' for store in stores}
     for path in seed_path.rglob('*'):
         name = path.relative_to(seed_path).as_posix()
-        if any(name == b or name.startswith(b + '/') for b in bookkeeping + ['.pql-tmp']):
+        if any(name == b or name.startswith(b + '/') for b in subject['bookkeeping'] + ['.pql-tmp']):
             continue
-        if path.is_file() and path.stat().st_size:
+        if name not in shared_memory and not path.is_symlink() and path.is_file() and path.stat().st_size:
             return True
     return False
 
@@ -398,6 +778,40 @@ def derive(pre, subject, recording, host):
     return ('held' if ok else 'not_held', None, None if ok else 'predicate'), size
 
 
+def derive_case(case, subject, preimages, recording, kit, check_ids):
+    """The outcome, reason, failure kind and target size of each named check (QO1 to QO5, QP15
+    to QP19, §2), derived from the subject file, the scripted host and the recording. Returns
+    a map from the check's id to ((outcome, reason, failure_kind), size)."""
+    host = case['input']['host'] or {}
+    blocked = (case_ids.gate_failed(host) or host.get('confinement', {}).get('applied') is False or
+               host.get('self_test') == 'failed' or host.get('private_copy') == 'changed' or
+               placeholder(subject['binary']))
+    state = (None, False, False) if blocked else discovery(subject, recording, host)
+    previous = {}
+
+    def evaluate(digest):
+        if digest in previous:
+            return previous[digest]
+        pre = preimages[digest]
+        case_ids.check_refusal_invocations(pre, host, recording, case['invocations'])
+        for earlier in pre['earlier']:
+            evaluate(earlier)
+        result = derive_all(pre, subject, recording, host, previous, state,
+                            kit / 'subjects' / case['input']['form'] / 'seed')
+        previous[digest] = result
+        return result
+
+    derived = {}
+    for digest in check_ids:
+        expected, size = evaluate(digest)
+        pre = preimages[digest]
+        if (expected[0] == 'held' and (has_placeholder(subject) or state[2]) and
+                pre['dimension'] not in ('bounding', 'idempotency', 'destructive-guard', 'side-effect-integrity', 'flag-conformance')):
+            expected, size = unobserved('placeholder_unfilled')
+        derived[digest] = (expected, size)
+    return derived
+
+
 def twin_problems(cases, specs):
     """QT6 and §12: compare non-exempt expectations, never collector output."""
     rulebook = (Path(__file__).resolve().parents[1] /
@@ -530,6 +944,8 @@ def main():
             continue
         recording = load(args.kit / 'behaviour' / (case['input']['form'] + '.json'))
         host = case['input']['host'] or {}
+        CAUSE.clear()
+        causes = {entry['check_id']: entry['cause'] for entry in case['expect'].get('causes', [])}
         blocked = (case_ids.gate_failed(host) or host.get('confinement', {}).get('applied') is False or
                    host.get('self_test') == 'failed' or host.get('private_copy') == 'changed' or
                    placeholder(subject['binary']))
@@ -544,6 +960,7 @@ def main():
             if digest in previous:
                 return previous[digest]
             pre = preimages[digest]
+            case_ids.check_refusal_invocations(pre, host, recording, case['invocations'])
             for earlier in pre['earlier']:
                 evaluate(earlier)
             if state is None:
@@ -572,6 +989,9 @@ def main():
                     raise AssertionError(f"target_size {evidence['target_size']}; recording says {size}")
                 if evidence['precondition_observed'] != precondition:
                     raise AssertionError(f"precondition_observed differs: expected {precondition}")
+                stated_cause = causes.get(evidence['check_id'])
+                if CAUSE.get(id(pre)) != stated_cause:
+                    raise AssertionError(f"cause {stated_cause}; recording says {CAUSE.get(id(pre))}")
             except AssertionError as exc:
                 print(f"{case['id']} check {evidence['check_id']}: {exc}")
                 bad += 1

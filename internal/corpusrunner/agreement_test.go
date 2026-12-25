@@ -78,9 +78,17 @@ func scorecardAgreement(c caseassembly.Case, textRun result) error {
 	if verdict["sub_label"] != nil {
 		first += fmt.Sprintf(" (%v)", verdict["sub_label"])
 	}
-	if len(lines) == 0 || lines[0] != first {
-		if len(lines) > 0 && lines[0] == base && first != base {
+	// QE25: the number of unproven commands and tools stands beside the verdict.
+	rowNote := ""
+	if rows := object(object(doc["listed"])["rows"]); rows != nil {
+		rowNote = fmt.Sprintf("; rows unproven: %d of %v", len(list(rows["unproven"])), rows["read"])
+	}
+	if len(lines) == 0 || lines[0] != first+rowNote {
+		if len(lines) > 0 && lines[0] == base+rowNote && first != base {
 			return errors.New("sub_label")
+		}
+		if len(lines) > 0 && lines[0] == first {
+			return errors.New("rows_unproven")
 		}
 		return errors.New("run_line")
 	}
@@ -200,6 +208,13 @@ func TestAgreementControls(t *testing.T) {
 		}},
 		{"Label", "sub_label", func(_ *caseassembly.Case, r, _ *result) {
 			r.Stdout = bytes.Replace(r.Stdout, []byte(" (gaps)"), nil, 1)
+		}},
+		{"RowsMissing", "rows_unproven", func(_ *caseassembly.Case, r, _ *result) {
+			r.Record["listed"] = map[string]any{"rows": map[string]any{"read": json.Number("3"), "unproven": []any{map[string]any{}}}}
+		}},
+		{"RowsWrong", "run_line", func(_ *caseassembly.Case, r, _ *result) {
+			r.Record["listed"] = map[string]any{"rows": map[string]any{"read": json.Number("3"), "unproven": []any{map[string]any{}}}}
+			r.Stdout = bytes.Replace(r.Stdout, []byte(" (gaps)"), []byte(" (gaps); rows unproven: 0 of 3"), 1)
 		}},
 		{"Counts", "counts", func(_ *caseassembly.Case, r, _ *result) {
 			r.Stdout = bytes.Replace(r.Stdout, []byte("xfail=0"), []byte("xfail=1"), 1)

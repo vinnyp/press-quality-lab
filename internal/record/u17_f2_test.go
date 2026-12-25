@@ -15,8 +15,9 @@ func TestU17F2ActionAllocations(t *testing.T) {
 	output := Object{"checks": checks}
 	baseline := testing.AllocsPerRun(10, func() { Interim(nil, output, nil) })
 	live := testing.AllocsPerRun(10, func() { Interim(nil, output, nil, ActionContext{LiveResults: results}) })
-	// One live table and sorting have constant overhead, independent of checks.
-	if live-baseline > 20 {
+	// One live table and sorting have constant overhead, independent of checks;
+	// each check adds one allocation, its own cause.
+	if live-baseline > float64(20+len(checks)) {
 		t.Fatalf("live action overhead %g allocations", live-baseline)
 	}
 }

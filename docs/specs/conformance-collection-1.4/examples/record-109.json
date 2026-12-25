@@ -1,0 +1,362 @@
+{
+  "record_version": "1.4",
+  "spec_version": "1.4",
+  "request": "grade",
+  "scope": [
+    "steering"
+  ],
+  "host": {
+    "os_version": "27.2",
+    "os_build": "26B123",
+    "arch": "arm64"
+  },
+  "subject_file_path": "/opt/widgets/subject.json",
+  "subject_file_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "binary_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "seed_digest": "d450f3278f1a38baa7d5306dc2a5fd3de089508bdd1f4b22e1d8d5355b5fc2ee",
+  "judge_input": {
+    "request": "grade",
+    "scope": [
+      "steering"
+    ],
+    "claimed_tier": "live",
+    "subject_facts": {
+      "read_only": true,
+      "has_destructive_ops": false,
+      "store_backed": true,
+      "has_cli": true,
+      "bounding": "declared"
+    },
+    "required": [],
+    "evidence": [],
+    "trials": [],
+    "markers": [],
+    "baseline": null,
+    "retired": [],
+    "accepted_regressions": []
+  },
+  "judge_output": {
+    "anchor": null,
+    "checks": [],
+    "comparison": {
+      "entries": [],
+      "new": [],
+      "next_action": null,
+      "result": "none",
+      "rule": "B1"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "dimensions": [
+      {
+        "dimension": "availability",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "execution",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "graceful-failure",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "robustness",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "response-correctness",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "determinism",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "cli-mcp-parity",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "provenance-honesty",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "completeness-signaling",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "output-conformance",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "flag-conformance",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "bounding",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "discoverability",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "error-message-quality",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "token-economy",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "side-effect-integrity",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "idempotency",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "destructive-guard",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "pii-secret-hygiene",
+        "reason": "scope_not_requested",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "dimension": "steering",
+        "reason": null,
+        "rule": "D8",
+        "state": "UNCOVERED"
+      },
+      {
+        "dimension": "tool-description-efficacy",
+        "reason": "live_not_run",
+        "rule": "D0",
+        "state": "OUT-OF-SCOPE"
+      }
+    ],
+    "earlier_pools": [],
+    "exit_code": 4,
+    "groups": [
+      {
+        "group": "Operability",
+        "rule": "G1",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "group": "Correctness",
+        "rule": "G1",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "group": "Conformance",
+        "rule": "G1",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "group": "Usability",
+        "rule": "G1",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "group": "Safety",
+        "rule": "G1",
+        "state": "OUT-OF-SCOPE"
+      },
+      {
+        "group": "Steering",
+        "rule": "G3",
+        "state": "GAPPED"
+      }
+    ],
+    "outcome": "verdict",
+    "own_verdict": null,
+    "rejected_by": null,
+    "rulebook_version": "1.0",
+    "scope": [
+      "steering"
+    ],
+    "set_aside": [],
+    "stale_markers": [],
+    "verdict": {
+      "plain": "not_measured",
+      "sub_label": "gaps",
+      "token": "PROVISIONAL"
+    }
+  },
+  "judge_rejected": false,
+  "exit_code": 4,
+  "next_actions": [],
+  "bookkeeping_excluded": [
+    ".local/state/widgets",
+    ".pql-tmp"
+  ],
+  "offline_settings": [
+    {
+      "applies_to": [
+        [
+          "list"
+        ]
+      ],
+      "args": [
+        "--offline"
+      ],
+      "env_names": []
+    }
+  ],
+  "standing": "none",
+  "mode": "live",
+  "live": {
+    "summary": {
+      "plan": {
+        "digest": "abababababababababababababababababababababababababababababababab",
+        "calls": 120,
+        "cost": "0.24",
+        "unit": "credits"
+      },
+      "recording_digest": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "complete": true,
+      "families": [],
+      "authored": {
+        "judged": 4,
+        "not_measured": 1
+      },
+      "behaviours": [
+        {
+          "behaviour": "auth_and_errors",
+          "qualifying": 1,
+          "judged": 1
+        }
+      ],
+      "exchanges": [
+        {
+          "class": "injected",
+          "count": 2
+        },
+        {
+          "class": "answered",
+          "count": 31
+        }
+      ],
+      "refusals": [
+        {
+          "rule": "QL29",
+          "count": 1
+        },
+        {
+          "rule": "QL44",
+          "count": 2
+        }
+      ],
+      "refusals_not_kept": 0,
+      "cost_report": {
+        "calls": [
+          {
+            "target": {
+              "words": [
+                "list"
+              ]
+            },
+            "calls": 12,
+            "cost": "0.024"
+          },
+          {
+            "target": {
+              "tool": "list_widgets"
+            },
+            "calls": 4,
+            "cost": "0.008"
+          },
+          {
+            "target": {
+              "engine": "enumeration"
+            },
+            "calls": 2,
+            "cost": "0.004"
+          }
+        ],
+        "total_calls": 18,
+        "total_cost": "0.036",
+        "overruns": [
+          {
+            "target": {
+              "words": [
+                "list"
+              ]
+            },
+            "calls_over": 1,
+            "cost_over": "0.002"
+          }
+        ],
+        "bypass_counted": false
+      }
+    },
+    "grade_id": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "approval": {
+      "kind": "digest",
+      "plan_digest": "abababababababababababababababababababababababababababababababab",
+      "nonce_sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "steering_cap": "1.25"
+    },
+    "causes": [],
+    "statements": [
+      "This grade ran without confinement."
+    ]
+  },
+  "steering": {},
+  "listed": {
+    "probes": null,
+    "refusals": null,
+    "rows": null,
+    "hints": null,
+    "exclusions": {
+      "declared": 1,
+      "ran": 1,
+      "entries": [],
+      "gaps": [],
+      "destructive_tools": []
+    }
+  }
+}

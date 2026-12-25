@@ -3,6 +3,7 @@
 package confine_test
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
@@ -49,6 +50,10 @@ func parityStrings(v any) ([]string, error) {
 func (g parityResolver) resolve(key observe.Key, spec observe.Spec) (confine.Invocation, error) {
 	inv := g.subject
 	inv.Directory = spec.HomePath
+	if _, refusal := key["refusal"]; refusal {
+		inv.Env = nil
+		return g.resolveRefusal(key, inv)
+	}
 	if key["computation"] != nil {
 		inv = g.computation
 		argv, err := parityStrings(key["computation"])
@@ -123,6 +128,67 @@ func (g parityResolver) resolve(key observe.Key, spec observe.Spec) (confine.Inv
 
 	return inv, nil
 }
+
+// Refusal roles all use the destructive command's declarations, including read-backs.
+func (g parityResolver) resolveRefusal(key observe.Key, inv confine.Invocation) (confine.Invocation, error) {
+	refusal, ok := key["refusal"].(plan.Object)
+	if !ok {
+		return inv, fmt.Errorf("invalid refusal key")
+	}
+	command, err := parityStrings(refusal["command"])
+	if err != nil {
+		return inv, err
+	}
+	if len(g.plan.Checks) == 0 {
+		return inv, fmt.Errorf("missing refusal command")
+	}
+	declaration := plan.DeclaredCommand(g.plan.Checks[0].Subject, plan.Array(toParityAny(command)))
+	if declaration == nil || parityJSON(declaration["words"]) != parityJSON(refusal["command"]) {
+		return inv, fmt.Errorf("missing refusal command")
+	}
+	settings, ok := declaration["refusal"].(plan.Object)
+	if !ok {
+		return inv, fmt.Errorf("missing refusal declaration")
+	}
+	values := plan.Object{}
+	if raw, present := settings["env"]; present {
+		values, ok = raw.(plan.Object)
+		if !ok {
+			return inv, fmt.Errorf("invalid refusal environment")
+		}
+	}
+	digests, ok := refusal["env"].(plan.Object)
+	if !ok || len(digests) != len(values) {
+		return inv, fmt.Errorf("refusal environment mismatch")
+	}
+	names := make([]string, 0, len(values))
+	for name, raw := range values {
+		value, ok := raw.(string)
+		if !ok || digests[name] != fmt.Sprintf("%x", sha256.Sum256([]byte(value))) {
+			return inv, fmt.Errorf("refusal environment mismatch")
+		}
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		value, ok := values[name].(string)
+		if !ok {
+			return inv, fmt.Errorf("invalid refusal environment")
+		}
+		inv.Env = append(inv.Env, name+"="+value)
+	}
+	inv.Words, err = parityStrings(key["words"])
+	return inv, err
+}
+
+func toParityAny(words []string) []any {
+	result := make([]any, len(words))
+	for i, word := range words {
+		result[i] = word
+	}
+	return result
+}
+
 func parityContext(t *testing.T, p plan.Plan, key observe.Key) plan.Check {
 	t.Helper()
 	for _, ch := range p.Checks {

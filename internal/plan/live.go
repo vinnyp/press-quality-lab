@@ -135,9 +135,11 @@ func buildLive(in Input) (Plan, error) {
 			return Plan{}, &Fault{"QL1", "unsupported live scope"}
 		}
 	}
-	if in.Subject["subject_file_version"] != "1.1" && in.Subject["subject_file_version"] != "1.2" {
-		return Plan{}, &Fault{"QL9", "live mode needs subject version 1.1 or 1.2"}
+	if in.Subject["subject_file_version"] != "1.1" && in.Subject["subject_file_version"] != "1.2" && in.Subject["subject_file_version"] != "1.3" {
+		return Plan{}, &Fault{"QL9", "live mode needs subject version 1.1, 1.2 or 1.3"}
 	}
+	original := in
+	in = exclusionInput(in)
 	b := &liveBuilder{in: in, live: obj(in.Subject["live"]), env: Object{}, p: Plan{input: in, SubjectDirectory: in.SubjectDirectory, Scopes: append([]rulebook.Scope(nil), in.Scopes...), Checks: []Check{}}}
 	if placeholder(in.Subject["seed"]) {
 		b.seed = in.Subject["seed"]
@@ -162,6 +164,8 @@ func buildLive(in Input) (Plan, error) {
 	}
 	b.shareOnce()
 	b.prompts()
+	b.applyExclusions(original)
+	b.p.input = original
 	if b.err != nil {
 		return Plan{}, b.err
 	}
@@ -202,7 +206,7 @@ func (b *liveBuilder) selectBooks() {
 			if call["tool"] != nil {
 				c = liveTool(b.in.Subject, call["tool"])
 			}
-			if cause == "" && writerBlocked(c) {
+			if cause == "" && (writerBlocked(c) || call["tool"] != nil && b.toolBlocked(c)) {
 				cause = "remote_unsafe"
 			}
 			if cause == "" && call["tool"] == nil && DeclaredCommand(b.in.Subject, w)["class"] == "destructive" && !b.in.includes("destructive-guard") {
@@ -298,13 +302,14 @@ func (b *liveBuilder) append(pre Object, credit, empty bool, keys []Object) {
 	if b.err != nil {
 		return
 	}
+	rows, credit, empty := placeRows(b.in.Subject, b.in.Mode, pre, credit, empty)
 	id, e := CheckID(pre)
 	if e != nil {
 		b.err = e
 		return
 	}
 	r := Object{"id": id, "kind": "plain", "dimension": pre["dimension"], "record": pre["runbook"], "crediting": credit, "empty_satisfiable": empty, "asserts_emptiness": false, "precondition": nil, "declared_count": nil, "condition": nil, "condition_a": nil}
-	ch := Check{Mode: b.in.Mode, Scopes: append([]rulebook.Scope(nil), b.in.Scopes...), Seed: b.in.Seed, Subject: b.in.Subject, ID: id, Preimage: pre, Required: r, Keys: keys}
+	ch := Check{Rows: rows, Mode: b.in.Mode, Scopes: append([]rulebook.Scope(nil), b.in.Scopes...), Seed: b.in.Seed, Subject: b.in.Subject, ID: id, Preimage: pre, Required: r, Keys: keys}
 	ch.Behaviour, ch.Qualifying = placementBehaviour(ch)
 	b.p.Checks = append(b.p.Checks, ch)
 }
@@ -548,10 +553,16 @@ func (b *liveBuilder) mcp() {
 	params := Object{"revision": m["revision"], "tools": names}
 	b.add("mcp", "start", "availability", nil, nil, params, true, false, []Object{start})
 	b.add("mcp", "listing", "discoverability", nil, nil, params, true, false, []Object{start})
+	hints := Array{}
+	for _, name := range names {
+		c := liveTool(b.in.Subject, name)
+		hints = append(hints, Object{"name": name, "remote_effect": c["remote_effect"], "destructive": c["destructive"]})
+	}
+	b.add("mcp", "hints", "discoverability", nil, nil, Object{"tools": hints}, false, false, []Object{start})
 	position := 0
 	for _, v := range arr(m["tools"]) {
 		c := obj(v)
-		if writerBlocked(c) {
+		if b.toolBlocked(c) {
 			b.omit("mcp", "call", "remote_unsafe", Object{"tool": c["name"]})
 			continue
 		}
@@ -590,7 +601,7 @@ func (b *liveBuilder) mcp() {
 		return
 	}
 	c := liveTool(b.in.Subject, output["tool"])
-	if writerBlocked(c) || once(c) {
+	if b.toolBlocked(c) || once(c) {
 		b.omit("mcp", "forced_budget", "writer", Object{"tool": output["tool"]})
 		return
 	}
@@ -618,7 +629,7 @@ func (b *liveBuilder) sync() {
 	}
 	if placeholder(s) {
 		for _, sp := range []struct{ p, d string }{{"run", "execution"}, {"list", "response-correctness"}, {"search", "response-correctness"}, {"nonsense", "response-correctness"}, {"count", "response-correctness"}, {"completeness", "completeness-signaling"}, {"enumeration", "completeness-signaling"}} {
-			b.add("sync", sp.p, sp.d, nil, nil, s, false, false, nil)
+			b.add("sync", sp.p, sp.d, nil, nil, s, sp.p == "run", false, nil)
 		}
 		b.storeSourceLabels()
 		return
@@ -626,6 +637,11 @@ func (b *liveBuilder) sync() {
 	c := liveCommand(b.in.Subject, arr(s["command"]))
 	if writerBlocked(c) {
 		b.omit("sync", "", "remote_unsafe", Object{"words": s["command"]})
+		return
+	}
+	if once(c) && b.writerRunPlaced(c) {
+		b.omit("sync", "", "run_once", Object{"words": s["command"]})
+		b.omit("source_label", "store", "run_once", nil)
 		return
 	}
 	params := copyObject(s)
@@ -697,15 +713,9 @@ func (b *liveBuilder) authored() {
 		earlier := Array{}
 		book := Runbook{}
 		toolPos := 0
-		blockedOnce := false
 		start := ServerStartKey(r["name"], nil, 1)
 		for si, sv := range arr(r["steps"]) {
 			st := obj(sv)
-			if identity := b.onceIdentity(st); blockedOnce || identity != "" && b.onceOwners[identity] != (onceOwner{text(r["name"]), text(st["name"])}) {
-				blockedOnce = true
-				b.p.Omitted = append(b.p.Omitted, Omission{Runbook: text(r["name"]), Cause: "run_once", Target: Object{"step": st["name"]}})
-				continue
-			}
 			call := obj(st["call"])
 			var inv Object
 			var k Object
@@ -912,6 +922,9 @@ func (b *liveBuilder) shareOnce() {
 		}
 		var chosen Object
 		for _, r := range b.p.Runbooks {
+			if b.runbookExcluded(r) {
+				continue
+			}
 			for _, st := range r.Steps {
 				if st.Key["kind"] == "tool_call" && st.Key["tool"] == c["name"] {
 					chosen = st.Key
@@ -939,6 +952,9 @@ func (b *liveBuilder) shareOnce() {
 		}
 		var chosen Object
 		for _, r := range b.p.Runbooks {
+			if b.runbookExcluded(r) {
+				continue
+			}
 			for _, st := range r.Steps {
 				if st.Key["kind"] == "step" && same(DeclaredCommand(b.in.Subject, arr(st.Key["words"]))["words"], c["words"]) {
 					chosen = st.Key
@@ -966,7 +982,7 @@ func (b *liveBuilder) shareOnce() {
 			ch := &b.p.Checks[i]
 			if same(obj(ch.Preimage["invocation"])["words"], c["words"]) || ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" && same(obj(b.live["sync"])["command"], c["words"]) {
 				switch ch.Preimage["family"] {
-				case "bare", "byte_bound", "exit_codes", "store_unchanged", "sync":
+				case "bare", "byte_bound", "exit_codes", "store_unchanged":
 					ch.Keys = []Object{chosen}
 				}
 			}
@@ -1004,16 +1020,18 @@ func (b *liveBuilder) reserveOnce() {
 		r := obj(rv)
 		local := map[string]onceOwner{}
 		inScope := false
+		steps := Array{}
+		cut := false
 		for _, sv := range arr(r["steps"]) {
 			st := obj(sv)
 			identity := b.onceIdentity(st)
+			if cut || identity != "" && (b.onceOwners[identity] != (onceOwner{}) || local[identity] != (onceOwner{})) {
+				cut = true
+				b.p.Omitted = append(b.p.Omitted, Omission{Runbook: text(r["name"]), Cause: "run_once", Target: Object{"step": st["name"]}})
+				continue
+			}
+			steps = append(steps, st)
 			if identity != "" {
-				if b.onceOwners[identity] != (onceOwner{}) {
-					break
-				}
-				if local[identity] != (onceOwner{}) {
-					break
-				}
 				local[identity] = onceOwner{text(r["name"]), text(st["name"])}
 			}
 			for _, cv := range arr(st["checks"]) {
@@ -1027,8 +1045,12 @@ func (b *liveBuilder) reserveOnce() {
 			b.p.Omitted = append(b.p.Omitted, Omission{Runbook: text(r["name"]), Cause: "run_once"})
 			continue
 		}
-		for identity, owner := range local {
-			b.onceOwners[identity] = owner
+		r = copyObject(r)
+		r["steps"] = steps
+		if !b.bookExcluded(r) {
+			for identity, owner := range local {
+				b.onceOwners[identity] = owner
+			}
 		}
 		selected = append(selected, r)
 	}
@@ -1061,6 +1083,10 @@ func (b *liveBuilder) writerRunPlaced(c Object) bool {
 			switch ch.Preimage["family"] {
 			case "bare", "byte_bound", "exit_codes", "store_unchanged":
 				return true
+			case "error_path":
+				if ch.Preimage["probe"] == "injected_429" || ch.Preimage["probe"] == "injected_5xx" {
+					return true
+				}
 			}
 		}
 	}
@@ -1074,4 +1100,43 @@ func CanaryBadKeyPlaced(subject Object) bool { return canaryPlaced(obj(subject["
 // including the distinct store commands a sync family invokes (QL52).
 func LiveCommandNeedsCredential(subject Object, words Array) bool {
 	return liveCommand(subject, words)["needs_credential"] == true
+}
+
+// bookExcluded leaves the book available for exclusion evidence, but prevents
+// it from reserving the invocation shared by a run-once writer.
+func (b *liveBuilder) bookExcluded(book Object) bool {
+	for _, value := range arr(book["steps"]) {
+		step := obj(value)
+		call := obj(step["call"])
+		if call["tool"] != nil {
+			if excluded(liveTool(b.in.Subject, call["tool"])) {
+				return true
+			}
+		} else {
+			words := arr(step["words"])
+			if call != nil {
+				words = arr(call["words"])
+			}
+			if excluded(liveCommand(b.in.Subject, words)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (b *liveBuilder) runbookExcluded(book Runbook) bool {
+	for _, step := range book.Steps {
+		name := step.Key["runbook"]
+		if step.Key["kind"] == "tool_call" {
+			name = obj(step.Key["start"])["runbook"]
+		}
+		for _, value := range b.books {
+			source := obj(value)
+			if source["name"] == name {
+				return b.bookExcluded(source)
+			}
+		}
+	}
+	return false
 }

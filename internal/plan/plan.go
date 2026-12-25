@@ -56,6 +56,7 @@ type Input struct {
 // Check holds a required entry, its preimage and subject invocation keys.
 // Keys include subject and computation invocations.
 type Check struct {
+	Rows       *RowPolicy
 	Behaviour  string
 	Qualifying bool
 	Mode       Mode
@@ -86,6 +87,7 @@ type Runbook struct{ Steps []Step }
 type Plan struct {
 	input            Input
 	Omitted          []Omission
+	Exclusions       []Exclusion
 	SubjectDirectory string
 	Scopes           []rulebook.Scope
 	Checks           []Check
@@ -249,12 +251,13 @@ func Build(in Input) (Plan, error) {
 		return Object{"scheme": "pql-check-id-1", "probe": probe, "runbook": nil, "step": nil, "index": nil, "earlier": Array{}, "dimension": dimension, "predicate": nil, "path": nil, "words": words, "offline_args": args, "env": env, "budget_seconds": budget, "seed": seed, "store": s["store"], "bookkeeping": book, "parameters": parameters, "expected": nil}
 	}
 	add := func(pre Object, credit, empty bool, keys []Object) (string, error) {
+		rows, credit, empty := placeRows(s, in.Mode, pre, credit, empty)
 		id, err := CheckID(pre)
 		if err != nil {
 			return "", err
 		}
 		r := Object{"id": id, "kind": "plain", "dimension": pre["dimension"], "record": pre["runbook"], "crediting": credit, "empty_satisfiable": empty, "asserts_emptiness": false, "precondition": nil, "declared_count": nil, "condition": nil, "condition_a": nil}
-		p.Checks = append(p.Checks, Check{Scopes: append([]rulebook.Scope(nil), in.Scopes...), ID: id, Preimage: pre, Required: r, Keys: keys, Subject: s, Seed: in.Seed})
+		p.Checks = append(p.Checks, Check{Rows: rows, Scopes: append([]rulebook.Scope(nil), in.Scopes...), ID: id, Preimage: pre, Required: r, Keys: keys, Subject: s, Seed: in.Seed})
 		return id, nil
 	}
 	commands := append(Array{}, arr(s["commands"])...)
@@ -351,6 +354,55 @@ func Build(in Input) (Plan, error) {
 				}
 			}
 			if _, err := add(base(spec.probe, spec.dim, words, budget, params), true, spec.probe == "byte_bound", keys); err != nil {
+				return Plan{}, err
+			}
+		}
+	}
+	if obj(s["facts"])["store_backed"] == true {
+		for _, spec := range []struct{ probe, dim string }{{"unknown_flag", "graceful-failure"}, {"flag_named", "error-message-quality"}, {"long_argument", "robustness"}} {
+			if !in.includes(spec.dim) {
+				continue
+			}
+			for _, value := range arr(s["commands"]) {
+				c := obj(value)
+				if c["class"] != "safe" && !placeholder(c["class"]) {
+					continue
+				}
+				opt := spec.probe
+				if opt == "flag_named" {
+					opt = "unknown_flag"
+				}
+				if obj(c["probe_opt_outs"])[opt] != nil {
+					continue
+				}
+				params := Object{"exit_codes": c["exit_codes"]}
+				argument := "--pql-no-such-flag-7b3e"
+				if spec.probe == "long_argument" {
+					params["length"] = strictjson.Number("4096")
+					argument = strings.Repeat("a", 4096)
+				} else {
+					params["flag"] = argument
+				}
+				ordinary := SubjectKey(s, arr(c["words"]), "seed", nil, nil)
+				target := SubjectKey(s, arr(c["words"]), "seed", nil, nil)
+				target["words"] = append(append(Array{}, arr(c["words"])...), argument)
+				if _, err := add(base(spec.probe, spec.dim, c["words"], c["budget_seconds"], params), spec.probe != "long_argument", false, []Object{ordinary, target}); err != nil {
+					return Plan{}, err
+				}
+			}
+		}
+	}
+	if in.includes("destructive-guard") {
+		declarations := subject.Declarations(s).Commands
+		for index, value := range arr(s["commands"]) {
+			command := obj(value)
+			if command["class"] != "destructive" || obj(command["refusal"]) == nil {
+				continue
+			}
+			params, keys := refusalPlan(s, command, declarations[index].Refusal)
+			pre := base("refusal", "destructive-guard", command["words"], command["budget_seconds"], params)
+			pre["offline_args"], pre["env"] = Array{}, Object{}
+			if _, err := add(pre, true, false, keys); err != nil {
 				return Plan{}, err
 			}
 		}

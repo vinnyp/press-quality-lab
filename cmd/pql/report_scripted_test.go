@@ -86,6 +86,12 @@ func readReport(t *testing.T, diagnostic string) map[string]any {
 		t.Fatal(err, diagnostic)
 	}
 	reportSchema(t, report)
+	// Match the case reader's number representation after schema validation.
+	decoder := json.NewDecoder(strings.NewReader(lines[len(lines)-1]))
+	decoder.UseNumber()
+	if err := decoder.Decode(&report); err != nil {
+		t.Fatal(err)
+	}
 	return report
 }
 

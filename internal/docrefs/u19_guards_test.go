@@ -185,7 +185,7 @@ func recordingProblems(tree fs.FS, names []string, floor int) []string {
 		return []string{"email pattern invalid"}
 	}
 	for _, name := range names {
-		if strings.HasPrefix(name, "docs/specs/conformance-collection-1.2/examples/") || strings.HasPrefix(name, "docs/specs/conformance-collection-1.3/examples/") {
+		if strings.HasPrefix(name, "docs/specs/conformance-collection-1.2/examples/") || strings.HasPrefix(name, "docs/specs/conformance-collection-1.3/examples/") || strings.HasPrefix(name, "docs/specs/conformance-collection-1.4/examples/") {
 			continue
 		}
 		data, err := fs.ReadFile(tree, name)

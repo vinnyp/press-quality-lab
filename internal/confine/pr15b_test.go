@@ -285,6 +285,29 @@ func TestParityForeignSubject(t *testing.T) {
 func parityEnvironmentValues(p plan.Plan) []string {
 	var values []string
 	for _, ch := range p.Checks {
+		commands, commandsOK := ch.Subject["commands"].(plan.Array)
+		if !commandsOK {
+			commands = nil
+		}
+		for _, raw := range commands {
+			command, ok := raw.(plan.Object)
+			if !ok {
+				continue
+			}
+			refusal, ok := command["refusal"].(plan.Object)
+			if !ok {
+				continue
+			}
+			env, ok := refusal["env"].(plan.Object)
+			if !ok {
+				continue
+			}
+			for _, raw := range env {
+				if value, ok := raw.(string); ok {
+					values = append(values, value)
+				}
+			}
+		}
 		offline, ok := ch.Subject["offline"].(plan.Array)
 		if !ok {
 			continue

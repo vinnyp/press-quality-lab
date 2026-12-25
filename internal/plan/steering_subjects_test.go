@@ -2,6 +2,7 @@ package plan
 
 import (
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"testing"
@@ -34,7 +35,7 @@ func steeringSubjectProblems(t *testing.T, root string) []string {
 }
 
 func TestSteeringSubjectsAccepted(t *testing.T) {
-	root := "../../docs/specs/steering-collection-1.0"
+	root := "../../" + kitpath.Steering
 	if problems := steeringSubjectProblems(t, root); len(problems) != 0 {
 		t.Fatalf("subjects refused: %v", problems)
 	}

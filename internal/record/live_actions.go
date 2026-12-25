@@ -8,6 +8,11 @@ type LiveAction struct{ Reason, Action string }
 // LiveActions returns QL40's literal cells, without scorecard-only detail.
 func LiveActions() map[string]LiveAction {
 	return map[string]LiveAction{
+		"rows_cut":                   {Reason: "harness_fault", Action: "The output passed the bytes the engine keeps. Declare arguments that return less."},
+		"rows_unreadable":            {Reason: "precondition_unmet", Action: "Check the declared format and pointer against the output."},
+		"zero_rows":                  {Reason: "empty_target", Action: "Grade against an account whose data the command returns, or declare why its rows may be empty."},
+		"listing_incomplete":         {Reason: "precondition_unmet", Action: "Fix the server's tool listing."},
+		"no_credit_left":             {Reason: "input_missing", Action: "Every crediting check on this dimension needed a command or tool that must not run live. Add a crediting check that runs another one."},
 		"real_home_changed":          {Reason: "precondition_unmet", Action: "Stop every other user of the real subject during the grade, check that the subject finds its home, config and store only through `HOME` and the XDG variables, and grade again."},
 		"remote_failed":              {Reason: "precondition_unmet", Action: "The API failed this exchange. Grade again later. For a TLS or dial failure, QL30's next action applies."},
 		"remote_refused":             {Reason: "precondition_unmet", Action: "The API refused the supplied key, or a request made without one. Check that the key is valid and has access, and that the command is declared to need the credential."},

@@ -27,7 +27,7 @@ func TestU17LiveActionCells(t *testing.T) {
 		}
 		want[strings.Trim(strings.TrimSpace(cols[1]), "`")] = LiveAction{Reason: strings.Trim(strings.TrimSpace(cols[2]), "`"), Action: strings.TrimSpace(cols[4])}
 	}
-	if len(want) != 45 {
+	if len(want) != 50 {
 		t.Fatalf("table rows %d", len(want))
 	}
 	if got := LiveActions(); !reflect.DeepEqual(got, want) {
@@ -94,7 +94,7 @@ func TestU17AllCauseRecordsAndActions(t *testing.T) {
 				t.Fatal(got)
 			}
 			actions, _, _ := Interim(nil, Object{"checks": Array{Object{"id": "a", "reason": reason}}}, NewMasker(nil, nil), ActionContext{LiveResults: results})
-			if !reflect.DeepEqual(actions, Array{Object{"check_id": "a", "dimension": nil, "reason": reason, "action": want}}) {
+			if !reflect.DeepEqual(actions, Array{Object{"check_id": "a", "dimension": nil, "reason": reason, "action": want, "cause": cause}}) {
 				t.Fatal(actions)
 			}
 		})

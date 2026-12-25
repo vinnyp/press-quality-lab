@@ -129,6 +129,16 @@
         "kind": "limit",
         "section": "Not expressible as a case",
         "route": "- LS11: The framing, rulebook and collector_revision condition components are constants, not case inputs. Engine test: `internal/steering/steering_test.go:TestConditionComponents`."
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/steering_version_test.go",
+        "function": "TestSteeringVersionPairing"
+      },
+      {
+        "kind": "test",
+        "file": "internal/steering/steering_test.go",
+        "function": "TestConditionComponents"
       }
     ],
     "LS12": [
@@ -4939,6 +4949,11 @@
       {
         "kind": "case",
         "case": "case-150"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/steering_refusals_test.go",
+        "function": "TestSteeringRefusalBoundaries"
       }
     ],
     "LS7": [
@@ -5413,6 +5428,11 @@
       {
         "kind": "case",
         "case": "case-127"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/steering_refusals_test.go",
+        "function": "TestSteeringRefusalBoundaries"
       }
     ],
     "LS2": [
@@ -5489,7 +5509,12 @@
       {
         "kind": "limit",
         "section": "Not expressible as a case",
-        "route": "- LS0: Versioning is enforced by the seal and errata process; the pairing with collection 1.3 and the collector revision are engine constants, not case inputs. Engine test: `internal/grade/steering_version_test.go:TestSteeringVersionPairing`."
+        "route": "- LS0: Versioning is enforced by the seal and errata process; the pairing with collection 1.4 and the collector revision are engine constants, not case inputs. Engine test: `internal/grade/steering_version_test.go:TestSteeringVersionPairing`."
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/steering_version_test.go",
+        "function": "TestSteeringVersionPairing"
       }
     ],
     "LS46": [

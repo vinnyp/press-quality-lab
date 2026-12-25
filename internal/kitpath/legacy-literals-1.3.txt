@@ -1,0 +1,14 @@
+# Sealed constants, integrity checks, migration history, and offline recorder fixtures.
+check.sh
+internal/confine/record_acceptance_logic_test.go
+internal/confine/record_plan_test.go
+internal/docrefs/parts_test.go
+internal/docrefs/u19_guards_test.go
+internal/kitpath/kitpath.go
+internal/store/formats14_test.go
+scripts/migrate-collection-1.3.py
+scripts/test_check_behaviour.py
+scripts/test_check_promotion.py
+scripts/test_collection_gate.py
+scripts/test_migrate_collection.py
+scripts/test_steering_kit.py

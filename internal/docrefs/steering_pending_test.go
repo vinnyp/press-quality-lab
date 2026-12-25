@@ -1,6 +1,7 @@
 package docrefs
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -120,7 +121,7 @@ func steeringDeferredLimit(line string) bool {
 }
 
 func TestSteeringPendingTests(t *testing.T) {
-	cases, err := os.ReadFile("../../docs/specs/steering-collection-1.0/CASES.md")
+	cases, err := os.ReadFile("../../" + kitpath.Steering + "/CASES.md")
 	if err != nil {
 		t.Fatal(err)
 	}

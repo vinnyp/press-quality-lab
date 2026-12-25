@@ -71,7 +71,8 @@ type subjectRecording struct {
 			Env         []string
 			Runbook     *string
 			Home        string
-			Computation []string
+			Computation []string               `json:"computation"`
+			Refusal     *struct{ Role string } `json:"refusal"`
 		} `json:"key"`
 		Confined []struct {
 			Stdout struct {
@@ -273,6 +274,10 @@ func TestCollectionSubject(t *testing.T) {
 				if !benign {
 					continue
 				}
+				// These read-backs follow a delete call, which this test never makes.
+				if key.Refusal != nil && (key.Refusal.Role == "read_refused" || key.Refusal.Role == "read_confirmed") {
+					continue
+				}
 				if len(entry.Confined) != 5 {
 					t.Fatal("recording needs five confined runs")
 				}
@@ -301,6 +306,10 @@ func TestCollectionSubject(t *testing.T) {
 						t.Fatalf("direct invocation %v started despite recorded could_not_start (wait: %v)", args, waitErr)
 					}
 					continue
+				}
+				// QP20: read_repeat runs in the home read_last has already used.
+				if key.Refusal != nil && key.Refusal.Role == "read_repeat" {
+					subjectInvoke(t, binary, home, args...)
 				}
 				out, _, code := subjectInvoke(t, binary, home, args...)
 				if len(out) != first.Stdout.Bytes || subjectHash(out[:min(len(out), 1<<20)]) != first.Stdout.SHA256 || first.End.Kind != "exit" || code != first.End.Code {

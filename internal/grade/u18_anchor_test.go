@@ -40,7 +40,7 @@ func TestU18DeletedReplayBaselineReport(t *testing.T) {
 	code, err = Run(o, d, io.Discard)
 	assertFailure(t, code, err, 2, "QL25", "baseline_set_gone")
 	report := r.Report()
-	if report["report_version"] != "3" || report["mode"] != "replay" || report["standing"] != "not_determined" || !reflect.DeepEqual(report["refusal"], strictjson.Object{"rule": "QL25", "cause": "baseline_set_gone"}) {
+	if report["report_version"] != "4" || report["mode"] != "replay" || report["standing"] != "not_determined" || !reflect.DeepEqual(report["refusal"], strictjson.Object{"rule": "QL25", "cause": "baseline_set_gone"}) {
 		t.Fatal(report)
 	}
 }

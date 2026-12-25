@@ -17,6 +17,9 @@ import (
 )
 
 func mcpResult(ch plan.Check, e Evidence) Result {
+	if hintCheck(ch) {
+		return mcpHints(ch, e)
+	}
 	r := Result{Outcome: "held", Level: 8}
 	red := func(kind string) Result {
 		r.Outcome, r.FailureKind = "not_held", kind
@@ -57,7 +60,7 @@ func mcpResult(ch plan.Check, e Evidence) Result {
 		r.TargetSize = &n
 	}
 	for _, inv := range e.Invocations {
-		if inv.Run.Live.MCP.Faulted {
+		if inv.Run.Live.MCP.Faulted || inv.Run.Live.MCP.NamelessEntry {
 			return red("predicate")
 		}
 	}

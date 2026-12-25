@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "price-row.schema.json",
+  "title": "Steering collection 1.1 price row",
+  "description": "LS41: the closed object defined in json-shapes.md; relationships beyond the keyword subset are checked on examples by the draft runner.",
+  "type": "object",
+  "properties": {
+    "model": {
+      "enum": [
+        "claude-sonnet-5-5",
+        "claude-opus-5-5",
+        "claude-haiku-5-5"
+      ]
+    },
+    "input": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "cache_write_5m": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "cache_write_1h": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "cache_read": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "output": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "output_tokens": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "const": 128000
+    },
+    "context_tokens": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "const": 1000000
+    }
+  },
+  "required": [
+    "model",
+    "input",
+    "cache_write_5m",
+    "cache_write_1h",
+    "cache_read",
+    "output",
+    "output_tokens",
+    "context_tokens"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "model": {
+            "const": "claude-sonnet-5-5"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "input": {
+            "const": "2"
+          },
+          "cache_write_5m": {
+            "const": "2.5"
+          },
+          "cache_write_1h": {
+            "const": "4"
+          },
+          "cache_read": {
+            "const": "0.1"
+          },
+          "output": {
+            "const": "10"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "model": {
+            "const": "claude-opus-5-5"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "input": {
+            "const": "4"
+          },
+          "cache_write_5m": {
+            "const": "5"
+          },
+          "cache_write_1h": {
+            "const": "8"
+          },
+          "cache_read": {
+            "const": "0.2"
+          },
+          "output": {
+            "const": "20"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "model": {
+            "const": "claude-haiku-5-5"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "input": {
+            "const": "0.5"
+          },
+          "cache_write_5m": {
+            "const": "0.625"
+          },
+          "cache_write_1h": {
+            "const": "1"
+          },
+          "cache_read": {
+            "const": "0.05"
+          },
+          "output": {
+            "const": "2.5"
+          }
+        }
+      }
+    }
+  ]
+}

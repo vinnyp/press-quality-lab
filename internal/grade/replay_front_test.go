@@ -231,7 +231,7 @@ func TestReplayStatementsAndReport(t *testing.T) {
 	}
 	r := Result{Mode: "replay", Live: live, Standing: Standing{Standing: "none"}}
 	report := r.Report()
-	if report["report_version"] != "3" || report["mode"] != "replay" || report["standing"] != "none" || report["live"] == nil {
+	if report["report_version"] != "4" || report["mode"] != "replay" || report["standing"] != "none" || report["live"] == nil {
 		t.Fatal(report)
 	}
 }
@@ -281,4 +281,53 @@ func TestReplayNoDigestStatement(t *testing.T) {
 func TestU19NeverStartedBaseline(t *testing.T) {
 	err := replayBaseline(strictjson.Object{"baseline_version": "1.2", "lane": "replay/" + strings.Repeat("a", 64)}, &ReplaySet{Digest: strings.Repeat("b", 64)}, func(string) (bool, error) { return false, nil })
 	assertFailure(t, 2, err, 2, "QL4", "baseline_other_set")
+}
+
+// QL68: an unusable recording cannot replace the fixed exclusion gap.
+func TestReplayUnusablePreservesExclusionGap(t *testing.T) {
+	o, d, _ := frontFixture(t)
+	raw, err := os.ReadFile(o.SubjectFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, parseErr := subject.Parse(raw)
+	if parseErr != nil {
+		t.Fatal(parseErr)
+	}
+	in, err := planningInput(o, file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := d.Workspace()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Remove(); err != nil {
+			t.Error(err)
+		}
+	}()
+	gap := plan.Check{ID: "gap", Mode: plan.ReplayMode, Preimage: plan.Object{"family": "exclusion", "probe": "gap"}}
+	ordinary := plan.Check{ID: "ordinary", Mode: plan.ReplayMode, Preimage: plan.Object{"family": "bare"}}
+	finished := false
+	result := Result{}
+	code, err := replayFront(d, &result, w, in, &ReplaySet{Unusable: "missing COMPLETE"}, plan.Plan{Checks: []plan.Check{gap, ordinary}}, func(checks []collect.Check, _ observe.Controls) (int, error) {
+		finished = true
+		if len(checks) != 2 {
+			t.Fatalf("checks: %+v", checks)
+		}
+		for i, want := range []string{"no_credit_left", "recording_unusable"} {
+			got := checks[i].Result
+			if got.Outcome != decide.NotObserved || got.Reason != "input_missing" || got.Cause != want {
+				t.Fatalf("check %d: %+v", i, got)
+			}
+		}
+		return 0, nil
+	}, func(LiveHomeGuard, map[string]throwaway.LiveCopy) (int, error) {
+		t.Fatal("unusable replay started subject")
+		return 70, nil
+	})
+	if err != nil || code != 0 || !finished {
+		t.Fatalf("code %d finish %t: %v", code, finished, err)
+	}
 }

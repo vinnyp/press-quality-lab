@@ -106,6 +106,19 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 			}
 			subjectKeys = grouped
 		}
+		if !in.Mode.IsLive() && (ch.Preimage["probe"] == "unknown_flag" || ch.Preimage["probe"] == "flag_named" || ch.Preimage["probe"] == "long_argument") && len(subjectKeys) > 0 {
+			// QP15's first run is a control, never a target.
+			subjectKeys = subjectKeys[len(subjectKeys)-1:]
+		}
+		if !in.Mode.IsLive() && ch.Preimage["probe"] == "refusal" {
+			target := []Object{}
+			for _, key := range subjectKeys {
+				if object(key["refusal"])["role"] == "unconfirmed" {
+					target = append(target, key)
+				}
+			}
+			subjectKeys = target
+		}
 		keys = subjectKeys
 		targets := Array{}
 		tier := "offline"
@@ -374,3 +387,6 @@ func maskEngineValue(v any, m *Masker) any {
 		return v
 	}
 }
+
+// MaskReport masks display values while retaining the report's engine-owned members.
+func MaskReport(v Object, m *Masker) Object { return object(maskEngineValue(v, m)) }

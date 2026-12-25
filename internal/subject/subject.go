@@ -15,9 +15,14 @@ import (
 type File = strictjson.Object
 
 // Error identifies a rejecting rule without exposing subject values.
-type Error struct{ Rule string }
+type Error struct{ Rule, Part string }
 
-func (e *Error) Error() string { return e.Rule + ": invalid subject file" }
+func (e *Error) Error() string {
+	if e.Part != "" {
+		return e.Rule + ": invalid subject file: " + e.Part
+	}
+	return e.Rule + ": invalid subject file"
+}
 
 // Parse checks strict reading, schema shape and declaration semantics. File
 // evidence is supplied separately by the grade reader through ParseWithFiles.
@@ -35,20 +40,21 @@ func ParseWithFiles(data []byte, inspect func(File) []string) (File, *Error) {
 		return nil, &Error{Rule: "QS2"}
 	}
 	failures := map[string]bool{}
-	if root["subject_file_version"] != "1.0" && root["subject_file_version"] != "1.1" && root["subject_file_version"] != "1.2" {
+	if root["subject_file_version"] != "1.0" && root["subject_file_version"] != "1.1" && root["subject_file_version"] != "1.2" && root["subject_file_version"] != "1.3" {
 		failures["QS1"] = true
 	}
-	if _, exists := root["steering"]; exists && root["subject_file_version"] != "1.2" {
+	if _, exists := root["steering"]; exists && root["subject_file_version"] != "1.2" && root["subject_file_version"] != "1.3" {
 		failures["QS1"] = true
 	}
+	version13Availability(root, failures)
 	tree := subjectShape()
-	if root["subject_file_version"] == "1.1" || root["subject_file_version"] == "1.2" {
+	if root["subject_file_version"] == "1.1" || root["subject_file_version"] == "1.2" || root["subject_file_version"] == "1.3" {
 		if _, exists := root["live"]; exists {
 			tree.fields["live"] = liveShape()
 			liveShapeRules(tree.fields["live"], "QL9")
 		}
 	}
-	if root["subject_file_version"] == "1.2" {
+	if root["subject_file_version"] == "1.2" || root["subject_file_version"] == "1.3" {
 		if v, exists := root["steering"]; exists {
 			tree.fields["steering"] = &shape{kind: "any"}
 			if len(steeringProblems("subject-steering", v, steeringContext(root))) != 0 {
@@ -59,18 +65,18 @@ func ParseWithFiles(data []byte, inspect func(File) []string) (File, *Error) {
 			}
 		}
 	}
+	if root["subject_file_version"] == "1.3" {
+		version13Shape(tree)
+	}
 	tree.check(root, failures)
 	if root["subject_file_version"] == "1.0" {
 		if _, exists := root["live"]; exists {
 			failures["QL9"] = true
 		}
 	}
-	if root["subject_file_version"] == "1.1" || root["subject_file_version"] == "1.2" {
+	if root["subject_file_version"] == "1.1" || root["subject_file_version"] == "1.2" || root["subject_file_version"] == "1.3" {
 		if _, exists := root["live"]; !exists {
 			failures["QL9"] = true
-			if root["subject_file_version"] == "1.2" {
-				failures["QS1"] = true
-			}
 		}
 		liveSemantic(root, failures)
 	}
@@ -92,6 +98,7 @@ func ParseWithFiles(data []byte, inspect func(File) []string) (File, *Error) {
 		"QS10",
 		"QS11",
 		"QS12",
+		"QS13",
 		"QP7",
 		"QP10",
 		"QA4",
@@ -100,7 +107,7 @@ func ParseWithFiles(data []byte, inspect func(File) []string) (File, *Error) {
 		"QS2",
 	} {
 		if failures[rule] {
-			return nil, &Error{Rule: rule}
+			return nil, &Error{Rule: rule, Part: declarationPart(root, rule)}
 		}
 	}
 	return root, nil
@@ -124,6 +131,8 @@ type shape struct {
 	pattern                string
 	schemaMax              bool
 	conditionalReason      bool
+	absentAllowed          bool
+	excludedOptional       bool
 	minRule                bool
 	typeRule               string
 	spellingRule           string
@@ -343,6 +352,9 @@ func (s *shape) check(v any, failures map[string]bool) {
 		for key, c := range s.fields {
 			x, present := o[key]
 			if !present {
+				if c.absentAllowed || c.excludedOptional && o["must_not_run"] != nil {
+					continue
+				}
 				if c.conditionalReason && o["kind"] != "seeded_state" {
 					failures["QS2"] = true
 				} else {

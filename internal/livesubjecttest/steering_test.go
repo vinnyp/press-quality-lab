@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"os"
 	"os/exec"
@@ -18,7 +19,7 @@ import (
 )
 
 func TestSteeringForm(t *testing.T) {
-	bin := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	bin := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	const rev = "2026-07-28"
 	run := func(t *testing.T, cfg, input string, timeout time.Duration) (string, string, time.Duration, bool, error) {
 		t.Helper()
@@ -152,7 +153,7 @@ func TestSteeringForm(t *testing.T) {
 }
 
 func TestSteeringWriters(t *testing.T) {
-	bin := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	bin := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	c := config(t)
 	s := fakeapi.Start(t, c, false)
 	home := t.TempDir()
@@ -217,7 +218,7 @@ func TestSteeringWriters(t *testing.T) {
 }
 
 func TestSteeringListingRequest(t *testing.T) {
-	bin := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	bin := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	for _, row := range []struct {
 		enabled bool
 		status  int
@@ -340,7 +341,7 @@ func steeringString(t *testing.T, value any) string {
 }
 
 func TestSteeringFaultOptions(t *testing.T) {
-	bin := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	bin := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	const rev = "2025-11-25"
 	for _, option := range []string{"log_location", "change_after_starts", "fail_after_starts", "big_result", "malformed_result"} {
 		t.Run(option, func(t *testing.T) {

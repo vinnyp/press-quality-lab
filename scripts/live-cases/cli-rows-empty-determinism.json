@@ -1,0 +1,252 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/subject_file_version",
+      "value": "1.3"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "add",
+      "path": "/commands/0/rows",
+      "value": {
+        "live": {
+          "format": "json",
+          "pointer": "/records"
+        },
+        "may_be_empty": "A new account holds no records, so an empty list is right."
+      }
+    },
+    {
+      "op": "replace",
+      "path": "/live/sync",
+      "value": "none"
+    },
+    {
+      "op": "add",
+      "path": "/live/commands/1/must_not_run",
+      "value": "Reads a record the owner has not allowed the grade to fetch, although it changes nothing."
+    },
+    {
+      "op": "add",
+      "path": "/live/commands/5/must_not_run",
+      "value": "Reads a record the owner has not allowed the grade to fetch, although it changes nothing."
+    }
+  ],
+  "form": "known_good",
+  "fixture": "empty",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL2",
+    "QL3",
+    "QL5",
+    "QL7",
+    "QL26",
+    "QL28",
+    "QL39",
+    "QL43",
+    "QL44",
+    "QL47",
+    "QL49",
+    "QL50",
+    "QL51",
+    "QL52",
+    "QL56",
+    "QL57",
+    "QL60",
+    "QT6",
+    "QP22",
+    "QP23",
+    "QS13",
+    "QE25",
+    "QS1",
+    "QL53",
+    "QL67",
+    "QL68",
+    "QL12"
+  ],
+  "covers": [
+    "family:discovery:null",
+    "family:bare:null",
+    "family:byte_bound:null",
+    "family:exit_codes:null",
+    "family:store_unchanged:null",
+    "family:determinism:null",
+    "family:source_label:remote",
+    "family:error_path:key_unset",
+    "family:error_path:canary_bad_key",
+    "family:error_path:injected_429",
+    "family:error_path:injected_5xx",
+    "family:error_path:closed_port",
+    "family:sync:run",
+    "family:sync:list",
+    "family:sync:search",
+    "family:sync:nonsense",
+    "family:sync:count",
+    "family:sync:completeness",
+    "family:key_leak:null",
+    "row:QP23.may_be_empty_zero",
+    "cause:no_credit_left",
+    "family:exclusion:gap"
+  ],
+  "named": "exclusion/gap:determinism",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": "held",
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": "held",
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "leak_probe": "held",
+    "exclusion/gap:determinism": {
+      "not_observed": "input_missing",
+      "cause": "no_credit_left"
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 7
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 7
+      },
+      {
+        "class": "injected",
+        "count": 3
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {},
+    "rows": {
+      "byte_bound/list": [
+        0
+      ],
+      "exit_codes/list": [
+        0
+      ],
+      "store_unchanged/list": [
+        0
+      ],
+      "determinism:list": [
+        0,
+        0
+      ],
+      "source_label/remote:list": [
+        0
+      ]
+    }
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "The `empty` fixture serves no widgets, so every list run answers one page with no record and the end marker. list declares a reason in `may_be_empty`, so its checks are placed non-crediting and not empty-satisfiable, and zero rows hold (QP23).",
+    "determinism:list compares two empty runs. 'When both runs have zero rows, QL39's `empty_comparison` and QL53's body-size condition do not apply': the check is held and gives no target size. source_label/remote:list needs an answered exchange in each run and has one.",
+    "get and sync declare `must_not_run`, because the fixture holds no record for get and the sync is declared `none`, so the case needs no other command to answer. That leaves determinism with one check, determinism:list, which the reason makes non-crediting, so QL68 places a gap check on determinism: `input_missing`, `no_credit_left`. A reason that makes list's checks non-crediting is thus not a crediting check left on the dimension. Observed calls: list 7, one for each of 6 runs and the canary, all answered; injected 3."
+  ],
+  "plan_item": "U5.3:must-not-run"
+}

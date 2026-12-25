@@ -1,0 +1,96 @@
+{
+  "profile": "mcp",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/subject_file_version",
+      "value": "1.3"
+    },
+    {
+      "op": "add",
+      "path": "/live/mcp/tools/0/rows",
+      "value": {
+        "live": {
+          "format": "ndjson",
+          "pointer": "/records",
+          "source": "structured"
+        },
+        "may_be_empty": null
+      }
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QS13",
+    "QE16"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {},
+  "observed": {
+    "calls": [],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "rejected_subject_file": "QS13",
+  "notes": [
+    "list_items reads its rows from `structuredContent` in the format ndjson. QS13: 'structured with the format ndjson rejects the file', because `structuredContent` is one JSON value and holds no lines.",
+    "The file is rejected with exit 2, the rule QS13 and a report whose `live`, `refusal` and `listed` are null: a rejected subject file is not a row of QL59's table, so there is no plan, no record and no replay twin (QE16). Nothing else in the file changes from the mcp profile, which is accepted."
+  ],
+  "plan_item": "U5.3:must-not-run"
+}

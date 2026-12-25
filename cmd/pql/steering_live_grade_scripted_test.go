@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,7 +33,7 @@ func liveClaudeSteeringGrade(t *testing.T, mode string, bundle bool) {
 	t.Helper()
 	credentialOutput := mode != ""
 	engine := walkingBinary(t)
-	subject := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	subject := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, subject, []int{0}, 0, false)
 	dir := t.TempDir()
 	contents, resources, layout := filepath.Join(dir, "Claude.app", "Contents"), "", []string{"MacOS", "Resources", "capture", "bin"}

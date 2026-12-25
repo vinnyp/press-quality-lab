@@ -263,6 +263,37 @@ func compareResult(c caseassembly.Case, want map[string]any, r result) error {
 			return errors.New("baseline standing differs")
 		}
 	}
+	if c.Input.Mode != "live" && c.Input.Mode != "replay" {
+		if err := compareOfflineCauses(c.Expect, r.Record); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// QE19: expected offline causes are checked against stored next actions.
+func compareOfflineCauses(expect, record map[string]any) error {
+	want := map[string]string{}
+	for _, value := range list(expect["causes"]) {
+		entry := object(value)
+		want[stringField(entry["check_id"])] = stringField(entry["cause"])
+	}
+	generated := strings.Fields("ordinary_run_failed rejection_is_success flag_check_not_held stream_cut change_not_detectable home_not_inspected read_back_missing read_back_unusable refusal_not_shown flag_control_inconclusive confirmation_not_shown rows_cut rows_unreadable zero_rows listing_incomplete no_credit_left")
+	for _, value := range list(record["next_actions"]) {
+		entry := object(value)
+		id, cause := stringField(entry["check_id"]), stringField(entry["cause"])
+		if expected, named := want[id]; named {
+			if cause != expected {
+				return fmt.Errorf("stored offline cause differs for %s: got %s want %s", id, cause, expected)
+			}
+			delete(want, id)
+		} else if slices.Contains(generated, cause) {
+			return fmt.Errorf("unexpected stored offline cause %s for %s", cause, id)
+		}
+	}
+	if len(want) != 0 {
+		return errors.New("stored offline cause missing")
+	}
 	return nil
 }
 

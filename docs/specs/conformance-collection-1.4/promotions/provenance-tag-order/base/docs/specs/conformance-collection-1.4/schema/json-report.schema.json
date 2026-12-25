@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "json-report.schema.json",
+  "title": "Conformance collection 1.4 report",
+  "description": "The last line of standard error under --json (QE23).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_version",
+    "host",
+    "standing",
+    "baseline_standing",
+    "withdrawn",
+    "mode",
+    "live",
+    "refusal",
+    "listed"
+  ],
+  "properties": {
+    "report_version": {
+      "const": "4"
+    },
+    "host": {
+      "oneOf": [
+        {
+          "const": "not_determined"
+        },
+        {
+          "$ref": "record.schema.json#/properties/host"
+        }
+      ]
+    },
+    "standing": {
+      "oneOf": [
+        {
+          "const": "not_determined"
+        },
+        {
+          "$ref": "record.schema.json#/properties/standing"
+        }
+      ]
+    },
+    "baseline_standing": {
+      "oneOf": [
+        {
+          "enum": [
+            "named",
+            "flagged",
+            "no_entries",
+            "made_under_1_0",
+            "none"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "withdrawn": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "mode": {
+      "enum": [
+        "offline",
+        "live",
+        "replay",
+        "not_determined"
+      ]
+    },
+    "live": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "grade_id",
+            "summary"
+          ],
+          "properties": {
+            "grade_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "summary": {
+              "$ref": "record.schema.json#/$defs/summary"
+            }
+          },
+          "description": "A live or replay grade's summary and, for a live grade, its grade id (QL60). In the plan-only run and a live run refused after the plan is stated, grade_id is null and the summary holds the plan alone, its counts empty or zero, and cost_report null, or, after the identity check was sent, that one call at cost 0 (QL28)."
+        }
+      ]
+    },
+    "refusal": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rule",
+            "cause"
+          ],
+          "properties": {
+            "rule": {
+              "type": "string",
+              "pattern": "^(Q[A-Z][0-9]+|LS37)$"
+            },
+            "cause": {
+              "enum": [
+                "unknown_mode",
+                "mode_usage",
+                "live_declarations_missing",
+                "key_missing",
+                "credential_form_mismatch",
+                "baseline_set_gone",
+                "baseline_other_set",
+                "recording_unreadable",
+                "recording_location",
+                "identity_check",
+                "approval_declined",
+                "approval_missing",
+                "approval_mismatch",
+                "nonce_unknown",
+                "nonce_expired",
+                "nonce_consumed",
+                "copy_changed",
+                "real_home_unreadable",
+                "relay_unusable",
+                "relay_bind",
+                "steering_declarations_missing",
+                "subject_locked",
+                "steering_cap_missing",
+                "agent_policy_managed",
+                "agent_unavailable",
+                "model_unpriced",
+                "agent_script_unreadable"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "steering": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The corpus runner enforces presence only when the input scope includes steering; reports carry no scope."
+    },
+    "listed": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "record.schema.json#/$defs/listed"
+        }
+      ]
+    }
+  }
+}

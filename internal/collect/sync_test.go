@@ -66,7 +66,7 @@ func TestSyncStoreSequence(t *testing.T) {
 			}
 			sub := plan.Object{"commands": commands, "runbooks": plan.Array{}, "live": plan.Object{"origin": "https://upstream.invalid", "base_path": "/api", "commands": live, "sync": params}}
 			checks := []plan.Check{{ID: "discovery", Mode: mode, Subject: sub, Preimage: plan.Object{"family": "discovery", "expected": nil, "earlier": plan.Array{}}}}
-			for _, probe := range []string{"run", "list", "search", "nonsense", "count", "completeness"} {
+			for _, probe := range []string{"run", "list", "search", "nonsense", "count", "completeness", "enumeration"} {
 				ch := plan.Check{ID: probe, Mode: mode, Subject: sub, Preimage: plan.Object{"family": "sync", "probe": probe, "parameters": params, "expected": nil, "earlier": plan.Array{}}}
 				if probe == "run" {
 					ch.Keys = []plan.Object{plan.ProbeKey("sync", "run", plan.Array{"sync"}, 1)}
@@ -106,7 +106,7 @@ func TestSyncStoreSequence(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(got) != 7 {
+			if len(got) != 8 {
 				t.Fatalf("checks %d", len(got))
 			}
 			for _, ch := range got[1:] {

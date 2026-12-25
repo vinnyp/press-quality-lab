@@ -76,6 +76,26 @@ A verdict that is wrong or unreachable for a real subject while the engine follo
 
 An authored check on a dimension that only a generated probe can credit, such as `side-effect-integrity`. It cannot make its dimension green, but its failure or a missing observation still counts against the dimension.
 
+### Refusal check
+
+The offline check that a `destructive` command refuses to act without its confirmation. It runs the declared call without the confirmation, a call with a made-up flag, and the declared call with the confirmation, under the confinement and with no offline setting, and holds when the first prints the declared refusal text and changes nothing, and the confirmed call is seen to act. It never runs in a live or replay grade, and it is red when the unconfirmed call changed something or crashed. Defined by collection specification 1.4 (draft), `docs/specs/conformance-collection-1.4/collection-rules.md` QP20 and QP21. The user guide is `docs/offline-checks.md`.
+
+### Read-back
+
+The declared read command of a **refusal check**: a `safe` command that prints the data the delete removes. Its output before any call is the baseline, which is stable only when it is read three times and prints the same non-empty output each time. Changed bytes of the store are settled by comparing the read-back with that baseline, because opening a database can change its bytes without changing its data (QP20, QP21).
+
+### Unproven command
+
+A command or tool that a rows-aware check reads in the grade, and that declares neither `rows` as `none` nor a location for the grade's mode. Its checks run and credit as before, so a result with no rows could still earn credit. The scorecard shows how many were unproven out of how many were read (QP23, QE25).
+
+### Exclusion
+
+A live command or tool whose entry declares `must_not_run`: it changes nothing, but must not run live. The engine reads its help and never calls it, and every generated check or runbook that would run it leaves the required set, with its reason shown (QL12, QL67).
+
+### Gap check
+
+The one check that the engine places, always not measured with `no_credit_left`, on a dimension that lost a crediting check to an **exclusion** and has no other crediting check left, so the dimension cannot pass with nothing measured (QL68).
+
 ## Grade modes
 
 ### Live grade

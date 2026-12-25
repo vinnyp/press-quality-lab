@@ -45,6 +45,11 @@ func checkResolution(ch collect.Check, masker *record.Masker) (record.Resolution
 		}
 	}
 	observed := strictjson.Object{"probe": ch.Plan.Preimage["probe"]}
+	if !ch.Plan.Mode.IsLive() {
+		if names := shortEnvNames(ch.Plan.Subject); len(names) > 0 {
+			observed["short_env_names"] = names
+		}
+	}
 	if ch.Plan.Mode.IsLive() && ch.Result.Unasserted4xx {
 		observed["unasserted_4xx"] = true
 	}
@@ -143,6 +148,9 @@ func checkResolution(ch collect.Check, masker *record.Masker) (record.Resolution
 	if len(observed) > 0 {
 		observed["streams"] = streams
 		resolution.Observed = observed
+	}
+	if ch.Plan.Rows != nil && ch.Plan.Rows.MayBeEmpty {
+		resolution.TargetSize = nil
 	}
 	return resolution, nil
 }

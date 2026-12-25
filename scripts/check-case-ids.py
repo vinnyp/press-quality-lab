@@ -10,6 +10,9 @@ ids = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ids)
 
 
+FLAG = "--pql-no-such-flag-7b3e"
+
+
 def key(preimage, invocation=None):
     invocation = preimage if invocation is None else invocation
     return dict(words=invocation["words"], offline_args=invocation["offline_args"], env=sorted(invocation["env"], key=lambda name: name.encode("utf-8")), runbook=preimage["runbook"], step=preimage["step"], computation=None, home="runbook" if preimage["runbook"] is not None else "planted" if preimage["probe"] == "planted_secret" else "seed")
@@ -83,6 +86,73 @@ def gate_failed(host):
             host.get("self_test") == "failed")
 
 
+def refusal_keys(preimage):
+    """QP20: the key of each run of a refusal check, by role. The five read-back runs are made only
+    when `read_back` is declared."""
+    parameters = preimage["parameters"]
+    words, args, confirm = preimage["words"], parameters["args"], parameters["confirm"]
+
+    def make(call_words, role):
+        return dict(words=call_words, offline_args=[], env=[], runbook=None, step=None, computation=None, home="seed",
+                    refusal=dict(command=words, env=parameters["env"], role=role))
+    confirmed = (words + confirm["args"] + args) if confirm["position"] == "after_words" else (words + args + confirm["args"])
+    keys = {"unconfirmed": make(words + args, "unconfirmed"), "flag": make(words + [FLAG] + args, "flag"),
+            "confirmed": make(confirmed, "confirmed")}
+    read_back = parameters["read_back"]
+    if read_back is not None:
+        for role in ("read_first", "read_refused", "read_confirmed", "read_last", "read_repeat"):
+            keys[role] = make(read_back["words"] + read_back["args"], role)
+    return keys
+
+
+def refusal_stopped(preimage, host, recording):
+    if gate_failed(host) or host.get("confinement", {}).get("applied") is False:
+        return True
+    keys = refusal_keys(preimage)
+    # Only a run preceding the confirmed call can prevent that call from starting.
+    earlier = [keys[role] for role in ("read_first", "unconfirmed", "read_refused", "flag") if role in keys]
+    return any((not entry["confined"][0]["markers"]["confinement"] or
+                entry["confined"][0]["end"].get("by") == "before_marker")
+               for entry in (recording or {}).get("invocations", []) if entry["key"] in earlier)
+
+
+def check_refusal_invocations(preimage, host, recording, invocations):
+    if preimage["probe"] != "refusal":
+        return
+    if refusal_stopped(preimage, host, recording):
+        keys = refusal_keys(preimage)
+        if any(keys[role] in invocations for role in ("confirmed", "read_confirmed") if role in keys):
+            raise ValueError("confirmed invocation after confinement failure")
+    else:
+        keys = refusal_keys(preimage)
+        if any(keys[role] not in invocations for role in ("confirmed", "read_confirmed") if role in keys):
+            raise ValueError("implied invocation not in case: confirmed invocation")
+
+
+def invocation_tier(probe, invocation, subject, scripted):
+    if scripted:
+        return "scripted"
+    offline = False
+    if invocation is not None and probe not in ("discovery", "refusal"):
+        commands = [c for c in subject["commands"] if invocation["words"][:len(c["words"])] == c["words"]]
+        command = max(commands, key=lambda c: len(c["words"]), default={"words": []})
+        offline = any(command["words"] in setting["applies_to"] for setting in subject["offline"])
+    return "offline" if offline else "live"
+
+
+def implied_keys(preimage, host, recording=None):
+    """The invocations a check implies beyond its own targets (QT6): the ordinary run of a command with a
+    check of QP16 to QP18, and every run QP20 gives a refusal check. The confirmed call, and the read-back after
+    it, are never started once QO1 has decided a run."""
+    probe = preimage["probe"]
+    if probe in ("unknown_flag", "flag_named", "long_argument"):
+        return [key(preimage)]
+    if probe == "refusal":
+        stopped = refusal_stopped(preimage, host, recording)
+        return [k for role, k in refusal_keys(preimage).items() if not (stopped and role in ("confirmed", "read_confirmed"))]
+    return []
+
+
 def target_keys(preimage, evidence, recording, host, binary):
     probe = preimage["probe"]
     if probe == "discovery":
@@ -93,6 +163,12 @@ def target_keys(preimage, evidence, recording, host, binary):
         invocations = discovery_keys(recording, first_only)
     elif probe == "planted_secret":
         invocations = [key(preimage, command) for command in preimage["parameters"].get("commands", [])]
+    elif probe in ("unknown_flag", "flag_named", "long_argument"):
+        # QP15: the check's own run, with the added argument directly after the words.
+        added = FLAG if probe != "long_argument" else "a" * 4096
+        invocations = [dict(key(preimage), words=preimage["words"] + [added])]
+    elif probe == "refusal":
+        invocations = [refusal_keys(preimage)["unconfirmed"]]
     elif preimage["words"] is not None:
         invocations = [key(preimage)]
     else:
@@ -134,15 +210,52 @@ def check_pairing(record, preimages):
         raise ValueError("evidence check ids must pair one-to-one with required and exist in preimages")
 
 
+def check_listed(case):
+    """QE25: the members of `listed` that are null for the mode and scope, in every case with a report.
+    `hints` may also be null for a reason only the subject or its run gives."""
+    listed = (case["expect"].get("report") or {}).get("listed")
+    if listed is None:
+        return
+    scope = case["input"]["scope"]
+    live = case["input"].get("mode", "offline") != "offline"
+    steering_alone = scope == ["steering"]
+    null = {"probes": live, "refusals": live or "destructive" not in scope,
+            "rows": steering_alone, "exclusions": not live or steering_alone}
+    wrong = [name for name, want in null.items() if (listed[name] is None) != want]
+    if steering_alone or not live:
+        wrong += ["hints"] if listed["hints"] is not None else []
+    if wrong:
+        raise ValueError(case["id"] + ": listed members null or not against QE25: " + ", ".join(wrong))
+
+
+def check_anchor_standings(case):
+    """QR5: the keys of `standings` are exactly the check ids of `baseline.entries`. An anchor case's
+    expected standings are the baseline the run writes, whose entries are the judge's anchor output; a
+    `grade` case describes a baseline it was given, so it is not held to this."""
+    standing = case["expect"].get("baseline_standing")
+    if case["input"].get("request") != "anchor" or standing is None:
+        return
+    anchor = (case["expect"].get("judge_output") or {}).get("anchor")
+    if anchor is None:
+        raise ValueError(case["id"] + ": expected baseline standings, but the judge output has no anchor")
+    written = {entry["check_id"] for entry in anchor["baseline"]["entries"]}
+    standings = set(standing["entries"])
+    if standings != written:
+        raise ValueError(case["id"] + ": baseline standings differ from the anchor's entries against QR5: missing "
+                         + ", ".join(sorted(written - standings)) + "; extra " + ", ".join(sorted(standings - written)))
+
+
 def check(cases):
     if not cases.exists() and not cases.is_symlink():
         raise ValueError("no judge-checked cases checked")
     checked = 0
     for directory in sorted(cases.iterdir()):
         case = ids.load(directory / "case.json")
+        check_listed(case)
         if case["kind"] != "judge-checked":
             continue
         checked += 1
+        check_anchor_standings(case)
         preimages = ids.load(directory / "preimages.json")
         record = ids.load(directory / "input.json")
         check_pairing(record, preimages)
@@ -174,8 +287,11 @@ def check(cases):
             if preimage["seed"] != expected_seed:
                 raise ValueError(case["id"] + ": seed digest mismatch: " + digest)
         for evidence in record["evidence"]:
-            targets = target_keys(preimages[evidence["check_id"]], evidence, recording,
-                                  case["input"]["host"] or {}, subject["binary"])
+            try:
+                targets = target_keys(preimages[evidence["check_id"]], evidence, recording,
+                                      case["input"]["host"] or {}, subject["binary"])
+            except ValueError as exc:
+                raise ValueError(case["id"] + ": " + str(exc)) from None
             pre = preimages[evidence["check_id"]]
             artifacts = []
             if pre["probe"] == "store_unchanged" and pre["words"] is not None and isinstance(subject["store"], str):
@@ -187,12 +303,7 @@ def check(cases):
             scripted = case["input"]["verifier"] == "scripted"
             tiers = []
             for name, invocation in targets:
-                offline = False
-                if invocation is not None and pre["probe"] != "discovery":
-                    commands = [c for c in subject["commands"] if invocation["words"][:len(c["words"])] == c["words"]]
-                    command = max(commands, key=lambda c: len(c["words"]), default={"words": []})
-                    offline = any(command["words"] in setting["applies_to"] for setting in subject["offline"])
-                tiers.append("scripted" if scripted else "offline" if offline else "live")
+                tiers.append(invocation_tier(pre["probe"], invocation, subject, scripted))
             artifact_tier = "scripted" if scripted else "offline" if all(t == "offline" for t in tiers) else "live"
             expected_targets = [("invocation", name, tier) for (name, _), tier in zip(targets, tiers)]
             expected_targets += [("artifact", name, artifact_tier) for name in artifacts]
@@ -202,6 +313,10 @@ def check(cases):
             tier = "scripted" if scripted else "offline" if all(t[2] == "offline" for t in expected_targets) else "live"
             if evidence["tier"] != tier:
                 raise ValueError(case["id"] + ": evidence tier differs")
+            check_refusal_invocations(pre, case["input"]["host"] or {}, recording, case["invocations"])
+            for implied in implied_keys(pre, case["input"]["host"] or {}, recording):
+                if implied not in case["invocations"]:
+                    raise ValueError(case["id"] + ": implied invocation not in case: " + ids.canon(implied))
             runs = []
             for name, invocation_key in targets:
                 if invocation_key is None:

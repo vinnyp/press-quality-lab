@@ -145,6 +145,8 @@ func (f nonregularHomeFile) Stat() (os.FileInfo, error) {
 }
 
 func (f failingHomeRead) Read([]byte) (int, error) { return 0, os.ErrPermission }
+
+// QH25: assertions below cover the rules named in the proof ledger.
 func TestFix1InspectionFaults(t *testing.T) {
 	// QH25, E-10, E-46: read, chmod, identity and deadline failures cannot compare unchanged.
 	for _, row := range []string{"Chmod", "Read", "Deadline", "Identity", "Nonregular", "LastDeadline"} {
@@ -260,6 +262,7 @@ func TestFix1InspectionFaults(t *testing.T) {
 	}
 }
 
+// QH25: assertions below cover the rules named in the proof ledger.
 func TestFix1WalkFaults(t *testing.T) {
 	// E-46, QH25, QP13: directory and walk deadlines are check facts, preserving leaks.
 	for _, row := range []string{"Directory", "Deadline", "Entries"} {

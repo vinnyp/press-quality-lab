@@ -87,6 +87,7 @@ func ApplicationSupportRoot() (string, error) {
 // SubjectFilePath must be the canonical absolute subject-file path.
 type Record struct {
 	Steering        strictjson.Object
+	Listed          strictjson.Object
 	Mode            string
 	Live            strictjson.Object
 	Standing        strictjson.Object
@@ -123,10 +124,11 @@ func (r Record) Document() strictjson.Object {
 		path = *r.DisplaySubjectFilePath
 	}
 	doc := strictjson.Object{
-		"record_version":       "1.3",
-		"spec_version":         "1.3",
+		"record_version":       "1.4",
+		"spec_version":         "1.4",
 		"mode":                 r.mode(),
 		"live":                 r.live(),
+		"listed":               r.Listed,
 		"host":                 r.Host,
 		"standing":             r.standing(),
 		"subject_file_path":    path,

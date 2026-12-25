@@ -295,7 +295,7 @@ func corpusRuleConcerns(rule string, probe *string) (bool, bool) {
 		}
 		switch {
 		case number == 1 || number == 5:
-			return true, true
+			return *probe != "unknown_flag" && *probe != "flag_named" && *probe != "long_argument" && *probe != "refusal", true
 		case number == 2:
 			return *probe == "bare", true
 		case number == 3:
@@ -306,10 +306,31 @@ func corpusRuleConcerns(rule string, probe *string) (bool, bool) {
 			return *probe == "store_unchanged", true
 		case number >= 10 && number <= 14:
 			return *probe == "planted_secret", true
+		case number == 15 || number == 19:
+			return *probe == "unknown_flag" || *probe == "flag_named" || *probe == "long_argument" || number == 19 && *probe == "refusal", true
+		case number == 16:
+			return *probe == "unknown_flag" || *probe == "flag_named", true
+		case number == 17:
+			return *probe == "flag_named", true
+		case number == 18:
+			return *probe == "long_argument", true
+		case number == 20 || number == 21:
+			return *probe == "refusal", true
+		case number == 22 || number == 23:
+			return *probe == "exit_codes" || *probe == "byte_bound" || *probe == "store_unchanged", true
 		}
 		return false, false
 	}
-	if rule == "QL6" {
+	if probe != nil {
+		// What makes a flag, long-argument or refusal check not measured is QP15 to QP21, so a
+		// case about one cites those. Under any other rule the check is beside the point.
+		switch *probe {
+		case "unknown_flag", "flag_named", "long_argument", "refusal":
+			_, known := corpusRuleConcerns(rule, nil)
+			return false, known
+		}
+	}
+	if rule == "QL6" || rule == "QL9" {
 		return true, true
 	}
 	if strings.HasPrefix(rule, "QD") {
@@ -383,6 +404,13 @@ func checkCorpus(root string) ([]string, []string) {
 		fail("read live-and-replay.md: %v", err)
 	}
 	expected := corpusTags(texts["credit-and-routes.md"], texts["collection-rules.md"], texts["collection-contract.md"])
+	liveText, liveErr := os.ReadFile(filepath.Join(root, "live-and-replay.md"))
+	if liveErr != nil && !os.IsNotExist(liveErr) {
+		fail("read live coverage: %v", liveErr)
+	}
+	for tag := range corpusGeneratedTags(texts["collection-rules.md"], texts["collection-contract.md"], string(liveText)) {
+		expected[tag] = true
+	}
 	// QT6 extends coverage to offline steering refusals in collection 1.3.
 	if strings.Contains(texts["collection-contract.md"], "mode:<mode>:<scope>:<outcome>") {
 		expected["mode:offline:steering:refused"] = true
@@ -487,6 +515,9 @@ func checkCorpus(root string) ([]string, []string) {
 				fail("CASES.md: %s is listed and covered by %s", tag, id)
 			}
 		}
+		for _, message := range corpusGeneratedCoverage(root, path, c, expected) {
+			fail("%s: %s", id, message)
+		}
 		mode := corpusString(c.Input["mode"])
 		if mode == "live" || mode == "replay" {
 			continue
@@ -575,8 +606,14 @@ func checkCorpus(root string) ([]string, []string) {
 					}
 				}
 			}
-			if red != 1 || !namedRed {
-				fail("%s: must be red on named check only", id)
+			namedUnobserved := false
+			for _, check := range c.Expect.Output.Checks {
+				if check.ID == *c.Named && check.Result == "unobserved" {
+					namedUnobserved = true
+				}
+			}
+			if !(red == 1 && namedRed || namedUnobserved) {
+				fail("%s: must be red on named check only or name an unobserved check", id)
 			}
 		}
 	}
@@ -663,6 +700,21 @@ func checkCorpus(root string) ([]string, []string) {
 				}
 			}
 			selector, present := c.preimages[checkID]
+			if present && selector.Words == nil {
+				var input map[string]any
+				if err := corpusJSON(filepath.Join(directories[id], "input.json"), &input); err != nil {
+					fail("%s: counterpart evidence: %v", id, err)
+				} else {
+					emptyTarget := false
+					for _, value := range corpusList(input["evidence"]) {
+						evidence := corpusMap(value)
+						emptyTarget = emptyTarget || evidence["check_id"] == checkID && evidence["outcome"] == "not_observed" && evidence["reason"] == "empty_target"
+					}
+					if emptyTarget {
+						continue
+					}
+				}
+			}
 			next := c.Twin
 			for next != nil {
 				if visited[*next] {
@@ -696,9 +748,6 @@ func checkCorpus(root string) ([]string, []string) {
 				}
 				if result == "held_crediting" || (result == "held_non_crediting" && neverCredits) {
 					held = true
-					break
-				}
-				if result != "unobserved" {
 					break
 				}
 				next = candidate.Twin
@@ -818,12 +867,14 @@ func TestCorpusTwinChains(t *testing.T) {
 		name, last, want string
 		cycle            bool
 		neverCredits     bool
+		middleFailed     bool
 	}{
-		{"repaired", "held_crediting", "", false, false},
-		{"non crediting", "held_non_crediting", "case-001: twin counterpart a must be held and crediting", false, false},
-		{"never credits", "held_non_crediting", "", false, true},
-		{"ended", "unobserved", "case-003: twin counterpart c must be held and crediting", false, false},
-		{"cycle", "unobserved", "case-001: twin chain cycles at case-001", true, false},
+		{"repaired", "held_crediting", "", false, false, false},
+		{"intermediate failure", "held_crediting", "", false, false, true},
+		{"non crediting", "held_non_crediting", "case-001: twin counterpart a must be held and crediting", false, false, false},
+		{"never credits", "held_non_crediting", "", false, true, false},
+		{"ended", "unobserved", "case-003: twin counterpart c must be held and crediting", false, false, false},
+		{"cycle", "unobserved", "case-001: twin chain cycles at case-001", true, false, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := scratchCorpus(t)
@@ -847,6 +898,9 @@ func TestCorpusTwinChains(t *testing.T) {
 				result := "unobserved"
 				if i == count {
 					result = test.last
+				}
+				if test.middleFailed && i == 2 {
+					result = "failed"
 				}
 				corpusMap(corpusMap(c["expect"])["judge_output"])["checks"] = []any{map[string]any{"id": check, "result": result}}
 				writeCorpus(t, root, "cases/"+id+"/case.json", c)
@@ -948,6 +1002,53 @@ func TestCorpusExtendedControls(t *testing.T) {
 			failures, _ := checkCorpus(root)
 			if !slices.Equal(failures, test.want) {
 				t.Fatalf("got %v; want %v", failures, test.want)
+			}
+		})
+	}
+}
+
+func TestCorpusNamedAndEmptyTargetControls(t *testing.T) {
+	for _, test := range []struct {
+		name, result, reason          string
+		words                         any
+		otherRed, wantNamed, wantTwin bool
+	}{
+		{"unobserved beside red", "unobserved", "empty_target", nil, true, false, false},
+		{"held beside red", "held_crediting", "", nil, true, true, false},
+		{"named red only", "failed", "", nil, false, false, false},
+		{"two red", "failed", "", nil, true, true, false},
+		{"no command", "unobserved", "empty_target", nil, false, false, false},
+		{"bare command", "unobserved", "empty_target", []string{}, false, false, true},
+		{"command", "unobserved", "empty_target", []string{"list"}, false, false, true},
+		{"another reason", "unobserved", "input_missing", nil, false, false, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := scratchCorpus(t)
+			mutateCorpus(t, root, "cases/case-001/case.json", func(v map[string]any) {
+				checks := []any{map[string]any{"id": "a", "result": test.result}}
+				if test.otherRed {
+					checks = append(checks, map[string]any{"id": "b", "result": "failed"})
+				}
+				corpusMap(corpusMap(v["expect"])["judge_output"])["checks"] = checks
+			})
+			writeCorpus(t, root, "cases/case-001/preimages.json", map[string]any{"a": map[string]any{"probe": "byte_bound", "words": test.words}})
+			mutateCorpus(t, root, "cases/case-001/input.json", func(v map[string]any) {
+				v["evidence"] = []any{map[string]any{"check_id": "a", "outcome": "not_observed", "reason": test.reason}}
+			})
+			failures, _ := checkCorpus(root)
+			named, twin := false, false
+			for _, failure := range failures {
+				switch {
+				case strings.Contains(failure, "red on named"):
+					named = true
+				case strings.Contains(failure, "twin counterpart"):
+					twin = true
+				default:
+					t.Fatal(failure)
+				}
+			}
+			if named != test.wantNamed || twin != test.wantTwin {
+				t.Fatalf("failures = %v; want named=%t twin=%t", failures, test.wantNamed, test.wantTwin)
 			}
 		})
 	}

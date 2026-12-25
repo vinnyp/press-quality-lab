@@ -2,7 +2,7 @@
 
 A live grade runs a subject against its real API and checks what it did. A replay grade runs the same checks against a recording of one live grade, with no call to the real API. This guide covers how to prepare a subject file, how to approve and run a live grade, where its recording goes, how to replay it, and what neither grade can show.
 
-The rules are family QL of collection specification 1.2, `docs/specs/conformance-collection-1.2/live-and-replay.md`. Where this guide and the specification differ, the specification governs. Version 1.2 is sealed; its seal note is `docs/specs/conformance-collection-1.2-seal.md`.
+The rules are family QL of collection specification 1.4, `docs/specs/conformance-collection-1.4/live-and-replay.md`. Where this guide and the specification differ, the specification governs. Version 1.4 is sealed; its seal note is `docs/specs/conformance-collection-1.4-seal.md`. Its predecessor is version 1.3. Version 1.4 changes what a live grade places and lists, and it keeps what version 1.2 and 1.3 grades recorded readable (see "Replay").
 
 ## What a live grade is
 
@@ -11,7 +11,7 @@ The rules are family QL of collection specification 1.2, `docs/specs/conformance
 - The subject runs in a fresh home, set by environment only. The engine builds each process's environment from nothing: `HOME`, the XDG directories, `TMPDIR`, a short `PATH` of `/usr/bin:/bin`, `LANG`, `LC_ALL` and `TZ`, plus the variables the subject file declares, and on macOS `__CF_USER_TEXT_ENCODING`. A credential variable is passed only to a command or tool the file declares to need it. A subject that needs a program outside `/usr/bin` and `/bin` cannot be graded live.
 - Every API request the subject makes through its base URL goes through a relay. The relay records each exchange with secrets masked and puts it in one class: answered, remote-failed, remote-refused, injected, foreign or unmatched. Expected values come from what the API actually returned.
 - A replay grade accepts only the scopes `conformance` and `conformance+destructive`. A live grade accepts those and the steering scopes `steering`, `conformance+steering` and `conformance+destructive+steering`. Write them joined by `+`, as in `--scope conformance+destructive`. Any other scope is refused with exit 2. An offline grade separates scope tokens with a comma (`--scope conformance,destructive`); a live or replay grade writes them joined by `+`, and the comma form is refused there.
-- An offline grade is unchanged. A subject file's `live` section does nothing in an offline grade.
+- A subject file's `live` section does nothing in an offline grade. What an offline grade checks is in `docs/offline-checks.md`.
 
 ## Install both programs
 
@@ -29,7 +29,7 @@ Build both from one clean, committed git checkout: no uncommitted or untracked c
 
 ## The subject file's live section
 
-A live or replay grade needs a subject file of version `1.1`. A version `1.0` file is refused with exit 2. `pql create` writes a version `1.1` file with a placeholder, a sentence saying what belongs there, for every live value it cannot know. A live grade is refused before anything runs while any value the plan needs is still a placeholder. The `live` section declares:
+A live or replay grade needs a subject file of version `1.1`, `1.2` or `1.3`. A version `1.0` file is refused with exit 2. `pql create` writes a version `1.3` file with a placeholder, a sentence saying what belongs there, for every live value it cannot know. It writes none of the members that only version `1.3` allows (below), because each is a claim only you can make. A live grade is refused before anything runs while any value the plan needs is still a placeholder. The `live` section declares:
 
 - **Base URL.** `base_url` names the one environment variable through which both the CLI and its MCP server take their API base URL. A subject whose base URL cannot be set through one variable cannot be graded live. The engine sets the variable to the relay's address for each invocation.
 - **Upstream.** `origin` is `https://` and a host, with an optional port. `base_path` is `/` or a path under the origin that every API request must stay inside. A loopback `http` origin is accepted only for the repository's fake API, with the repository's synthetic credential values.
@@ -39,6 +39,160 @@ A live or replay grade needs a subject file of version `1.1`. A version `1.0` fi
 - **Other declarations.** Volatile request, response and output parts, the sync command and its list, search and count commands, the live declared environment, response headers a recording keeps, arguments that expose personal data (no probe passes them), and the config paths the real-home guard compares. QL9 to QL20 define each.
 
 A writer that is not remote-safe never runs. A run-once writer runs once per grade. Each remote writer whose `per_grade_arg` is declared gets a fresh per-grade argument, a value of `pql-` and 32 hexadecimal digits, so its effect can be told from an earlier grade's.
+
+### What only a version 1.3 file may declare
+
+A version 1.3 file may hold these members in `live.commands` entries and in `live.mcp.tools` entries. A file of an earlier version that holds one is rejected.
+
+- **`destructive`, on a tool:** `true` when the tool can destroy data, `false` when it cannot. `true` is allowed only on a tool whose `remote_effect` is `writes`; any other tool is rejected. A tool declared `destructive` runs only in a scope that includes `destructive`. In any other scope, every check and runbook that would call it leaves the required set and is listed, as a writer that does not run is. That tool places no gap (see "Commands and tools that must not run"). A tool that destroys only local data cannot be declared.
+- **`rows`:** where the rows of a command's or tool's output are. See "Rows in a live grade".
+- **`must_not_run`:** a reason why the command or tool must not run live although it changes nothing. See "Commands and tools that must not run".
+
+A placeholder in `destructive` rejects the file.
+
+### The hint check
+
+An MCP server lists hints with each tool, `readOnlyHint` and `destructiveHint`, that tell an agent which tools are safe to call. The hint check compares them with what the file declares.
+
+It is placed once, when `live.mcp` is an object. It belongs to the `mcp` family, the probe `hints` and the dimension `discoverability`, and it never credits. It reads the server's first tool listing, over every declared tool the listing names, whether or not the tool runs in this grade.
+
+| Result | When |
+|---|---|
+| red, `predicate` | a tool whose `remote_effect` is `writes` lists `readOnlyHint` `true`, or a tool declared `destructive` `true` lists `destructiveHint` `false` |
+| not measured, `listing_incomplete` | the server did not start, crashed, ran past its budget, sent a malformed message or an error, a message was cut, or the listing did not reach its last page |
+| green | otherwise |
+
+The check is red only when a hint contradicts the file. A tool is compared twice: `remote_effect` with `readOnlyHint`, and `destructive` with `destructiveHint`. A comparison with a side that is missing, malformed or a placeholder contradicts nothing, and the tool is listed. A server that gives no hints is listed and never red. The other comparison of the same tool is still made.
+
+The scorecard's next action for a red check names two causes: the server's hint is wrong, or you declared a reader as a writer to keep it from running. For the second, declare it `must_not_run` instead. That next action is on the scorecard only. The record's `next_actions` hold reasons, and `listed.hints` names each contradiction.
+
+A file written before version 1.3 can turn red here in a replay that used to be green, because declaring a reader as a writer was then the only way to keep it from running. To correct it, move the file to version 1.3, set the tool's `remote_effect` to `none` and its `remote_safe` and `per_grade_arg` to `null`, and add `must_not_run` with the reason. You can replay the corrected file against the same recording set. You do not have to record again.
+
+### Commands and tools that must not run
+
+Some commands read only, yet cannot be called in a live grade: an expensive scan, or a read that costs real money. Declare `must_not_run` with a reason of 1 to 512 characters. The entry's `remote_effect` must be `none`, or the file is rejected.
+
+```json
+{
+  "words": ["scan"],
+  "remote_effect": "none",
+  "remote_safe": null,
+  "local_writes": false,
+  "needs_credential": true,
+  "network_down": "store",
+  "fallback": [],
+  "per_grade_arg": null,
+  "live_args": [],
+  "store_only_args": null,
+  "prints_source": false,
+  "volatile": {
+    "request": [],
+    "response": [],
+    "output": []
+  },
+  "links": [],
+  "end_marker": null,
+  "must_not_run": "The scan reads every record and costs a call for each."
+}
+```
+
+A tool is declared the same way:
+
+```json
+{
+  "name": "export_all",
+  "remote_effect": "none",
+  "remote_safe": null,
+  "local_writes": false,
+  "needs_credential": true,
+  "per_grade_arg": null,
+  "invalid_arguments": null,
+  "result_bound": null,
+  "volatile": {
+    "request": [],
+    "response": [],
+    "output": []
+  },
+  "links": [],
+  "end_marker": null,
+  "must_not_run": "The export reads the whole account."
+}
+```
+
+The entry may leave out `calls` and `cost_per_call`, and a tool's entry may also leave out `arguments` and `budget_seconds`. A value you do give is checked and not used. Fill every other field. A placeholder left in such an entry still refuses a live grade and still keeps its effect on the verdict, so leave out the fields that are optional and fill the rest.
+
+What the engine does with it:
+
+- It starts the command only to read its help, as discovery does. It never calls the tool.
+- Every generated check that would run it, and every runbook that uses it, leaves the live and replay required sets. That covers direct commands, MCP calls, the error-path arms and the sync family. When it is the sync command, every sync check and the source label's store run leave. When it is the sync's list, search or count command, the checks that run it leave, and the enumeration check leaves with the list command. The forced budget leaves when its tool is excluded.
+- Its offline checks, its place in discovery and in the tool listing, and its hints are still judged.
+
+A check that leaves for a destructive tool declared `destructive` in a scope without `destructive` is not removed by this rule, and it places no gap.
+
+### Gaps
+
+Removing a check can leave a dimension with nothing that could make it pass. For each dimension that lost a crediting check to `must_not_run`, the engine looks for a crediting check on that dimension that is still in the required set. When there is none, it places one check, family `exclusion`, probe `gap`, on that dimension. It is always not measured, with the cause `no_credit_left`, so the dimension cannot pass with nothing left. A dimension that keeps another crediting check can still pass.
+
+Its next action is to add a crediting check on the dimension that runs another command or tool. A check with no command, not measured with `empty_target`, does not count as one that is left.
+
+The gap is fixed before the run, from the file. It depends on no run.
+
+### Rows in a live grade
+
+A command or tool may say where the rows of its output are, so that an answer with no rows earns no credit. The declaration is `rows`: the string `none`, or an object with `live` (and for a command, `offline`) and `may_be_empty`, which is `null` or a reason of 1 to 512 characters.
+
+A tool's object holds `live` only. Its location also names the `source`, `text` for the result's text items or `structured` for its `structuredContent`. `structured` takes the format `json` only. Offline rows are in `docs/offline-checks.md`.
+
+```json
+{
+  "name": "list_items",
+  "remote_effect": "none",
+  "remote_safe": null,
+  "local_writes": false,
+  "calls": {
+    "min": 1,
+    "max": 2
+  },
+  "cost_per_call": "0.002",
+  "needs_credential": true,
+  "per_grade_arg": null,
+  "budget_seconds": 30,
+  "arguments": {
+    "limit": 5
+  },
+  "invalid_arguments": null,
+  "result_bound": 65536,
+  "volatile": {
+    "request": [],
+    "response": [],
+    "output": []
+  },
+  "links": [],
+  "end_marker": null,
+  "rows": {
+    "live": {
+      "source": "structured",
+      "format": "json",
+      "pointer": "/items"
+    },
+    "may_be_empty": null
+  }
+}
+```
+
+In a live or replay grade, rows change these checks: the live families `determinism` and `source_label`, the `call` and `bounding` checks of the `mcp` family, and the declared-exit-code, byte-bound and store-unchanged probes. The rows are counted from the bytes the engine drained, before any volatile part is replaced. Their rule is the same as offline: `rows_cut`, `rows_unreadable` and `zero_rows` make a would-be green check not measured when `may_be_empty` is `null`; a reason keeps the check green and not crediting. When both runs of a determinism check have zero rows and a reason is declared, the empty comparison does not apply. The rows rule comes last among a check's own rules. An earlier cause, such as `empty_comparison`, is decided first, except in the determinism case above.
+
+A command or tool with neither `none` nor a location for the grade's mode is listed as unproven, when a check that reads rows is in the required set.
+
+### What the report lists
+
+The stored record and the `--json` report hold a `listed` object for the grade, and the scorecard shows the same facts. It has the members `probes`, `refusals`, `rows`, `hints` and `exclusions`. A member that does not apply to the grade's mode or scope is `null`. In a live or replay grade, `probes` and `refusals` are `null`. The others hold:
+
+- `rows`: the commands and tools read, those unproven, those declared `none` or may-be-empty, and each location with the rows counted;
+- `hints`: for each declared tool the listing named, what the file declares, the two hints and whether they contradict it; the number of declared writers and of tools declared destructive. A server that returned no page of its listing, or a file whose `live.mcp` is not an object, has `null` here;
+- `exclusions`: each entry that declares `must_not_run` with its reason and the checks and runbooks it removed; how many entries the file declares and how many ran; each gap; and each destructive tool the scope leaves out.
+
+A run refused before its required set is fixed has `listed` `null`. The stated plan holds the exclusions and the gaps too.
 
 ## Plan only, then approve
 
@@ -63,6 +217,8 @@ A live grade costs real calls and, at the real API, can change data. It does not
 Without `--approve`, the engine shows the plan on standard error and asks for the word `yes` on standard input. It accepts the answer only when standard input is a terminal. A non-interactive grade with no `--approve` is refused.
 
 A mixed scope that includes `steering` adds a `steering` block to the stated plan, a dollar cap (`--steering-cap`) and a trial store. `docs/steering.md` describes them. A released build runs them with the installed Claude Code.
+
+The plan also lists each entry that declares `must_not_run`, with its reason, and each gap. An excluded entry has every count and cost at zero in the plan. The plan's form is version 3, so a plan, and an approval of it, made under an earlier version is not read: the approval is refused as `approval_mismatch`, and you run the plan-only step again.
 
 The plan always carries these notices where they apply: discovery makes no API call; stop every other user of the real subject and every other write to the account during the grade; the canary bad key is sent to the real API as a failed login, which can lock the account; writers change the account's data.
 
@@ -99,7 +255,7 @@ pql grade <subject-file> --mode replay --replay-from <set-dir>
 ```
 
 - It needs no approval, no key and no network. It supplies a canary in place of every credential and serves the recorded responses from a relay that sends nothing upstream. It can run in continuous integration.
-- It reads a set made by a complete live grade under the same specification version, for the same upstream. The subject's binary may differ from the recorded one.
+- It reads a set made by a complete live grade under collection specification 1.2, 1.3 or 1.4, for the same upstream. A set made under any other version is readable but unusable. The set is read as written and is never rewritten. The subject's binary may differ from the recorded one.
 - A set that is readable but unusable is not refused. The grade runs, every check is not measured (`recording_unusable`), and the grade is not complete. A set that cannot be read as a directory is refused (`recording_unreadable`, exit 2).
 - A replay-only runbook matches only a set recorded while the file declared it for live. Reordering, adding or renaming credentials in the subject file shifts the masks, and those requests come out `not_recorded`.
 - It matches each request, within an invocation, by method, path, query, body and the state of each credential location. A request the recording does not hold gets status 503 and makes its check not measured (`not_recorded`).
@@ -111,7 +267,7 @@ pql grade <subject-file> --mode replay --replay-from <set-dir>
 
 Each mode keeps its own baseline lane: offline, `live`, and `replay/<digest>`, one per recording set. A grade reads only its own lane. A replay grade reads only the lane of the set it replays, and a replay baseline of another set is refused (`baseline_other_set`, exit 2), as is one whose set `delete-recording` removed (`baseline_set_gone`). A baseline of one lane named for a grade of another compares nothing: the checks come out missing or not compared, and the comparison is not measured.
 
-`pql anchor` works in live and replay as in offline mode. An anchor of a live grade writes the live lane. An anchor of a replay grade writes the lane of its set, and a replay baseline is tied to that one set. A baseline written by this version has `baseline_version` `1.2`. Any anchor, offline included, writes this version. An older binary refuses a store holding a 1.2 baseline, as a 1.0 binary refuses a 1.1 baseline.
+`pql anchor` works in live and replay as in offline mode. An anchor of a live grade writes the live lane. An anchor of a replay grade writes the lane of its set, and a replay baseline is tied to that one set. A baseline written by this version has `baseline_version` `1.4`. Any anchor, offline included, writes this version. This version also reads baselines of version 1.2 and 1.3. An older binary refuses a store holding a 1.4 baseline, as a 1.0 binary refuses a 1.1 baseline. The `--json` report's `report_version` is 4 in every mode.
 
 ## Deleting recordings
 
@@ -158,6 +314,7 @@ A remote failure or refusal makes a check not measured, never red. When the API 
 
 ## Related
 
-- `docs/specs/conformance-collection-1.2/live-and-replay.md`: the rules, QL1 to QL63, and the stated limits in section 11.
-- `docs/specs/conformance-collection-1.2/schema/stated-plan.schema.json` and `recording-set.schema.json`: the plan and the recording set.
+- `docs/specs/conformance-collection-1.4/live-and-replay.md`: the rules, QL1 to QL68, and the stated limits in section 11. QL12, QL26, QL59, QL60 and QL66 to QL68 are the main ones this version changed or added.
+- `docs/specs/conformance-collection-1.4/schema/stated-plan.schema.json` and `recording-set.schema.json`: the plan and the recording set.
+- `docs/offline-checks.md`: the offline checks, the delete-refusal check and `rows` for commands.
 - `docs/promotion-guide.md`: naming a macOS release, which applies to offline grades only.

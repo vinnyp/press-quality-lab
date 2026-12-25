@@ -233,10 +233,11 @@ func TestRunOnceTrimsRepeatedAuthoredWrites(t *testing.T) {
 		}
 	}
 	authoredCheck(t, p, "before")
-	one := authoredCheck(t, p, "one")
-	sync := findLive(t, p, "sync", "run", nil)
-	if !reflect.DeepEqual(sync.Keys, one.Keys) {
-		t.Fatalf("sync key %v want %v", sync.Keys, one.Keys)
+	authoredCheck(t, p, "one")
+	for _, ch := range p.Checks {
+		if ch.Preimage["family"] == "sync" || ch.Preimage["family"] == "source_label" && ch.Preimage["probe"] == "store" {
+			t.Fatal("sync retained after writer's runbook run")
+		}
 	}
 	n := 0
 	for _, o := range p.Omitted {
@@ -244,8 +245,8 @@ func TestRunOnceTrimsRepeatedAuthoredWrites(t *testing.T) {
 			n++
 		}
 	}
-	if n != 5 {
-		t.Fatalf("omissions=%d want 5 (one retry pair and three steps)", n)
+	if n != 7 {
+		t.Fatalf("omissions=%d want 7 (one retry pair, three steps, sync and store source label)", n)
 	}
 	doc, _ := statedFixture(t, p)
 	e := obj(arr(doc["invocations"])[5])

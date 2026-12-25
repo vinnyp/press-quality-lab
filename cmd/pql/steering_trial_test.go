@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"net"
 	"os"
@@ -96,7 +97,7 @@ func (a *trialAgent) Send(ctx context.Context, text string) (agent.Observations,
 }
 
 func TestSteeringTrial(t *testing.T) {
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	workspace, err := throwaway.BeginAt(filepath.Join(t.TempDir(), "work"))
 	if err != nil {
 		t.Fatal(err)
@@ -129,7 +130,7 @@ func TestSteeringTrial(t *testing.T) {
 		return mcp.Timing{Elapsed: elapsed, Deadline: 10 * time.Second, Ceiling: 10 * time.Second, OverBudget: elapsed >= 10*time.Second}, nil
 	}}, Environment: unconfined.Settings{Home: home, BaseName: "LIVE_SUBJECT_BASE_URL", NeedsCredential: true, Credentials: map[string]string{"LIVE_SUBJECT_API_KEY": fixture.Credential.Key}, Declared: map[string]string{"LIVE_SUBJECT_STEERING": `{}`}}, Relay: adapter, CallsPerStart: 1, ToolCalls: map[string]int{"echo_result": 1}, Server: gateway.ServerConfig{FrameBytes: 1 << 20, ResultBytes: 1 << 20, MaxResultSizeChars: 4096, CallBound: 10 * time.Second, Forwarded: map[string]int{"echo_result": 1}, RefusalText: "unavailable", SubjectGoneText: "gone", SubjectFaultedText: "faulted", PastBoundText: "past bound", ResultTooLargeText: "too large", MethodNotFoundText: "unknown method", InvalidRequestText: "invalid", ServerInfo: json.RawMessage(`{"name":"service","version":"1"}`), Masker: livemask.New(nil, nil)}}
 
-	subjectData, err := os.ReadFile("../../docs/specs/steering-collection-1.0/cases/case-018/subject.json")
+	subjectData, err := os.ReadFile("../../" + kitpath.Steering + "/cases/case-018/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +164,7 @@ func TestSteeringTrial(t *testing.T) {
 			} else {
 				options.CallsPerStart = 1
 			}
-			data, err := os.ReadFile("../../docs/specs/steering-collection-1.0/cases/case-018/script.json")
+			data, err := os.ReadFile("../../" + kitpath.Steering + "/cases/case-018/script.json")
 			if err != nil {
 				t.Fatal(err)
 			}

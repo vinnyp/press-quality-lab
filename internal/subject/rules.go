@@ -44,6 +44,7 @@ func HomePath(s string) bool {
 }
 
 func semantic(o File, bad map[string]bool) {
+	version13Semantic(o, bad)
 	commands := map[string]strictjson.Object{}
 	for _, v := range arr(o["commands"]) {
 		c := obj(v)

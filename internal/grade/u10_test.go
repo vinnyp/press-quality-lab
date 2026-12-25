@@ -49,7 +49,7 @@ func TestU10Report(t *testing.T) {
 		if want == "" {
 			want = "not_determined"
 		}
-		if len(report) != 8 || report["report_version"] != "3" || report["mode"] != want || report["live"] != nil || report["refusal"] != nil {
+		if len(report) != 9 || report["report_version"] != "4" || report["mode"] != want || report["live"] != nil || report["refusal"] != nil {
 			t.Fatal(report)
 		}
 		r.Refusal = strictjson.Object{"rule": "QL27", "cause": "nonce_expired"}

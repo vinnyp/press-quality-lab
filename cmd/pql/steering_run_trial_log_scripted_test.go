@@ -4,6 +4,7 @@ package main_test
 
 import (
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -25,7 +26,7 @@ func TestSteeringLoggedRunLateInterrupt(t *testing.T) {
 	if err := suitebuild.CompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
 		t.Fatal(err)
 	}
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
 	f.args = append([]string{"-test.run=^TestSteeringDescriptionProcess$", "--"}, f.args...)
 	code, _, diag, _ := f.run(t, "5.78", true)
@@ -60,7 +61,7 @@ func TestSteeringLoggedRunLaunchFailureWinsStop(t *testing.T) {
 	if err := suitebuild.CompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
 		t.Fatal(err)
 	}
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
 	f.args = append([]string{"-test.run=^TestSteeringDescriptionProcess$", "--"}, f.args...)
 	_, out, diag, _ := f.run(t, "5.78", true)
@@ -88,7 +89,7 @@ func TestSteeringLoggedRunChangedListFailure(t *testing.T) {
 	if err := suitebuild.CompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
 		t.Fatal(err)
 	}
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false, "case-016", "subject-2.json")
 	f.args = append([]string{"-test.run=^TestSteeringDescriptionProcess$", "--"}, f.args...)
 	before, err := f.trials.ReadFrozen(f.path, 0)

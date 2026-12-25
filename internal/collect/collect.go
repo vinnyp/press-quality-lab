@@ -212,6 +212,8 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		}
 		return nil
 	}
+	probeRuns := map[string]observe.Invocation{}
+	syncEnumeration := hasSyncEnumeration(p)
 	// QP1's probes keep their existing serving procedure and order.
 	for i, ch := range p.Checks {
 		if scheduled[i] || ch.Mode.IsLive() && ch.Preimage["family"] == "key_leak" {
@@ -233,7 +235,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		if decide.CommonCheck(ch).Preimage["probe"] == "discovery" && discovery != nil {
 			facts.Invocations = discovery.Invocations
 		}
-		enumerate := ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && syncEnumerationRunnable(ch, controls, facts)
+		enumerate := ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && syncEnumeration && syncEnumerationRunnable(ch, controls, facts)
 		if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" && mayInvoke(ch, controls, facts) {
 			if enumerate && discoveryObject(ch.Preimage["parameters"])["enumeration"] != nil {
 				syncRuns.enumerations, err = collectEnumeration(ch, "before", serve)
@@ -282,12 +284,35 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				}
 			} else {
 				for _, key := range ch.Keys {
-					inv, err := serve(key, ch)
-					if err != nil {
-						return decided(), err
+					if ch.Preimage["probe"] == "refusal" && (refusalRole(key) == "confirmed" || refusalRole(key) == "read_confirmed") && source.refusalBlocked(ch.ID) {
+						continue
+					}
+					shared := decide.ArgumentProbe(ch)
+					var inv observe.Invocation
+					var found bool
+					cacheKey := ""
+					if shared {
+						cacheKey = string(strictjson.Write(plan.Array{ch.Preimage["words"], key}))
+						inv, found = probeRuns[cacheKey]
+					}
+					if !shared || !found {
+						var err error
+						inv, err = serve(key, ch)
+						if err != nil {
+							return decided(), err
+						}
+						if shared {
+							probeRuns[cacheKey] = inv
+						}
 					}
 					facts.Invocations = append(facts.Invocations, inv)
 				}
+			}
+		}
+		if decide.RefusalProbe(ch) {
+			facts.Refusal = &source.refusalState(ch.ID).facts
+			if err := source.finishRefusal(ch.ID); err != nil {
+				return decided(), err
 			}
 		}
 		if ch.Mode.IsLive() && ch.Preimage["family"] == "sync" {
@@ -362,13 +387,28 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 					delete(ch.Preimage, "offline_args")
 				}
 				if decide.StepRuns(decide.StepFacts{Stopped: stopped, Controls: controls, Check: &ch}) {
-					inv, err := serve(step.Key, ch)
-					if err != nil {
-						return decided(), err
+					serverMayCall := true
+					if context.Mode.IsLive() && step.Key["kind"] == "tool_call" && !serverStarted {
+						start := discoveryObject(step.Key["start"])
+						inv, err := serve(start, ch)
+						if err != nil {
+							return decided(), err
+						}
+						serverStart = &inv
+						serverStarted, mcpRunning = true, true
+						startFacts := facts
+						startFacts.Invocations = []observe.Invocation{inv}
+						serverMayCall = decide.RunbookServerMayCall(ch, controls, startFacts)
 					}
-					stepRun = &inv
-					serverStarted = serverStarted || context.Mode.IsLive() && step.Key["kind"] == "tool_call"
-					mcpRunning = mcpRunning || serverStarted
+					if serverMayCall {
+						inv, err := serve(step.Key, ch)
+						if err != nil {
+							return decided(), err
+						}
+						stepRun = &inv
+						serverStarted = serverStarted || context.Mode.IsLive() && step.Key["kind"] == "tool_call"
+						mcpRunning = mcpRunning || serverStarted
+					}
 				}
 			} else {
 				for _, i := range step.Required {

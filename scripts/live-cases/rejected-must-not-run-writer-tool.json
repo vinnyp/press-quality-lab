@@ -1,0 +1,89 @@
+{
+  "profile": "mcp",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/subject_file_version",
+      "value": "1.3"
+    },
+    {
+      "op": "add",
+      "path": "/live/mcp/tools/3/must_not_run",
+      "value": "Reads a record the owner has not allowed the grade to fetch, although it changes nothing."
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL12",
+    "QE16"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {},
+  "observed": {
+    "calls": [],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "rejected_subject_file": "QL12",
+  "notes": [
+    "The tool create_item has remote_effect `writes` and declares `must_not_run`: QL12 rejects it as it rejects the command.",
+    "The file is rejected with exit 2, the rule QL12 and a report whose `live`, `refusal` and `listed` are null: a rejected subject file is not a row of QL59's table, so there is no plan, no record and no replay twin (QE16). Nothing else in the file changes from the mcp profile, which is accepted."
+  ],
+  "plan_item": "U5.3:must-not-run"
+}

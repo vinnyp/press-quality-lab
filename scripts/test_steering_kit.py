@@ -8,7 +8,7 @@ import sys
 import unittest
 from unittest import mock
 
-KIT = Path(__file__).resolve().parents[1] / 'docs/specs/steering-collection-1.0'
+KIT = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('steering-kitpath.txt').read_text().strip())
 sys.path.insert(0, str(KIT))
 import runner
 import common
@@ -89,7 +89,7 @@ class KitTests(unittest.TestCase):
             self.assertEqual(check(command), ["cases/case-001/subject.json: QL12: live command is not declared: ['absent']"])
 
     def test_live_call_ranges(self):
-        spec = importlib.util.spec_from_file_location('call_ranges', KIT.parent / 'conformance-collection-1.3' / 'common.py')
+        spec = importlib.util.spec_from_file_location('call_ranges', Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip() / 'common.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         subject = json.loads((KIT / 'cases/case-001/subject.json').read_text())
@@ -187,9 +187,9 @@ class KitTests(unittest.TestCase):
         examples = KIT / 'examples'
         kinds = {'plan-steering': lambda v: {'plan': {'steering': v}},
                  'record-steering': lambda v: {'record_steering': v},
-                 'report-steering': lambda v: {'report': dict(report_version='3', host='not_determined',
+                 'report-steering': lambda v: {'report': dict(report_version='4', host='not_determined',
                      standing='not_determined', baseline_standing=None, withdrawn=[],
-                     mode='live', live=None, refusal=None, steering=v)}}
+                     mode='live', live=None, refusal=None, listed=None, steering=v)}}
         for kind in ('launch-record', 'process-record', 'prompt-sent', 'observation-record',
                      'pool-sequence', 'frozen-list', 'deletion-tombstone'):
             filename = {'launch-record': 'launch.json', 'process-record': 'process.json',
@@ -213,9 +213,9 @@ class KitTests(unittest.TestCase):
         self.assertEqual(expect_problems(KIT, {'report': {'steering': None, 'refusal': None}}), [])
         self.assertEqual(expect_problems(KIT, {'report': {'unknown': None}}),
                          ['json-report: schema: undefined member: unknown'])
-        report = dict(report_version='3', host='not_determined', standing='not_determined',
+        report = dict(report_version='4', host='not_determined', standing='not_determined',
                       baseline_standing=None, withdrawn=[], mode='live', live=None,
-                      refusal=None, steering=None)
+                      refusal=None, listed=None, steering=None)
         self.assertEqual(expect_problems(KIT, {'report':report}), [])
         report['refusal'] = {'rule':'LS2', 'cause':'subject_schema'}
         self.assertEqual(expect_problems(KIT, {'report': {'refusal': report['refusal']}}), [
@@ -224,7 +224,7 @@ class KitTests(unittest.TestCase):
             "json-report: schema: {'rule': 'LS2', 'cause': 'subject_schema'} is not valid under any of the given schemas"])
         report['refusal'] = None
         report['report_version'] = 'invalid'
-        self.assertEqual(expect_problems(KIT, {'report':report}), ["json-report: schema: '3' was expected"])
+        self.assertEqual(expect_problems(KIT, {'report':report}), ["json-report: schema: '4' was expected"])
 
     def test_final_green_twin(self):
         def case(name, verdict, twin):
@@ -526,7 +526,7 @@ class KitTests(unittest.TestCase):
 
     def test_clock_calendar_and_spelling(self):
         import jsonschema
-        for kit in (KIT, KIT.parent / 'conformance-collection-1.3'):
+        for kit in (KIT, Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip()):
             schema = json.loads((kit / 'schema/case.schema.json').read_text())
             nodes = ([schema['$defs']['seam']] if kit == KIT else
                      [schema['$defs'][kind]['properties']['seams']['items']

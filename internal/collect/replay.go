@@ -13,7 +13,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
-// Serve replays a key, or its entire runbook, through grade home preparation.
+// Serve replays a key, or its entire runbook or refusal check, through grade home preparation.
 // Context supplies the subject and planned computations for keys absent from
 // the ordinary served trace. MayServe still enforces subject safety and scope.
 // Runbook replay deliberately continues after an earlier predicate fails.
@@ -82,6 +82,17 @@ func Serve(p plan.Plan, source observe.Source, context plan.Check, key plan.Obje
 		runs = append(runs, observe.Invocation{Key: key, Run: run})
 		return nil
 	}
+	if key["refusal"] != nil {
+		if context.Preimage["probe"] != "refusal" {
+			return nil, &plan.Fault{Rule: "QP20", Cause: "missing refusal context"}
+		}
+		for _, candidate := range context.Keys {
+			if err := serve(context, candidate); err != nil {
+				return nil, err
+			}
+		}
+		return runs, prepared.finishRefusal(context.ID)
+	}
 	if key["runbook"] == nil {
 		if err := serve(context, key); err != nil {
 			return nil, err
@@ -132,6 +143,9 @@ func Serve(p plan.Plan, source observe.Source, context plan.Check, key plan.Obje
 					if sameReplayInvocation(k, key) {
 						computationKey = key
 					}
+					if !sameReplayInvocation(k, key) && replayCaptureCut(p.Checks[i], k, runs) {
+						continue
+					}
 					if err := serve(p.Checks[i], computationKey); err != nil {
 						return nil, err
 					}
@@ -158,4 +172,25 @@ func sameReplayInvocation(a, b plan.Object) bool {
 		}
 	}
 	return true
+}
+
+// A cut capture cannot supply a prerequisite computation's input.
+func replayCaptureCut(ch plan.Check, key plan.Object, runs []observe.Invocation) bool {
+	for _, comp := range decide.Computations(ch) {
+		if !reflect.DeepEqual(comp["argv"], key["computation"]) {
+			continue
+		}
+		captures, ok := comp["captures"].(plan.Array)
+		if !ok {
+			continue
+		}
+		for _, name := range captures {
+			for _, inv := range runs {
+				if inv.Key["computation"] == nil && inv.Key["runbook"] == key["runbook"] && inv.Key["step"] == name && (inv.Run.StdoutCut || inv.Run.OutputCutAfterExit) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }

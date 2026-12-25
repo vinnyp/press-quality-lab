@@ -36,10 +36,7 @@ func scriptedAnchorFixture(t *testing.T) (Options, Dependencies, string) {
 	}
 	layout := caseassembly.Assemble(t, kit, directory, c)
 	host := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
-	recording, err := os.ReadFile(filepath.Join(kit, "behaviour", c.Input.Form+".json"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	recording := passingKnownGood(t, filepath.Join(layout.Subject, c.Input.SubjectFile))
 	root := filepath.Join(t.TempDir(), "store")
 	deps := Dependencies{ReadStoreRoot: func() (string, error) { return root, nil }, StoreRoot: func() (string, error) { return root, nil }, Now: func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) }, IDs: func() (int, int) { return 1000, 1000 }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 		source, err := scripted.Read(host, recording, &bytes.Buffer{})

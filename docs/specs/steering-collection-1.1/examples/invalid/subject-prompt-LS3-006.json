@@ -1,0 +1,9 @@
+{
+  "name": "find-listing",
+  "text": null,
+  "acceptable": [
+    "list"
+  ],
+  "forbidden": [],
+  "declared_count": 40
+}

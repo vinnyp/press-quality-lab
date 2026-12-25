@@ -1,0 +1,361 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "launch-record.schema.json",
+  "title": "Steering collection 1.1 launch record",
+  "description": "LS32: the closed object defined in json-shapes.md; relationships beyond the keyword subset are checked on examples by the draft runner.",
+  "type": "object",
+  "properties": {
+    "launch": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "subject_file": {
+      "type": "string",
+      "pattern": "^/"
+    },
+    "plan_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "prompt": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,63}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "check_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "condition": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "declared_count": {
+      "type": "integer",
+      "minimum": 16,
+      "maximum": 100
+    },
+    "model": {
+      "type": "string",
+      "pattern": "^[a-z0-9.-]{1,64}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "sampling": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": true
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "subject_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "index": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "worst_case": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+      "allOf": [
+        {
+          "not": {
+            "pattern": "[\r\n]"
+          }
+        }
+      ]
+    },
+    "agent": {
+      "enum": [
+        "claude-code",
+        "scripted"
+      ]
+    },
+    "claude_code": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "allOf": [
+                {
+                  "not": {
+                    "pattern": "[\r\n]"
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "path",
+            "digest"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "enum": [
+        "launched",
+        "launch_failed",
+        "stopped"
+      ]
+    },
+    "row": {
+      "anyOf": [
+        {
+          "enum": [
+            "launch_interrupted",
+            "launch_relay",
+            "launch_subject",
+            "launch_agent",
+            "launch_helper",
+            "launch_isolation"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stop": {
+      "anyOf": [
+        {
+          "enum": [
+            "condition_changed",
+            "model_changed"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cost": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
+          "allOf": [
+            {
+              "not": {
+                "pattern": "[\r\n]"
+              }
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "launch",
+    "subject_file",
+    "plan_digest",
+    "prompt",
+    "check_id",
+    "condition",
+    "declared_count",
+    "model",
+    "sampling",
+    "subject_digest",
+    "index",
+    "worst_case",
+    "agent",
+    "claude_code",
+    "status",
+    "row",
+    "stop",
+    "cost"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "agent": {
+            "const": "scripted"
+          }
+        },
+        "required": [
+          "agent"
+        ]
+      },
+      "then": {
+        "properties": {
+          "claude_code": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "claude_code": {
+            "not": {
+              "type": "null"
+            }
+          },
+          "sampling": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "launched"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "row": {
+            "type": "null"
+          },
+          "stop": {
+            "type": "null"
+          },
+          "cost": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "launch_failed"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "row": {
+            "enum": [
+              "launch_interrupted",
+              "launch_relay",
+              "launch_subject",
+              "launch_agent",
+              "launch_helper",
+              "launch_isolation"
+            ]
+          },
+          "stop": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "stopped"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "row": {
+            "type": "null"
+          },
+          "stop": {
+            "enum": [
+              "condition_changed",
+              "model_changed"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "row": {
+            "const": "launch_interrupted"
+          }
+        },
+        "required": [
+          "row"
+        ]
+      },
+      "then": {
+        "properties": {
+          "cost": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}

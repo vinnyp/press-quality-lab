@@ -109,10 +109,17 @@ func relative(v any) bool {
 	return true
 }
 func keyShape(v any) bool {
-	if !fields(v, map[string]predicate{"words": nullable(list(stringValue)), "offline_args": list(stringValue), "env": list(pattern(`^[A-Za-z_][A-Za-z0-9_]*$`)), "runbook": nullable(stringValue), "step": nullable(stringValue), "computation": nullable(list(stringValue)), "home": stringValue}) {
+	fs := map[string]predicate{"words": nullable(list(stringValue)), "offline_args": list(stringValue), "env": list(pattern(`^[A-Za-z_][A-Za-z0-9_]*$`)), "runbook": nullable(stringValue), "step": nullable(stringValue), "computation": nullable(list(stringValue)), "home": stringValue}
+	o := obj(v)
+	if _, present := o["refusal"]; present {
+		fs["refusal"] = refusalKeyShape
+		if o["computation"] != nil || o["runbook"] != nil || o["step"] != nil || o["home"] != "seed" || len(arr(o["offline_args"])) != 0 || len(arr(o["env"])) != 0 {
+			return false
+		}
+	}
+	if !fields(v, fs) {
 		return false
 	}
-	o := obj(v)
 	if o["computation"] == nil {
 		if o["words"] == nil {
 			return false
@@ -142,7 +149,7 @@ func streamShape(v any) bool {
 		return false
 	}
 	o := obj(v)
-	return (o["cut"] == true) == (o["kept"] == nil)
+	return o["cut"] == true || o["kept"] != nil
 }
 func changeShape(v any) bool {
 	if !fields(v, map[string]predicate{"path": relative, "kind": enum("file", "directory", "link", "special"), "change": enum("created", "modified", "removed"), "sha256": nullable(pattern(`^[0-9a-f]{64}$`))}) {
@@ -185,8 +192,8 @@ func runShape(v any) bool {
 	})
 }
 func recordingShape(v any) bool {
-	return fields(v, map[string]predicate{
-		"behaviour_version":          enum("1.0"),
+	if !fields(v, map[string]predicate{
+		"behaviour_version":          enum("1.0", "1.1"),
 		"form":                       pattern(`^[a-z0-9][a-z0-9-]*$`),
 		"violating":                  boolean,
 		"form_sha256":                pattern(`^[0-9a-f]{64}$`),
@@ -202,7 +209,10 @@ func recordingShape(v any) bool {
 				return fields(v, map[string]predicate{"key": keyShape, "unconfined": nullable(runShape), "confined": func(v any) bool { return len(arr(v)) == 5 && list(runShape)(v) }})
 			})(v)
 		},
-	})
+	}) {
+		return false
+	}
+	return recordingVersionRules(obj(v))
 }
 func hostShapeFor(v any) bool {
 	fs := map[string]predicate{
@@ -232,6 +242,9 @@ func hostShapeFor(v any) bool {
 	}
 	fs["variants"] = func(v any) bool {
 		return fields(v, map[string]predicate{"subject": variantShape, "computation": variantShape})
+	}
+	if _, present := obj(v)["home_inspection"]; present {
+		fs["home_inspection"] = enum("finished", "not_finished")
 	}
 	return fields(v, fs)
 }

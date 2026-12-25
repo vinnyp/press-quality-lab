@@ -1,15 +1,20 @@
 """Rebuild the draft promotion fixtures from the sealed predecessor's trees."""
 import argparse
 import hashlib
-from pathlib import Path
-import shutil
 import re
+import shutil
+from pathlib import Path
+
 
 def migrate(predecessor, kit):
     source_promotions = predecessor / 'promotions'
     old_version = predecessor.name.removeprefix('conformance-collection-')
     new_version = kit.name.removeprefix('conformance-collection-')
     target = kit / 'promotions'
+    manifest_path = Path('trees/base/docs/specs') / predecessor.name / 'suite/manifest.json'
+    manifest = (source_promotions / manifest_path).read_bytes()
+    old_digest = hashlib.sha256(manifest).hexdigest().encode()
+    new_digest = hashlib.sha256(manifest.replace(predecessor.name.encode(), kit.name.encode())).hexdigest().encode()
     for source in sorted(source_promotions.rglob('*')):
         if not source.is_file():
             continue
@@ -19,6 +24,7 @@ def migrate(predecessor, kit):
         raw = source.read_bytes().replace(predecessor.name.encode(), kit.name.encode())
         raw = re.sub(rb'("spec_version"\s*:\s*")' + re.escape(old_version.encode()) + rb'(")',
                      lambda match: match[1] + new_version.encode() + match[2], raw)
+        raw = raw.replace(old_digest, new_digest)
         destination.write_bytes(raw)
         destination.chmod(source.stat().st_mode & 0o777)
     for tree in (target / 'trees/base', target / 'provenance-tag-order/base'):

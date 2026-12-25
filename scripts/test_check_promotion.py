@@ -1,15 +1,14 @@
-#!/usr/bin/env python3
 """Run the specification's promotion trees and independent strictness controls."""
 import ast
 import hashlib
 import importlib.util
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import jsonschema
@@ -130,7 +129,7 @@ def build(repo, fixture, transform=None, tested_tag=False):
 
 
 def run(repo, description, commits, script=SCRIPT):
-    return subprocess.run([sys.executable, '-I', '-B', str(script), '--base', commits[description['base']], '--head', commits[description['head']]], cwd=repo, env=ENV, capture_output=True, text=True)
+    return subprocess.run([sys.executable, '-I', '-B', str(script), '--base', commits[description['base']], '--head', commits[description['head']]], cwd=repo, env=ENV, capture_output=True, text=True, check=False)
 
 
 class PromotionTests(unittest.TestCase):
@@ -157,7 +156,7 @@ class PromotionTests(unittest.TestCase):
     def test_overlay_replaces_file(self):
         fixture = self.runner_fixture()
         (fixture / 'overlay' / 'kept').write_bytes(b'replacement')
-        desc, commits, files = build(self.repo(), fixture)
+        _desc, _commits, files = build(self.repo(), fixture)
         self.assertEqual(files, {'kept': ('100644', b'replacement'),
                                  'removed': ('100644', b'old')})
 
@@ -215,6 +214,50 @@ class PromotionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '^missing fixture tree: nonexistent-tree$'):
             build(self.repo(), fixture)
 
+    def test_migration_paths_digests_and_idempotence(self):
+        spec = importlib.util.spec_from_file_location('promotion_migration', ROOT / 'scripts/migrate-promotion-fixtures.py')
+        migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migration)
+        scratch_root = self.repo()
+        predecessor = scratch_root / 'conformance-collection-1.3'
+        target = scratch_root / 'conformance-collection-1.4'
+        (target / 'schema').mkdir(parents=True)
+        (target / 'schema/synthetic.schema.json').write_text('{}\n')
+        old_manifest = b'{"tested_paths":["docs/specs/conformance-collection-1.3/schema"]}\n'
+        expected_manifest = b'{"tested_paths":["docs/specs/conformance-collection-1.4/schema"]}\n'
+        old_digest = hashlib.sha256(old_manifest).hexdigest()
+        expected_digest = hashlib.sha256(expected_manifest).hexdigest()
+        for tree in ('trees/base', 'provenance-tag-order/base'):
+            folder = Path(tree) / 'docs/specs'
+            source = predecessor / 'promotions' / folder / predecessor.name
+            (source / 'suite').mkdir(parents=True)
+            (source / 'schema').mkdir()
+            (source / 'schema/synthetic.schema.json').write_text('{"old": true}\n')
+            (source / 'suite/manifest.json').write_bytes(old_manifest)
+            (source / 'KIT.sha256').write_text('stale\n')
+            # The target starts with copied predecessor paths, as a draft does.
+            shutil.copytree(source, target / 'promotions' / folder / predecessor.name)
+        entry = predecessor / 'promotions/entry.json'
+        entry.write_text(json.dumps({'spec_version': '1.3', 'manifest_sha256': old_digest}))
+        migration.migrate(predecessor, target)
+        self.assertEqual(json.loads((target / 'promotions/entry.json').read_text()),
+                         {'spec_version': '1.4', 'manifest_sha256': expected_digest})
+        self.assertFalse((target / 'KIT.sha256').exists())
+        self.assertFalse(list((target / 'promotions').rglob(predecessor.name)))
+        for tree in ('trees/base', 'provenance-tag-order/base'):
+            folder = target / 'promotions' / tree / 'docs/specs' / target.name
+            self.assertEqual((folder / 'suite/manifest.json').read_bytes(), expected_manifest)
+            self.assertEqual((folder / 'schema/synthetic.schema.json').read_text(), '{}\n')
+            expected_seal = ''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.relative_to(folder).as_posix() + '\n'
+                                    for p in sorted(folder.rglob('*')) if p.is_file() and p.name != 'KIT.sha256')
+            self.assertEqual((folder / 'KIT.sha256').read_text(), expected_seal)
+        def snapshot():
+            return {p.relative_to(target): (p.read_bytes(), p.stat().st_mode & 0o777)
+                    for p in target.rglob('*') if p.is_file()}
+        first = snapshot()
+        migration.migrate(predecessor, target)
+        self.assertEqual(snapshot(), first)
+
     def test_shared_schema_bytes(self):
         for tree in (FIXTURES / 'trees/base', FIXTURES / 'provenance-tag-order/base'):
             folder = tree / ((ROOT / 'scripts/kitpath.txt').read_text().strip())
@@ -242,7 +285,7 @@ class PromotionTests(unittest.TestCase):
                     target.write_bytes(files['named/list.jsonl'][1])
                     lists.append(str(target))
         env = dict(os.environ, PQL_PROMOTION_LISTS=os.pathsep.join(lists), GOPROXY='off', GOTOOLCHAIN='local')
-        checked = subprocess.run(['go', 'test', './internal/standing', '-run', '^TestPromotionValidatorAcceptedLists$', '-count=1', '-v'], cwd=ROOT, env=env, capture_output=True, text=True)
+        checked = subprocess.run(['go', 'test', './internal/standing', '-run', '^TestPromotionValidatorAcceptedLists$', '-count=1', '-v'], cwd=ROOT, env=env, capture_output=True, text=True, check=False)
         self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
         self.assertIn('--- PASS: TestPromotionValidatorAcceptedLists', checked.stdout)
         self.assertEqual(len(lists), 11)
@@ -250,7 +293,7 @@ class PromotionTests(unittest.TestCase):
         bad = accepted / 'invalid.jsonl'
         bad.write_bytes(b'not json\n')
         env['PQL_PROMOTION_LISTS'] = str(bad)
-        rejected = subprocess.run(['go', 'test', './internal/standing', '-run', '^TestPromotionValidatorAcceptedLists$', '-count=1', '-v'], cwd=ROOT, env=env, capture_output=True, text=True)
+        rejected = subprocess.run(['go', 'test', './internal/standing', '-run', '^TestPromotionValidatorAcceptedLists$', '-count=1', '-v'], cwd=ROOT, env=env, capture_output=True, text=True, check=False)
         self.assertEqual(rejected.returncode, 1, rejected.stdout + rejected.stderr)
         self.assertIn('QR6: header', rejected.stdout)
 
@@ -270,7 +313,7 @@ class PromotionTests(unittest.TestCase):
         for tags, expected in [(['necessity_test', 'macos_evidence'], []),
                                (['macos_evidence', 'necessity_test'], ['QR14:provenance']),
                                (['necessity_test', 'macos_evidence', 'macos_evidence'], ['QR14:provenance'])]:
-            def change(commit, files):
+            def change(commit, files, tags=tags):
                 path = ((ROOT / 'scripts/kitpath.txt').read_text().strip() + '/suite/manifest.json')
                 old_digest = hashlib.sha256(files[path][1]).hexdigest().encode()
                 manifest = json.loads(files[path][1])
@@ -295,7 +338,7 @@ class PromotionTests(unittest.TestCase):
                     listing = self.repo() / 'tags.jsonl'
                     listing.write_bytes(blob_files['named/list.jsonl'][1])
                     env = dict(ENV, PQL_PROMOTION_LISTS=str(listing), GOPROXY='off', GOTOOLCHAIN='local')
-                    checked = subprocess.run(['go', 'test', './internal/standing', '-run', '^TestPromotionValidatorAcceptedLists$', '-count=1', '-v'], cwd=ROOT, env=env, capture_output=True, text=True)
+                    checked = subprocess.run(['go', 'test', './internal/standing', '-run', '^TestPromotionValidatorAcceptedLists$', '-count=1', '-v'], cwd=ROOT, env=env, capture_output=True, text=True, check=False)
                     self.assertEqual(checked.returncode, 0, checked.stdout+checked.stderr)
                     self.assertIn('--- PASS: TestPromotionValidatorAcceptedLists', checked.stdout)
 
@@ -371,7 +414,7 @@ class PromotionTests(unittest.TestCase):
             'invalid_date': lambda b: b.replace(b'2026-11-30', b'2026-02-30'),
         }
         for name, mutate in variants.items():
-            def change(commit, files):
+            def change(commit, files, mutate=mutate):
                 if commit == 'head':
                     mode, raw = files['named/list.jsonl']
                     header, line = raw.split(b'\n', 1)
@@ -380,7 +423,7 @@ class PromotionTests(unittest.TestCase):
                     files['named/list.jsonl'] = (mode, header + b'\n' + updated)
             with self.subTest(name=name):
                 repo = self.repo()
-                desc, commits, blob_files = build(repo, FIXTURES / 'accepted-promotion', change)
+                desc, commits, _blob_files = build(repo, FIXTURES / 'accepted-promotion', change)
                 result = run(repo, desc, commits)
                 expected = ['QR14:list_parse']
                 if name in ('missing_lf', 'extra_lf'):
@@ -432,7 +475,7 @@ class PromotionTests(unittest.TestCase):
 
     def test_other_named_paths_untouched(self):
         for path in ('named/embed.go', 'NaMeD/other'):
-            def change(commit, files):
+            def change(commit, files, path=path):
                 if commit == 'head':
                     files[path] = ('100644', b'synthetic\n')
             repo = self.repo()
@@ -466,7 +509,7 @@ class PromotionTests(unittest.TestCase):
         old = (FIXTURES / 'accepted-withdrawal/base-overlay/named/list.jsonl').read_bytes().splitlines()[1]
         old = old.replace(b'@@TESTED_COMMIT@@', b'0' * 40)
         old = old.replace(('"spec_version":"' + VERSION + '"').encode(), b'"spec_version":"1.1"')
-        old = old.replace(b'934864805b96574da4e16b5e63f594deaef4742e406ed4dfa4ebde42dc6bfd68',
+        old = old.replace(hashlib.sha256((FIXTURES / 'trees/base' / KIT.relative_to(ROOT) / 'suite/manifest.json').read_bytes()).hexdigest().encode(),
                           b'ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1')
         def change(commit, files):
             if commit in ('base', 'head'):
@@ -489,7 +532,7 @@ class PromotionTests(unittest.TestCase):
                 mode, raw = files['named/list.jsonl']
                 files['named/list.jsonl'] = (mode, raw.replace(
                     ('"spec_version":"' + VERSION + '"').encode(), b'"spec_version":"1.1"').replace(
-                    b'934864805b96574da4e16b5e63f594deaef4742e406ed4dfa4ebde42dc6bfd68',
+                    hashlib.sha256((FIXTURES / 'trees/base' / KIT.relative_to(ROOT) / 'suite/manifest.json').read_bytes()).hexdigest().encode(),
                     b'ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1'))
         repo = self.repo()
         desc, commits, files = build(repo, FIXTURES / 'accepted-withdrawal', change)
@@ -500,15 +543,34 @@ class PromotionTests(unittest.TestCase):
         self.assertEqual(entries[-1]['kind'], 'withdrawal')
         self.assertEqual(entries[-1]['evidence_sha256'], entries[1]['evidence_sha256'])
 
+    def test_promotion_after_1_3_entry(self):
+        old = json.loads((FIXTURES / 'accepted-withdrawal/base-overlay/named/list.jsonl').read_bytes().splitlines()[1])
+        old.update(spec_version='1.3', tested_commit='0' * 40,
+                   manifest_sha256='8ab3ca4271693d6d2658a9bec142a191b636edefdc95bdf6048ec550930e4c72')
+        carried = json.dumps(old, separators=(',', ':')).encode()
+
+        def change(commit, files):
+            if commit in ('base', 'head'):
+                mode, raw = files['named/list.jsonl']
+                header, _, rest = raw.partition(b'\n')
+                if carried not in rest:
+                    files['named/list.jsonl'] = (mode, header + b'\n' + carried + b'\n' + rest)
+        repo = self.repo()
+        desc, commits, files = build(repo, FIXTURES / 'accepted-promotion', change)
+        result = run(repo, desc, commits)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
+        entries = [json.loads(line) for line in files['named/list.jsonl'][1].splitlines()]
+        self.assertEqual([entry['spec_version'] for entry in entries[1:]], ['1.3', VERSION])
+
     def test_new_legacy_promotion_refused(self):
         for legacy, expected in ((False, (0, '', '')),
-                                 (True, (1, 'QR14:spec_version\n', ''))):
+                                 *[(version, (1, 'QR14:spec_version\n', '')) for version in ('1.1', '1.2', '1.3')]):
             with self.subTest(legacy=legacy):
-                def change(commit, files):
+                def change(commit, files, legacy=legacy):
                     if legacy and commit == 'head':
                         for path, (mode, raw) in list(files.items()):
                             if path.startswith('named/'):
-                                files[path] = (mode, raw.replace(('"spec_version":"' + VERSION + '"').encode(), b'"spec_version":"1.1"'))
+                                files[path] = (mode, raw.replace(('"spec_version":"' + VERSION + '"').encode(), ('"spec_version":"' + legacy + '"').encode()))
                 repo = self.repo()
                 desc, commits, _ = build(repo, FIXTURES / 'accepted-promotion', change)
                 result = run(repo, desc, commits)
@@ -607,7 +669,7 @@ class PromotionTests(unittest.TestCase):
                 mutant = folder / 'validator.py'; mutant.write_text(source.replace(old, new))
                 harness = folder / 'test_mutant.py'
                 harness.write_text(Path(__file__).read_text().replace('ROOT = Path(__file__).resolve().parents[1]', 'ROOT = Path('+repr(str(ROOT))+')', 1).replace("SCRIPT = ROOT / 'scripts/check-promotion.py'", 'SCRIPT = Path('+repr(str(mutant))+')', 1))
-                result = subprocess.run([sys.executable, '-I', '-B', str(harness), 'PromotionTests.'+test], env=ENV, capture_output=True, text=True)
+                result = subprocess.run([sys.executable, '-I', '-B', str(harness), 'PromotionTests.'+test], env=ENV, capture_output=True, text=True, check=False)
                 self.assertEqual(result.returncode, 1, result.stdout+result.stderr)
                 self.assertIn('FAIL:', result.stderr)
                 self.assertNotIn('ERROR:', result.stderr)
@@ -623,7 +685,7 @@ class PromotionTests(unittest.TestCase):
                 harness = self.repo() / 'test_mutant.py'
                 harness.write_text(source.replace(condition, 'False', 1))
                 result = subprocess.run([sys.executable, '-I', '-B', str(harness),
-                                         'PromotionTests.' + test], env=ENV, capture_output=True, text=True)
+                                         'PromotionTests.' + test], env=ENV, capture_output=True, text=True, check=False)
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                 self.assertIn('FAIL:', result.stderr)
                 self.assertNotIn('ERROR:', result.stderr)

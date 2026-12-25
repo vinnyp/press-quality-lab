@@ -179,6 +179,7 @@
     "error_path/closed_port:sync": "held",
     "mcp/start": "held",
     "mcp/listing": "held",
+    "mcp/hints": "held",
     "mcp/call:list_items": {
       "not_observed": "precondition_unmet",
       "cause": "mcp_input_required"

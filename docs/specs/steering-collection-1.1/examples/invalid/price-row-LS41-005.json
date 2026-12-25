@@ -1,0 +1,10 @@
+{
+  "model": "claude-sonnet-5-5",
+  "input": "2",
+  "cache_write_5m": "outside_constant",
+  "cache_write_1h": "4",
+  "cache_read": "0.1",
+  "output": "10",
+  "output_tokens": 128000,
+  "context_tokens": 1000000
+}

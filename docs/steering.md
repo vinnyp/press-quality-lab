@@ -2,7 +2,20 @@
 
 A steering grade measures whether an agent under test picks a subject's tools for an authored prompt. This guide covers what a steering grade measures, how to run it with Claude Code, how it is scoped, planned, approved and stored, what its scorecard shows, and how to run the scripted form the test corpus uses.
 
-The rules are steering collection specification 1.0, `docs/specs/steering-collection-1.0/` (clauses LS0 to LS46), together with conformance collection specification 1.3, `docs/specs/conformance-collection-1.3/` (family QL, `live-and-replay.md`). The two pair: a collector conforms to either only together with the other. Both are sealed. Where this guide and a specification differ, the specification governs.
+The rules are steering collection specification 1.1, `docs/specs/steering-collection-1.1/` (clauses LS0 to LS46), together with conformance collection specification 1.4, `docs/specs/conformance-collection-1.4/` (family QL, `live-and-replay.md`). The two pair: a collector conforms to either only together with the other. Both are sealed. Their predecessors are steering 1.0 and conformance 1.3. Where this guide and a specification differ, the specification governs.
+
+## What steering 1.1 changes for you
+
+Steering 1.1 changes little. It pairs with collection 1.4, and these are the differences you can see:
+
+- **Stored trials keep counting.** The strings that name stored and stated forms stay as they were: the `steering` object's `steering_version` is still `"1.0"`, and so are the plan's, the record's and the report's, the agent script's `script_version` and the condition's rulebook. The collector revision stays `1`. Steering 1.1 reads every trial-store file steering 1.0 wrote, so a pool gathered under 1.0 still counts.
+- **A file that marks a tool both live-safe and `must_not_run` is refused.** `must_not_run` is a collection 1.4 declaration in `live.mcp.tools` (`docs/live-grading.md`). A tool the engine must never call cannot be one the agent may call.
+- **Two declarations of one tool must agree.** The `destructive` flag on a `live_safe` entry and the `destructive` declaration on the same tool in `live.mcp.tools` are both yours to give. A file whose two differ is refused. A tool entry that declares no `destructive` differs from nothing.
+- **A changed listing starts new pools.** The served tool list is part of the condition, each tool's hints included. A server that changes anything it lists, a corrected hint among them, starts new pools for every prompt, and the plan's trials and dollars count them. This was already how steering 1.0 behaved. Version 1.1 states it. Fix a hint only when you accept new trials.
+- **The `steering` object is read from a subject file of version `1.2` or `1.3`**, and is unchanged.
+- **The steering rulings in the errata of steering 1.0** (entries E-1 to E-25) still bind the clauses that 1.1 keeps.
+
+Everything else in this guide is as it was under 1.0.
 
 ## Running a live steering grade
 
@@ -47,16 +60,16 @@ If the subject's tools change later, the next run records the new list and stops
 ### What to know before you approve
 
 - **The cap limits spending, not the worst case.** `--steering-cap` stops the next launch when the dollars charged so far plus that trial's worst case pass the cap (LS43). It does not lower the `worst_case` figure in a plan, and the first plan's worst case counts trials the setup run never starts. A trial that reports no cost is charged its worst case, $5.78 on `claude-sonnet-5-5`.
-- **The digest covers the executable only.** The plan states the path, the digest and the version of the Claude Code executable. When Claude Code is a macOS app bundle, `pql` copies the whole bundle, because the system kills a lone copy of its executable (errata E-11), but the digest identifies the executable alone, not the rest of the bundle.
+- **The digest covers the executable only.** The plan states the path, the digest and the version of the Claude Code executable. When Claude Code is a macOS app bundle, `pql` copies the whole bundle, because the system kills a lone copy of its executable (errata E-11 of steering 1.0), but the digest identifies the executable alone, not the rest of the bundle.
 - **A stop can take about 30 seconds.** When a trial ends while a forwarded call is under way, `pql` lets that call finish within its own bound of 30 seconds (LS16), so a write is not left half done. An operator interrupt does not wait: it cuts the call off.
 - **A crash leaves a process behind, and the next run stops it.** Every live run begins by recovering launches of the same subject file that have no result: a process still running is stopped, and its trial is stored as errored under `recovered` and charged its worst case (LS33). Run `pql` once more before you look for stray Claude Code processes by hand.
 - **A trial can hold real data.** The store keeps transcripts that may hold tool results from the live account. See "The trial store".
 
 ### Refusals before the plan
 
-Each refusal below exits 2 with its cause in the report's `refusal`, except the exit 70 ones named after the list. A cause can have more than one reason; the report names the rule. The refusals come in the order of QL59's table (`docs/specs/conformance-collection-1.3/live-and-replay.md`) and LS37 (`docs/specs/steering-collection-1.0/plan-and-cost.md`). The steering refusals before the plan come in this order: `mode_usage`, `steering_declarations_missing`, `model_unpriced`, `agent_policy_managed` and `agent_unavailable`. They are stated even in a plan-only run. `key_missing` comes next but applies to a grade only, never to a plan-only run (QL59, LS44). Two more causes of QL59 come between `key_missing` and the plan, and are listed below with the steering subset: `credential_form_mismatch` and `identity_check`. After the plan, `approval_missing` comes before `steering_cap_missing`, and `approval_mismatch` follows.
+Each refusal below exits 2 with its cause in the report's `refusal`, except the exit 70 ones named after the list. A cause can have more than one reason; the report names the rule. The refusals come in the order of QL59's table (`docs/specs/conformance-collection-1.4/live-and-replay.md`) and LS37 (`docs/specs/steering-collection-1.1/plan-and-cost.md`). The steering refusals before the plan come in this order: `mode_usage`, `steering_declarations_missing`, `model_unpriced`, `agent_policy_managed` and `agent_unavailable`. They are stated even in a plan-only run. `key_missing` comes next but applies to a grade only, never to a plan-only run (QL59, LS44). Two more causes of QL59 come between `key_missing` and the plan, and are listed below with the steering subset: `credential_form_mismatch` and `identity_check`. After the plan, `approval_missing` comes before `steering_cap_missing`, and `approval_mismatch` follows.
 
-- `steering_declarations_missing`: the subject file is not version `1.2`, has no `steering` object, or its `live.mcp` is `"none"` or a placeholder.
+- `steering_declarations_missing`: the subject file is not version `1.2` or `1.3`, has no `steering` object, or its `live.mcp` is `"none"` or a placeholder.
 - `model_unpriced`: the `model` is not one of the three in the price table.
 - `agent_policy_managed`: the machine has managed Claude Code policy, a managed settings file or an MDM preference of the kinds LS15 lists. `pql` does not run Claude Code there. Settings that an organization's server delivers leave no file and are not found.
 - `agent_unavailable`: `claude` is not on `PATH`, resolves to something that is not a native executable (a script is not supported), or its `--version` run fails, times out after 10 seconds or prints nothing.
@@ -72,7 +85,7 @@ Some refusals exit 70. Two come before the plan, in this order: `subject_locked`
 
 ### Claude Code's standard error
 
-Claude Code's standard error has no total byte bound. `pql` scans all of it for the Claude credential as it arrives, keeps at most 1 MiB of it plus a 4 KiB tail for diagnostics, and the trial's time limit bounds the total (errata E-22).
+Claude Code's standard error has no total byte bound. `pql` scans all of it for the Claude credential as it arrives, keeps at most 1 MiB of it plus a 4 KiB tail for diagnostics, and the trial's time limit bounds the total (errata E-22 of steering 1.0).
 
 ## What a steering grade measures
 
@@ -94,7 +107,7 @@ A steering grade does not grade the subject's commands or its MCP server's confo
 - A scope without `steering` places no prompt check, whatever the subject file declares.
 - A scope that includes `compare` is refused in live mode (QL1).
 
-Steering reads the `steering` object of a subject file of version `1.2` (LS1). A grade whose subject file has no `steering` object, or whose `live.mcp` is `"none"`, is refused with `steering_declarations_missing`, exit 2 (QL59). The other live declarations are described in `docs/live-grading.md`.
+Steering reads the `steering` object of a subject file of version `1.2` or `1.3` (LS1). A grade whose subject file has no `steering` object, or whose `live.mcp` is `"none"`, is refused with `steering_declarations_missing`, exit 2 (QL59). The other live declarations are described in `docs/live-grading.md`.
 
 ## The subject file's `steering` object
 
@@ -103,7 +116,7 @@ The object holds `steering_version` (`"1.0"`), `model`, `credential`, `estimate`
 - `model` is the full model id of the agent's main-loop model. The price table holds three: `claude-sonnet-5-5`, `claude-opus-5-5` and `claude-haiku-5-5` (LS41). Another id is refused with `model_unpriced`.
 - `credential` names the environment variable that holds the Claude credential and its kind, `subscription` (LS2, LS5). It is not one of the subject's own credentials.
 - `estimate` is the expected dollars of one trial until the trial store holds trials to average (LS42).
-- `live_safe` lists the subject's MCP tools the agent may call live, each with a `destructive` flag. A tool that is not live-safe is refused when the agent calls it, and the call still counts as called (LS4, LS21). Marking a writer live-safe is the author's claim that its effect stays inside the owner's account, for every argument the model can choose (LS4).
+- `live_safe` lists the subject's MCP tools the agent may call live, each with a `destructive` flag. A tool that is not live-safe is refused when the agent calls it, and the call still counts as called (LS4, LS21). Marking a writer live-safe is the author's claim that its effect stays inside the owner's account, for every argument the model can choose (LS4). A tool declared `must_not_run` cannot be marked, and a `destructive` flag that differs from the one in the tool's `live.mcp.tools` entry is refused (LS4).
 - `prompts` holds 1 to 16 prompts. Each has a `name`, the `text` sent, its `acceptable` and `forbidden` tool sets, and an optional `declared_count` of 16 to 100 trials, 40 when absent (LS3).
 
 ## The condition, the pool and the trials
@@ -169,13 +182,13 @@ A scripted grade is never anchored. Its trials claim the tier `scripted`, so the
 
 The scripted agent replaces the model and nothing else. It makes real calls through the real gateway, the real relay and the real subject server (LS26). It is not a live agent, reads no Claude credential, and its trials never enter the live trial store.
 
-The script is a JSON file of at most 4 MiB (LS26, `docs/specs/steering-collection-1.0/json-shapes.md` section 26):
+The script is a JSON file of at most 4 MiB (LS26, `docs/specs/steering-collection-1.1/json-shapes.md` section 26):
 
 - `script_version` (`"1.0"`), `model`, `sampling` and `launches`, from 1 to 4,096 entries taken in run order.
 - Each launch entry names the prompt the engine must be launching, whether and how the agent reaches the gateway, its messages and their calls, its end kind, its cost and any harness evidence.
 - A script states observations only. The engine decides every outcome and every errored row, so a script cannot make a trial held except by making the call.
 
-A script that cannot be read or fails its schema is refused with `agent_script_unreadable`, exit 2, before the plan (LS37). Examples are the `script.json` files under `docs/specs/steering-collection-1.0/cases/`.
+A script that cannot be read or fails its schema is refused with `agent_script_unreadable`, exit 2, before the plan (LS37). Examples are the `script.json` files under `docs/specs/steering-collection-1.1/cases/`.
 
 ## Running a scripted grade
 
@@ -214,10 +227,10 @@ The test builds the scripted `pql`, runs the case's plan-only, approval and grad
 - With a live agent, Claude Code reports no sampling, so a baseline cannot say whether two runs sampled alike (LS8, `readings.md`).
 - A trial's cost, the isolation proof and the agent's behavior depend on the Claude Code version. The version is recorded per trial and is not part of the condition, so one verdict can span versions (LS11, LS36).
 - Settings an organization's server delivers to a Team or Enterprise credential leave no file the engine can check (LS15).
-- The limits of this version are stated in `docs/specs/steering-collection-1.0/readings.md`.
+- The limits of this version are stated in `docs/specs/steering-collection-1.1/readings.md`.
 
 ## Related
 
-- `docs/specs/steering-collection-1.0/`: the rules, LS0 to LS46, with `json-shapes.md`, `fixed-texts.md` and the corpus.
-- `docs/specs/conformance-collection-1.3/live-and-replay.md`: QL1, QL27, QL58, QL59 and QL64, which govern scopes, approval, flags, refusals and mixed scopes.
+- `docs/specs/steering-collection-1.1/`: the rules, LS0 to LS46, with `json-shapes.md`, `fixed-texts.md` and the corpus.
+- `docs/specs/conformance-collection-1.4/live-and-replay.md`: QL1, QL27, QL58, QL59 and QL64, which govern scopes, approval, flags, refusals and mixed scopes.
 - `docs/live-grading.md`: live and replay grading of conformance.

@@ -6,13 +6,17 @@ import (
 	"path/filepath"
 )
 
-const Active = "docs/specs/conformance-collection-1.3"
-const Steering = "docs/specs/steering-collection-1.0"
+const Active = "docs/specs/conformance-collection-1.4"
+const Steering = "docs/specs/steering-collection-1.1"
 
 // Kits lists active collection paths by family.
 var Kits = []struct{ Family, Path string }{{"conformance", Active}, {"steering", Steering}}
 
-const Version = "1.3"
+const Version = "1.4"
+const Collection13Version = "1.3"
+const Collection13Dir = "docs/specs/conformance-collection-1.3"
+const Steering10Version = "1.0"
+const Steering10Dir = "docs/specs/steering-collection-1.0"
 const Collection12Version = "1.2"
 const Collection12Dir = "docs/specs/conformance-collection-1.2"
 const Collection11Version = "1.1"

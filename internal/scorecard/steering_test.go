@@ -1,6 +1,7 @@
 package scorecard
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,7 +13,7 @@ import (
 func TestSteeringGoldenCases(t *testing.T) {
 	for _, name := range []string{"case-011", "case-012", "case-013"} {
 		t.Run(name, func(t *testing.T) {
-			raw, err := os.ReadFile(filepath.Join("../../docs/specs/steering-collection-1.0/cases", name, "case.json"))
+			raw, err := os.ReadFile(filepath.Join("../../"+kitpath.Steering+"/cases", name, "case.json"))
 			if err != nil {
 				t.Fatal(err)
 			}

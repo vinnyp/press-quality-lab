@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-KIT = Path(__file__).resolve().parents[1] / 'docs/specs/steering-collection-1.0'
+KIT = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('steering-kitpath.txt').read_text().strip())
 sys.path.insert(0, str(KIT))
 import common
 
@@ -78,7 +78,7 @@ class SchemaRevisionTests(unittest.TestCase):
 
     def test_notice_includes_data_to_model(self):
         import jsonschema
-        root=KIT.parent / 'conformance-collection-1.3'
+        root=Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip()
         schema=json.loads((root / 'schema/stated-plan.schema.json').read_text())
         notices=schema['properties']['notices']
         jsonschema.Draft202012Validator(notices).validate(['steering_trials_spend','steering_data_to_model'])
@@ -854,9 +854,9 @@ class RunTests(unittest.TestCase):
                                        store=started['store'])
                 self.assertEqual(result['exit_code'], 2)
                 if cause == 'schema':
-                    self.assertEqual(result['report'], dict(report_version='3', host='not_determined',
+                    self.assertEqual(result['report'], dict(report_version='4', host='not_determined',
                         standing='not_determined', baseline_standing=None, withdrawn=[],
-                        mode='live', live=None, refusal=None, steering=None))
+                        mode='live', live=None, refusal=None, listed=None, steering=None))
                 else:
                     rule, refusal_cause = expected[cause]
                     self.assertEqual(result['report']['refusal'], dict(rule=rule, cause=refusal_cause))

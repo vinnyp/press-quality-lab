@@ -89,7 +89,7 @@ func liveSemantic(s File, bad map[string]bool) {
 		}
 		seen[k] = true
 		liveEntry(c, false, bad)
-		if c["calls"] != nil {
+		if c["calls"] != nil && c["must_not_run"] == nil {
 			remote++
 		}
 		totalParts += liveParts(c, bad)

@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -10,7 +11,7 @@ import (
 )
 
 func TestClaudePlanNotices(t *testing.T) {
-	root := "../../docs/specs/steering-collection-1.0/cases/case-018"
+	root := "../../" + kitpath.Steering + "/cases/case-018"
 	s := liveJSON(t, filepath.Join(root, "subject.json"))
 	p, err := Build(Input{Mode: LiveMode, Subject: s, Scopes: []rulebook.Scope{rulebook.SteeringScope}})
 	if err != nil {

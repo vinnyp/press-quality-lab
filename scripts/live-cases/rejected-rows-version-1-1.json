@@ -1,0 +1,85 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "add",
+      "path": "/commands/0/rows",
+      "value": "none"
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QS1",
+    "QS13",
+    "QE16"
+  ],
+  "covers": [],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {},
+  "observed": {
+    "calls": [],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "rejected_subject_file": "QS1",
+  "notes": [
+    "The file is version 1.1 and `list` declares `rows`, which only a version 1.3 file may hold (QS1, QS13). An earlier file holding one is rejected as any unknown member is.",
+    "The file is rejected with exit 2, the rule QS1 and a report whose `live`, `refusal` and `listed` are null: a rejected subject file is not a row of QL59's table, so there is no plan, no record and no replay twin (QE16). Nothing else in the file changes from the cli profile, which is accepted."
+  ],
+  "plan_item": "U5.3:must-not-run"
+}

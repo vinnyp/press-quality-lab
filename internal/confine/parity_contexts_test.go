@@ -162,13 +162,17 @@ func parityCheckPartition(p parityPartition) error {
 	for _, r := range p.Records {
 		total += len(r.Invocations)
 	}
-	if total != 1415 || len(p.Served) != 1176 || len(p.Unserved) != 30 || len(p.Unnamed) != 209 || p.RemoveGuard != 52 {
+	if total != 2909 || len(p.Served) != 2477 || len(p.Unserved) != 46 || len(p.Unnamed) != 386 || p.RemoveGuard != 52 {
 		return fmt.Errorf("partition total=%d served=%d named_unserved=%d unnamed=%d remove_guard=%d", total, len(p.Served), len(p.Unserved), len(p.Unnamed), p.RemoveGuard)
 	}
 	return nil
 }
 func TestParityPartition(t *testing.T) {
 	// QT5, QT6: actual Served events partition all recordings, including stopped steps.
+	// QD4 suppresses eight new flag/long keys in each of hides-command and
+	// renames-command. The 177 new unnamed keys are the ordinary, flag and
+	// long add runs in 59 forms whose cases opt add out of both probes.
+	// The 30 older named-unserved keys and 209 older unnamed keys remain.
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -204,7 +208,7 @@ func TestParityPartition(t *testing.T) {
 				break
 			}
 			return q
-		}, "partition total=1414 served=1176 named_unserved=30 unnamed=209 remove_guard=52"},
+		}, "partition total=2908 served=2477 named_unserved=46 unnamed=386 remove_guard=52"},
 		{"Served", func(q parityPartition) parityPartition {
 			q.Served = map[string]bool{}
 			for id, v := range p.Served {
@@ -215,10 +219,10 @@ func TestParityPartition(t *testing.T) {
 				break
 			}
 			return q
-		}, "partition total=1415 served=1175 named_unserved=30 unnamed=209 remove_guard=52"},
-		{"NamedUnserved", func(q parityPartition) parityPartition { q.Unserved = q.Unserved[:29]; return q }, "partition total=1415 served=1176 named_unserved=29 unnamed=209 remove_guard=52"},
-		{"Unnamed", func(q parityPartition) parityPartition { q.Unnamed = q.Unnamed[:208]; return q }, "partition total=1415 served=1176 named_unserved=30 unnamed=208 remove_guard=52"},
-		{"RemoveGuard", func(q parityPartition) parityPartition { q.RemoveGuard = 51; return q }, "partition total=1415 served=1176 named_unserved=30 unnamed=209 remove_guard=51"},
+		}, "partition total=2909 served=2476 named_unserved=46 unnamed=386 remove_guard=52"},
+		{"NamedUnserved", func(q parityPartition) parityPartition { q.Unserved = q.Unserved[:45]; return q }, "partition total=2909 served=2477 named_unserved=45 unnamed=386 remove_guard=52"},
+		{"Unnamed", func(q parityPartition) parityPartition { q.Unnamed = q.Unnamed[:385]; return q }, "partition total=2909 served=2477 named_unserved=46 unnamed=385 remove_guard=52"},
+		{"RemoveGuard", func(q parityPartition) parityPartition { q.RemoveGuard = 51; return q }, "partition total=2909 served=2477 named_unserved=46 unnamed=386 remove_guard=51"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			err := parityCheckPartition(row.change(p))

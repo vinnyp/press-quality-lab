@@ -48,6 +48,7 @@ func (b *closingSubjectBody) Read(p []byte) (int, error) {
 }
 func (*closingSubjectBody) Close() error { return nil }
 
+// QL34: body completion and refusal follow the invocation window in live and replay.
 func TestSubjectEOFAtClose(t *testing.T) {
 	for _, name := range []string{"during_read", "canceled_before_read", "short_body", "abandoned"} {
 		t.Run(name, func(t *testing.T) {
@@ -204,6 +205,7 @@ func assertRefusalScan(t *testing.T, f Refusal, leak, bound bool) {
 	}
 }
 
+// QL34: body completion and refusal follow the invocation window in live and replay.
 func TestSubjectDrainAfterClose(t *testing.T) {
 	for _, name := range []string{"cli_short", "idle", "whole", "grade"} {
 		t.Run(name, func(t *testing.T) {
@@ -692,6 +694,7 @@ func TestSubjectPostReadReservation(t *testing.T) {
 	}
 }
 
+// QL34: body completion and refusal follow the invocation window in live and replay.
 func TestSubjectWindowReadError(t *testing.T) {
 	for _, window := range []string{"tool", "engine"} {
 		t.Run(window, func(t *testing.T) {
@@ -778,6 +781,7 @@ func TestSubjectReadDeadlineFailure(t *testing.T) {
 	}
 }
 
+// QL34: body completion and refusal follow the invocation window in live and replay.
 func TestSubjectReplayBeforeClose(t *testing.T) {
 	const whole = 2 * time.Second
 	h, s := roundFixture(t, Config{Mode: "replay", Whole: whole}, Invocation{}, answer)
@@ -816,6 +820,7 @@ func TestSubjectReplayBeforeClose(t *testing.T) {
 	}
 }
 
+// QL34: body completion and refusal follow the invocation window in live and replay.
 func TestSubjectReplayAfterClose(t *testing.T) {
 	for _, class := range []string{"foreign", "injected", "answered", "error", "unmatched"} {
 		t.Run(class, func(t *testing.T) {

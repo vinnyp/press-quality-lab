@@ -62,7 +62,10 @@ func TestU18CostCorpus(t *testing.T) {
 				}
 				observations = append(observations, CallCount{subjectObject(r["target"]), n})
 			}
-			got := costTestReport(t, doc, price, observations)
+			got, err := CostReport(doc, price, subjectArray(subjectObject(live["mcp"])["tools"]), observations)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if string(strictjson.Write(got)) != string(strictjson.Write(expected)) {
 				t.Fatalf("%s\ngot %s\nwant %s", path, strictjson.Write(got), strictjson.Write(expected))
 			}
@@ -98,18 +101,25 @@ func TestU18ServerStartHighestPrice(t *testing.T) {
 
 func TestU18UnmatchedCostTarget(t *testing.T) {
 	doc := strictjson.Object{"invocations": strictjson.Array{strictjson.Object{"target": strictjson.Object{"tool": "known"}, "cost_per_call": "1", "max_calls": strictjson.Number("1")}}}
-	control, err := CostReport(doc, "0", []CallCount{{Target: strictjson.Object{"tool": "known"}, Calls: 1}})
+	control, err := CostReport(doc, "0", nil, []CallCount{{Target: strictjson.Object{"tool": "known"}, Calls: 1}})
 	if err != nil || control["total_calls"] != strictjson.Number("1") {
 		t.Fatal(control, err)
 	}
-	_, err = CostReport(doc, "0", []CallCount{{Target: strictjson.Object{"tool": "unknown"}, Calls: 1}})
+	_, err = CostReport(doc, "0", nil, []CallCount{{Target: strictjson.Object{"tool": "unknown"}, Calls: 1}})
 	if err == nil || err.Error() != "unmatched cost target" {
 		t.Fatalf("fault: %v", err)
 	}
 }
 func costTestReport(t *testing.T, doc strictjson.Object, price string, calls []CallCount) strictjson.Object {
 	t.Helper()
-	report, err := CostReport(doc, price, calls)
+	tools := strictjson.Array{}
+	for _, v := range subjectArray(doc["invocations"]) {
+		row := subjectObject(v)
+		if subjectObject(row["target"])["tool"] != nil {
+			tools = append(tools, row)
+		}
+	}
+	report, err := CostReport(doc, price, tools, calls)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +132,7 @@ type u18CostFaultSource struct {
 }
 
 func (s *u18CostFaultSource) LiveSummary() strictjson.Object {
-	report, err := CostReport(strictjson.Object{}, "0", []CallCount{{Target: strictjson.Object{"tool": "unknown"}, Calls: 1}})
+	report, err := CostReport(strictjson.Object{}, "0", nil, []CallCount{{Target: strictjson.Object{"tool": "unknown"}, Calls: 1}})
 	s.err = err
 	if err != nil {
 		return strictjson.Object{"complete": true, "cost_report": nil}

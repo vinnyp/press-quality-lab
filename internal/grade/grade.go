@@ -592,6 +592,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 
 	if !o.Mode.IsLive() {
+		for _, command := range subjectArray(s["commands"]) {
+			for _, v := range subjectObject(subjectObject(subjectObject(command)["refusal"])["env"]) {
+				if value, ok := v.(string); ok {
+					d.Masker.AddDeclared(value)
+				}
+			}
+		}
 		for _, setting := range subjectArray(s["offline"]) {
 			for _, v := range subjectObject(subjectObject(setting)["env"]) {
 				if value, ok := v.(string); ok {
@@ -666,6 +673,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if err != nil {
 		return 70, err
 	}
+	result.Listed = listedFacts(p, o.Mode, s, nil, d.Masker)
 	if o.Mode.IsLive() {
 		for _, note := range omissionNotes(p) {
 			notes = append(notes, d.Masker.Mask(note))
@@ -679,7 +687,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		hostValue.BinaryCommit = d.BinaryCommit()
 	}
 	host := hostValue.recordFields()
-	result = Result{Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
+	result = Result{Listed: result.Listed, Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
 	if o.Mode.IsLive() {
 		result.Mode = gradeMode(o.Mode)
 		result.Standing = Standing{Standing: "none"}
@@ -842,7 +850,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 		live := result.Live
 		recovery := result.recovery
-		result = Result{Steering: result.Steering, recovery: recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		result = Result{Listed: listedFacts(p, o.Mode, s, checks, d.Masker), Steering: result.Steering, recovery: recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
 		if o.Mode.IsLive() {
 			result.Standing.Standing = "none"
 		}
@@ -885,7 +893,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if err != nil {
 			return 70, err
 		}
-		result = Result{Steering: result.Steering, recovery: result.recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		result = Result{Listed: result.Listed, Steering: result.Steering, recovery: result.recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
 		if o.Mode.IsLive() {
 			result.Standing.Standing = "none"
 		}
@@ -913,7 +921,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			code = 70
 		}
 
-		r := store.Record{Steering: steeringMember, Mode: result.Mode, Live: result.Live, Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
+		r := store.Record{Listed: result.Listed, Steering: steeringMember, Mode: result.Mode, Live: result.Live, Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
 		if s["seed"] != nil {
 			digest, digestErr := plan.SeedDigest(in.Seed)
 			if digestErr != nil {

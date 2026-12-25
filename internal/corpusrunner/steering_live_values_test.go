@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -403,7 +404,7 @@ func TestSteeringPlanningRestoresCrashKeepsApproval(t *testing.T) {
 
 func TestSteeringLiveCrashPlanning(t *testing.T) {
 	engine := steeringBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	source := filepath.Join(steeringKit, "cases", "case-240")
 	c := u19Read(t, filepath.Join(source, "case.json"))
 	steeringToolCount(c, u19Read(t, filepath.Join(source, "listing.json")))
@@ -431,7 +432,7 @@ func TestSteeringLiveCrashPlanning(t *testing.T) {
 
 func TestSteeringLiveDriverStepEdits(t *testing.T) {
 	engine := steeringBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	source := filepath.Join(steeringKit, "cases", "case-150")
 	c := u19Read(t, filepath.Join(source, "case.json"))
 	steeringToolCount(c, u19Read(t, filepath.Join(source, "listing.json")))
@@ -446,7 +447,7 @@ func TestSteeringLiveDriverStepEdits(t *testing.T) {
 
 func TestSteeringHelperAndStatusLaunches(t *testing.T) {
 	engine := steeringBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	for _, number := range []string{"226", "228", "118"} {
 		t.Run(number, func(t *testing.T) {
 			source := filepath.Join(steeringKit, "cases", "case-"+number)

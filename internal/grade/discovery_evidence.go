@@ -76,6 +76,13 @@ func placeholderLocations(s subject.File) strictjson.Array {
 
 func shortEnvNames(s subject.File) strictjson.Array {
 	names := map[string]bool{}
+	for _, command := range subjectArray(s["commands"]) {
+		for name, value := range subjectObject(subjectObject(subjectObject(command)["refusal"])["env"]) {
+			if v, ok := value.(string); ok && len(v) < 8 {
+				names[name] = true
+			}
+		}
+	}
 	for _, setting := range subjectArray(s["offline"]) {
 		for name, value := range subjectObject(subjectObject(setting)["env"]) {
 			if v, ok := value.(string); ok && len(v) < 8 {

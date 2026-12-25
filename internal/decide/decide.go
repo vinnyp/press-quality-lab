@@ -15,6 +15,8 @@ const NotObserved Outcome = "not_observed"
 const NetworkUnverifiable Reason = "network_unverifiable"
 
 type Result struct {
+	Rows          *RowCounts
+	Refusal       *RefusalResult
 	Unasserted4xx bool
 	// MissingRead lists credential names for QL47 scorecard detail only.
 	MissingRead string
@@ -34,6 +36,7 @@ type Result struct {
 
 // Evidence contains only runs actually made for this check, never planned keys.
 type Evidence struct {
+	Refusal *observe.RefusalFacts
 	// exchangeKey belongs to the invocation currently being decided.
 	exchangeKey    observe.Key
 	KeyLeak        *observe.KeyLeakFacts
@@ -50,6 +53,9 @@ var levels = [...]level{level1, level2, level3, level4, level5, level6, level7, 
 
 // Resolve tries every level in specification order until one decides.
 func Resolve(ch plan.Check, controls observe.Controls, facts Evidence) Result {
+	if IsExclusionGap(ch) {
+		return exclusionGap()
+	}
 	ch = CommonCheck(ch)
 	if ch.Mode.IsLive() && !facts.RecordingBound {
 		if fault := LiveDecisionFault(ch); fault != nil {
@@ -72,7 +78,15 @@ func Resolve(ch plan.Check, controls observe.Controls, facts Evidence) Result {
 			if ch.Mode.IsLive() && (r.Outcome == "held" || r.Outcome == "not_held") {
 				r.Unasserted4xx = unasserted4xx(ch, facts)
 			}
-			return authoredFields(ch, facts, r)
+			if RefusalProbe(ch) && facts.Refusal != nil && r.Refusal == nil {
+				for _, inv := range refusalRuns(facts.Refusal) {
+					if inv != nil {
+						r.Refusal = refusalDetail(facts.Refusal, refusalBaseline(ch, facts.Refusal))
+						break
+					}
+				}
+			}
+			return rowsResult(ch, facts, authoredFields(ch, facts, r))
 		}
 	}
 	panic("precedence table has no terminal level")
@@ -115,6 +129,9 @@ func dependency(v any, mode plan.Mode) bool {
 
 // BeforeInvocationsWithEvidence includes the already completed discovery walk.
 func BeforeInvocationsWithEvidence(ch plan.Check, c observe.Controls, e Evidence) Result {
+	if IsExclusionGap(ch) {
+		return exclusionGap()
+	}
 	ch = CommonCheck(ch)
 	table := modeLevels(ch.Mode)
 	for _, step := range table[:5] {
@@ -130,6 +147,9 @@ func BeforeInvocationsWithEvidence(ch plan.Check, c observe.Controls, e Evidence
 func BeforeRunbookInvocation(ch plan.Check, c observe.Controls, e Evidence) Result {
 	if !ch.Mode.IsLive() {
 		return BeforeInvocationsWithEvidence(ch, c, e)
+	}
+	if IsExclusionGap(ch) {
+		return exclusionGap()
 	}
 	ch = CommonCheck(ch)
 	for _, step := range []level{liveLevel1, level2, level3, liveLevel5} {

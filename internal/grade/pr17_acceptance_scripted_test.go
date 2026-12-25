@@ -38,6 +38,9 @@ func acceptanceFixture(t *testing.T, name, form string) (Options, Dependencies, 
 	if err != nil {
 		t.Fatal(err)
 	}
+	if name == "case-069" && form == "known-good" {
+		recording = passingKnownGood(t, filepath.Join(layout.Subject, c.Input.SubjectFile))
+	}
 	host := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
 	root := filepath.Join(t.TempDir(), "store")
 	deps := Dependencies{ReadStoreRoot: func() (string, error) { return root, nil }, StoreRoot: func() (string, error) { return root, nil }, IDs: func() (int, int) { return 1000, 1000 }, Now: func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
@@ -282,7 +285,7 @@ func TestPR17AE33Lifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(subjectArray(subjectObject(latest["baseline"])["entries"])) != 29 {
+	if len(subjectArray(subjectObject(latest["baseline"])["entries"])) != 41 {
 		t.Fatal("retired entries retained")
 	}
 }
@@ -318,7 +321,7 @@ func TestPR17ListAbsence(t *testing.T) {
 }
 
 func TestPR17AE16(t *testing.T) {
-	// QE4: a twelve-check baseline and a nine-check run name one regression and list three missing ids.
+	// QE4: a twenty-four-check baseline and a twenty-one-check run name one regression and list three missing ids.
 	o, d, root := acceptanceFixture(t, "case-069", "known-good")
 	editAcceptanceSubject(t, o.SubjectFile, func(doc strictjson.Object) {
 		for _, v := range subjectArray(doc["commands"]) {
@@ -355,24 +358,25 @@ func TestPR17AE16(t *testing.T) {
 			t.Fatal("unmeasured fixture check", v)
 		}
 	}
-	if failedCount != 1 || heldCount != 8 {
+	if failedCount != 1 || heldCount != 20 {
 		t.Fatal(failedCount, heldCount)
 	}
 	input := subjectObject(saved.JudgeInput)
 	required := subjectArray(input["required"])
-	if len(required) != 9 || len(subjectArray(input["evidence"])) != 9 {
-		t.Fatal("fixture must measure exactly nine checks", len(required), len(subjectArray(input["evidence"])))
+	if len(required) != 21 || len(subjectArray(input["evidence"])) != 21 {
+		t.Fatal("fixture must measure exactly twenty-one checks", len(required), len(subjectArray(input["evidence"])))
 	}
 	doc := baselineFixture(t)
 	extra := subjectArray(subjectObject(doc["baseline"])["entries"])
 	entries := strictjson.Array{}
 	for _, v := range required {
 		check := subjectObject(v)
-		var tier any
-		for _, e := range subjectArray(input["evidence"]) {
-			if subjectObject(e)["check_id"] == check["id"] {
-				tier = subjectObject(e)["tier"]
-			}
+		// QE9: discovery and the bare binary have no offline setting;
+		// every other invocation in this fixture applies --offline.
+		tier := "offline"
+		pre := subjectObject(preimages[stringValue(check["id"])])
+		if pre["probe"] == "discovery" || reflect.DeepEqual(pre["words"], strictjson.Array{}) {
+			tier = "live"
 		}
 		entries = append(entries, strictjson.Object{"check_id": check["id"], "kind": "plain", "dimension": check["dimension"], "result": "held", "rulebook_version": "1.0", "tier": tier, "condition": nil, "k": nil, "n": nil})
 	}
@@ -381,6 +385,15 @@ func TestPR17AE16(t *testing.T) {
 	}
 	doc["preimages"] = preimages
 	subjectObject(doc["baseline"])["entries"] = append(entries, extra...)
+	// Build a 1.4 baseline in the test: the published 1.0 example cannot
+	// represent the added probe preimages.
+	doc["baseline_version"], doc["spec_version"], doc["lane"] = "1.4", "1.4", "offline"
+	doc["live_preimages"] = strictjson.Object{}
+	standings := strictjson.Object{}
+	for _, value := range subjectArray(subjectObject(doc["baseline"])["entries"]) {
+		standings[stringValue(subjectObject(value)["check_id"])] = strictjson.Object{"standing": "flagged", "os_version": nil, "os_build": nil, "arch": nil, "promotions": strictjson.Array{}}
+	}
+	doc["standings"] = standings
 	canonical, err := physicalSubjectPath(o.SubjectFile)
 	if err != nil {
 		t.Fatal(err)
@@ -392,7 +405,7 @@ func TestPR17AE16(t *testing.T) {
 		t.Fatal(code, runErr, scorecard.String())
 	}
 	comparison := subjectObject(subjectObject(saved.JudgeOutput)["comparison"])
-	if comparison["result"] != "regressed" || len(subjectArray(comparison["entries"])) != 12 {
+	if comparison["result"] != "regressed" || len(subjectArray(comparison["entries"])) != 24 {
 		t.Fatal(comparison)
 	}
 	var missing, regressions strictjson.Array
@@ -536,9 +549,9 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 			var out, diagnostic bytes.Buffer
 			d.Stderr = &diagnostic
 			code, err := Run(o, d, &out)
-			wantHeadline := "pql anchor: anchored (exit 70)\n"
+			wantHeadline := "pql anchor: anchored (exit 70); rows unproven: 4 of 4\n"
 			if stage == "Missing" {
-				wantHeadline = "pql anchor: refused (exit 70)\n"
+				wantHeadline = "pql anchor: refused (exit 70); rows unproven: 4 of 4\n"
 			}
 			if code != 70 || err == nil || !wrote || !strings.HasPrefix(out.String(), wantHeadline) {
 				t.Fatal(code, err, wrote, out.String())

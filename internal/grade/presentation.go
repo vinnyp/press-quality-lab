@@ -7,6 +7,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
@@ -38,7 +39,11 @@ func (r Result) Report() strictjson.Object {
 	if r.Standing.Standing == "none" {
 		standing = "none"
 	}
-	report := strictjson.Object{"report_version": "3", "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
+	var listed any
+	if r.Listed != nil {
+		listed = r.Listed
+	}
+	report := strictjson.Object{"report_version": "4", "listed": listed, "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
 	if r.Mode == "live" && r.SteeringRequested {
 		report["steering"] = nil
 		if steering := r.recoveryReport(); steering != nil {
@@ -132,6 +137,22 @@ func (r Result) standingNotes() []string {
 
 func actionContext(result Result, checks []collect.Check, controls observe.Controls) record.ActionContext {
 	context := record.ActionContext{Flagged: result.Standing.Standing == "flagged", InvocationCauses: map[string]record.Cause{}}
+	context.RowResults = map[string]record.Resolution{}
+	for _, ch := range checks {
+		context.RowResults[ch.Plan.ID] = record.Resolution{Result: ch.Result}
+	}
+	context.ProbeChecks = map[string]plan.Check{}
+	context.ProbeResults = map[string]record.Resolution{}
+	for _, ch := range checks {
+		if ch.Plan.Mode.IsLive() {
+			continue
+		}
+		switch ch.Plan.Preimage["probe"] {
+		case "unknown_flag", "flag_named", "long_argument", "refusal":
+			context.ProbeChecks[ch.Plan.ID] = ch.Plan
+			context.ProbeResults[ch.Plan.ID] = record.Resolution{Result: ch.Result}
+		}
+	}
 	if result.Mode == "live" || result.Mode == "replay" {
 		context.LiveResults = map[string]record.Resolution{}
 		for _, check := range checks {

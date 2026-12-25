@@ -18,6 +18,10 @@ func writerPolicy(source []byte) error {
 	// alias must be reviewed explicitly, and cannot silently bypass line.
 	allowed := map[string]bool{"io.WriteString": true, "strictjson.AppendValue": true, "strings.TrimSuffix": true, "fmt.Sprintf": true, "p.escape": true, "p.line": true, "obj": true, "arr": true, "text": true, "reason": true, "label": true, "len": true, "string": true, "action": true, "listed": true, "showCheck": true, "renderLiveSummary": true}
 	var problem error
+	allowed["renderListed"] = true
+	for _, name := range []string{"renderListedProbes", "renderListedRefusals", "renderListedRows", "renderListedHints", "renderListedExclusions", "answer", "count", "words", "entryName", "make", "append", "strconv.Itoa", "strconv.Quote", "strings.Join", "strings.ContainsAny"} {
+		allowed[name] = true
+	}
 	for _, decl := range f.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
 		if !ok {
@@ -71,6 +75,13 @@ func TestWriterPolicy(t *testing.T) {
 		t.Fatal(e)
 	}
 	if e := writerPolicy(source); e != nil {
+		t.Fatal(e)
+	}
+	listedSource, e := os.ReadFile("listed.go")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e := writerPolicy(listedSource); e != nil {
 		t.Fatal(e)
 	}
 	for _, mutation := range []string{`func bypass(w io.Writer) { io.WriteString(w,"raw") }`, `func bypass(w io.Writer) { fmt.Fprint(w,"raw") }`} {

@@ -21,6 +21,9 @@ type HomeEntry struct {
 
 // HomeSnapshot is a bounded home inspection, including incomplete observations.
 type HomeSnapshot struct {
-	Entries                []HomeEntry
-	Unreadable, Incomplete bool
+	// ListedDirectories have complete name lists; MissingMetadata names entries
+	// whose kind could not be read after listing. They support partial comparisons.
+	ListedDirectories, MissingMetadata []string
+	Entries                            []HomeEntry
+	Unreadable, Incomplete             bool
 }

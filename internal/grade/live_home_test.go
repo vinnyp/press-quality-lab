@@ -151,3 +151,15 @@ func (failedLiveSource) Controls() (observe.Controls, error) { return observe.Co
 func (failedLiveSource) Invoke(observe.Key, observe.Spec, observe.LiveInput) (observe.Run, error) {
 	return observe.Run{}, &testRelayEnd{err: errors.New("synthetic relay fault")}
 }
+
+func TestLiveHomeGuardPreservesRows(t *testing.T) {
+	counts := &decide.RowCounts{CheckID: "rows", Runs: []decide.RunRowCount{{Run: 1, Count: 3}, {Run: 2, Count: 4}}}
+	checks := []collect.Check{{Plan: plan.Check{ID: "rows", Preimage: plan.Object{"family": "bare"}}, Result: decide.Result{Outcome: "held", Rows: counts}}}
+	_, err := applyLiveHomeGuard(checks, &finalHomeGuard{paths: []string{"changed"}}, strictjson.Object{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if checks[0].Result.Cause != "real_home_changed" || checks[0].Result.Rows != counts {
+		t.Fatalf("lost rows: %+v", checks[0].Result)
+	}
+}

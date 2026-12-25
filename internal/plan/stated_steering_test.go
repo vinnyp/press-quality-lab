@@ -2,6 +2,7 @@ package plan
 
 import (
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,7 +16,7 @@ import (
 func TestSteeringPlanCounts(t *testing.T) {
 	for _, caseNumber := range []int{18, 19} {
 		t.Run(fmt.Sprint(caseNumber), func(t *testing.T) {
-			root := fmt.Sprintf("../../docs/specs/steering-collection-1.0/cases/case-%03d", caseNumber)
+			root := fmt.Sprintf("../../"+kitpath.Steering+"/cases/case-%03d", caseNumber)
 			subject := liveJSON(t, filepath.Join(root, "subject.json"))
 			p, err := Build(Input{Mode: LiveMode, Subject: subject, Scopes: []rulebook.Scope{rulebook.SteeringScope}})
 			if err != nil {
@@ -76,7 +77,7 @@ func TestSteeringPlanCounts(t *testing.T) {
 }
 
 func TestSteeringCapDigest(t *testing.T) {
-	root := "../../docs/specs/conformance-collection-1.3/cases/case-718"
+	root := "../../" + kitpath.Active + "/cases/case-718"
 	meta := liveJSON(t, filepath.Join(root, "case.json"))
 	p, err := Build(liveInput(t, root, meta))
 	if err != nil {
@@ -109,7 +110,7 @@ func TestSteeringCapDigest(t *testing.T) {
 }
 
 func TestSteeringDigestVector(t *testing.T) {
-	root := "../../docs/specs/conformance-collection-1.3/cases/case-718"
+	root := "../../" + kitpath.Active + "/cases/case-718"
 	meta := liveJSON(t, filepath.Join(root, "case.json"))
 	input := liveInput(t, root, meta)
 	prompts := arr(obj(input.Subject["steering"])["prompts"])
@@ -129,7 +130,7 @@ func TestSteeringDigestVector(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = "8fe806d26da0961406d20553bea4188e38c911fddb8ec3b32202093b5b6919de"
+	const want = "972d490e3d7d0168dce23f1810746e16116fa3985fa97da617f4a333f0827324"
 	if digest != want {
 		t.Fatalf("engine digest %s want %s", digest, want)
 	}
@@ -137,7 +138,7 @@ func TestSteeringDigestVector(t *testing.T) {
 
 // LS7 and LS8: placement follows declarations, independently of the trial pool.
 func TestSteeringPromptPlacement(t *testing.T) {
-	root := "../../docs/specs/conformance-collection-1.3/cases/case-719"
+	root := "../../" + kitpath.Active + "/cases/case-719"
 	s := liveJSON(t, filepath.Join(root, "subject.json"))
 	second := copyObject(obj(arr(obj(s["steering"])["prompts"])[0]))
 	second["name"] = "another-prompt"
@@ -202,7 +203,7 @@ func TestSteeringPromptPlacement(t *testing.T) {
 }
 
 func TestSteeringLivePlanCounts(t *testing.T) {
-	s := liveJSON(t, "../../docs/specs/steering-collection-1.0/cases/case-018/subject.json")
+	s := liveJSON(t, "../../"+kitpath.Steering+"/cases/case-018/subject.json")
 	p, err := Build(Input{Mode: LiveMode, Subject: s, Scopes: []rulebook.Scope{rulebook.SteeringScope}})
 	if err != nil {
 		t.Fatal(err)

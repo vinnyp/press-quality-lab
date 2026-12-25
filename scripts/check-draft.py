@@ -54,6 +54,59 @@ with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
 if active.name.startswith("steering-collection-"):
     sys.exit(0)
 
+# Refusal cases must keep an actual QL12 defect, even after the active kit seals.
+schema = json.loads((active / "schema/subject-file.schema.json").read_text())
+if '"must_not_run"' not in json.dumps(schema):
+    print("QL12 refusal control does not apply: active schema has no must_not_run")
+else:
+    with tempfile.TemporaryDirectory(prefix="pql-ql12-controls-") as temporary:
+        root = Path(temporary) / "kit"
+        shutil.copytree(active, root, symlinks=True)
+        cases = Path(temporary) / "cases"
+        cases.mkdir()
+        for number in ("884", "886"):
+            directory = cases / ("case-" + number)
+            shutil.copytree(root / "cases" / directory.name, directory)
+        # Always exercise a sealed scratch copy, including for a draft source.
+        import hashlib
+        (root / "KIT.sha256").write_text(''.join(
+            hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.relative_to(root).as_posix() + '\n'
+            for p in sorted(root.rglob('*'))
+            if p.is_file() and not p.is_symlink() and p != root / "KIT.sha256"))
+        for number in ("884", "886"):
+            directory = cases / ("case-" + number)
+            # One case at a time identifies which guard failed.
+            selected = Path(temporary) / ("selected-" + number)
+            selected.mkdir()
+            shutil.copytree(directory, selected / directory.name)
+            subject_path = selected / directory.name / "subject.json"
+            for repaired in (False, True):
+                if repaired:
+                    subject = json.loads(subject_path.read_text())
+                    def remove_exclusions(value):
+                        if isinstance(value, dict):
+                            value.pop("must_not_run", None)
+                            for child in value.values():
+                                remove_exclusions(child)
+                        elif isinstance(value, list):
+                            for child in value:
+                                remove_exclusions(child)
+                    before = json.dumps(subject)
+                    remove_exclusions(subject)
+                    if json.dumps(subject) == before:
+                        raise RuntimeError("QL12 control: exclusion mutation changed nothing")
+                    subject_path.write_text(json.dumps(subject))
+                result = subprocess.run(
+                    ["uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", "-B",
+                     str(root / "runner.py"), "--schema-root", str(root), "--cases", str(selected),
+                     "--judge", str(scripts.parent / "bin/pql") + " judge"],
+                    env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+                    capture_output=True, text=True, timeout=60, check=False)
+                diagnostic = directory.name + ": expects QL12's refusal, but its declarations are valid"
+                if result.returncode != (2 if repaired else 0) or (repaired and diagnostic not in result.stderr):
+                    raise RuntimeError("QL12 refusal control: " + directory.name + ": " + result.stdout + result.stderr)
+            print("QL12 refusal control: " + directory.name + ": loads; repaired declarations refused")
+
 for mutation, message in (
     ("unchanged", ""),
     ("changed byte", "FAILED"),
@@ -124,9 +177,8 @@ for mutation, message in (
 
 
 # Exercise the judge kit's own shell block as well as the collection block.
-judge_checks = check_script.split("step kit ", 1)[1].split("step judge-cases ", 1)[0]
-judge_checks = judge_checks[judge_checks.index("(\n") + 2:judge_checks.rindex("\n)")]
-judge_checks = judge_checks.replace(" cd docs/specs/judge-1.0\n", "", 1)
+judge_checks = check_script[check_script.index("check_sealed_kit() {"):]
+judge_checks = judge_checks[:judge_checks.index("\n}\n") + 3] + "check_sealed_kit .\n"
 for mutation, message in (("unchanged", ""), ("pipe", "unlisted file: schema/pipe"), ("empty directory", "unlisted file: cases/case-999"), ("listed symlink", "not regular: CASES.md")):
     with tempfile.TemporaryDirectory(prefix="pql-judge-sealed-controls-") as temporary:
         root = Path(temporary) / "kit"

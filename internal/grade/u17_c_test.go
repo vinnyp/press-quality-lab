@@ -99,7 +99,7 @@ func TestU17cRelayEndStanding(t *testing.T) {
 func TestU17cRemoteChangeAction(t *testing.T) {
 	result := decide.Result{Outcome: decide.NotObserved, Reason: "precondition_unmet", Cause: "remote_data_changed"}
 	actions, _, _ := record.Interim(nil, record.Object{"checks": record.Array{record.Object{"id": "one", "reason": "precondition_unmet"}}}, record.NewMasker(nil, nil), record.ActionContext{LiveResults: map[string]record.Resolution{"one": {Result: result}}})
-	want := record.Array{record.Object{"check_id": "one", "dimension": nil, "reason": "precondition_unmet", "action": "The API's data changed between two exchanges the check compares. Declare the varying part volatile, which changes the check's id and needs a new anchor, or record live again; a replay of this recording reproduces the change."}}
+	want := record.Array{record.Object{"check_id": "one", "dimension": nil, "reason": "precondition_unmet", "action": "The API's data changed between two exchanges the check compares. Declare the varying part volatile, which changes the check's id and needs a new anchor, or record live again; a replay of this recording reproduces the change.", "cause": "remote_data_changed"}}
 	if !reflect.DeepEqual(actions, want) {
 		t.Fatalf("actions %+v", actions)
 	}

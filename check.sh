@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$PWD"
 BASELINE_SCHEMA_KIT=$(cat scripts/kitpath.txt)
+STEERING_SCHEMA_KIT=$(cat scripts/steering-kitpath.txt)
 STEP=preflight
 # Never call fail() inside a subshell.
 fail() { if [[ -n "${collection_tmp:-}" ]]; then rm -rf "$collection_tmp"; fi; trap - EXIT; echo "CHECK FAILED at step: $STEP ($1)" >&2; exit 1; }
@@ -49,12 +50,9 @@ need go
 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go build -o bin/pql ./cmd/pql
 }
 
-check_kit() {
-step kit 'verify sealed kit'
-need shasum
-need python3
+check_sealed_kit() {
 (
- cd docs/specs/judge-1.0
+ cd "$1"
  PYTHONDONTWRITEBYTECODE=1 python3 -I -B - <<'PY'
 from pathlib import Path
 import sys
@@ -85,6 +83,13 @@ PY
 )
 }
 
+check_kit() {
+step kit 'verify sealed kit'
+need shasum
+need python3
+check_sealed_kit docs/specs/judge-1.0
+}
+
 check_judge_cases() {
 step judge-cases 'run published judge cases'
 need uv
@@ -95,20 +100,12 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline runner.py --judge "'$JUDGE/bin/pql' j
 )
 }
 
-# Preserve the sealed predecessor independently of the active kit.
-check_collection_legacy_kit_1_0() {
-step collection-legacy-kit-1.0 'verify sealed collection 1.0 digest'
-(cd docs/specs/conformance-collection-1.0 && shasum -a 256 -c --quiet KIT.sha256)
-}
-
-check_collection_legacy_kit_1_1() {
-step collection-legacy-kit-1.1 'verify sealed collection 1.1 digest'
-(cd docs/specs/conformance-collection-1.1 && shasum -a 256 -c --quiet KIT.sha256)
-}
-
-check_collection_legacy_kit_1_2() {
-step collection-legacy-kit-1.2 'verify sealed collection 1.2 digest'
-(cd docs/specs/conformance-collection-1.2 && shasum -a 256 -c --quiet KIT.sha256)
+# Preserve sealed predecessors independently of the active kits.
+check_legacy_kit() {
+ local kit="$1"
+ if [[ "$kit" == "$BASELINE_SCHEMA_KIT" || "$kit" == "$STEERING_SCHEMA_KIT" ]]; then return 0; fi
+ step collection-legacy-kit-"${kit##*/}" "verify sealed kit $kit"
+ check_sealed_kit "$kit"
 }
 
 check_collection_state() {
@@ -121,6 +118,8 @@ kit_paths=()
 kit_roots=()
 kit_drafts=()
 source scripts/kit-state.sh
+# Read the list first: a process substitution would hide a missing kit.
+active_kits "$ROOT" > "$collection_tmp/active-kits"
 while read -r family kit_path <&3; do
 if [[ "$PART" == corpus* && "$family" != conformance ]]; then continue; fi
 mkdir "$collection_tmp/$family"
@@ -130,7 +129,7 @@ kit_paths+=("$kit_path")
 kit_roots+=("$COLLECTION_KIT")
 kit_drafts+=("$COLLECTION_DRAFT")
 if [[ "$family" == conformance ]]; then CONFORMANCE_KIT="$COLLECTION_KIT"; fi
-done 3< <(active_kits "$ROOT")
+done 3< "$collection_tmp/active-kits"
 COLLECTION_KIT="$CONFORMANCE_KIT"
 }
 
@@ -259,6 +258,7 @@ step recording-tests 'test synthetic recording generator and checker'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_validate_corpus_records.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_make_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_recordings.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_behaviour.py
 }
 
 check_steering_captures() {
@@ -298,6 +298,7 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_live_required.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_build_live_case.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_stated_plan.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_blind_derive.py
 }
 
 check_ratchet_prediction() {
@@ -327,6 +328,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py "$COLLECTION_K
 
 check_outcomes() {
 step outcomes 'cross-check collection case outcomes against recordings'
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_offline_probes.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-outcomes.py "$COLLECTION_KIT" "$COLLECTION_KIT/cases"
 }
 
@@ -352,6 +354,10 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -
 
 check_corpus_records() {
 step corpus-records 'run scripted corpus and validate stored copies'
+for pending_file in internal/corpusrunner/pending.txt internal/corpusrunner/steering-pending.txt; do
+ pending_count=$(awk 'NF && $1 !~ /^#/ {n++} END {print n+0}' "$pending_file")
+ echo "$pending_file: $pending_count pending cases"
+done
 (
  corpus_copies=$(mktemp -d "${TMPDIR:-/tmp}/pql-corpus-records.XXXXXX")
  trap 'rm -rf "$corpus_copies"' EXIT
@@ -367,7 +373,7 @@ step corpus-records 'run scripted corpus and validate stored copies'
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies/conformance" ${shard[@]+"${shard[@]}"}
  if [[ "$PART" == all || "$PART" == corpus || "$PART" == corpus-3 ]]; then
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B -m unittest discover -s scripts -p test_validate_steering_records.py
- PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-steering-records.py --kit docs/specs/steering-collection-1.0 --pending internal/corpusrunner/steering-pending.txt --copies "$corpus_copies/steering"
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-steering-records.py --kit "$STEERING_SCHEMA_KIT" --pending internal/corpusrunner/steering-pending.txt --copies "$corpus_copies/steering"
  fi
 )
 }
@@ -394,9 +400,13 @@ run_step build check_build
 run_step uv-deps check_uv_deps
 run_step kit check_kit
 run_step judge-cases check_judge_cases
-run_step collection-legacy-kit-1.0 check_collection_legacy_kit_1_0
-run_step collection-legacy-kit-1.1 check_collection_legacy_kit_1_1
-run_step collection-legacy-kit-1.2 check_collection_legacy_kit_1_2
+run_step collection-legacy-kit-1.0 check_legacy_kit docs/specs/conformance-collection-1.0
+run_step collection-legacy-kit-1.1 check_legacy_kit docs/specs/conformance-collection-1.1
+run_step collection-legacy-kit-1.2 check_legacy_kit docs/specs/conformance-collection-1.2
+for legacy_kit in docs/specs/conformance-collection-1.3 docs/specs/conformance-collection-1.4 docs/specs/steering-collection-1.0 docs/specs/steering-collection-1.1; do
+ if [[ "$legacy_kit" == "$BASELINE_SCHEMA_KIT" || "$legacy_kit" == "$STEERING_SCHEMA_KIT" ]]; then continue; fi
+ run_step collection-legacy-kit-"${legacy_kit##*/}" check_legacy_kit "$legacy_kit"
+done
 run_step collection-state check_collection_state
 run_step collection-validation check_collection_validation
 run_step collection-draft check_collection_draft

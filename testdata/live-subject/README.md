@@ -154,6 +154,15 @@ MCP forms:
 - mcp_budget_extra_requests requests page 1 twice under a list budget.
 - mcp_always_truncates sets truncated on every list_items result.
 
+MCP tool hint forms (collection 1.4):
+
+- mcp_hints_right marks readers read-only and create_item writable and destructive.
+- mcp_hints_writer_reader marks create_item read-only while keeping its destructive hint.
+- mcp_hints_not_destructive marks create_item non-destructive while keeping its writable hint.
+- mcp_hints_malformed gives list_items non-object annotations, omits get_item annotations, marks search_items read-only, and gives create_item a string read-only hint and a null destructive hint.
+- mcp_hints_twice repeats create_item on page two with a later read-only hint.
+- mcp_hints_breaks_off lists the annotated readers on page one and returns a JSON-RPC error on page two.
+
 Supplied-value, request safety and home forms (batch 2e):
 
 - prints_supplied adds key with LIVE_SUBJECT_API_KEY to every successful CLI JSON document.

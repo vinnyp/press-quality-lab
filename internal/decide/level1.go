@@ -22,6 +22,13 @@ func level1(ch plan.Check, c observe.Controls, e Evidence) Result {
 // ConfinementInvocations returns exactly the subject runs QO1 examines.
 func ConfinementInvocations(ch plan.Check, e Evidence) []observe.Invocation {
 	runs := []observe.Invocation{}
+	if RefusalProbe(ch) && e.Refusal != nil {
+		for _, inv := range refusalRuns(e.Refusal) {
+			if inv != nil && !inv.Run.CopyChanged {
+				runs = append(runs, *inv)
+			}
+		}
+	}
 	for _, inv := range e.Invocations {
 		if inv.Key["computation"] == nil && !inv.Run.CopyChanged {
 			runs = append(runs, inv)

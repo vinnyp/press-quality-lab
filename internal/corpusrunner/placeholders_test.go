@@ -15,7 +15,8 @@ import (
 )
 
 func TestPlaceholderClassifiers(t *testing.T) {
-	// QS5, KTD2.8: the runner independently agrees with the shared prediction oracle.
+	// QS5: the runner agrees with the sealed 1.0 prediction oracle.
+	// Keep both inputs at 1.0; the active kit adds argument-probe checks.
 	var document struct {
 		Dependencies map[string]map[string]bool `json:"placeholder_dependencies"`
 	}
@@ -23,7 +24,7 @@ func TestPlaceholderClassifiers(t *testing.T) {
 	predicted := document.Dependencies
 	cases, checks := 0, 0
 	for name, predictions := range predicted {
-		c, _, s, pres := fixture(t, name)
+		c, _, s, pres := fixtureAt(t, kitpath.Resolve(".", kitpath.Collection10), name)
 		if len(pres) != len(predictions) {
 			t.Fatal("preimage coverage", name)
 		}

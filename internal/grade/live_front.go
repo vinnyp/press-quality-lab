@@ -40,7 +40,7 @@ func liveDeclarations(o Options, s subject.File, masker *record.Masker) ([]store
 func liveDeclarationsWithCredentials(o Options, s subject.File, masker *record.Masker, checkAgent, checkClaude func() error) ([]store.Binding, error) {
 	refuse := func(rule, cause string) ([]store.Binding, error) { return nil, failure(2, rule, cause) }
 	l := subjectObject(s["live"])
-	if s["subject_file_version"] != "1.1" && s["subject_file_version"] != "1.2" {
+	if s["subject_file_version"] != "1.1" && s["subject_file_version"] != "1.2" && s["subject_file_version"] != "1.3" {
 		return refuse("QL9", "live_declarations_missing")
 	}
 	for _, name := range []string{"base_url", "origin", "base_path"} {
@@ -55,6 +55,11 @@ func liveDeclarationsWithCredentials(o Options, s subject.File, masker *record.M
 		}
 	}
 	if o.Mode == plan.ReplayMode {
+		var environment []string
+		for _, value := range subjectObject(l["env"]) {
+			environment = append(environment, stringValue(value))
+		}
+		masker.SetLive(livemask.NewSupplied(nil, environment))
 		return nil, nil
 	}
 	if unfilled(s["binary"]) || unfilled(l["cost_unit"]) {
@@ -74,7 +79,9 @@ func liveDeclarationsWithCredentials(o Options, s subject.File, masker *record.M
 				return refuse("QL26", "live_declarations_missing")
 			}
 		}
-		if unfilled(c["cost_per_call"]) {
+		_, pricePresent := c["cost_per_call"]
+		_, excluded := c["must_not_run"]
+		if unfilled(c["cost_per_call"]) && (pricePresent || !excluded) {
 			return refuse("QL26", "live_declarations_missing")
 		}
 	}
@@ -616,7 +623,7 @@ func liveJudgeCounts(p plan.Plan, output strictjson.Object, live strictjson.Obje
 	summary := subjectObject(live["summary"])
 	summary["authored"] = strictjson.Object{"judged": n(authored.judged), "not_measured": n(authored.unmeasured)}
 	summary["families"] = strictjson.Array{}
-	for _, family := range []string{"discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "source_label", "error_path", "mcp", "sync", "key_leak"} {
+	for _, family := range []string{"discovery", "bare", "byte_bound", "exit_codes", "store_unchanged", "determinism", "source_label", "error_path", "mcp", "sync", "key_leak", "exclusion"} {
 		c := families[family]
 		if c.judged+c.unmeasured == 0 {
 			continue

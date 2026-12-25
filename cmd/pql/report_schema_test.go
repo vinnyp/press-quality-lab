@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -28,7 +29,7 @@ func reportSchemaError(t *testing.T, value any) error {
 	}
 	dir := "../../" + kitpath.Active + "/schema"
 	roots := map[string]map[string]any{}
-	for _, name := range []string{"json-report.schema.json", "record.schema.json"} {
+	for _, name := range []string{"json-report.schema.json", "record.schema.json", "subject-file.schema.json"} {
 		b, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
@@ -106,22 +107,36 @@ func reportSchemaError(t *testing.T, value any) error {
 					return false
 				}
 			case "type":
+				types, union := rule.([]any)
+				if !union {
+					types = []any{rule}
+				}
 				valid := false
-				switch rule {
-				case "object":
-					_, valid = v.(map[string]any)
-				case "array":
-					_, valid = v.([]any)
-				case "string":
-					_, valid = v.(string)
-				case "null":
-					valid = v == nil
-				default:
-					t.Fatal("unsupported type", rule)
+				for _, kind := range types {
+					matches := false
+					switch kind {
+					case "object":
+						_, matches = v.(map[string]any)
+					case "array":
+						_, matches = v.([]any)
+					case "string":
+						_, matches = v.(string)
+					case "boolean":
+						_, matches = v.(bool)
+					case "integer":
+						n, ok := v.(float64)
+						matches = ok && math.Trunc(n) == n
+					case "null":
+						matches = v == nil
+					default:
+						t.Fatal("unsupported type", kind)
+					}
+					valid = valid || matches
 				}
 				if !valid {
 					return false
 				}
+
 			case "required":
 				if m, ok := v.(map[string]any); ok {
 					fields, ok := rule.([]any)
@@ -196,7 +211,7 @@ func reportSchemaError(t *testing.T, value any) error {
 						}
 					}
 				}
-			case "minItems", "maxItems", "maxLength":
+			case "minItems", "maxItems", "minLength", "maxLength", "minimum", "maximum":
 				limit, ok := rule.(float64)
 				if !ok {
 					t.Fatal("invalid limit")
@@ -204,7 +219,10 @@ func reportSchemaError(t *testing.T, value any) error {
 				if a, ok := v.([]any); ok && (key == "minItems" && len(a) < int(limit) || key == "maxItems" && len(a) > int(limit)) {
 					return false
 				}
-				if text, ok := v.(string); ok && key == "maxLength" && utf8.RuneCountInString(text) > int(limit) {
+				if number, ok := v.(float64); ok && (key == "minimum" && number < limit || key == "maximum" && number > limit) {
+					return false
+				}
+				if text, ok := v.(string); ok && (key == "maxLength" && utf8.RuneCountInString(text) > int(limit) || key == "minLength" && utf8.RuneCountInString(text) < int(limit)) {
 					return false
 				}
 			case "pattern":
@@ -234,7 +252,7 @@ func reportSchemaError(t *testing.T, value any) error {
 func TestReportSchemaRefusals(t *testing.T) {
 	for _, name := range []string{"Duplicate", "Digest", "Extra", "Host"} {
 		t.Run(name, func(t *testing.T) {
-			raw := []byte(`{"report_version":"3","mode":"offline","live":null,"refusal":null,"host":{"os_version":"release","os_build":null,"arch":null},"standing":"not_determined","baseline_standing":null,"withdrawn":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`)
+			raw := []byte(`{"report_version":"4","listed":null,"mode":"offline","live":null,"refusal":null,"host":{"os_version":"release","os_build":null,"arch":null},"standing":"not_determined","baseline_standing":null,"withdrawn":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`)
 			var value map[string]any
 			if err := json.Unmarshal(raw, &value); err != nil {
 				t.Fatal(err)

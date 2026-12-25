@@ -4,6 +4,7 @@ package corpusrunner
 
 import (
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,7 +19,7 @@ func TestSteeringWalkingControls(t *testing.T) {
 	}
 	t.Setenv("PQL_STEERING_CORPUS_COPIES", "")
 	engine := steeringBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	root := t.TempDir()
 	if err := os.CopyFS(root, os.DirFS(steeringKit)); err != nil {
 		t.Fatal(err)
@@ -53,7 +54,7 @@ func TestSteeringApprovalPreservesRecovery(t *testing.T) {
 	}
 	t.Setenv("PQL_STEERING_CORPUS_COPIES", "")
 	engine := steeringBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	source := filepath.Join(steeringKit, "cases", "case-078")
 	c := u19Read(t, filepath.Join(source, "case.json"))
 	results := steeringExecute(t, engine, binary, source, c, true)
@@ -70,7 +71,7 @@ func TestSteeringCollectorClock(t *testing.T) {
 	}
 	t.Setenv("PQL_STEERING_CORPUS_COPIES", "")
 	engine := steeringBinary(t)
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	for _, id := range []string{"case-013", "case-018", "case-078"} {
 		t.Run(id, func(t *testing.T) {
 			source := filepath.Join(steeringKit, "cases", id)

@@ -169,6 +169,9 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 		if tool && decimal(price).Cmp(decimal(toolHighest)) > 0 {
 			toolHighest = price
 		}
+		if excluded(c) {
+			price = "0"
+		}
 		target := Object{"words": c["words"]}
 		if tool {
 			target = Object{"tool": c["name"]}
@@ -252,6 +255,28 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 			}
 			count += n
 		}
+		// Authored setup steps run even when none of their checks is in scope.
+		for _, book := range p.Runbooks {
+			for _, step := range book.Steps {
+				key := step.Key
+				matches := tool && key["kind"] == "tool_call" && key["tool"] == c["name"]
+				if !tool && key["words"] != nil {
+					matches = same(DeclaredCommand(s, arr(key["words"]))["words"], c["words"])
+				}
+				if !matches {
+					continue
+				}
+				bytes, err := jcs.Canonical(key)
+				if err != nil {
+					return nil, err
+				}
+				id := string(bytes)
+				if !seen[id] {
+					count++
+					seen[id] = true
+				}
+			}
+		}
 		if !p.commandRunnable(c, tool) || c["calls"] == nil {
 			count, bad, retries, forced = 0, 0, 0, 0
 		}
@@ -266,6 +291,9 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 			}
 		}
 		maximum := intValue(obj(c["calls"])["max"])
+		if excluded(c) {
+			maximum = 0
+		}
 		calls := count*maximum + bad + forced
 		entryCost := costTimes(price, calls)
 		total += calls
@@ -282,8 +310,11 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 		starts = 1
 		if output := obj(m["output_budget"]); output != nil && !placeholder(output) {
 			c := liveTool(s, output["tool"])
-			if !writerBlocked(c) && !once(c) {
-				starts += 3
+			for _, ch := range p.Checks {
+				if ch.Preimage["family"] == "mcp" && ch.Preimage["probe"] == "forced_budget" && !excluded(c) && p.commandRunnable(c, true) {
+					starts += 3
+					break
+				}
 			}
 		}
 		for _, r := range p.Runbooks {
@@ -305,7 +336,7 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 	sync := obj(live["sync"])
 	if e := obj(sync["enumeration"]); e != nil {
 		for _, ch := range p.Checks {
-			if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "run" && p.commandRunnable(liveCommand(s, arr(sync["command"])), false) {
+			if ch.Preimage["family"] == "sync" && ch.Preimage["probe"] == "enumeration" && p.commandRunnable(liveCommand(s, arr(sync["command"])), false) {
 				enumerations = 2
 				pages = 2 * intValue(e["max_pages"])
 				break
@@ -332,7 +363,19 @@ func (p Plan) StatedPlan(in StatedInput) (Object, error) {
 	if p.input.includes("destructive-guard") {
 		scope = append(scope, "destructive")
 	}
-	document := Object{"plan_version": "2", "request": in.Request, "mode": "live", "scope": scope, "origin": live["origin"], "base_path": live["base_path"], "credentials": creds, "digests": Object{"subject_file": hash(in.SubjectBytes), "binary": in.BinaryDigest, "relay": in.RelayDigest, "mcp_executable": in.MCPDigest, "seed": seed, "computations": computations, "declared_files": declared}, "nonce": in.Nonce, "record_to": in.RecordTo, "invocations": entries, "server_starts": Object{"count": number(starts), "max_calls": number(serverCalls)}, "enumerations": Object{"count": number(enumerations), "max_pages": number(pages)}, "totals": Object{"calls": number(total), "cost": decimalText(cost), "unit": live["cost_unit"]}, "worst_case": Object{"calls": number(65536), "cost": decimalText(costTimes(highest, 65536))}, "notices": notices}
+	document := Object{"plan_version": "3", "request": in.Request, "mode": "live", "scope": scope, "origin": live["origin"], "base_path": live["base_path"], "credentials": creds, "digests": Object{"subject_file": hash(in.SubjectBytes), "binary": in.BinaryDigest, "relay": in.RelayDigest, "mcp_executable": in.MCPDigest, "seed": seed, "computations": computations, "declared_files": declared}, "nonce": in.Nonce, "record_to": in.RecordTo, "invocations": entries, "server_starts": Object{"count": number(starts), "max_calls": number(serverCalls)}, "enumerations": Object{"count": number(enumerations), "max_pages": number(pages)}, "totals": Object{"calls": number(total), "cost": decimalText(cost), "unit": live["cost_unit"]}, "worst_case": Object{"calls": number(65536), "cost": decimalText(costTimes(highest, 65536))}, "notices": notices}
+	exclusions, gaps := Array{}, Array{}
+	if p.input.includes("availability") || p.input.includes("destructive-guard") {
+		for _, ex := range p.Exclusions {
+			exclusions = append(exclusions, Object{"entry": ex.Entry, "reason": ex.Reason})
+		}
+		for _, ch := range p.Checks {
+			if ch.Preimage["family"] == "exclusion" {
+				gaps = append(gaps, ch.Preimage["dimension"])
+			}
+		}
+	}
+	document["exclusions"], document["gaps"] = exclusions, gaps
 	if p.input.includes("steering") {
 		scope = append(scope, "steering")
 		document["scope"] = scope
@@ -423,7 +466,7 @@ func (p Plan) approvalFiles() (Array, Array, error) {
 func DecimalProduct(value string, count int) string { return decimalText(costTimes(value, count)) }
 
 func (p Plan) commandRunnable(c Object, tool bool) bool {
-	if !liveRunnable(c) {
+	if !liveRunnable(c) || excluded(c) {
 		return false
 	}
 	if tool {

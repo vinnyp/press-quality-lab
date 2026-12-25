@@ -13,11 +13,12 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 )
 
+// LS0, LS11: pairing retains rulebook 1.0 and collector revision 1.
 func TestSteeringVersionPairing(t *testing.T) {
-	if kitpath.Version != "1.3" || kitpath.Active != "docs/specs/conformance-collection-1.3" || kitpath.Steering != "docs/specs/steering-collection-1.0" {
-		t.Fatal("steering 1.0 requires collection 1.3")
+	if kitpath.Version != "1.4" || kitpath.Active != "docs/specs/conformance-collection-1.4" || kitpath.Steering != "docs/specs/steering-collection-1.1" {
+		t.Fatal("steering 1.1 requires collection 1.4")
 	}
-	raw, err := os.ReadFile("../../docs/specs/steering-collection-1.0/cases/case-018/subject.json")
+	raw, err := os.ReadFile("../../" + kitpath.Steering + "/cases/case-018/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}

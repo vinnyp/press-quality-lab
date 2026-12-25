@@ -20,7 +20,7 @@ func liveShortfall(ch plan.Check, run observe.Run) Result {
 	}
 	decl := requestDeclaration(ch)
 	if m := run.Live.MCP; m != nil {
-		if m.Kind != "result" || m.Faulted {
+		if m.Kind != "result" || m.Faulted || m.NamelessEntry {
 			return Result{}
 		}
 		if family == "mcp" && (ch.Preimage["probe"] == "start" || ch.Preimage["probe"] == "listing") {

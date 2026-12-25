@@ -1,1 +1,1 @@
-# Draft collection 1.2 clauses awaiting U5 case coverage.
+# Draft clauses awaiting coverage of their new or changed rules.

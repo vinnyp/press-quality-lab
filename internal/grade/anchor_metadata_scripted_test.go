@@ -34,6 +34,7 @@ func TestAnchorPublishedStanding(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			earlierProbeBaseline(prior)
 			prior["baseline_version"], prior["spec_version"], prior["created_at"] = "1.0", "1.0", "2026-11-29T12:00:01Z"
 			delete(prior, "standings")
 			delete(prior, "lane")

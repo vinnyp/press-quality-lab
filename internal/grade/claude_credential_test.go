@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"io"
 	"os"
@@ -32,7 +33,7 @@ func claudeCredentialFixture(t *testing.T) (Options, Dependencies) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	template, e := subject.Parse(mustReadSteeringPlan(t, "../../docs/specs/conformance-collection-1.3/cases/case-718/subject.json"))
+	template, e := subject.Parse(mustReadSteeringPlan(t, "../../"+kitpath.Active+"/cases/case-718/subject.json"))
 	if e != nil {
 		t.Fatal(e)
 	}

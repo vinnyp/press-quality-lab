@@ -3,6 +3,7 @@ package steering_test
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"strings"
 	"testing"
@@ -175,7 +176,7 @@ func TestTrialCaseRowsAndEnds(t *testing.T) {
 	for _, row := range rows {
 		t.Run(strings.ReplaceAll(row.caseID, "-", "_")+"_"+row.row, func(t *testing.T) {
 			// Confirm the cited case still declares the row/end this test models.
-			data, err := os.ReadFile("../../docs/specs/steering-collection-1.0/cases/" + row.caseID + "/case.json")
+			data, err := os.ReadFile("../../" + kitpath.Steering + "/cases/" + row.caseID + "/case.json")
 			if err != nil {
 				t.Fatal(err)
 			}

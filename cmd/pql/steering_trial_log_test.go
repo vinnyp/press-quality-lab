@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"net"
 	"os"
@@ -80,7 +81,7 @@ func (a *loggedTrialAgent) Stop() error {
 
 func loggedTrialOptions(t *testing.T) steeringTrialOptions {
 	t.Helper()
-	binary := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	w, err := throwaway.BeginAt(filepath.Join(t.TempDir(), "work"))
 	if err != nil {
 		t.Fatal(err)

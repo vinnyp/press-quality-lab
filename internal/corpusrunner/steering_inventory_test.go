@@ -4,6 +4,7 @@ package corpusrunner
 
 import (
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,7 +13,7 @@ import (
 	"testing"
 )
 
-const steeringKit = "../../docs/specs/steering-collection-1.0"
+const steeringKit = "../../" + kitpath.Steering
 
 func steeringPhases(t testing.TB, root string) map[string]int {
 	t.Helper()

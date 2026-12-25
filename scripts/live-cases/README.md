@@ -41,6 +41,12 @@ A specification contains:
   for checks with an own 401/403. Use `{}` when no tag overrides apply;
   placement supplies every other tag and the builder counts qualifying checks
   and their judge results.
+  An MCP case also gives `hints`, a map from each tool the listing named to its entries, each
+  `{read_only, destructive}` with `true`, `false`, `missing` or `malformed` (QL48 Hints), taken from
+  the synthetic server's form; without it the server listed no hint. A case with `rows` declared
+  gives `rows`, a map from a check's selector to the rows each run it reads counted: a number,
+  `cut` or `unreadable` (QE25). A case whose outcomes include QL66 or QL68 checks needs nothing
+  more: the hint check and the gap check are placed from the subject file.
 - `refusal`: null or `{rule, cause}`. The pair selects QL59's row. When the
   pair occurs in several rows, add `occurrence`, its 1-based position among
   those rows in table order; otherwise omit it. Missing, invalid or unnecessary

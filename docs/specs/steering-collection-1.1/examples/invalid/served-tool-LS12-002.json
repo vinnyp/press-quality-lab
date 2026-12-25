@@ -1,0 +1,8 @@
+{
+  "_meta": {
+    "anthropic/maxResultSizeChars": 65536
+  },
+  "description": "List synthetic items.",
+  "inputSchema": {},
+  "annotations": {}
+}

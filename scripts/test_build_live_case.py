@@ -23,6 +23,144 @@ builder = module('build-live-case')
 coverage = module('live-coverage')
 
 
+class DerivationControls(unittest.TestCase):
+    def fixture(self, number=101):
+        examples = builder.KIT / 'examples'
+        return (builder.ids.load(examples / ('subject-file-' + str(number + 3) + '.json')),
+                builder.ids.load(examples / ('stated-plan-' + str(number) + '.json')))
+
+    def assert_derivation_field(self, subject, plan, field, expected):
+        # The scripts supply the plan's unrelated arithmetic and actual digests.
+        # The field under test is literal; the kit re-derives it independently.
+        common = module_from_path('derivation_controls_common', builder.KIT / 'common.py')
+        with tempfile.TemporaryDirectory(prefix='pql-derivation-') as tmp:
+            root = Path(tmp)
+            path = root / 'subject.json'
+            builder.write(path, subject)
+            (root / subject['seed']).mkdir()
+            computations = builder.plans.gather(subject, 'computation')
+            sync = subject['live']['sync']
+            if isinstance(sync, dict) and sync['seed_records'] is not None:
+                computations.append(sync['seed_records'])
+            files = {f for group in builder.plans.gather(subject, 'declared_files') for f in group}
+            files.update(c['argv'][0] for c in computations if not c['argv'][0].startswith('/'))
+            for name in files | {'artifact'}:
+                artifact = root / name
+                artifact.parent.mkdir(parents=True, exist_ok=True)
+                artifact.write_bytes(b'synthetic artifact')
+            artifact = root / 'artifact'
+            plan = builder.plans.build(path, request='grade', scope=plan['scope'], nonce='0' * 32,
+                                       binary=artifact, relay=artifact)
+            plan[field] = expected
+            builder.write(root / 'plan.json', plan)
+            with patch.object(common, 'PLAN_DERIVATIONS', {'plan.json': 'subject.json'}):
+                self.assertEqual(common.plan_derivation(root), [])
+
+    def test_exclusions_use_table_probe_order(self):
+        subject, _ = self.fixture()
+        names = [('byte_bound', None), ('exit_codes', None), ('store_unchanged', None),
+                 ('determinism', None), ('source_label', 'remote'), ('source_label', 'store'),
+                 ('error_path', 'key_unset'), ('error_path', 'canary_bad_key'),
+                 ('error_path', 'injected_429'), ('error_path', 'injected_5xx'),
+                 ('error_path', 'closed_port'), ('mcp', 'call'), ('mcp', 'invalid'),
+                 ('mcp', 'recovers'), ('mcp', 'bounding'), ('mcp', 'forced_budget'),
+                 ('sync', 'run'), ('sync', 'list'), ('sync', 'search'), ('sync', 'nonsense'),
+                 ('sync', 'count'), ('sync', 'completeness'), ('sync', 'enumeration')]
+        entry = {'words': ['list']}
+        removed = [dict(family=f, probe=p, dimension='execution', runbook=None,
+                        entries=[entry]) for f, p in reversed(names)]
+        info = dict(declared=[entry], removed=removed, gaps=[], destructive_tools=[])
+        listed = builder.exclusions_listed(subject, info, [])
+        self.assertEqual([(r['family'], r['probe']) for r in listed['entries'][0]['checks']], names)
+
+    def test_placeholder_remote_effect_is_record_string(self):
+        subject = builder.ids.load(builder.PROFILES / 'mcp.json')
+        tool = subject['live']['mcp']['tools'][0]
+        tool['remote_effect'] = {'placeholder': 'State the remote effect.'}
+        for migration in (False, True):
+            with self.subTest(migration=migration):
+                if migration:
+                    implementation = module('migrate-collection-1.4')
+                    result = implementation.hints_listed(subject, {'input': {'form': 'synthetic'}}, True)
+                else:
+                    result = builder.hints_listed(subject, 'synthetic', None)
+                row = next(r for r in result['tools'] if r['tool'] == tool['name'])
+                self.assertEqual(row['remote_effect'], 'placeholder')
+                self.assertFalse(row['contradicts'])
+                tool['remote_effect'] = 'none'
+                if migration:
+                    filled = implementation.hints_listed(subject, {'input': {'form': 'synthetic'}}, True)
+                else:
+                    filled = builder.hints_listed(subject, 'synthetic', None)
+                self.assertEqual(filled['tools'][0]['remote_effect'], 'none')
+                tool['remote_effect'] = {'placeholder': 'State the remote effect.'}
+
+    def test_sync_credit_requires_pin_marker_or_enumeration(self):
+        for pinned, marker, enumeration in ((False, False, False), (True, False, False),
+                                            (False, True, False), (False, False, True)):
+            with self.subTest(pinned=pinned, marker=marker, enumeration=enumeration):
+                subject, plan = self.fixture()
+                subject['live']['runbooks'] = []
+                subject['live']['modes'] = []
+                subject['live']['mcp']['output_budget'] = 'none'
+                sync = subject['live']['sync']
+                if not pinned:
+                    sync['requests'] = 'not_pinned'
+                if not marker:
+                    sync['end_marker'] = None
+                if not enumeration:
+                    sync['enumeration'] = None
+                # Every record reader resolves to the excluded list, so none
+                # of list/search/nonsense/count may invent a gap without a pin.
+                for member in ('search', 'count'):
+                    sync[member]['words'] = ['list']
+                    sync[member]['store_only_args'] = sync['list']['store_only_args']
+                gaps = (['response-correctness'] if pinned else []) + ['provenance-honesty']
+                if marker or enumeration:
+                    gaps += ['completeness-signaling']
+                self.assert_derivation_field(subject, plan, 'gaps', gaps)
+
+    def test_store_placement_ignores_store_backed_fact(self):
+        subject, plan = self.fixture(100)
+        subject['facts']['store_backed'] = False
+        subject['commands'][0].update({'class': 'safe', 'writes': True})
+        self.assert_derivation_field(subject, plan, 'gaps',
+                                     ['graceful-failure', 'robustness', 'determinism', 'side-effect-integrity'])
+
+    def test_canary_notice_follows_required_arm(self):
+        for local_placeholder, excluded_args, short_form in ((True, False, False),
+                                                            (False, True, False),
+                                                            (False, False, True)):
+            with self.subTest(local_placeholder=local_placeholder, excluded_args=excluded_args,
+                              short_form=short_form):
+                subject, plan = self.fixture(100)
+                entry = dict(subject['live']['commands'][0], words=['read'],
+                             calls={'min': 1, 'max': 1}, cost_per_call='0')
+                del entry['must_not_run']
+                subject['commands'].append(dict(subject['commands'][1], words=['read']))
+                subject['live']['commands'].append(entry)
+                if local_placeholder:
+                    entry['local_writes'] = {'placeholder': 'State whether the store is written.'}
+                if excluded_args:
+                    entry['live_args'] = ['nested']
+                    subject['commands'].append(dict(subject['commands'][1], words=['read', 'nested']))
+                    nested = dict(subject['live']['commands'][0], words=['read', 'nested'])
+                    subject['live']['commands'].append(nested)
+                if short_form:
+                    subject['live']['credentials'][0]['form']['length'] = 14
+                notices = ['discovery_no_upstream', 'stop_other_users']
+                if not excluded_args:
+                    notices.append('canary_failed_login')
+                self.assert_derivation_field(subject, plan, 'notices', notices)
+
+
+def module_from_path(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    result = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(result)
+    return result
+
+
 class BuilderTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -49,6 +187,31 @@ class BuilderTests(unittest.TestCase):
     def snapshot(self):
         return {p.relative_to(self.root).as_posix(): p.read_bytes() for p in self.root.rglob('*') if p.is_file()}
 
+    def test_cause_tags_follow_each_half(self):
+        for name, cause in [('run-replay-diverged', 'replay_diverged'),
+                            ('cli-deflate-unusable', 'recording_unusable')]:
+            with self.subTest(name=name):
+                spec = builder.ids.load(builder.SPECS / (name + '.json'))
+                tag = 'cause:' + cause
+                if tag not in spec['covers']:
+                    spec['covers'].append(tag)
+                live, replay = self.build(spec)
+                self.assertNotIn(tag, live['covers'])
+                self.assertIn(tag, replay['covers'])
+
+    def test_cause_tag_kept_on_both_halves(self):
+        spec = builder.ids.load(builder.SPECS / 'run-order-bypass-over-budget.json')
+        live, replay = self.build(spec)
+        for case in (live, replay):
+            self.assertIn('cause:record_key_unexplained', case['covers'])
+
+    def test_cause_tag_absent_from_both_halves_refused(self):
+        spec = builder.ids.load(builder.SPECS / 'run-order-bypass-over-budget.json')
+        self.build(spec)
+        spec['covers'].append('cause:host_slow')
+        with self.assertRaisesRegex(ValueError, 'cause tag not shown by either case: cause:host_slow'):
+            self.build(spec)
+
     def test_rebuild_identical(self):
         cases = self.build()
         self.assertEqual([c['id'] for c in cases], ['case-001', 'case-002'])
@@ -60,9 +223,10 @@ class BuilderTests(unittest.TestCase):
         for case in self.build():
             with self.subTest(mode=case['input']['mode']):
                 report = case['expect']['report']
-                self.assertEqual(report['report_version'], '3')
+                self.assertEqual(report['report_version'], '4')
                 self.assertEqual(set(report), {'report_version', 'host', 'standing',
-                    'baseline_standing', 'withdrawn', 'mode', 'live', 'refusal'})
+                    'baseline_standing', 'withdrawn', 'mode', 'live', 'refusal', 'listed'})
+                self.assertEqual(set(report['listed']), {'probes', 'refusals', 'rows', 'hints', 'exclusions'})
                 self.assertIsNotNone(report['live'])
                 self.assertEqual(set(report['live']), {'grade_id', 'summary'})
                 builder.validate(report, 'json-report.schema.json')
@@ -73,9 +237,9 @@ class BuilderTests(unittest.TestCase):
         self.spec['patch'].append({'op': 'remove', 'path': '/live'})
         case, = self.build()
         report = case['expect']['report']
-        self.assertEqual(report, {'report_version': '3', 'host': 'not_determined',
+        self.assertEqual(report, {'report_version': '4', 'host': 'not_determined',
             'standing': 'not_determined', 'baseline_standing': None, 'withdrawn': [],
-            'mode': 'live', 'live': None,
+            'mode': 'live', 'live': None, 'listed': None,
             'refusal': {'rule': 'QL10', 'cause': 'live_declarations_missing'}})
 
     def test_early_steering_report_member(self):
@@ -135,7 +299,7 @@ class BuilderTests(unittest.TestCase):
 
     def test_source_store_words(self):
         self.spec['patch'].append(dict(op='replace', path='/live/commands/0/network_down', value='store'))
-        subject, rows = builder.enumerate_spec(self.spec)
+        subject, rows, _ = builder.enumerate_spec(self.spec)
         remote, store = [r for r in rows if r['family'] == 'source_label' and r['preimage']['invocation']['words'] == ['list']]
         self.assertEqual(store['preimage']['invocation'], remote['preimage']['invocation'])
         keys = builder.invocation_keys(subject, rows, self.spec['observations'])
@@ -143,7 +307,7 @@ class BuilderTests(unittest.TestCase):
 
     def test_once_writer_shared_invocation(self):
         for mode in ('live', 'replay'):
-            subject, _ = builder.enumerate_spec(self.spec, mode)
+            subject, _, _ = builder.enumerate_spec(self.spec, mode)
             writer = subject['live']['commands'][4]
             writer['remote_safe'] = 'once'
             writer['live_args'] = ['--grade=literal']
@@ -174,7 +338,7 @@ class BuilderTests(unittest.TestCase):
         spec = builder.ids.load(builder.SPECS / 'writers-once-runbook-step.json')
         for mode in ('live', 'replay'):
             with self.subTest(mode=mode):
-                subject, rows = builder.enumerate_spec(spec, mode)
+                subject, rows, _ = builder.enumerate_spec(spec, mode)
                 invocations = builder.invocation_keys(subject, rows, spec['observations'])
                 selected = [k for k in invocations if k.get('words', [])[:1] == ['create']
                             and k.get('family') != 'discovery']
@@ -189,7 +353,7 @@ class BuilderTests(unittest.TestCase):
         spec = builder.ids.load(builder.SPECS / 'writers-once-declared-runs-once.json')
         for mode in ('live', 'replay'):
             with self.subTest(mode=mode):
-                subject, rows = builder.enumerate_spec(spec, mode)
+                subject, rows, _ = builder.enumerate_spec(spec, mode)
                 before = copy.deepcopy(rows)
                 evidence = builder.outcomes(rows, spec['outcomes'])
                 shared = [r for r in rows if r['selector'] in
@@ -210,7 +374,7 @@ class BuilderTests(unittest.TestCase):
 
     def test_seed_and_computations_from_assets(self):
         spec = builder.ids.load(builder.SPECS / 'sync-seed-before-responses.json')
-        subject, rows = builder.enumerate_spec(spec)
+        subject, rows, _ = builder.enumerate_spec(spec)
         expected = builder.required.build(subject, directory=builder.ASSETS,
                                           observations=spec.get('observations'))
         self.assertEqual(rows, expected)
@@ -230,7 +394,7 @@ class BuilderTests(unittest.TestCase):
 
 
     def test_assembly_copies_seed_bytes(self):
-        subject, _ = builder.enumerate_spec(self.spec)
+        subject, _, _ = builder.enumerate_spec(self.spec)
         builder.assemble_assets(self.root, subject)
         copied = self.root / 'empty-store/.local/share/live-subject/store.json'
         self.assertEqual(copied.read_bytes(), b'{"end":true,"records":[],"source":"remote"}')
@@ -614,8 +778,8 @@ class BuilderTests(unittest.TestCase):
         self.assertNotEqual(baseline['lane'], 'replay/8cd60df3b4930270d4e9c0fb021f400ecdc017435dae59e8c750da77f3ad1956')
         self.assertEqual(case['kind'], 'derivation-only')
         self.assertEqual(case['expect'], {'exit_code': 2, 'rule': 'QL4', 'report': {
-            'report_version': '3', 'host': 'not_determined', 'standing': 'not_determined',
-            'baseline_standing': None, 'withdrawn': [], 'mode': 'replay', 'live': None,
+            'report_version': '4', 'host': 'not_determined', 'standing': 'not_determined',
+            'baseline_standing': None, 'withdrawn': [], 'mode': 'replay', 'live': None, 'listed': None,
             'refusal': {'rule': 'QL4', 'cause': 'baseline_other_set'}}})
         self.assertEqual(sorted(p.name for p in (self.root / 'cases' / case['id']).iterdir()),
                          ['baseline.json', 'case.json', 'subject.json'])
@@ -703,7 +867,7 @@ class BuilderTests(unittest.TestCase):
                          ['case.json', 'input.json', 'plan.json', 'preimages.json', 'subject.json'])
         document = builder.ids.load(directory / 'input.json')
         builder.validate(document, 'judge-input.schema.json')
-        _, rows = builder.enumerate_spec(self.spec)
+        _, rows, _ = builder.enumerate_spec(self.spec)
         first = next(r['id'] for r in rows if r['selector'] == decided)
         self.assertEqual(len(document['evidence']), len(self.spec['outcomes']))
         for evidence in document['evidence']:
@@ -771,7 +935,7 @@ class BuilderTests(unittest.TestCase):
             dict(op='replace', path='/live/mcp/calls_per_start/max', value=2),
             dict(op='replace', path='/live/mcp/tools/0/cost_per_call', value='0.5'),
             dict(op='replace', path='/live/commands/0/cost_per_call', value='0.25')])
-        subject, _ = builder.enumerate_spec(self.spec)
+        subject, _, _ = builder.enumerate_spec(self.spec)
         path = self.root / 'subject.json'
         builder.write(path, subject)
         plan = builder.stated_plan(path, self.spec, self.binary)
@@ -830,7 +994,7 @@ class BuilderTests(unittest.TestCase):
 
     def test_scaffold_never_defaults_outcomes(self):
         spec = builder.scaffold('mcp')
-        self.assertEqual(len(spec['outcomes']), 67)
+        self.assertEqual(len(spec['outcomes']), 68)
         self.assertEqual(set(spec['outcomes'].values()), {'?'})
 
     def test_patch_operations(self):
@@ -874,6 +1038,95 @@ class BuilderTests(unittest.TestCase):
         builder.write(case_path, {'covers': ['family:bare:null', 'cause:remote_failed'], 'rules': ['QL1', 'QL2']})
         builder.write(specs / 'one.json', {'plan_item': list(coverage.PLAN_ITEMS[1:])})
         self.assertEqual(coverage.uncovered(kit, specs), {'covers': [], 'rules': [], 'refusals': [], 'terms': [], 'plan_items': [coverage.PLAN_ITEMS[0]], 'exemptions': []})
+
+
+    def built(self, *names):
+        """Build the named committed specifications under their committed ids and return the cases."""
+        mapping = self.root / 'ids.json'
+        mapping.write_text((builder.SPECS / 'ids.json').read_text())
+        cases_md = self.root / 'CASES.md'
+        cases_md.write_text((builder.KIT / 'CASES.md').read_text())
+        cases = builder.build_specs([builder.SPECS / (name + '.json') for name in names], binary=self.binary,
+            destination=self.root / 'cases', mapping_file=mapping, cases_md=cases_md)
+        return {case['id']: case for case in cases}
+
+    def test_rebuild_matches_committed(self):
+        names = ['cli-known-good', 'mcp-known-good', 'mcp-hints-writer-reader', 'cli-must-not-run-sync',
+                 'cli-rows-cut', 'mcp-rows-tools', 'mcp-must-not-run-plan-only', 'rejected-must-not-run-version-1-1']
+        cases = self.built(*names)
+        self.assertGreaterEqual(len(cases), len(names))
+        for case_id in cases:
+            for built in sorted((self.root / 'cases' / case_id).iterdir()):
+                with self.subTest(case=case_id, file=built.name):
+                    self.assertEqual(built.read_bytes(), (builder.KIT / 'cases' / case_id / built.name).read_bytes())
+
+    def test_rebuild_keeps_the_hand_written_case_list(self):
+        # A rebuild rewrites the generated table only: the later sections and a retired row stay,
+        # so a retired case is never built again.
+        committed = (builder.KIT / 'CASES.md').read_text()
+        self.built('cli-known-good')
+        self.built('cli-known-good')
+        rebuilt = (self.root / 'CASES.md').read_text()
+        heading = '## Live and replay cases\n'
+        table = committed.split(heading)[1].split('\n## ')[0]
+        self.assertEqual(rebuilt.split(heading)[0], committed.split(heading)[0])
+        self.assertEqual(rebuilt.split(heading)[1].split('\n## ')[1:], committed.split(heading)[1].split('\n## ')[1:])
+        retired = [line for line in table.split('\n') if '| retired |' in line]
+        self.assertTrue(retired)
+        for line in retired:
+            self.assertIn(line, rebuilt)
+            self.assertFalse((self.root / 'cases' / line.split('|')[1].strip()).exists())
+
+    def test_hint_check_outcomes_and_listed_hints(self):
+        cases = self.built('mcp-hints-writer-reader', 'mcp-hints-breaks-off', 'mcp-hints-malformed', 'mcp-hints-twice')
+        by_form = {case['input']['form']: case for case in cases.values() if case['input']['mode'] == 'live'}
+        tools = lambda form: {t['tool']: t for t in by_form[form]['expect']['report']['listed']['hints']['tools']}
+        self.assertEqual(tools('mcp_hints_writer_reader')['create_item']['contradicts'], True)
+        self.assertEqual([t['contradicts'] for t in tools('mcp_hints_writer_reader').values()], [False, False, False, True])
+        self.assertEqual(tools('mcp_hints_twice')['create_item']['read_only_hint'], False)
+        self.assertEqual(tools('mcp_hints_twice')['create_item']['contradicts'], True)
+        self.assertEqual({t['read_only_hint'] for t in tools('mcp_hints_malformed').values()}, {'malformed', 'missing', True})
+        self.assertFalse(any(t['contradicts'] for t in tools('mcp_hints_malformed').values()))
+        self.assertEqual(sorted(tools('mcp_hints_breaks_off')), ['get_item', 'list_items'])
+        self.assertEqual(by_form['mcp_hints_breaks_off']['expect']['report']['listed']['hints']['writers_compared'], 0)
+        covers = {form: {c for c in case['covers'] if c.startswith(('row:QL66', 'cause:'))} for form, case in by_form.items()}
+        self.assertEqual(covers['mcp_hints_writer_reader'], {'row:QL66.2'})
+        self.assertEqual(covers['mcp_hints_breaks_off'], {'row:QL66.1', 'cause:listing_incomplete'})
+        self.assertEqual(covers['mcp_hints_malformed'], {'row:QL66.3'})
+
+    def test_stated_plan_exclusions_and_gaps(self):
+        case, = [c for c in self.built('mcp-must-not-run-plan-only').values()]
+        plan = builder.ids.load(builder.KIT / 'cases' / case['id'] / 'plan.json')
+        self.assertEqual(plan['plan_version'], '3')
+        self.assertEqual([e['entry'] for e in plan['exclusions']], [{'words': ['sync']}, {'tool': 'list_items'}, {'tool': 'search_items'}])
+        self.assertEqual(plan['gaps'], ['response-correctness', 'completeness-signaling'])
+        rows = {json_key: row for row in plan['invocations'] for json_key in [builder.ids.canon(row['target'])]}
+        for target in ({'words': ['sync']}, {'tool': 'list_items'}, {'tool': 'search_items'}):
+            row = rows[builder.ids.canon(target)]
+            self.assertEqual([row[k] for k in ('invocations', 'remote_write_runs', 'max_calls_per_invocation', 'bad_key_calls',
+                'forwarded_retries', 'forced_budget_calls', 'max_calls')], [0] * 7)
+            self.assertEqual((row['cost_per_call'], row['max_cost']), ('0', '0'))
+        # search_items declares a price of 7; it still prices the one server start of 2 calls.
+        self.assertEqual(plan['server_starts'], {'count': 1, 'max_calls': 2})
+        self.assertEqual(plan['totals']['cost'], '14')
+        report = case['expect']['report']
+        self.assertEqual(report['listed']['exclusions']['ran'], 0)
+        self.assertIsNone(report['listed']['hints'])
+
+    def test_gap_check_family_in_summary(self):
+        case = self.built('cli-must-not-run-sync')['case-850']
+        families = {f['family']: f for f in case['expect']['report']['live']['summary']['families']}
+        self.assertEqual(families['exclusion'], {'family': 'exclusion', 'judged': 0, 'not_measured': 2})
+        self.assertEqual(case['expect']['report']['listed']['exclusions']['gaps'], ['response-correctness', 'completeness-signaling'])
+
+    def test_rows_listed_counts(self):
+        case = self.built('cli-rows-cut')['case-874']
+        rows = case['expect']['report']['listed']['rows']
+        self.assertEqual((rows['read'], rows['none'], rows['may_be_empty']), (3, [], []))
+        location, = rows['locations']
+        self.assertEqual(location['entry'], {'words': ['list']})
+        self.assertEqual({c['rows'] for c in location['counts']}, {'cut'})
+        self.assertEqual(len(location['counts']), 6)
 
 
 if __name__ == '__main__':

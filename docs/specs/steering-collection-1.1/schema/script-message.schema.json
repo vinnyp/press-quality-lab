@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "script-message.schema.json",
+  "title": "Steering collection 1.1 script message",
+  "description": "LS26: the closed object defined in json-shapes.md; relationships beyond the keyword subset are checked on examples by the draft runner.",
+  "type": "object",
+  "properties": {
+    "model": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9.-]{1,64}$",
+          "allOf": [
+            {
+              "not": {
+                "pattern": "[\r\n]"
+              }
+            }
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "calls": {
+      "type": "array",
+      "items": {
+        "$ref": "script-call.schema.json"
+      },
+      "maxItems": 64
+    },
+    "rejected": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "uniqueItems": true
+    },
+    "unsent": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "uniqueItems": true
+    },
+    "omitted": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "uniqueItems": true
+    },
+    "refuses": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "model",
+    "calls",
+    "rejected",
+    "unsent",
+    "omitted"
+  ],
+  "additionalProperties": false
+}

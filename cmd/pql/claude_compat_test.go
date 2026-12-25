@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"io/fs"
 	"net"
@@ -1229,7 +1230,7 @@ func TestClaudeCompatibility(t *testing.T) {
 			t.Fatal("Claude executable unavailable")
 		}
 	}
-	report, err := runClaudeCompatibility(claudeInputs{Executable: executable, Credential: credential, Scenario: scenario, Counter: counter, Raw: os.Getenv("PQL_CLAUDE_COMPAT_RAW"), Helper: buildPQL(t), Subject: formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering"), Bounds: claudeDefaultBounds()})
+	report, err := runClaudeCompatibility(claudeInputs{Executable: executable, Credential: credential, Scenario: scenario, Counter: counter, Raw: os.Getenv("PQL_CLAUDE_COMPAT_RAW"), Helper: buildPQL(t), Subject: formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering"), Bounds: claudeDefaultBounds()})
 	t.Logf("version=%s sha256=%s count=%d", report.Version, report.SHA256, report.Count)
 	for _, row := range report.Rows {
 		t.Logf("%s %s held=%t", row.Reply, row.Path, row.Held)
@@ -1348,7 +1349,7 @@ const syntheticInfoPlist = `<?xml version="1.0" encoding="UTF-8"?>
 
 func TestClaudeOffline(t *testing.T) {
 	helper := buildPQL(t)
-	subject := formtest.BuildLiveFromManifest(t, "docs/specs/steering-collection-1.0/subjects/steer-forms.json", "steering")
+	subject := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	native := filepath.Join(t.TempDir(), "standin")
 	suitebuild.Build(t, "cmd/pql/testdata/claudecompat", "", native)
 	executableBytes, err := os.ReadFile(native)

@@ -1336,5 +1336,383 @@ class Migration13Tests(unittest.TestCase):
         finally:
             path.write_bytes(original)
 
+def judge_binary(scratch):
+    """The published judge is `pql judge`: PQL_JUDGE names a built binary, else one is built."""
+    import os
+    named = os.environ.get("PQL_JUDGE")
+    if named:
+        return Path(named)
+    binary = Path(scratch) / "pql"
+    built = subprocess.run(["go", "build", "-o", str(binary), "./cmd/pql"], cwd=ROOT, capture_output=True)
+    if built.returncode != 0:
+        raise unittest.SkipTest("no judge binary: set PQL_JUDGE or install Go")
+    return binary
+
+
+class Migration14Tests(unittest.TestCase):
+    """Collection 1.4's cases come from sealed 1.3's by the rules the script names, and by no other."""
+
+    source = ROOT / "docs/specs/conformance-collection-1.3"
+    kit = ROOT / "docs/specs/conformance-collection-1.4"
+    allowed_rules = {"QE25", "QL66"}
+    allowed_tags = {"family:mcp:hints", "row:QL66.3"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.scratch = tempfile.TemporaryDirectory(prefix="collection-14-migration-")
+        cls.addClassCleanup(cls.scratch.cleanup)
+        cls.target = Path(cls.scratch.name) / cls.kit.name
+        cls.target.mkdir()
+        subprocess.run([sys.executable, "-I", "-B", str(ROOT / "scripts/migrate-collection-1.4.py"),
+                        "--kit-1-3", str(cls.source), "--kit-1-4", str(cls.target),
+                        "--judge", str(judge_binary(cls.scratch.name))],
+                       check=True, capture_output=True)
+
+    def test_refuses_to_replace_cases(self):
+        with tempfile.TemporaryDirectory(prefix="collection-14-existing-") as scratch:
+            kept = Path(scratch) / "cases" / "case-001" / "case.json"
+            kept.parent.mkdir(parents=True)
+            kept.write_text("kept", encoding="utf-8")
+            run = subprocess.run([sys.executable, "-I", "-B", str(ROOT / "scripts/migrate-collection-1.4.py"),
+                                  "--kit-1-3", str(self.source), "--kit-1-4", scratch, "--judge", "unused"],
+                                 capture_output=True, text=True)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn("refusing to replace the cases", run.stderr)
+            self.assertEqual(kept.read_text(encoding="utf-8"), "kept")
+
+    @staticmethod
+    def load(path):
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+
+    @classmethod
+    def normalised(cls, case, hinted):
+        """A case with the fields a named rule changes removed: QE23/QL60 (report version and
+        `listed`), QE25 (its rule), QL66 (the hint check's judge output, count, tags and rule)."""
+        case = copy.deepcopy(case)
+        report = case["expect"]["report"]
+        report["report_version"] = None
+        report.pop("listed", None)
+        case["rules"] = [r for r in case["rules"] if r not in cls.allowed_rules]
+        if hinted:
+            case["covers"] = [t for t in case["covers"] if t not in cls.allowed_tags]
+            case["expect"].pop("judge_output", None)
+            case["expect"].pop("exit_code", None)
+            case["expect"].pop("judge_exit_code", None)
+            families = report["live"]["summary"]["families"]
+            report["live"]["summary"]["families"] = [f for f in families if f["family"] != "mcp"]
+        return case
+
+    @classmethod
+    def offline_differences(cls, old, new):
+        """An offline judge-checked case that QP15 to QP19 change: its case, input and preimages
+        differ only by the three probes' checks, their evidence, the judge's output and what
+        follows from it, and (rule 2) the subject file's version and `add`'s opt-outs."""
+        found = []
+        before, after = cls.load(old / "case.json"), cls.load(new / "case.json")
+        a, b = copy.deepcopy(before), copy.deepcopy(after)
+        for case in (a, b):
+            case["expect"]["report"]["report_version"] = None
+            case["expect"]["report"].pop("listed", None)
+            for field in ("judge_output", "exit_code", "causes"):
+                case["expect"].pop(field, None)
+            case["rules"] = [r for r in case["rules"] if r not in ("QP1", "QP15", "QP16", "QP17", "QP18", "QE24", "QE25")]
+            case["covers"] = [t for t in case["covers"] if not t.startswith(("row:QP1", "cause:"))]
+        b["invocations"] = [k for k in b["invocations"] if k in a["invocations"]]
+        if a != b:
+            found.append("case.json")
+        if any(k not in after["invocations"] for k in before["invocations"]):
+            found.append("invocations lost")
+        probes = ("unknown_flag", "flag_named", "long_argument")
+        pre_old, pre_new = cls.load(old / "preimages.json"), cls.load(new / "preimages.json")
+        added = set(pre_new) - set(pre_old)
+        if ({k: v for k, v in pre_new.items() if k not in added} != pre_old or
+                any(pre_new[i]["probe"] not in probes for i in added)):
+            found.append("preimages.json")
+        in_old, in_new = cls.load(old / "input.json"), cls.load(new / "input.json")
+        for key in ("required", "evidence"):
+            field = "id" if key == "required" else "check_id"
+            kept = [r for r in in_new[key] if r[field] not in added]
+            if kept != in_old[key] or {r[field] for r in in_new[key]} - {r[field] for r in kept} != added:
+                found.append("input.json " + key)
+        if {k: v for k, v in in_old.items() if k not in ("required", "evidence")} != {k: v for k, v in in_new.items() if k not in ("required", "evidence")}:
+            found.append("input.json other")
+        name = after["input"]["subject_file"]
+        subject_old, subject_new = cls.load(old / name), cls.load(new / name)
+        if subject_old != subject_new:
+            subject_new["subject_file_version"] = subject_old["subject_file_version"]
+            subject_new.pop("live", None)
+            for command in subject_new["commands"]:
+                command.pop("probe_opt_outs", None)
+            if subject_old != subject_new:
+                found.append(name)
+        for other in sorted({p.name for p in old.iterdir()} - {"case.json", "input.json", "preimages.json", name}):
+            if (old / other).read_bytes() != (new / other).read_bytes():
+                found.append(other)
+        return found
+
+    @classmethod
+    def unexpected_differences(cls, old, new):
+        """Everything that differs between a 1.3 case folder and its 1.4 form and is not a
+        change a named rule makes."""
+        found = []
+        old_case, new_case = cls.load(old / "case.json"), cls.load(new / "case.json")
+        if (old_case["input"]["mode"], old_case["kind"]) == ("offline", "judge-checked") and (old / "case.json").read_bytes() != (new / "case.json").read_bytes():
+            return cls.offline_differences(old, new)
+        hinted = (new / "input.json").exists() and (
+            len(cls.load(new / "input.json")["required"]) != len(cls.load(old / "input.json")["required"]))
+        if cls.normalised(old_case, hinted) != cls.normalised(new_case, hinted):
+            found.append("case.json")
+        names = {p.name for p in old.iterdir()} | {p.name for p in new.iterdir()}
+        for name in sorted(names - {"case.json"}):
+            before, after = old / name, new / name
+            if not before.exists() or not after.exists():
+                found.append(name + " is not in both")
+            elif name == "plan.json":
+                a, b = cls.load(before), cls.load(after)
+                for key in ("plan_version", "exclusions", "gaps"):
+                    a.pop(key, None)
+                    b.pop(key, None)
+                if a != b:
+                    found.append(name)
+            elif name in ("input.json", "preimages.json") and hinted:
+                a, b = cls.load(before), cls.load(after)
+                if name == "preimages.json":
+                    added = set(b) - set(a)
+                    if len(added) != 1 or {k: v for k, v in b.items() if k not in added} != a:
+                        found.append(name)
+                else:
+                    ids_added = {r["id"] for r in b["required"]} - {r["id"] for r in a["required"]}
+                    for key in ("required", "evidence"):
+                        a[key] = [r for r in a[key]]
+                        b[key] = [r for r in b[key] if r.get("id", r.get("check_id")) not in ids_added]
+                    if len(ids_added) != 1 or a != b:
+                        found.append(name)
+            elif before.read_bytes() != after.read_bytes():
+                found.append(name)
+        return found
+
+    def folders(self):
+        return sorted(p.name for p in (self.source / "cases").iterdir() if p.is_dir())
+
+    def test_only_named_rules_change_a_case(self):
+        for name in self.folders():
+            with self.subTest(case=name):
+                self.assertEqual(self.unexpected_differences(self.source / "cases" / name, self.target / "cases" / name), [])
+
+    def test_planted_difference_fails(self):
+        """The comparison fails when a migrated case differs in anything but the listed fields."""
+        copy_root = Path(self.scratch.name) / "planted"
+        shutil.copytree(self.target / "cases", copy_root)
+        mcp = next(n for n in self.folders() if "family:mcp:hints" in self.load(self.target / "cases" / n / "case.json")["covers"])
+        live = next(n for n in self.folders() if (self.source / "cases" / n / "plan.json").exists()
+                    and n != mcp and not (self.target / "cases" / n / "preimages.json").exists() is False)
+        def plant(name, edit):
+            path = copy_root / name / edit[0]
+            value = self.load(path)
+            edit[1](value)
+            path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            try:
+                return self.unexpected_differences(self.source / "cases" / name, copy_root / name)
+            finally:
+                shutil.copy2(self.target / "cases" / name / edit[0], path)
+        self.assertEqual(self.unexpected_differences(self.source / "cases" / mcp, copy_root / mcp), [])
+        self.assertEqual(plant(mcp, ("case.json", lambda v: v["expect"]["report"].update(standing="flagged"))), ["case.json"])
+        self.assertEqual(plant(mcp, ("case.json", lambda v: v["expect"]["report"]["live"]["summary"]["families"][0].update(judged=99))), ["case.json"])
+        self.assertEqual(plant(mcp, ("plan.json", lambda v: v["totals"].update(calls=v["totals"].get("calls", 0) + 1))), ["plan.json"])
+        self.assertEqual(plant(mcp, ("input.json", lambda v: v["required"][0].update(dimension="execution"))), ["input.json"])
+        self.assertEqual(plant(live, ("plan.json", lambda v: v.update(nonce="1" * 32))), ["plan.json"])
+
+    def test_counts_by_kind_and_mode(self):
+        changed = Counter()
+        for name in self.folders():
+            old, new = self.source / "cases" / name, self.target / "cases" / name
+            case = self.load(new / "case.json")
+            same = (old / "case.json").read_bytes() == (new / "case.json").read_bytes()
+            changed[(case["input"]["mode"], case["kind"], "left" if same else "changed")] += 1
+        self.assertEqual(changed, Counter({
+            ("offline", "derivation-only", "changed"): 35,
+            ("offline", "judge-checked", "changed"): 143, ("offline", "judge-checked", "left"): 3,
+            ("live", "derivation-only", "changed"): 40, ("live", "judge-checked", "changed"): 244,
+            ("replay", "derivation-only", "changed"): 5, ("replay", "judge-checked", "changed"): 255}))
+
+    def offline_changed(self):
+        for name in self.folders():
+            old, new = self.source / "cases" / name, self.target / "cases" / name
+            case = self.load(new / "case.json")
+            if ((case["input"]["mode"], case["kind"]) == ("offline", "judge-checked") and
+                    (old / "case.json").read_bytes() != (new / "case.json").read_bytes()):
+                yield name, case, old, new
+
+    def test_offline_flag_checks(self):
+        """QP1: the made-up-flag, flag-named and long-argument checks of a migrated offline case
+        are exactly one of each for every declared `safe` command that has not opted out, when
+        `store_backed` is `true`; each id is the SHA-256 of its preimage, whose fields come from the
+        subject file (QE2), and the check's evidence names the one invocation of QP15's own run."""
+        flag = "--pql-no-such-flag-7b3e"
+        dimensions = {"unknown_flag": "graceful-failure", "flag_named": "error-message-quality", "long_argument": "robustness"}
+        seen = 0
+        for name, case, _, new in self.offline_changed():
+            seen += 1
+            subject = self.load(new / case["input"]["subject_file"])
+            pre = self.load(new / "preimages.json")
+            document = self.load(new / "input.json")
+            wanted = []
+            if subject["facts"].get("store_backed") is True:
+                for command in subject["commands"]:
+                    if command["class"] == "destructive":
+                        continue
+                    opted = command.get("probe_opt_outs", {})
+                    for probe in dimensions:
+                        if (probe == "long_argument" and "long_argument" in opted) or (probe != "long_argument" and "unknown_flag" in opted):
+                            continue
+                        wanted.append((tuple(command["words"]), probe))
+            found = sorted((tuple(p["words"]), p["probe"]) for p in pre.values() if p["probe"] in dimensions)
+            self.assertEqual(sorted(wanted), found, name)
+            required = {r["id"]: r for r in document["required"]}
+            for check_id, p in pre.items():
+                if p["probe"] not in dimensions:
+                    continue
+                command = next(c for c in subject["commands"] if c["words"] == p["words"])
+                args, env = [], {}
+                for setting in subject["offline"]:
+                    if p["words"] in setting["applies_to"]:
+                        args += setting["args"]
+                        env.update(setting["env"])
+                self.assertEqual((p["offline_args"], p["env"]), (args, {k: hashlib.sha256(v.encode()).hexdigest() for k, v in env.items()}), name)
+                self.assertEqual(p["budget_seconds"], command["budget_seconds"], name)
+                self.assertEqual(p["parameters"], {"exit_codes": command["exit_codes"], **({"length": 4096} if p["probe"] == "long_argument" else {"flag": flag})}, name)
+                self.assertEqual(p["dimension"], dimensions[p["probe"]], name)
+                self.assertEqual(hashlib.sha256(json.dumps(p, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest(), check_id, name)
+                self.assertEqual((required[check_id]["crediting"], required[check_id]["empty_satisfiable"]), (p["probe"] != "long_argument", False), name)
+                evidence = next(e for e in document["evidence"] if e["check_id"] == check_id)
+                self.assertEqual([t["id"] for t in evidence["targets"]], [check_id], name)
+        self.assertEqual(seen, 143)
+
+    def test_offline_rules_two_and_three(self):
+        """The owner's two rules: a file moved to version 1.3 differs only in its version, the `live` section a
+        version 1.1 or later file must hold (QS1) and `add`'s opt-outs, with the reason `needs a name`; the files of the older versions that stay,
+        one of each of 1.0, 1.1 and 1.2, are byte for byte the sealed ones and carry gaps."""
+        moved, kept = [], {}
+        for name, case, old, new in self.offline_changed():
+            file = case["input"]["subject_file"]
+            if (old / file).read_bytes() != (new / file).read_bytes():
+                moved.append(name)
+                subject = self.load(new / file)
+                self.assertEqual(subject["subject_file_version"], "1.3", name)
+                self.assertNotIn("placeholder", json.dumps(subject["live"]), name)
+                for command in subject["commands"]:
+                    self.assertEqual(command.get("probe_opt_outs"), {"unknown_flag": "needs a name", "long_argument": "needs a name"} if command["words"] == ["add"] else None, name)
+            else:
+                version = self.load(new / file)["subject_file_version"]
+                kept.setdefault(version, []).append(name)
+                self.assertEqual(case["expect"]["exit_code"] == 4 or case["expect"]["exit_code"] == 1, True, name)
+        self.assertEqual(sorted(kept), ["1.0", "1.1", "1.2"])
+        self.assertGreater(len(moved), 0)
+        by = {n: c for n, c, _, _ in self.offline_changed()}
+        for name, case in by.items():
+            twin = case["twin"]
+            if twin in by:
+                file = case["input"]["subject_file"]
+                same = (self.target / "cases" / name / file).read_bytes() == (self.source / "cases" / name / file).read_bytes()
+                twin_same = (self.target / "cases" / twin / by[twin]["input"]["subject_file"]).read_bytes() == (self.source / "cases" / twin / by[twin]["input"]["subject_file"]).read_bytes()
+                self.assertEqual(same, twin_same, name + " and its twin " + twin)
+
+    def test_offline_planted_difference_fails(self):
+        copy_root = Path(self.scratch.name) / "planted-offline"
+        shutil.copytree(self.target / "cases", copy_root)
+        name, case, old, _ = next(self.offline_changed())
+        def plant(file, edit):
+            path = copy_root / name / file
+            value = self.load(path)
+            edit(value)
+            path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            try:
+                return self.unexpected_differences(old, copy_root / name)
+            finally:
+                shutil.copy2(self.target / "cases" / name / file, path)
+        self.assertEqual(self.unexpected_differences(old, copy_root / name), [])
+        self.assertIn("case.json", plant("case.json", lambda v: v["expect"]["report"].update(standing="flagged")))
+        self.assertIn("input.json required", plant("input.json", lambda v: v["required"][0].update(dimension="execution")))
+        self.assertIn("preimages.json", plant("preimages.json", lambda v: v.update(dict([(k, dict(p, store="x")) for k, p in list(v.items())[:1]]))))
+
+    def test_schemas(self):
+        schemas = [self.load(p) for p in (self.kit / "schema").glob("*.json")]
+        registry = Registry().with_resources((s["$id"], Resource.from_contents(s)) for s in schemas)
+        def check(name):
+            return jsonschema.Draft202012Validator(self.load(self.kit / "schema" / name), registry=registry)
+        case, report, plan = check("case.schema.json"), check("json-report.schema.json"), check("stated-plan.schema.json")
+        for name in self.folders():
+            new = self.target / "cases" / name
+            if (self.source / "cases" / name / "case.json").read_bytes() == (new / "case.json").read_bytes():
+                continue
+            value = self.load(new / "case.json")
+            with self.subTest(case=name):
+                case.validate(value)
+                report.validate(value["expect"]["report"])
+                if (new / "plan.json").exists():
+                    plan.validate(self.load(new / "plan.json"))
+
+    def test_hint_check(self):
+        """QL66: one check per MCP grade, discoverability, never crediting, held; its id is the
+        live id of its preimage; the judge's counts follow."""
+        ids = importlib.util.module_from_spec(spec := importlib.util.spec_from_file_location(
+            "collection_ids", ROOT / "scripts/collection_ids.py"))
+        spec.loader.exec_module(ids)
+        seen = 0
+        for name in self.folders():
+            old, new = self.source / "cases" / name, self.target / "cases" / name
+            if not (new / "preimages.json").exists() or (new / "case.json").read_bytes() == (old / "case.json").read_bytes():
+                continue
+            if self.load(new / "case.json")["input"]["mode"] == "offline":
+                continue
+            pre = self.load(new / "preimages.json")
+            hints = [(i, p) for i, p in pre.items() if p.get("family") == "mcp" and p["probe"] == "hints"]
+            subject = self.load(new / "subject.json")
+            mcp = isinstance(subject["live"]["mcp"], dict) and any(p.get("family") == "mcp" for p in pre.values())
+            self.assertEqual(len(hints), 1 if mcp else 0, name)
+            if not mcp:
+                continue
+            seen += 1
+            (check_id, preimage), = hints
+            self.assertEqual(ids.live_id(preimage, credentials=subject["live"]["credentials"], environment={}), check_id)
+            self.assertEqual(preimage["dimension"], "discoverability")
+            self.assertIsNone(preimage["invocation"])
+            names = [t["name"] for t in preimage["parameters"]["tools"]]
+            self.assertEqual(names, sorted(names))
+            document = self.load(new / "input.json")
+            row = next(r for r in document["required"] if r["id"] == check_id)
+            self.assertEqual((row["crediting"], row["empty_satisfiable"]), (False, False))
+            result = next(c for c in self.load(new / "case.json")["expect"]["judge_output"]["checks"] if c["id"] == check_id)
+            self.assertEqual(result["result"], "held_non_crediting")
+        self.assertEqual(seen, 54)
+
+    def test_listed_shapes(self):
+        for name in self.folders():
+            new = self.target / "cases" / name
+            case = self.load(new / "case.json")
+            report = case["expect"]["report"]
+            if case["input"]["mode"] == "offline":
+                if report["report_version"] != "4":
+                    self.assertEqual(report.get("listed", "absent"), "absent", name)
+                elif report["standing"] == "not_determined":
+                    self.assertIsNone(report["listed"], name)
+                else:
+                    listed = report["listed"]
+                    self.assertIsNone(listed["hints"])
+                    self.assertIsNone(listed["exclusions"])
+                    self.assertEqual(listed["refusals"] is None, "destructive" not in case["input"]["scope"], name)
+                continue
+            self.assertEqual(report["report_version"], "4")
+            listed = report["listed"]
+            if listed is None:
+                self.assertIsNone(report["live"], name)
+                continue
+            self.assertIsNone(listed["probes"])
+            self.assertIsNone(listed["refusals"])
+            self.assertEqual(listed["rows"] is None, case["input"]["scope"] == ["steering"], name)
+            self.assertEqual(listed["hints"] is None, "family:mcp:hints" not in case["covers"], name)
+            self.assertEqual(listed["exclusions"]["entries"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

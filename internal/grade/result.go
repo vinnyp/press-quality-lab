@@ -16,6 +16,7 @@ type Standing struct {
 
 // Result retains the immutable grade-time facts and compared baseline metadata.
 type Result struct {
+	Listed            strictjson.Object
 	recovery          store.Recovery
 	Steering          strictjson.Object
 	SteeringRequested bool

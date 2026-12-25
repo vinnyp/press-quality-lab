@@ -140,7 +140,7 @@ class SteeringTests(unittest.TestCase):
             self.assertEqual(len(list(destination.glob('case-*'))), 150)
             readme = (destination / 'README.md').read_text()
             for text in ('oracle.py', 'runner.py', 'common.py', 'CASES.md', 'answers.json',
-                         'judge', '1.3', 'undecided', 'kit text only'):
+                         'judge', '1.4', 'undecided', 'kit text only'):
                 self.assertIn(text, readme)
             for source in sorted((blind.STEERING_KIT / 'cases').glob('case-*')):
                 if int(source.name[5:]) > 150:
