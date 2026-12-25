@@ -1,7 +1,7 @@
 ---
 title: Get the Linux checks green on a commit before a macOS evidence run starts at it
 date: 2026-12-01
-last_updated: 2026-12-16
+last_updated: 2026-12-25
 category: best-practices
 module: macOS evidence
 problem_type: best_practice
@@ -12,6 +12,7 @@ applies_when:
   - A branch has been built and gated only on a Mac and has not yet been pushed
   - A test asserts on a build of the released binary
   - A pull request seals a kit after its macOS evidence, so the kits' sealed-mode checks run only after the evidence
+  - A new collection version becomes the active kit, or cases or synthetic programs are added late
 tags: [macos-evidence, ci, linux, goos, cross-compile, workflow, suite, seal, kit-digest]
 ---
 
@@ -33,7 +34,18 @@ Green Linux checks on a draft kit say nothing about the same kit sealed. A pull 
 
 Before the evidence run, make a throwaway commit that adds each kit's `KIT.sha256`, computed with the formula `scripts/kit-state.sh` uses for its temporary copies (that script writes only into a copy, so run the same formula on the real kit). Run `CHECK_SKIP_GATE=1 ./check.sh`, which covers both the kits and corpus parts; the corpus part also reads the kit's state, through `kit_state`. Fix each failure on the branch and run it again until it passes, then drop the throwaway commit. `CODING_STANDARDS.md` (Tests) states the rule for the checks themselves.
 
+A list in `check.sh` that names only sealed kits cannot name the new kit before the seal: `test_every_sealed_kit_is_verified` in `scripts/test_collection_gate.py` fails on a listed draft, and on a sealed kit that is not listed. That edit therefore belongs in the seal commit itself. Try it in the throwaway commit.
+
+Green Linux checks, and a green local gate, also say nothing about the tests that only macOS runs. Files tagged `macos_evidence` and cases that need the real verifier run in neither. Run those first and alone, because they are the short part of the evidence:
+
+1. The launcher evidence, the `go test -tags macos_evidence` command of the seal notes. It took 15 minutes for collection 1.4.
+2. The parity replay of the new synthetic programs only: `TestParityReplay` in `internal/confine`, with `PQL_PARITY_FORMS` naming them. It took about 30 minutes for 33 programs.
+
+Start the full suite and the full replay, about 2.5 hours each, only when both pass.
+
 ## Why This Matters
+
+In #93, for collection 1.4, a run at a commit whose gate and check parts all passed stopped at the launcher evidence. A fixture still used collection 1.0's subject, and `case-143`, which only the real verifier grades, expected the old list of standings. A try of one new program then failed because the form builder read 1.0's recordings and not the active kit's. All three date from the move to a new active kit, and nothing on Linux ran them. `check_anchor_standings` in `scripts/check-case-ids.py` now catches the `case-143` kind on Linux. The other two kinds still show only on a Mac.
 
 The failing test, `TestSuiteScaleReleaseBoundary` in `internal/formtest/suitebuild/build_test.go`, built `cmd/pql` for the host and required the binary to hold the message "invocation budget required". That message is defined only in `internal/confine/source_darwin.go`, which builds only for darwin. A darwin build held one copy and a linux build none, so the test passed on the Mac and failed on Linux with "release lacks invocation path". The fix builds that one binary for darwin in a subtest (the `DarwinRelease` subtest), as `TestAllowanceProbeReleaseBoundary` in the same file already built for darwin. `CODING_STANDARDS.md` (Tests) now states the rule for tests that inspect the released binary.
 
