@@ -16,9 +16,11 @@ The owner ratifies `conformance-collection-1.4/` by merging the pull request tha
 
 ## The private half
 
-The private half stays outside every repository. It holds 126 cases and a catalogue of 88 seeded mistakes over 73 of them. Its digest, the SHA-256 of the `shasum -a 256` lines of every file under its `cases/` and `catalogue/`, sorted by path, is `e426f97826d3d70693fb89bdfb6b23e3acf6730776bc129d0e141cf68c4656b6`, over 569 files.
+The private half stays outside every repository. It holds 126 cases and a catalogue of 88 seeded mistakes over 71 of them. Its digest, the SHA-256 of the `shasum -a 256` lines of every file under its `cases/` and `catalogue/`, sorted by path, is `e426f97826d3d70693fb89bdfb6b23e3acf6730776bc129d0e141cf68c4656b6`, over 569 files.
 
 It was scored before the seal: the engine agreed with all 126 cases, and all 88 mistakes were caught. The scored build is older than the commit below; no later commit changes the engine. The score is weaker evidence than one made only after a seal, because rules and engine could still change in answer to it. It is scored again after the merge.
+
+Added 2026-12-25, after the merge: a build of the merge commit `46b27174` agreed with all 126 cases and caught all 88 mistakes, and the digest was unchanged. This note first said that the mistakes cover 73 cases. The right count is 71, and it is corrected above. Nothing else in the note depends on it.
 
 ## The evidence
 

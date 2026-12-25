@@ -260,6 +260,7 @@ pql grade <subject-file> --mode replay --replay-from <set-dir>
 - A replay-only runbook matches only a set recorded while the file declared it for live. Reordering, adding or renaming credentials in the subject file shifts the masks, and those requests come out `not_recorded`.
 - It matches each request, within an invocation, by method, path, query, body and the state of each credential location. A request the recording does not hold gets status 503 and makes its check not measured (`not_recorded`).
 - When the binary is the recorded one and a check's replay outcome differs from its live outcome, the check is not measured (`replay_diverged`). This control never makes a check pass or fail.
+- An edited file can lose that control. A check whose declaration changed, such as one that gained `rows`, has a new id with no live outcome to compare. If a mask broke the recorded response, that check can come out red although the live grade was green. Look at the recorded body before you act on such a red (finding FR-1, `docs/specs/conformance-collection-1.4-findings.md`).
 - Every replay scorecard states the recording's date, its digest and its binary digests.
 - A replayed recording set is a trusted input. Its digest proves integrity, not origin. The set's synthetic facts guard against accident, not intent.
 
