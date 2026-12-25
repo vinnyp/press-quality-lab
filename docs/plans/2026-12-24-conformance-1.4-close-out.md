@@ -9,7 +9,7 @@ The subjects are real command-line tools and are not named. Tools 1 to 3 come fr
 - The new checks found no new defect in the five tools.
 - They found one wrong declaration in a subject file of ours: two read-only MCP tools declared as writers.
 - No verdict was found that differs from the sealed text. Five gaps in the text itself are in `docs/specs/conformance-collection-1.4-findings.md`.
-- The live row count was tried only in replay, because no subject file declared a live location when the live grades ran.
+- The live row count was tried only in replay, because no subject file declared a live location when the live grades ran. The plan-only reports had shown this before the runs, and it was missed.
 
 ## The private cases
 
