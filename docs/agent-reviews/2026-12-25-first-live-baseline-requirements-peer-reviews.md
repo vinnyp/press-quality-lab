@@ -79,3 +79,18 @@ The product, test and measurement reviewers read the changed text. All round 2 f
 ## Result
 
 Passed after three rounds: no open Blocker or Major. Owner decisions made during the review: BKD6, BKD7 and BKD8.
+
+## Close-out review
+
+After the live runs, a reviewer that did not write the close-out recomputed its numbers from the plans, reports and stored records, and checked FR-1's second case, FR-6 and FR-7 against the sealed text. Every recomputed number matched. No Blocker and no Major.
+
+| # | Finding | Verify | Disposition |
+|---|---|---|---|
+| 37 | Minor: the comparison's one new check is not named | Confirmed: the report lists one new check, the byte bound | Fixed |
+| 38 | Minor: "Tries: one" leaves out two earlier trials on an older recording | Confirmed: private record | Fixed |
+| 39 | Minor: the undeclared-field claim rests on one field for each command | Confirmed: private record | Fixed |
+| 40 | Minor: tool 2's MCP server does have a size setting | Confirmed: private record | Fixed |
+| 41 | Minor: one excluded call may never end rather than fail | Confirmed: the file's reason | Fixed |
+| 42 | Minor: a check that compares a count does see fewer rows | Confirmed: the broken build | Fixed |
+
+The reviewer could not confirm the owner's approvals or the provider's own count of calls. The approvals were given in the session that made the runs. The counts are the engine's.
