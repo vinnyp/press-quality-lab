@@ -10,11 +10,11 @@ Clauses named QL are in `live-and-replay.md`, QS and QP in `collection-rules.md`
 
 ## FR-1. A replay of an edited file can be red where the live grade was green
 
-- **Clauses:** QL42 step 26 and QL57 (the divergence control); QL3 (live and replay ids); QS13 and QP23 (`rows`); QL23 and its stated limit on masks.
+- **Clauses:** QL42 step 26 and QL57 (the divergence control); QL3 and QL43 (live and replay ids and their parameters); QS13 and QP23 (`rows`); QL23 and its stated limit on masks.
 - **The trait:** an API that sets a cookie and returns the same digits as a bare JSON number in a response body. The mask of the cookie value replaces the number, so the recorded body is no longer valid JSON. This is FL-1 of `conformance-collection-1.2-findings.md`, which 1.4 keeps.
 - **What a conforming engine does:** in replay the subject cannot read the body and fails. With the file that was graded live, step 26 sees a result that differs from the live outcome and makes the check not observed, `replay_diverged`. When the author then adds a live `rows` location, the check has a new id. The recording holds no outcome for that id, and step 26 never changes a check that has no live outcome. The failure stands as a red.
 - **Effect on the verdict:** four checks that were green live came out red in a replay of the edited file. The subject was right in all four.
-- **Why it matters:** correcting a file and replaying the old recording is a natural way to try `rows` without a live call. A red from such a replay needs a look at the recorded body before anyone acts on it.
+- **Why it matters:** correcting a file and replaying the old recording is a natural way to try `rows` without a live call. A red from such a replay needs a look at the recorded body before anyone acts on it. Leaving `rows` out for the affected commands avoids it.
 - **Changes a verdict:** yes, in replay only. A later version could mark a check with no live outcome whose exchange holds a mask, or keep a mask's JSON type.
 - **Established by:** one real recording, replayed with the file as graded and with the edited file, and the text of step 26.
 
@@ -39,18 +39,18 @@ Clauses named QL are in `live-and-replay.md`, QS and QP in `collection-rules.md`
 
 ## FR-4. A command that reads its input from standard input cannot be probed
 
-- **Clauses:** QS7 (offline settings hold arguments and environment); QP15 (`ordinary_run_failed`).
+- **Clauses:** QS7 (offline settings hold arguments and environment); QP15 (`ordinary_run_failed`); QH13 (standard input is `/dev/null`).
 - **The trait:** a command that stores a secret it reads only from standard input.
 - **What a conforming engine does:** the ordinary run gets no input and fails, so the three bad-input checks are not observed, `ordinary_run_failed`.
 - **Effect on the verdict:** the author can only opt the command out, although it works when it is given input.
 - **Changes a verdict:** yes. A later version that let an offline setting supply standard input would let the checks run.
 - **Established by:** runs by hand of a real subject, with and without a synthetic value on standard input.
 
-## FR-5. A program that asks about its file system is killed, and the next action does not help
+## FR-5. A program that asks about its file system is killed, and the opt-out covers only part of it
 
 - **Clauses:** the profile's `fs-info` rule in `confinement.md`; QO3 and the next action of `confined_kill` (QE24).
-- **The trait:** a local tool that uses no network and starts no child process, and asks the system about the volume above its home when it starts.
+- **The trait:** a local tool that uses no network and starts no child process, and asks the system about the file system of a directory above its home when it starts.
 - **What a conforming engine does:** the profile refuses the question and ends the process, so nearly every check of the subject is not observed, `confined_kill`.
-- **Effect on the verdict:** 9 of the tool's 11 `safe` commands could not be measured. The next action tells the author to look for a network request or a child process, and this tool has neither. It does name "another refused operation" as a possible cause.
+- **Effect on the verdict:** 9 of the tool's 11 `safe` commands could not be measured. The next action tells the author to look for a network request or a child process, and this tool has neither. It does name "another refused operation" as a possible cause, and for the bad-input checks it names the opt-out. Opting out removes 27 of the 37 checks. No declaration removes the other 10, which run the command as declared.
 - **Changes a verdict:** yes, if a later profile answered the question. That changes a profile digest, so it needs new confinement evidence and new promotions.
 - **Established by:** runs by hand under the profile, and the system log's line for the refusal.

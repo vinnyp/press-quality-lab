@@ -31,13 +31,20 @@ These are the grades with scope `conformance`. The commands left out are declare
 
 - **Unknown flag:** measured on 266 of the 279 `safe` commands. Every one of them holds.
 - **Reds:** the two of tool 1 are defects known before this work, a wrong exit code and a misnamed field. The two of tool 4 come from our file, which declares exit code 0 where the tool exits 2.
-- **Not measured, tools 1 to 3:**
-  - 12 commands return no rows, because the seed holds no data for them;
-  - 6 checks on two commands of tool 1, one that reads standard input (FR-4) and one that always calls its API;
-  - 3 checks with no declared byte bound;
-  - 1 check with no declared secret.
-- **Not measured, tools 4 and 5:** mostly `confined_kill`, 37 checks of tool 4 (FR-5) and 5 of tool 5, which starts a child process. The rest are facts our files do not declare and one command that needs an argument.
-- **Checked by hand:** 203 verdicts, 117 of them passes, all agree. The check was not blind: 7 disagreed at first, and each time the script of the person checking had misread the rule.
+- **Not measured,** by cause:
+
+| Cause | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| The confinement ended the program (`confined_kill`) | 0 | 0 | 0 | 37 | 5 |
+| The offline run returned no rows | 2 | 1 | 9 | 0 | 0 |
+| The ordinary run failed, so the bad-input checks could not run | 6 | 0 | 0 | 3 | 0 |
+| No store declared | 0 | 0 | 0 | 1 | 3 |
+| No byte bound declared | 1 | 1 | 1 | 1 | 1 |
+| No secret declared | 1 | 0 | 0 | 1 | 1 |
+
+The kills of tool 4 are FR-5; tool 5 starts a child process. Most commands with no rows read a store the seed leaves empty. The failed runs of tool 1 are one command that reads standard input (FR-4) and one that always calls its API.
+
+- **Checked by hand:** 151 verdicts on the five tools, 89 of them passes, and 52 on two synthetic programs. All agree with the engine. The check was not blind: 7 disagreed at first, and each time the script of the person checking had misread the rule.
 
 ## The live grades
 
@@ -49,7 +56,9 @@ The owner approved one live run for each of tools 1 to 3, with these planned max
 | 2 | 277 | 79 | $0 | 381 | 0 | 99 |
 | 3 | 363 | 176 | $0 | 209 | 22 | 20 |
 
-- **Tool 1's red** is the hint check (QL66). Two tools say they only read, and our file declared them writers, the only way before 1.4 to keep them from running. The tools are right. In a replay of a copy that declares them readers with `must_not_run`, the hint check holds, both are listed as excluded, and no gap is left.
+Green counts every check that holds. For tools 2 and 3 it includes the hint check, which holds and never earns credit.
+
+- **Tool 1's red** is the hint check (QL66). Two tools say they only read, and our file declared them writers, the only way before 1.4 to keep them from running. By their source, neither changes account data: one only reads, and the other sends a search that the API can charge for. In a replay of a copy that declares them readers with `must_not_run`, the hint check holds, both are listed as excluded, and no gap is left.
 - **Tool 3's reds** have the same families and commands as its last live grade under 1.2:
   - 17 are defects known then;
   - 2 are a printed duration that our file does not declare volatile, also known then;
@@ -71,7 +80,7 @@ Copies of the three files were given live row locations and replayed against the
 | 3 | 32 | 10 | 0 | 105, 56 |
 
 - 40 checks had passed on empty output and are now not measured, which is what the rule is for. Most are commands that read a local store the grade does not fill.
-- A count made outside the engine agreed on 44 of 45 locations. The other is a tool whose call failed for an earlier reason, so its rows decided nothing.
+- A count made outside the engine agreed on 44 of 45 locations. For the few whose recorded response a mask broke, agreeing means that both found the rows unreadable. The one that differed is a tool whose call failed for an earlier reason, so its rows decided nothing.
 - Four checks of tool 1 turned red in this replay. They are not defects of the tool (FR-1).
 
 ## The success criteria
@@ -86,7 +95,7 @@ Copies of the three files were given live row locations and replayed against the
 ## What these numbers do not show
 
 - The crash signatures were fitted to sample crashes and to hand trials of these same five tools. That no tool here crashed says nothing about crashes the signatures have not seen.
-- The refusal check holds on tools of one generator, and 39 of the 45 holds share one tool's confirmation code.
+- The refusal check holds on tools of one generator, and 39 of the 45 holds share one tool's confirmation code. Those 39 also rest on the confinement ending the confirmed call, so their remote effect was not seen.
 - A hold on the long-argument check says little, because most parsers turn the argument away before using it.
 
 ## Left open
