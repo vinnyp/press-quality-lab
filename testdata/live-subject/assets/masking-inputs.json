@@ -1,0 +1,35 @@
+{
+  "number": {
+    "environment": {
+      "LIVE_SUBJECT_NUMBER": "12345678"
+    },
+    "response_credentials": [
+      "/number"
+    ]
+  },
+  "inside": {
+    "environment": {
+      "LIVE_SUBJECT_COOKIE": "cookie=\"fixture\""
+    }
+  },
+  "quotes": {
+    "environment": {
+      "LIVE_SUBJECT_BOUNDARY": "\"quote-boundary\""
+    }
+  },
+  "word": {
+    "response_credentials": [
+      "/echo"
+    ]
+  },
+  "container": {
+    "environment": {
+      "LIVE_SUBJECT_BOUNDARY": "1,\"second\":2"
+    }
+  },
+  "lines": {
+    "environment": {
+      "LIVE_SUBJECT_BOUNDARY": "edge\"}\n{\"records"
+    }
+  }
+}

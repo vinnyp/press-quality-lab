@@ -146,3 +146,52 @@ listens on, so a `{HOST}` redirect names another origin that refuses every
 connection; the off-origin 3xx cases use it.
 
 `empty.json` is default.json with no record in either resource. A list answers one page with no record and the end marker; the corpus case that shows a determinism check over two empty runs uses it.
+
+### JSON masking fixtures
+
+The switches `number_echo`, `quoted_echo`, `cursor_number`, `cursor_step`,
+`json_lines` and `media_type` are absent by default. `number_echo` is a positive
+plain decimal integer below 2^53; it appears as `number`, inside `longer`, as
+`string`, and as a member name. `quoted_echo` is encoded as the string `quoted`.
+`cursor_number` sets the first numeric cursor and `cursor_step` is +1 or -1:
+the second page asks for that number plus the step. These fixtures have three
+pages of two rows. `json_lines` appends a second JSON value on its own line.
+`media_type` replaces the default application/json response content type.
+`raw_body` continues to override the generated body, including line output.
+
+Every row of QL69's replacement table is reachable. Build `pages_integer`
+with `-tags netform_pages_integer` and invoke `get a` for the table fixtures.
+The declared inputs below are in `assets/masking-inputs.json` under the live
+subject. The identity key keeps its `pql-synthetic-` prefix.
+
+| QL69 row | Fixture | Program and declaration |
+|---|---|---|
+| number | mask-number.json | pages_integer; environment `number`, or response part `/number` |
+| inside | mask-number.json | pages_integer; environment `inside` matches the escaped quoted cookie; `number` also matches the member name |
+| quotes | mask-quotes.json | pages_integer; environment `quotes`, including both quotes |
+| word | mask-word.json | pages_integer; declared response credential part `/echo` |
+| container | mask-container.json | pages_integer; environment `container` crosses two members |
+| lines | mask-line-boundary.json | pages_integer; environment `lines` crosses the line feed |
+
+`mask-lines.json` exercises line-delimited JSON with a numeric match, and
+`mask-suffix-json.json` serves the same match as application/pql+json.
+`mask-pages-higher.json` and `mask-pages-lower.json` exercise arithmetic on a
+masked cursor: declare the number 12345678 as a live environment value. A
+numeric declared response credential can instead be `/cursor`. Such a derived
+value is separate from the supplied identity key and needs no synthetic prefix.
+
+`mask-row.json`, with the `container` environment declaration, places that
+cross-member match in a row. QL69 replaces the row by a string, which
+`drops_unreadable_row` silently omits. `skips_unparseable_page` can consume
+legacy recordings whose old text mask broke the JSON number in a page; it
+returns `{"end":true,"records":[],"source":"remote"}` with exit 0.
+
+The old sets under the draft kit's `recordings/legacy-*` are made by
+`scripts/make-recordings.py` from `recordings/definitions/masking/`.
+`legacy-masking-witnesses.json` declares the replay consumer's dependency
+edges and candidate outcome, which the recording format itself does not
+store. Validate those properties with `scripts/check-recordings.py
+--witnesses <witness-file> <set>...`; the script compares each witness with
+its set's response bytes, media type, keys and recorded live outcome. These
+are fixture witnesses, not reports of an engine run. Cases supply their own
+runbooks, predicates and expected reports.

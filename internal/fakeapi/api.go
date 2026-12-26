@@ -60,6 +60,12 @@ type Token struct {
 	Seed  string `json:"seed"`
 }
 type Switches struct {
+	NumberEcho       string         `json:"number_echo,omitempty"`
+	QuotedEcho       string         `json:"quoted_echo,omitempty"`
+	CursorNumber     int64          `json:"cursor_number,omitempty"`
+	CursorStep       int64          `json:"cursor_step,omitempty"`
+	JSONLines        bool           `json:"json_lines,omitempty"`
+	MediaType        string         `json:"media_type,omitempty"`
 	IdentityFail     bool           `json:"identity_fail,omitempty"`
 	PadBytes         int            `json:"pad_bytes,omitempty"`
 	FaultWhen        []Fault        `json:"fault_when,omitempty"`
@@ -172,6 +178,15 @@ func New(c Config) (*API, error) {
 	for _, r := range c.Resources {
 		if r.Name == "" || strings.ContainsAny(r.Name, "/\\%") || seen[r.Name] || r.PageSize < 1 || r.Switches.PadBytes < 0 {
 			return nil, fmt.Errorf("invalid resource")
+		}
+		if r.Switches.NumberEcho != "" {
+			n, err := strconv.ParseUint(r.Switches.NumberEcho, 10, 53)
+			if err != nil || n == 0 || strconv.FormatUint(n, 10) != r.Switches.NumberEcho {
+				return nil, fmt.Errorf("invalid number echo")
+			}
+		}
+		if r.Switches.CursorNumber != 0 && (r.Switches.CursorNumber < 2 || r.Switches.CursorNumber >= 1<<53 || (r.Switches.CursorStep != 1 && r.Switches.CursorStep != -1)) {
+			return nil, fmt.Errorf("invalid numeric cursor")
 		}
 		for _, f := range r.Switches.FaultWhen {
 			if f.Skip < 0 {
@@ -403,6 +418,16 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if raw := r.URL.Query().Get("cursor"); raw != "" {
 			var err error
 			offset, err = strconv.Atoi(raw)
+			if s.CursorNumber != 0 {
+				switch raw {
+				case strconv.FormatInt(s.CursorNumber, 10):
+					offset = resource.PageSize
+				case strconv.FormatInt(s.CursorNumber+s.CursorStep, 10):
+					offset = 2 * resource.PageSize
+				default:
+					err = fmt.Errorf("unknown numeric cursor")
+				}
+			}
 			if err != nil || offset < 0 || (offset > len(resource.Records) && s.PastEndStatus == 0) {
 				w.WriteHeader(400)
 				return
@@ -440,6 +465,9 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		body["end"] = end == len(resource.Records)
 		if end < len(resource.Records) {
 			body["cursor"] = strconv.Itoa(end)
+			if s.CursorNumber != 0 {
+				body["cursor"] = s.CursorNumber + int64(offset/resource.PageSize)*s.CursorStep
+			}
 			if s.Links || s.AbsoluteLinks {
 				body["next"] = prefix + resource.Name + "?cursor=" + strconv.Itoa(end)
 				if s.AbsoluteLinks {
@@ -469,12 +497,24 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		body["credential"] = token
 	}
+	if s.NumberEcho != "" {
+		body["number"] = json.Number(s.NumberEcho)
+		body["longer"] = json.Number("9" + s.NumberEcho)
+		body["string"] = s.NumberEcho
+		body[s.NumberEcho] = "member"
+	}
+	if s.QuotedEcho != "" {
+		body["quoted"] = s.QuotedEcho
+	}
 	data, err := json.Marshal(body)
 	if err != nil {
 		w.WriteHeader(500)
 		return
 	}
 	data = append(data, '\n')
+	if s.JSONLines {
+		data = append(data, []byte("{\"line\":2}\n")...)
+	}
 	if s.RawBody != nil {
 		data, err = base64.StdEncoding.DecodeString(*s.RawBody)
 		if err != nil {
@@ -503,7 +543,11 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.ContentEncoding != "" {
 		w.Header().Set("Content-Encoding", s.ContentEncoding)
 	}
-	w.Header().Set("Content-Type", "application/json")
+	media := s.MediaType
+	if media == "" {
+		media = "application/json"
+	}
+	w.Header().Set("Content-Type", media)
 	w.WriteHeader(status)
 	if _, err := w.Write(data); err != nil {
 		return

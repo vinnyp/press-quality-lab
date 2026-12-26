@@ -107,6 +107,7 @@ class Masker:
     def __init__(self, credentials):
         self.values = []
         self.patterns = []
+        self.declared = []
         for credential in credentials:
             self.add(credential['value'], credential.get('form'))
 
@@ -142,11 +143,18 @@ class Masker:
             indices = [i for i, c in enumerate(text) if i not in removed and
                        c not in (' \t\n\r\f\v' if whitespace else '\r\n')]
             views.append((''.join(text[i] for i in indices), indices))
-        for view, _ in views:
-            discovered = sorted((m.start(), m.group()) for pattern in SHAPE_PATTERNS
-                                for m in pattern.finditer(view))
-            for _, value in discovered:
-                self.add(value)
+        discovered = []
+        for view, indices in views:
+            for value in self.declared:
+                if value not in self.values:
+                    for spelling in forms(value):
+                        at = view.find(spelling)
+                        if at >= 0:
+                            discovered.append((indices[at], -len(spelling), value))
+            discovered.extend((indices[m.start()], -len(m.group()), m.group())
+                              for pattern in SHAPE_PATTERNS for m in pattern.finditer(view))
+        for _, _, value in sorted(set(discovered)):
+            self.add(value)
         matches = []
         for pattern, ordinal, whole in self.patterns:
             for view, indices in views:
@@ -311,6 +319,12 @@ class FixtureAPI:
             if raw and not re.fullmatch(r'[+-]?[0-9]+', raw):
                 return empty(400)
             offset = int(raw or '0')
+            if raw and s.get('cursor_number'):
+                cursors = {str(s['cursor_number']): resource['page_size'],
+                           str(s['cursor_number'] + s['cursor_step']): 2 * resource['page_size']}
+                if raw not in cursors:
+                    return empty(400)
+                offset = cursors[raw]
             if offset < 0 or offset > len(records) and not s.get('past_end_status'):
                 return empty(400)
             if offset >= len(records) and s.get('past_end_status'):
@@ -328,7 +342,8 @@ class FixtureAPI:
                     record['pad'] = 'x' * (s['pad_bytes'] // len(page) + (i < s['pad_bytes'] % len(page)))
             body = {'records': page, 'end': end == len(records)}
             if end < len(records):
-                body['cursor'] = str(end)
+                body['cursor'] = (s['cursor_number'] + (offset // resource['page_size']) * s['cursor_step']
+                                  if s.get('cursor_number') else str(end))
                 if s.get('links') or s.get('absolute_links'):
                     body['next'] = (self.origin if s.get('absolute_links') else '') + prefix + name + '?cursor=' + str(end)
         if s.get('call_ids'):
@@ -340,7 +355,17 @@ class FixtureAPI:
         issued = s.get('issued_credential', s.get('token'))
         if issued:
             body['credential'] = token(issued)
-        data = base64.b64decode(s['raw_body']) if 'raw_body' in s else (canonical(body) + '\n').encode()
+        if s.get('number_echo'):
+            number = s['number_echo']
+            body.update(number=int(number), longer=int('9' + number), string=number)
+            body[number] = 'member'
+        if s.get('quoted_echo'):
+            body['quoted'] = s['quoted_echo']
+        data = (canonical(body) + '\n').encode()
+        if s.get('json_lines'):
+            data += b'{"line":2}\n'
+        if 'raw_body' in s:
+            data = base64.b64decode(s['raw_body'])
         # Recordings store decoded bodies, not compressed wire bytes (QL55).
         if s.get('content_encoding') == 'br':
             if s.get('raw_body') != 'CwWAeyJvayI6dHJ1ZX0D':
@@ -348,7 +373,7 @@ class FixtureAPI:
             data = b'{"ok":true}'
         if s.get('content_encoding'):
             headers.append(['Content-Encoding', s['content_encoding']])
-        headers.append(['Content-Type', 'application/json'])
+        headers.append(['Content-Type', s.get('media_type', 'application/json')])
         return status, headers, data
 
 
@@ -412,7 +437,10 @@ def generate(definition):
     if api.answer({'method': 'GET', 'target': IDENTITY_PATH, 'headers': []}) != (200, [], IDENTITY.encode()):
         raise ValueError('identity check failed')
     masker = Masker(credentials)
-    facts = dict(definition['facts'], part='facts', recording_version='1', spec_version=definition['facts'].get('spec_version', KIT.name.rsplit('-', 1)[1]),
+    for value in definition.get('environment', {}).values():
+        if len(value.encode()) >= 8:
+            masker.declared.append(value)
+    facts = dict(definition['facts'], part='facts', recording_version='1', spec_version=definition['facts'].get('spec_version', '1.4'),
                  origin=origin, base_path=config.get('base_path', '/api'),
                  synthetic={'loopback_identity': True, 'synthetic_credentials': True})
     # QL55: declared and computed fields are neither masked nor scanned.
@@ -427,6 +455,7 @@ def generate(definition):
         occurrences[signature] = occurrences.get(signature, 0) + 1
         key = {'kind': 'probe', 'family': family, 'probe': probe, 'words': words,
                'occurrence': occurrences[signature]}
+        key = invocation.get('key', key)
         rows = []
         for position, request in enumerate(invocation['requests'], 1):
             if not request['target'].startswith('/') or request['target'].startswith('//'):
