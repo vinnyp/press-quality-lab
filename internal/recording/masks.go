@@ -13,8 +13,14 @@ func validateMasks(row strictjson.Object, ordinals map[string]string) bool {
 	if !ok {
 		return false
 	}
-	request, _ := row["request"].(strictjson.Object)
-	response, _ := row["response"].(strictjson.Object)
+	request, requestOK := row["request"].(strictjson.Object)
+	if !requestOK {
+		request = nil
+	}
+	response, responseOK := row["response"].(strictjson.Object)
+	if !responseOK {
+		response = nil
+	}
 	requestBody, responseBody := string(recordedBody(request)), string(recordedBody(response))
 	for _, field := range []string{"target", "request_headers", "request_body", "response_headers", "response_body", "location"} {
 		list, ok := masks[field].(strictjson.Array)
@@ -62,14 +68,29 @@ func validateMasks(row strictjson.Object, ordinals map[string]string) bool {
 }
 
 func (r *Replayer) readNumberMasks(row strictjson.Object) {
-	masks, _ := row["masks"].(strictjson.Object)
-	request, _ := row["request"].(strictjson.Object)
-	response, _ := row["response"].(strictjson.Object)
+	masks, masksOK := row["masks"].(strictjson.Object)
+	if !masksOK {
+		masks = nil
+	}
+	request, requestOK := row["request"].(strictjson.Object)
+	if !requestOK {
+		request = nil
+	}
+	response, responseOK := row["response"].(strictjson.Object)
+	if !responseOK {
+		response = nil
+	}
 	requestBody, responseBody := string(recordedBody(request)), string(recordedBody(response))
 	for field, value := range masks {
-		list, _ := value.(strictjson.Array)
+		list, listOK := value.(strictjson.Array)
+		if !listOK {
+			list = nil
+		}
 		for _, v := range list {
-			span, _ := v.(strictjson.Object)
+			span, spanOK := v.(strictjson.Object)
+			if !spanOK {
+				span = nil
+			}
 			at, aok := replayInteger(span["at"])
 			length, lok := replayInteger(span["length"])
 			if !aok || !lok {
@@ -109,8 +130,14 @@ func (s *ReplaySet) NumberMasks() map[string]bool {
 // maskSpanText resolves both validation and replay spans in stored coordinates.
 // Decoded bodies are shared by every span in the row.
 func maskSpanText(row strictjson.Object, field string, span strictjson.Object, requestBody, responseBody string) (string, int64, bool) {
-	request, _ := row["request"].(strictjson.Object)
-	response, _ := row["response"].(strictjson.Object)
+	request, requestOK := row["request"].(strictjson.Object)
+	if !requestOK {
+		request = nil
+	}
+	response, responseOK := row["response"].(strictjson.Object)
+	if !responseOK {
+		response = nil
+	}
 	group := int64(0)
 	text := ""
 	switch field {
@@ -125,7 +152,10 @@ func maskSpanText(row strictjson.Object, field string, span strictjson.Object, r
 		if field == "response_headers" {
 			message = response
 		}
-		headers, _ := message["headers"].(strictjson.Array)
+		headers, headersOK := message["headers"].(strictjson.Array)
+		if !headersOK {
+			headers = nil
+		}
 		var ok bool
 		group, ok = replayInteger(span["header"])
 		if !ok || group < 0 || group >= int64(len(headers)) {

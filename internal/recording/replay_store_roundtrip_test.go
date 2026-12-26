@@ -106,7 +106,10 @@ func TestReplayStoreWriterReaderNumberMasks(t *testing.T) {
 		}
 	}
 	for _, row := range set.Exchanges[digest] {
-		location, _ := row["location"].(strictjson.Object)
+		location, locationOK := row["location"].(strictjson.Object)
+		if !locationOK {
+			t.Fatalf("expected strictjson.Object, got %T", row["location"])
+		}
 		if location["original"] != "/api/items/2000000000" || location["rewritten"] != "/api/items/2000000000" {
 			t.Fatalf("location %v", location)
 		}

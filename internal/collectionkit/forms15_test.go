@@ -80,8 +80,12 @@ var syntheticDialInstalled = func() bool {
 				cmd.Stdin = reader
 				output, err := cmd.CombinedOutput()
 				cancel()
-				_ = writer.Close()
-				_ = reader.Close()
+				if err := writer.Close(); err != nil {
+					t.Error(err)
+				}
+				if err := reader.Close(); err != nil {
+					t.Error(err)
+				}
 				if err != nil || string(output) != "Usage:\n  widgets "+command+"\n\nFlags:\n  -h, --help   help for "+command+"\n" {
 					t.Fatalf("help: %q %v", output, err)
 				}
@@ -273,7 +277,10 @@ func TestOfflineFormPlans15(t *testing.T) {
 					t.Fatal("duplicate key", key)
 				}
 				expected[key] = true
-				words := row.Key["words"].([]any)
+				words, wordsOK := row.Key["words"].([]any)
+				if !wordsOK {
+					t.Fatalf("expected []any, got %T", row.Key["words"])
+				}
 				discovery := row.Key["home"] == "empty"
 				budget := 30
 				if discovery || len(words) == 0 || words[0] == refusalFlag14 || words[0] == strings.Repeat("a", 4096) {
@@ -352,9 +359,19 @@ func caseKeyBudgets15(t *testing.T, form string, seed []plan.Entry) map[string]m
 			for _, key := range ch.Keys {
 				budget := ch.Preimage["budget_seconds"]
 				if refusal, ok := key["refusal"].(plan.Object); ok {
-					if role, _ := refusal["role"].(string); strings.HasPrefix(role, "read_") {
-						parameters, _ := ch.Preimage["parameters"].(plan.Object)
-						readBack, _ := parameters["read_back"].(plan.Object)
+					role, ok := refusal["role"].(string)
+					if !ok {
+						t.Fatalf("expected refusal role string, got %T", refusal["role"])
+					}
+					if strings.HasPrefix(role, "read_") {
+						parameters, parametersOK := ch.Preimage["parameters"].(plan.Object)
+						if !parametersOK {
+							t.Fatalf("expected plan.Object, got %T", ch.Preimage["parameters"])
+						}
+						readBack, readBackOK := parameters["read_back"].(plan.Object)
+						if !readBackOK {
+							t.Fatalf("expected plan.Object, got %T", parameters["read_back"])
+						}
 						budget = readBack["budget_seconds"]
 					}
 				}

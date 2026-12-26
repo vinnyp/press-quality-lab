@@ -12,8 +12,12 @@ func TestReplayServedResponses(t *testing.T) {
 	r := matcherFixture(t, `{"method":"GET","target":"items","body":null}`, `[]`, nil, ReplayInvocation{})
 	r.RegisterInvocation(matchObject(t, matchKey), "synthetic-home")
 	// Unused recorded responses must never become dependencies.
-	r.invocations["run"].rows[0]["response"].(strictjson.Object)["body"] = `{"n":pqlmasked00000001}`
-	r.invocations["run"].rows[0]["response"].(strictjson.Object)["headers"] = strictjson.Array{strictjson.Array{"Content-Type", "application/json"}}
+	target, targetOK := r.invocations["run"].rows[0]["response"].(strictjson.Object)
+	if !targetOK {
+		t.Fatalf("expected object, got %T", r.invocations["run"].rows[0]["response"])
+	}
+	target["body"] = `{"n":pqlmasked00000001}`
+	target["headers"] = strictjson.Array{strictjson.Array{"Content-Type", "application/json"}}
 	r.set.Facts = strictjson.Object{"recording_version": "1"}
 	response := askReplay(t, r, "run", "GET", "items", "", nil)
 	request := json.RawMessage(`{"method":"GET","target":"items","body":null}`)
@@ -60,8 +64,12 @@ func TestReplayIdenticalBodiesKeepTheirProvenance(t *testing.T) {
 	r := matcherFixture(t, `{"method":"GET","target":"items","body":null}`, `[]`, nil, ReplayInvocation{})
 	r.set.Facts = strictjson.Object{"recording_version": "2"}
 	for i, row := range r.invocations["run"].rows {
-		row["response"].(strictjson.Object)["body"] = "pqlmasked00000001"
-		row["response"].(strictjson.Object)["status"] = strictjson.Number("200")
+		target, targetOK := row["response"].(strictjson.Object)
+		if !targetOK {
+			t.Fatalf("expected object, got %T", row["response"])
+		}
+		target["body"] = "pqlmasked00000001"
+		target["status"] = strictjson.Number("200")
 		row["masks"] = strictjson.Object{"response_body": strictjson.Array{}}
 		if i == 0 {
 			row["masks"] = strictjson.Object{"response_body": strictjson.Array{strictjson.Object{"at": strictjson.Number("0"), "length": strictjson.Number("17")}}}

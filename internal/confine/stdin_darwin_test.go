@@ -128,10 +128,19 @@ func TestDeclaredStdinWriterStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = reader.Close() }()
+	defer func() {
+		if err := reader.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	input := startInput(writer, strings.Repeat("x", 1<<20))
 	rescued := make(chan struct{})
-	timer := time.AfterFunc(scaled("wait_5s", 5*time.Second), func() { close(rescued); _ = reader.Close() })
+	timer := time.AfterFunc(scaled("wait_5s", 5*time.Second), func() {
+		close(rescued)
+		if err := reader.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	defer timer.Stop()
 	input.stop()
 	select {

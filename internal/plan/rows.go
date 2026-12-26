@@ -56,7 +56,11 @@ func placeRows(s Object, mode Mode, pre Object, credit, empty bool) (*RowPolicy,
 	}
 	policy.Location.SingleRecord = location["single_record"] == true
 	if item, ok := location["item"].(strictjson.Number); ok {
-		index, _ := strconv.Atoi(string(item))
+		index, err := strconv.Atoi(string(item))
+		if err != nil {
+			// The schema bounds item to an integer from 0 to 65535.
+			index = 0
+		}
 		policy.Location.Item = &index
 	}
 	parameters := Object{}

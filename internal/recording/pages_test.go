@@ -131,7 +131,11 @@ func TestReplayReturnedValues(t *testing.T) {
 				t.Fatal(err)
 			}
 			row := matchObject(t, `{"request":{"method":"GET","target":"items","body":null},"credentials":[],"response":{"status":200,"headers":[],"body":"page","body_encoding":"utf8"},"class":"answered","closed":"completed","masks":{}}`)
-			row["request"].(strictjson.Object)["target"] = result.Texts[1]
+			target, targetOK := row["request"].(strictjson.Object)
+			if !targetOK {
+				t.Fatalf("expected object, got %T", row["request"])
+			}
+			target["target"] = result.Texts[1]
 			// The first response carries both real mask spans, with no placed ordinal.
 			seed := matchObject(t, `{"response":{"body":"2000000000 2000001009"},"masks":{"response_body":[{"at":0,"length":10,"value":null},{"at":11,"length":10,"value":null}]}}`)
 			r, err := NewReplayer(&ReplaySet{Facts: strictjson.Object{"recording_version": "2"}, Exchanges: map[string][]strictjson.Object{digest: {row}, "seed": {seed}}}, []ReplayCredential{{Env: "SYNTH", Placed: livemask.Credential{Value: "2"}}})

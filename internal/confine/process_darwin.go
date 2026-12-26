@@ -239,10 +239,21 @@ func startInput(writer *os.File, input string) *inputWriter {
 	w := &inputWriter{writer: writer, done: make(chan struct{})}
 	go func() {
 		defer close(w.done)
-		defer func() { _ = writer.Close() }()
-		_, _ = writer.WriteString(input)
+		defer closeInputWriter(writer)
+		if _, err := writer.WriteString(input); err != nil {
+			// QH13 judges a subject that stops reading as any other.
+			return
+		}
 	}()
 	return w
+}
+
+// closeInputWriter closes a best-effort stdin pipe. Its errors do not change
+// the invocation result, including when stop races the writer's deferred close.
+func closeInputWriter(writer *os.File) {
+	if err := writer.Close(); err != nil {
+		return
+	}
 }
 
 func (w *inputWriter) stop() {
@@ -251,7 +262,7 @@ func (w *inputWriter) stop() {
 	}
 	// os.Pipe's writer stays pollable: do not call Fd on it. Close interrupts
 	// a blocked write even if another process retained a copy of descriptor 0.
-	_ = w.writer.Close()
+	closeInputWriter(w.writer)
 	<-w.done
 }
 
@@ -459,7 +470,7 @@ func spawnWithInput(path string, args []string, directory string, env []string, 
 	queue, err := unix.Kqueue()
 	if err != nil {
 		if inputWrite != nil {
-			_ = inputWrite.Close()
+			closeInputWriter(inputWrite)
 		}
 		return nil, errors.Join(err, null.Close(), stdout.Close(), outWrite.Close(), stderr.Close(), errWrite.Close())
 	}
@@ -479,7 +490,7 @@ func spawnWithInput(path string, args []string, directory string, env []string, 
 	closeErr := errors.Join(null.Close(), outWrite.Close(), errWrite.Close())
 	if spawnErr != nil {
 		if inputWrite != nil {
-			_ = inputWrite.Close()
+			closeInputWriter(inputWrite)
 		}
 		return nil, errors.Join(spawnErr, closeErr, unix.Close(queue), stdout.Close(), stderr.Close())
 	}

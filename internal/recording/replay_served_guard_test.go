@@ -17,7 +17,10 @@ func TestReplayServedMatchIdentity(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			r := matcherFixture(t, `{"method":"GET","target":"items","body":null}`, `[]`, nil, ReplayInvocation{})
 			r.set.Facts = strictjson.Object{"recording_version": "1"}
-			stored := r.invocations["run"].rows[0]["response"].(strictjson.Object)
+			stored, storedOK := r.invocations["run"].rows[0]["response"].(strictjson.Object)
+			if !storedOK {
+				t.Fatalf("expected strictjson.Object, got %T", r.invocations["run"].rows[0]["response"])
+			}
 			stored["body"] = `{"n":pqlmasked00000001}`
 			stored["headers"] = strictjson.Array{strictjson.Array{"Content-Type", "application/json"}}
 			askReplay(t, r, "run", "GET", "items", "", nil)

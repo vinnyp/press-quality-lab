@@ -72,11 +72,11 @@ func TestNextActionsSealed(t *testing.T) {
 			want[strings.Trim(strings.TrimSpace(columns[1]), "`")] = strings.TrimSpace(columns[2])
 		}
 	}
-	// The legacy table remains the oracle until cause-specific actions land.
-	// Collection 1.1 removes the release-list sentence (QH2).
-	want["network_unverifiable"] = "The confinement ended the subject. Possible causes: a network request, a child process, another refused operation, or an external kill. Check that the command has an offline setting that keeps it off the network, and that it starts no child process."
+	// QH2 removes the release-list sentence; QE12 now gives this reason no
+	// generic text: the cause selects its action.
+	delete(want, "network_unverifiable")
 	gotActions := NextActions()
-	if len(want) != 11 || !reflect.DeepEqual(gotActions, want) {
+	if len(want) != 10 || !reflect.DeepEqual(gotActions, want) {
 		t.Fatalf("table got %v want %v", gotActions, want)
 	}
 	delete(want, "no_evidence")
@@ -88,7 +88,7 @@ func TestNextActionsSealed(t *testing.T) {
 		}
 		got[string(reason)] = true
 	}
-	fromContract := map[string]bool{}
+	fromContract := map[string]bool{"network_unverifiable": true}
 	for reason := range want {
 		fromContract[reason] = true
 	}

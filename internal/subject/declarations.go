@@ -173,7 +173,11 @@ func declarationRows(v any) *Rows {
 		}
 		location := &RowLocation{Format: text(p["format"]), Pointer: text(p["pointer"]), Source: text(p["source"]), MayBeEmpty: declarationString(p["may_be_empty"]), SingleRecord: p["single_record"] == true}
 		if value, ok := p["item"].(strictjson.Number); ok {
-			n, _ := strconv.Atoi(string(value))
+			n, err := strconv.Atoi(string(value))
+			if err != nil {
+				// The schema bounds item to an integer from 0 to 65535.
+				n = 0
+			}
 			location.Item = &n
 		}
 		return location

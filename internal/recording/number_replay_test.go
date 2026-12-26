@@ -37,7 +37,10 @@ func TestReplayNumberCanarySites(t *testing.T) {
 				target, inTarget = "items/pqlmasked00000001x", "items/876543210x"
 			}
 			row := matchObject(t, `{"request":{"method":"POST","target":"items","body":null},"credentials":[{"env":"SYNTH","state":"supplied"}],"response":{"status":200,"headers":[],"body":"2000000000","body_encoding":"utf8"},"class":"answered","closed":"completed","masks":{"response_body":[{"at":0,"length":10,"value":1}]}}`)
-			req := row["request"].(strictjson.Object)
+			req, reqOK := row["request"].(strictjson.Object)
+			if !reqOK {
+				t.Fatalf("expected strictjson.Object, got %T", row["request"])
+			}
 			req["target"] = target
 			req["body"] = body
 			r, err := NewReplayer(&ReplaySet{Facts: strictjson.Object{"recording_version": "2"}, Exchanges: map[string][]strictjson.Object{digest: {row}}}, []ReplayCredential{{Env: "SYNTH", Placed: livemask.Credential{Value: "87654321", Secret: true}}})

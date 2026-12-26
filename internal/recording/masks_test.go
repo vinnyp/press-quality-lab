@@ -31,11 +31,17 @@ func TestRecordingMaskValidation(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			root, name := recordingWithMasks(t)
 			editReplayJSON(t, root, name, func(doc map[string]any) {
-				masks := doc["masks"].(map[string]any)
+				masks, masksOK := doc["masks"].(map[string]any)
+				if !masksOK {
+					t.Fatalf("expected map[string]any, got %T", doc["masks"])
+				}
 				span := func(at, length int, value any) map[string]any {
 					return map[string]any{"at": at, "length": length, "value": value}
 				}
-				req := doc["request"].(map[string]any)
+				req, reqOK := doc["request"].(map[string]any)
+				if !reqOK {
+					t.Fatalf("expected map[string]any, got %T", doc["request"])
+				}
 				req["target"] = "2000000000/2000001009"
 				switch kind {
 				case "outside":

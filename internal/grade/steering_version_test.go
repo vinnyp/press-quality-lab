@@ -68,7 +68,11 @@ func TestSteeringNewModelPlannedCosts(t *testing.T) {
 			if failure != nil {
 				t.Fatal(failure)
 			}
-			file["steering"].(strictjson.Object)["model"] = row.model
+			target, targetOK := file["steering"].(strictjson.Object)
+			if !targetOK {
+				t.Fatalf("expected object, got %T", file["steering"])
+			}
+			target["model"] = row.model
 			p, err := plan.Build(plan.Input{Mode: plan.LiveMode, Subject: file, Scopes: []rulebook.Scope{rulebook.SteeringScope}})
 			if err != nil {
 				t.Fatal(err)
@@ -77,7 +81,10 @@ func TestSteeringNewModelPlannedCosts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			block := stated["steering"].(strictjson.Object)
+			block, blockOK := stated["steering"].(strictjson.Object)
+			if !blockOK {
+				t.Fatalf("expected strictjson.Object, got %T", stated["steering"])
+			}
 			if string(strictjson.Write(block["price"])) != row.price+"\n" || block["per_trial_worst_case"] != row.perTrial || block["worst_case"] != row.total || block["expected"] != "1.6" {
 				t.Fatalf("planned costs: %s", strictjson.Write(block))
 			}
@@ -168,7 +175,11 @@ func TestSteeringHistoricalPools(t *testing.T) {
 			}
 			for _, model := range []string{"claude-sonnet-5-5", "claude-sonnet-5-6", "claude-opus-5-6"} {
 				t.Run(model, func(t *testing.T) {
-					file["steering"].(strictjson.Object)["model"] = model
+					target, targetOK := file["steering"].(strictjson.Object)
+					if !targetOK {
+						t.Fatalf("expected object, got %T", file["steering"])
+					}
+					target["model"] = model
 					snapshot, err := grade.ReadSteeringSnapshot(trials, "/synthetic/subject.json", file, nil, []string{"steering"})
 					if err != nil {
 						t.Fatal(err)

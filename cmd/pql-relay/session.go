@@ -48,7 +48,11 @@ func (s *session) exchange(e relay.Exchange, degraded bool) error {
 	}
 	replayID := ""
 	if id, ok := s.playbackIDs.Load(e.Response); ok {
-		replayID, _ = id.(string)
+		var valid bool
+		replayID, valid = id.(string)
+		if !valid {
+			replayID = ""
+		}
 		if !degraded {
 			defer s.playbackIDs.Delete(e.Response)
 		}

@@ -14,13 +14,22 @@ import (
 // ReplayBodyMasks reads only the decoded response body. Version 2 provenance
 // distinguishes masks from identical text supplied by the API itself.
 func ReplayBodyMasks(version string, row strictjson.Object) (masked, broken bool) {
-	response, _ := row["response"].(strictjson.Object)
+	response, responseOK := row["response"].(strictjson.Object)
+	if !responseOK {
+		response = nil
+	}
 	if response == nil || row["closed"] == "bound" {
 		return false, false
 	}
 	if version == "2" {
-		masks, _ := row["masks"].(strictjson.Object)
-		spans, _ := masks["response_body"].(strictjson.Array)
+		masks, masksOK := row["masks"].(strictjson.Object)
+		if !masksOK {
+			masks = nil
+		}
+		spans, spansOK := masks["response_body"].(strictjson.Array)
+		if !spansOK {
+			spans = nil
+		}
 		return len(spans) > 0, false
 	}
 	body := string(recordedBody(response))
@@ -28,10 +37,16 @@ func ReplayBodyMasks(version string, row strictjson.Object) (masked, broken bool
 	if len(spans) == 0 {
 		return false, false
 	}
-	headers, _ := response["headers"].(strictjson.Array)
+	headers, headersOK := response["headers"].(strictjson.Array)
+	if !headersOK {
+		headers = nil
+	}
 	content := ""
 	for _, v := range headers {
-		pair, _ := v.(strictjson.Array)
+		pair, pairOK := v.(strictjson.Array)
+		if !pairOK {
+			pair = nil
+		}
 		if len(pair) == 2 && strings.EqualFold(replayString(pair[0]), "Content-Type") {
 			content = strings.ToLower(strings.TrimSpace(strings.SplitN(replayString(pair[1]), ";", 2)[0]))
 			break

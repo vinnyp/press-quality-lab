@@ -73,9 +73,15 @@ func TestReplayMaskControls(t *testing.T) {
 				t.Fatalf("guard=%+v", got)
 			}
 			listed := record.Listed(plan.Plan{}, plan.ReplayMode, nil, map[string]record.Resolution{ch.ID: {Result: got}}, nil)
-			masks := listed["masks"].(strictjson.Object)
+			masks, masksOK := listed["masks"].(strictjson.Object)
+			if !masksOK {
+				t.Fatalf("expected strictjson.Object, got %T", listed["masks"])
+			}
 			for _, name := range []string{"guarded", "marked"} {
-				rows := masks[name].(strictjson.Array)
+				rows, rowsOK := masks[name].(strictjson.Array)
+				if !rowsOK {
+					t.Fatalf("expected strictjson.Array, got %T", masks[name])
+				}
 				want := row.guarded
 				if name == "marked" {
 					want = row.marked
@@ -84,7 +90,10 @@ func TestReplayMaskControls(t *testing.T) {
 					t.Fatalf("%s=%v want present=%v", name, rows, want)
 				}
 				if want {
-					detail := rows[0].(strictjson.Object)
+					detail, detailOK := rows[0].(strictjson.Object)
+					if !detailOK {
+						t.Fatalf("expected strictjson.Object, got %T", rows[0])
+					}
 					live := row.live
 					if live == "" {
 						live = "none"
