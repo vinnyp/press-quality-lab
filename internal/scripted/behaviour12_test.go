@@ -13,7 +13,7 @@ func TestBehaviour12Stdin(t *testing.T) {
 	original := readFile(t, kit+"/examples/behaviour-01.json")
 	for _, version := range []string{"1.0", "1.1", "1.2"} {
 		for _, input := range []bool{false, true} {
-			t.Run(version+map[bool]string{false: "_absent", true: "_stdin"}[input], func(t *testing.T) {
+			t.Run(strings.ReplaceAll(version, ".", "_")+map[bool]string{false: "_absent", true: "_stdin"}[input], func(t *testing.T) {
 				doc := decode(t, original)
 				doc["behaviour_version"] = version
 				invocation := obj(arr(doc["invocations"])[0])

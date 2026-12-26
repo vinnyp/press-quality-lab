@@ -119,11 +119,11 @@ func TestSteeringSeedCosts(t *testing.T) {
 
 // LS41, LS42: synthetic seeds charge the new models' exact worst-case dollars.
 func TestSteeringNewModelSeedCosts(t *testing.T) {
-	for _, row := range []struct{ model, worst string }{
-		{"claude-sonnet-5-6", "5.78"},
-		{"claude-opus-5-6", "11.06"},
+	for _, row := range []struct{ name, model, worst string }{
+		{"sonnet_5_6", "claude-sonnet-5-6", "5.78"},
+		{"opus_5_6", "claude-opus-5-6", "11.06"},
 	} {
-		t.Run(row.model, func(t *testing.T) {
+		t.Run(row.name, func(t *testing.T) {
 			source := t.TempDir()
 			fixture := filepath.Join(steeringKit, "cases", "case-018")
 			for _, name := range []string{"listing.json", "script.json", "subject.json"} {

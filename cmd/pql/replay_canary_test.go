@@ -17,12 +17,12 @@ func TestReplayCanaryRedraw(t *testing.T) {
 		length                    int
 		want                      string
 	}{
-		{"leading zero", "01234567", "87654321", "", 8, "87654321"},
-		{"equals mask", "2000000000", "8765432100", "", 10, "8765432100"},
-		{"inside mask", "20000010", "87654321", "", 8, "87654321"},
-		{"holds mask", "x2000001009", "x8765432100", "x", 11, "x8765432100"},
-		{"forced zero", "01234567", "09876543", "0", 8, "01234567"},
-		{"exhausted digit", "0", "1", "", 1, "0"},
+		{"leading_zero", "01234567", "87654321", "", 8, "87654321"},
+		{"equals_mask", "2000000000", "8765432100", "", 10, "8765432100"},
+		{"inside_mask", "20000010", "87654321", "", 8, "87654321"},
+		{"holds_mask", "x2000001009", "x8765432100", "x", 11, "x8765432100"},
+		{"forced_zero", "01234567", "09876543", "0", 8, "01234567"},
+		{"exhausted_digit", "0", "1", "", 1, "0"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			form := strictjson.Object{"prefix": row.prefix, "length": strictjson.Number(strconv.Itoa(row.length)), "alphabet": "digits"}
@@ -36,7 +36,7 @@ func TestReplayCanaryRedraw(t *testing.T) {
 			}
 			masks := map[string]bool{"2000000000": true, "2000001009": true}
 			used := map[string]bool{}
-			if row.name == "exhausted digit" {
+			if row.name == "exhausted_digit" {
 				for _, v := range []string{"1", "2", "3", "4", "5", "6", "7", "8", "9"} {
 					used[v] = true
 				}

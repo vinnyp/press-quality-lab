@@ -29,9 +29,9 @@ func TestParityStandardInput(t *testing.T) {
 		fault      bool
 	}{
 		{"declared", "list", digest, input, false},
-		{"no key", "list", nil, "", false},
-		{"other digest", "list", fmt.Sprintf("%064d", 0), "", true},
-		{"undeclared command", "count", digest, "", true},
+		{"no_key", "list", nil, "", false},
+		{"other_digest", "list", fmt.Sprintf("%064d", 0), "", true},
+		{"undeclared_command", "count", digest, "", true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			key := observe.Key{"words": plan.Array{row.word}, "offline_args": plan.Array{}, "env": plan.Array{}}

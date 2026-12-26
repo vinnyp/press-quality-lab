@@ -1,6 +1,7 @@
 package recording
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
@@ -55,7 +56,7 @@ func TestReplayServedPositionMismatch(t *testing.T) {
 
 func TestReplayServedNonPlaybackArrivals(t *testing.T) {
 	for _, class := range []string{"unmatched", "remote-failed", "foreign", "injected"} {
-		t.Run(class, func(t *testing.T) {
+		t.Run(strings.ReplaceAll(class, "-", "_"), func(t *testing.T) {
 			r := matcherFixture(t, `{"method":"GET","target":"items","body":null}`, `[]`, nil, ReplayInvocation{})
 			if err := r.ObserveServed(&relaywire.Exchange{Invocation: "identity", Class: "answered", Request: []byte(`{"method":"GET"}`), Timing: []byte(`{}`), Attribution: []byte(`{}`)}); err != nil {
 				t.Fatal(err)

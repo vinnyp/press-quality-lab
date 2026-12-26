@@ -69,7 +69,7 @@ func setToolItem(s File, source string, item any) {
 func TestVersion14Availability(t *testing.T) {
 	for _, version := range []string{"1.0", "1.1", "1.2", "1.3"} {
 		for _, field := range []string{"stdin", "preview", "store", "single_record", "reason", "item"} {
-			t.Run(version+"/"+field, func(t *testing.T) {
+			t.Run(strings.ReplaceAll(version, ".", "_")+"_"+field, func(t *testing.T) {
 				s := version14Fixture(t)
 				switch field {
 				case "stdin":

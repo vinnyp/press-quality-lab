@@ -62,22 +62,22 @@ func TestReplayBodyMasksFirstContentType(t *testing.T) {
 }
 
 func TestReplayBodyMaskForms(t *testing.T) {
-	for _, text := range []string{
-		"pqlmasked000000af",
-		"cHFsbWFza2VkMDAwMDAwYWY=",
-		"cHFsbWFza2VkMDAwMDAwYWY",
-		"70716c6d61736b65643030303030306166",
-		"70716C6D61736B65643030303030306166",
-		"%70%71%6C%6D%61%73%6B%65%64%30%30%30%30%30%30%61%66",
-		"%70%71%6c%6d%61%73%6b%65%64%30%30%30%30%30%30%61%66",
-		`\u0070\u0071\u006c\u006d\u0061\u0073\u006b\u0065\u0064\u0030\u0030\u0030\u0030\u0030\u0030\u0061\u0066`,
-		`\u0070\u0071\u006C\u006D\u0061\u0073\u006B\u0065\u0064\u0030\u0030\u0030\u0030\u0030\u0030\u0061\u0066`,
-		"cHFsbWFza2VkMDAwMDAwYW",
-		"BxbG1hc2tlZDAwMDAwMGFm",
-		"wcWxtYXNrZWQwMDAwMDBhZ",
+	for _, form := range []struct{ name, text string }{
+		{"plain", "pqlmasked000000af"},
+		{"base64_padded", "cHFsbWFza2VkMDAwMDAwYWY="},
+		{"base64_unpadded", "cHFsbWFza2VkMDAwMDAwYWY"},
+		{"hex_lower", "70716c6d61736b65643030303030306166"},
+		{"hex_upper", "70716C6D61736B65643030303030306166"},
+		{"percent_upper", "%70%71%6C%6D%61%73%6B%65%64%30%30%30%30%30%30%61%66"},
+		{"percent_lower", "%70%71%6c%6d%61%73%6b%65%64%30%30%30%30%30%30%61%66"},
+		{"unicode_lower", `\u0070\u0071\u006c\u006d\u0061\u0073\u006b\u0065\u0064\u0030\u0030\u0030\u0030\u0030\u0030\u0061\u0066`},
+		{"unicode_upper", `\u0070\u0071\u006C\u006D\u0061\u0073\u006B\u0065\u0064\u0030\u0030\u0030\u0030\u0030\u0030\u0061\u0066`},
+		{"base64_head", "cHFsbWFza2VkMDAwMDAwYW"},
+		{"base64_offset_one", "BxbG1hc2tlZDAwMDAwMGFm"},
+		{"base64_offset_two", "wcWxtYXNrZWQwMDAwMDBhZ"},
 	} {
-		t.Run(text, func(t *testing.T) {
-			row := strictjson.Object{"response": strictjson.Object{"body": "[" + text + "]", "headers": strictjson.Array{strictjson.Array{"Content-Type", "application/json"}}}}
+		t.Run(form.name, func(t *testing.T) {
+			row := strictjson.Object{"response": strictjson.Object{"body": "[" + form.text + "]", "headers": strictjson.Array{strictjson.Array{"Content-Type", "application/json"}}}}
 			masked, broken := ReplayBodyMasks("1", row)
 			if !masked || !broken {
 				t.Fatalf("form: masked=%v broken=%v", masked, broken)

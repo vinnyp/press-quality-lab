@@ -53,13 +53,13 @@ func TestSteeringVersionPairing(t *testing.T) {
 
 // LS41, LS42: decimal expectations are worked out independently of pricing code.
 func TestSteeringNewModelPlannedCosts(t *testing.T) {
-	for _, row := range []struct{ model, price, perTrial, total string }{
+	for _, row := range []struct{ name, model, price, perTrial, total string }{
 		// 0.5 + (1000000*4 + 128000*10)/1000000 = 5.78; 21*5.78 = 121.38.
-		{"claude-sonnet-5-6", `{"cache_read":"0.1","cache_write_1h":"4","cache_write_5m":"2.5","context_tokens":1000000,"input":"2","model":"claude-sonnet-5-6","output":"10","output_tokens":128000}`, "5.78", "121.38"},
+		{"sonnet_5_6", "claude-sonnet-5-6", `{"cache_read":"0.1","cache_write_1h":"4","cache_write_5m":"2.5","context_tokens":1000000,"input":"2","model":"claude-sonnet-5-6","output":"10","output_tokens":128000}`, "5.78", "121.38"},
 		// 0.5 + (1000000*8 + 128000*20)/1000000 = 11.06; 21*11.06 = 232.26.
-		{"claude-opus-5-6", `{"cache_read":"0.2","cache_write_1h":"8","cache_write_5m":"5","context_tokens":1000000,"input":"4","model":"claude-opus-5-6","output":"20","output_tokens":128000}`, "11.06", "232.26"},
+		{"opus_5_6", "claude-opus-5-6", `{"cache_read":"0.2","cache_write_1h":"8","cache_write_5m":"5","context_tokens":1000000,"input":"4","model":"claude-opus-5-6","output":"20","output_tokens":128000}`, "11.06", "232.26"},
 	} {
-		t.Run(row.model, func(t *testing.T) {
+		t.Run(row.name, func(t *testing.T) {
 			raw, err := os.ReadFile("../../" + kitpath.Steering + "/cases/case-018/subject.json")
 			if err != nil {
 				t.Fatal(err)
@@ -99,7 +99,7 @@ func TestSteeringSubjectVersionPairing(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, version := range []string{"1.0", "1.1", "1.2", "1.3", "1.4"} {
-		t.Run(version, func(t *testing.T) {
+		t.Run(strings.ReplaceAll(version, ".", "_"), func(t *testing.T) {
 			file, failure := subject.Parse(raw)
 			if failure != nil {
 				t.Fatal(failure)
@@ -126,7 +126,7 @@ func TestSteeringSubjectVersionPairing(t *testing.T) {
 // LS0, LS11: historical stored forms count under the current collector revision.
 func TestSteeringHistoricalPools(t *testing.T) {
 	for _, version := range []string{"1.0", "1.1"} {
-		t.Run(version, func(t *testing.T) {
+		t.Run(strings.ReplaceAll(version, ".", "_"), func(t *testing.T) {
 			fixture := "../../docs/specs/steering-collection-" + version + "/cases/case-018"
 			raw, err := os.ReadFile(filepath.Join(fixture, "case.json"))
 			if err != nil {
@@ -174,7 +174,7 @@ func TestSteeringHistoricalPools(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, model := range []string{"claude-sonnet-5-5", "claude-sonnet-5-6", "claude-opus-5-6"} {
-				t.Run(model, func(t *testing.T) {
+				t.Run(strings.ReplaceAll(model, "-", "_"), func(t *testing.T) {
 					target, targetOK := file["steering"].(strictjson.Object)
 					if !targetOK {
 						t.Fatalf("expected object, got %T", file["steering"])

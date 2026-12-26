@@ -126,7 +126,7 @@ func TestSteeringCurrentDeclarations(t *testing.T) {
 	}
 	for _, version := range []string{"1.2", "1.3", "1.4"} {
 		for _, model := range []string{"claude-sonnet-5-6", "claude-opus-5-6"} {
-			t.Run(version+"/"+model, func(t *testing.T) {
+			t.Run(strings.ReplaceAll(version, ".", "_")+"_"+strings.ReplaceAll(model, "-", "_"), func(t *testing.T) {
 				s, failure := subject.Parse(data)
 				if failure != nil {
 					t.Fatal(failure)
