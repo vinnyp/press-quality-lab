@@ -19,6 +19,10 @@ import (
 // buildReplayConfig never consults LiveBindings: every supplied value is a
 // canary, including not-secret parts, irrespective of the caller's environment.
 func buildReplayConfig(o commandOptions, p grade.Planned, stream *record.Masker, set *recording.ReplaySet) (relaywire.Config, livecapture.RelayStoreConfig, *recording.Replayer, error) {
+	return buildReplayConfigWithCanary(o, p, stream, set, liveCredentialCanary)
+}
+
+func buildReplayConfigWithCanary(o commandOptions, p grade.Planned, stream *record.Masker, set *recording.ReplaySet, draw func(strictjson.Object, *record.Masker, ...string) (string, error)) (relaywire.Config, livecapture.RelayStoreConfig, *recording.Replayer, error) {
 	if set == nil || set.Unusable != "" {
 		return relaywire.Config{}, livecapture.RelayStoreConfig{}, nil, fmt.Errorf("recording unusable")
 	}
@@ -28,6 +32,7 @@ func buildReplayConfig(o commandOptions, p grade.Planned, stream *record.Masker,
 	// values first; all ordinals are fixed before the relay sees traffic.
 	p.LiveBindings = map[string]string{}
 	used := map[string]bool{}
+	masks := set.NumberMasks()
 	for _, v := range liveArray(l["credentials"]) {
 		c := liveObject(v)
 		name := liveString(c["env"])
@@ -35,7 +40,7 @@ func buildReplayConfig(o commandOptions, p grade.Planned, stream *record.Masker,
 			continue
 		}
 		form := liveObject(c["form"])
-		value, err := drawLiveCanary(form, func() (string, error) { return liveCredentialCanary(form, stream, name) }, used)
+		value, err := drawReplayCanary(form, func() (string, error) { return draw(form, stream, name) }, used, masks)
 		if err != nil {
 			return relaywire.Config{}, livecapture.RelayStoreConfig{}, nil, err
 		}
@@ -48,7 +53,9 @@ func buildReplayConfig(o commandOptions, p grade.Planned, stream *record.Masker,
 		}
 	}
 	o.Seams = filtered
-	cfg, store, err := buildLiveConfigPolicy(o, p, stream, liveCredentialCanary, true)
+	cfg, store, err := buildLiveConfigPolicy(o, p, stream, func(form strictjson.Object, stream *record.Masker, env ...string) (string, error) {
+		return drawReplayCanary(form, func() (string, error) { return draw(form, stream, env...) }, used, masks)
+	}, true)
 	if err != nil {
 		return cfg, store, nil, err
 	}

@@ -32,47 +32,9 @@ func validateMasks(row strictjson.Object, ordinals map[string]string) bool {
 			if !aok || !lok || at < 0 || length <= 0 {
 				return false
 			}
-			group := int64(0)
-			text := ""
-			switch field {
-			case "target":
-				text = replayString(request["target"])
-			case "request_body":
-				text = requestBody
-			case "response_body":
-				text = responseBody
-			case "request_headers", "response_headers":
-				message := request
-				if field == "response_headers" {
-					message = response
-				}
-				headers, _ := message["headers"].(strictjson.Array)
-				var ok bool
-				group, ok = replayInteger(span["header"])
-				if !ok || group < 0 || group >= int64(len(headers)) {
-					return false
-				}
-				pair, ok := headers[group].(strictjson.Array)
-				if !ok || len(pair) != 2 {
-					return false
-				}
-				text = replayString(pair[1])
-			case "location":
-				location, ok := row["location"].(strictjson.Object)
-				if !ok {
-					return false
-				}
-				member := replayString(span["member"])
-				if member == "rewritten" {
-					group = 1
-				} else if member != "original" {
-					return false
-				}
-				value, ok := location[member].(string)
-				if !ok {
-					return false
-				}
-				text = value
+			text, group, ok := maskSpanText(row, field, span, requestBody, responseBody)
+			if !ok {
+				return false
 			}
 			if at > int64(len(text)) || length > int64(len(text))-at || group < previousGroup || group == previousGroup && at < previousEnd {
 				return false
@@ -113,32 +75,9 @@ func (r *Replayer) readNumberMasks(row strictjson.Object) {
 			if !aok || !lok {
 				continue
 			}
-			text := ""
-			switch field {
-			case "target":
-				text = replayString(request["target"])
-			case "request_body":
-				text = requestBody
-			case "response_body":
-				text = responseBody
-			case "request_headers", "response_headers":
-				message := request
-				if field == "response_headers" {
-					message = response
-				}
-				headers, _ := message["headers"].(strictjson.Array)
-				i, ok := replayInteger(span["header"])
-				if !ok || i < 0 || i >= int64(len(headers)) {
-					continue
-				}
-				pair, _ := headers[i].(strictjson.Array)
-				if len(pair) != 2 {
-					continue
-				}
-				text = replayString(pair[1])
-			case "location":
-				location, _ := row["location"].(strictjson.Object)
-				text = replayString(location[replayString(span["member"])])
+			text, _, ok := maskSpanText(row, field, span, requestBody, responseBody)
+			if !ok {
+				continue
 			}
 			if at < 0 || length != 10 || at > int64(len(text))-length {
 				continue
@@ -154,4 +93,65 @@ func (r *Replayer) readNumberMasks(row strictjson.Object) {
 			}
 		}
 	}
+}
+
+// NumberMasks returns the set's validated number masks before canary placement.
+func (s *ReplaySet) NumberMasks() map[string]bool {
+	r := &Replayer{numberMasks: map[string]bool{}, numberOrdinals: map[int]string{}}
+	for _, rows := range s.Exchanges {
+		for _, row := range rows {
+			r.readNumberMasks(row)
+		}
+	}
+	return r.numberMasks
+}
+
+// maskSpanText resolves both validation and replay spans in stored coordinates.
+// Decoded bodies are shared by every span in the row.
+func maskSpanText(row strictjson.Object, field string, span strictjson.Object, requestBody, responseBody string) (string, int64, bool) {
+	request, _ := row["request"].(strictjson.Object)
+	response, _ := row["response"].(strictjson.Object)
+	group := int64(0)
+	text := ""
+	switch field {
+	case "target":
+		text = replayString(request["target"])
+	case "request_body":
+		text = requestBody
+	case "response_body":
+		text = responseBody
+	case "request_headers", "response_headers":
+		message := request
+		if field == "response_headers" {
+			message = response
+		}
+		headers, _ := message["headers"].(strictjson.Array)
+		var ok bool
+		group, ok = replayInteger(span["header"])
+		if !ok || group < 0 || group >= int64(len(headers)) {
+			return "", 0, false
+		}
+		pair, ok := headers[group].(strictjson.Array)
+		if !ok || len(pair) != 2 {
+			return "", 0, false
+		}
+		text = replayString(pair[1])
+	case "location":
+		location, ok := row["location"].(strictjson.Object)
+		if !ok {
+			return "", 0, false
+		}
+		member := replayString(span["member"])
+		if member == "rewritten" {
+			group = 1
+		} else if member != "original" {
+			return "", 0, false
+		}
+		value, ok := location[member].(string)
+		if !ok {
+			return "", 0, false
+		}
+		text = value
+	}
+	return text, group, true
 }

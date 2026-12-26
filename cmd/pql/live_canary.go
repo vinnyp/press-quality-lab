@@ -96,3 +96,104 @@ func drawLiveCanary(form strictjson.Object, draw func() (string, error), used ma
 	}
 	return uniqueLiveCanary(draw, used)
 }
+
+// drawReplayCanary applies QL57 before the existing distinctness policy.
+func drawReplayCanary(form strictjson.Object, draw func() (string, error), used map[string]bool, masks map[string]bool) (string, error) {
+	bad := func(value string) bool {
+		digits := value != ""
+		for _, c := range value {
+			digits = digits && c >= '0' && c <= '9'
+		}
+		if digits && value[0] == '0' {
+			return true
+		}
+		if len(value) >= 8 {
+			for mask := range masks {
+				if strings.Contains(value, mask) || strings.Contains(mask, value) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return drawLiveCanary(form, func() (string, error) {
+		first, err := draw()
+		if err != nil || !bad(first) {
+			return first, err
+		}
+		prefix := liveString(form["prefix"])
+		length := liveNumber(form["length"])
+		if bounds := liveObject(form["length"]); bounds != nil {
+			length = liveNumber(bounds["max"])
+		}
+		remaining := length - utf8.RuneCountInString(prefix)
+		alphabet := canaryAlphabet(liveString(form["alphabet"]))
+		// Search the declared form, pruning prefixes no suffix can repair. This
+		// also handles a finite range whose usable alternatives are all used.
+		digitsOnly := true
+		for _, c := range alphabet {
+			digitsOnly = digitsOnly && c >= '0' && c <= '9'
+		}
+		var available func(string, int) bool
+		available = func(prefix string, remaining int) bool {
+			if length >= 8 {
+				for mask := range masks {
+					if strings.Contains(prefix, mask) {
+						return false
+					}
+				}
+			}
+			if digitsOnly && strings.HasPrefix(prefix, "0") {
+				allDigits := true
+				for _, c := range prefix {
+					allDigits = allDigits && c >= '0' && c <= '9'
+				}
+				if allDigits {
+					return false
+				}
+			}
+			if remaining <= 0 {
+				return !used[prefix] && !bad(prefix)
+			}
+			for _, c := range alphabet {
+				if available(prefix+string(c), remaining-1) {
+					return true
+				}
+			}
+			return false
+		}
+		possible := form != nil && remaining > 0 && available(prefix, remaining)
+		if !possible {
+			return first, nil
+		}
+		for attempt := 0; attempt < 1024; attempt++ {
+			value, e := draw()
+			if e != nil {
+				return "", e
+			}
+			if !bad(value) {
+				return value, nil
+			}
+		}
+		return "", fmt.Errorf("credential canary redraw exhausted")
+	}, used)
+}
+
+func canaryAlphabet(name string) string {
+	switch name {
+	case "digits":
+		return "0123456789"
+	case "hex-lower":
+		return "0123456789abcdef"
+	case "hex-upper":
+		return "0123456789ABCDEF"
+	case "alnum":
+		return "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+	case "alnum-lower":
+		return "0123456789abcdefghijklmnopqrstuvwxyz"
+	case "base64":
+		return "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	default:
+		return "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+	}
+}

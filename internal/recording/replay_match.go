@@ -365,4 +365,12 @@ func QueryPairs(raw string) [][2]string {
 }
 
 // RequestTextPolicy supplies the placed-canary policy for in-memory request assertions.
-func (r *Replayer) RequestTextPolicy() *livemask.Masker { return r.masker }
+func (r *Replayer) RequestTextPolicy() *Replayer { return r }
+
+// ReplayRequestText uses the same versioned preparation as request matching.
+func (r *Replayer) ReplayRequestText(t livemask.RequestText) string {
+	if r.numberMasks != nil {
+		return r.masker.ReplayRecordingRequestText(t, r.numberOrdinals, r.numberMasks)
+	}
+	return r.masker.ReplayText(t.Raw)
+}

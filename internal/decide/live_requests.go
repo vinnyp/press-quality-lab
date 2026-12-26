@@ -310,12 +310,15 @@ func expectsSuccessfulStep(ch plan.Check, e Evidence) bool {
 // assertionRequestMatches prepares both sides as matching does, retaining raw
 // path bytes and interpreting a non-JSON body as its literal text for QA9.
 func assertionRequestMatches(ch plan.Check, actual observe.Exchange, expected plan.Object, facts *observe.LiveFacts) bool {
-	replace := func(text string) string {
+	replace := func(text string, part livemask.RequestPart) string {
 		if facts.RequestMasker != nil {
-			text = facts.RequestMasker.ReplayText(text)
+			text = facts.RequestMasker.ReplayRequestText(livemask.RequestText{Raw: text, Part: part})
 		}
 		return livemask.ReplacePerGrade(text, facts.PerGrade)
 	}
+	path := func(text string) string { return replace(text, livemask.RequestPath) }
+	queryName := func(text string) string { return replace(text, livemask.RequestQueryName) }
+	queryValue := func(text string) string { return replace(text, livemask.RequestQueryValue) }
 	var pointers []string
 	for _, v := range assertionParts(ch) {
 		if p, ok := object(v)["body"].(string); ok {
@@ -323,7 +326,7 @@ func assertionRequestMatches(ch plan.Check, actual observe.Exchange, expected pl
 		}
 	}
 	prepare := func(raw []byte) []byte {
-		raw = livemask.PrepareMatchingBody(raw, replace, pointers)
+		raw = livemask.PrepareMatchingBody(raw, func(text string) string { return replace(text, livemask.RequestBody) }, pointers)
 		if len(raw) == 0 {
 			return []byte("null")
 		}
@@ -332,21 +335,21 @@ func assertionRequestMatches(ch plan.Check, actual observe.Exchange, expected pl
 		}
 		return raw
 	}
-	actual.Path = replace(actual.Path)
+	actual.Path = path(actual.Path)
 	actual.Query = append([][2]string{}, actual.Query...)
 	for i, p := range actual.Query {
-		actual.Query[i] = [2]string{replace(p[0]), replace(p[1])}
+		actual.Query[i] = [2]string{queryName(p[0]), queryValue(p[1])}
 	}
 	actual.RequestBody = prepare(actual.RequestBody)
 	r := plan.Object{}
 	for k, v := range expected {
 		r[k] = v
 	}
-	r["path"] = replace(stringValue(r["path"]))
+	r["path"] = path(stringValue(r["path"]))
 	query := plan.Array{}
 	for _, v := range array(r["query"]) {
 		p := array(v)
-		query = append(query, plan.Array{replace(stringValue(p[0])), replace(stringValue(p[1]))})
+		query = append(query, plan.Array{queryName(stringValue(p[0])), queryValue(stringValue(p[1]))})
 	}
 	r["query"] = query
 	body, ok := strictjson.Read(prepare(strictjson.Write(r["body"])), syncJSONBounds(), nil)

@@ -186,3 +186,39 @@ func (m *Masker) ReplayRecordingText(t Text, ordinals map[int]string, masks map[
 	result, _ := writeMaskEdits(t.Raw, out)
 	return result
 }
+
+// RequestPart identifies the boundaries used for canary replacement.
+type RequestPart uint8
+
+const (
+	RequestPath RequestPart = iota
+	RequestQueryName
+	RequestQueryValue
+	RequestBody
+)
+
+// RequestText is raw path or body text, or an already-decoded query component.
+type RequestText struct {
+	Raw  string
+	Part RequestPart
+}
+
+// ReplayRequestText preserves the version 1 request policy.
+func (m *Masker) ReplayRequestText(t RequestText) string { return m.ReplayText(t.Raw) }
+
+// ReplayRecordingRequestText retains whole-value boundaries for decoded pairs.
+func (m *Masker) ReplayRecordingRequestText(t RequestText, ordinals map[int]string, masks map[string]bool) string {
+	if t.Part == RequestQueryValue {
+		// Encode once to use target matching without interpreting a decoded query
+		// separator or a percent sign as target syntax. Plus is never a space.
+		raw := "?value=" + strings.ReplaceAll(url.QueryEscape(t.Raw), "+", "%20")
+		raw = m.ReplayRecordingText(Text{Raw: raw, Target: true}, ordinals, masks)
+		raw = strings.TrimPrefix(raw, "?value=")
+		decoded, err := url.PathUnescape(raw)
+		if err != nil {
+			return raw
+		}
+		return decoded
+	}
+	return m.ReplayRecordingText(Text{Raw: t.Raw, Target: t.Part == RequestPath, Body: t.Part == RequestBody}, ordinals, masks)
+}
