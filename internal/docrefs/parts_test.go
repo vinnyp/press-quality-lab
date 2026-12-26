@@ -2,11 +2,17 @@ package docrefs
 
 import (
 	"encoding/csv"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -301,6 +307,139 @@ func TestCheckSteeringRecordParts(t *testing.T) {
 			}
 			if string(out) != want {
 				t.Fatalf("steering records validation for %s: got %s, want %s", part, out, want)
+			}
+		})
+	}
+}
+
+// Every standalone Python test must have an executable entry in a check or Go test.
+func pythonTestRunProblems(root string) ([]string, error) {
+	scripts, err := filepath.Glob(filepath.Join(root, "scripts/test_*.py"))
+	if err != nil {
+		return nil, err
+	}
+	if len(scripts) == 0 {
+		return []string{"no scripts/test_*.py found"}, nil
+	}
+	runs := map[string]bool{}
+	command := regexp.MustCompile(`\bpython(?:3)?[ \t]+-I[ \t]+-B[ \t]+(?:scripts/|.*?-p[ \t]+)(test_[A-Za-z0-9_]+\.py)(?:[ \t]|$)`)
+	for _, name := range []string{"check.sh", "gate.sh", "scan.sh"} {
+		data, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			return nil, err
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			line = strings.SplitN(line, "#", 2)[0]
+			for _, match := range command.FindAllStringSubmatch(line, -1) {
+				runs[match[1]] = true
+			}
+		}
+	}
+	err = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			if entry.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			return err
+		}
+		ast.Inspect(file, func(node ast.Node) bool {
+			call, ok := node.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			selector, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || selector.Sel.Name != "Command" {
+				return true
+			}
+			owner, ok := selector.X.(*ast.Ident)
+			if !ok || owner.Name != "exec" || len(call.Args) < 4 {
+				return true
+			}
+			var args []string
+			for _, arg := range call.Args {
+				literal, ok := arg.(*ast.BasicLit)
+				if !ok || literal.Kind != token.STRING {
+					return true
+				}
+				value, err := strconv.Unquote(literal.Value)
+				if err != nil {
+					return true
+				}
+				args = append(args, value)
+			}
+			if (args[0] == "python3" || args[0] == "python") && args[1] == "-I" && args[2] == "-B" {
+				runs[filepath.Base(args[3])] = true
+			}
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	var problems []string
+	for _, script := range scripts {
+		if !runs[filepath.Base(script)] {
+			problems = append(problems, fmt.Sprintf("scripts/%s is not run by a check or Go test", filepath.Base(script)))
+		}
+	}
+	return problems, nil
+}
+
+func TestPythonTestsAreRun(t *testing.T) {
+	problems, err := pythonTestRunProblems("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, problem := range problems {
+		t.Error(problem)
+	}
+}
+
+func TestPythonTestRunControls(t *testing.T) {
+	for _, row := range []struct {
+		name, shell, goTest string
+		script              bool
+		want                []string
+	}{
+		{"shell", "python3 -I -B scripts/test_proof.py\n", "", true, nil},
+		{"discover", "python3 -I -B -m unittest discover -s scripts -p test_proof.py\n", "", true, nil},
+		{"go_test", "", `package fixture; import "os/exec"; func TestProof() { exec.Command("python3", "-I", "-B", "../../scripts/test_proof.py") }`, true, nil},
+		{"unrun", "", "", true, []string{"scripts/test_proof.py is not run by a check or Go test"}},
+		{"shell_comment", "# python3 -I -B scripts/test_proof.py\n", "", true, []string{"scripts/test_proof.py is not run by a check or Go test"}},
+		{"go_comment", "", "package fixture\n// exec.Command(\"python3\", \"-I\", \"-B\", \"../../scripts/test_proof.py\")\n", true, []string{"scripts/test_proof.py is not run by a check or Go test"}},
+		{"empty", "", "", false, []string{"no scripts/test_*.py found"}},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.Mkdir(filepath.Join(root, "scripts"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			files := map[string]string{"check.sh": row.shell, "gate.sh": "", "scan.sh": "", "proof_test.go": row.goTest}
+			if row.goTest == "" {
+				files["proof_test.go"] = "package fixture\n"
+			}
+			if row.script {
+				files["scripts/test_proof.py"] = ""
+			}
+			for name, data := range files {
+				if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := pythonTestRunProblems(root)
+			if err != nil || !reflect.DeepEqual(got, row.want) {
+				t.Fatalf("got %v, %v; want %v", got, err, row.want)
 			}
 		})
 	}

@@ -164,6 +164,11 @@ def main():
     args = parser.parse_args()
     failed = False
     witnesses = json.loads(args.witnesses.read_text()) if args.witnesses else []
+    supplied = {path.name for path in args.sets}
+    for witness in witnesses:
+        if witness['set'] not in supplied:
+            print(witness['set'] + ': witness set was not supplied')
+            failed = True
     for path in args.sets:
         problems = check(path)
         for witness in witnesses:

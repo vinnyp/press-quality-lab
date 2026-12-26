@@ -4,6 +4,8 @@ import copy
 import json
 from pathlib import Path
 import runpy
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -19,6 +21,20 @@ class MaskingRecordingsTest(unittest.TestCase):
         d['environment'] = {'LIVE_SUBJECT_NUMBER': '12345678'}
         d['switches'] = {'widgets': {'number_echo': '12345678'}}
         return d
+
+    def test_witness_sets_must_be_given(self):
+        witnesses = KIT / 'recordings/legacy-masking-witnesses.json'
+        sets = [KIT / 'recordings' / w['set'] for w in json.loads(witnesses.read_text())]
+        command = [sys.executable, '-I', '-B', str(ROOT / 'scripts/check-recordings.py'),
+                   '--witnesses', str(witnesses)]
+        result = subprocess.run(command + list(map(str, sets)), capture_output=True, text=True)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
+        for missing in sets:
+            with self.subTest(missing=missing.name):
+                result = subprocess.run(command + [str(p) for p in sets if p != missing],
+                                        capture_output=True, text=True)
+                self.assertEqual((result.returncode, result.stdout, result.stderr),
+                                 (1, missing.name + ': witness set was not supplied\n', ''))
 
     def test_old_text_mask_breaks_number(self):
         files = MAKE['generate'](self.definition())
