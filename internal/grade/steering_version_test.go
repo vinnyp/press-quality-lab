@@ -15,8 +15,8 @@ import (
 
 // LS0, LS11: pairing retains rulebook 1.0 and collector revision 1.
 func TestSteeringVersionPairing(t *testing.T) {
-	if kitpath.Version != "1.4" || kitpath.Active != "docs/specs/conformance-collection-1.4" || kitpath.Steering != "docs/specs/steering-collection-1.1" {
-		t.Fatal("steering 1.1 requires collection 1.4")
+	if kitpath.Version != "1.5" || kitpath.Active != "docs/specs/conformance-collection-1.5" || kitpath.Steering != "docs/specs/steering-collection-1.2" {
+		t.Fatal("steering 1.2 requires collection 1.5")
 	}
 	raw, err := os.ReadFile("../../" + kitpath.Steering + "/cases/case-018/subject.json")
 	if err != nil {

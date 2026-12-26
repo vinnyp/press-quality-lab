@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -103,7 +104,7 @@ Flags:
 			t.Errorf("missing form file for %s", tag)
 		}
 	}
-	seed := filepath.Join("../../docs/specs/conformance-collection-1.4/subjects/known-good/seed")
+	seed := filepath.Join("../../" + kitpath.Active + "/subjects/known-good/seed")
 	for _, form := range forms {
 		t.Run(form.tag, func(t *testing.T) {
 			binary := filepath.Join(t.TempDir(), "widgets")

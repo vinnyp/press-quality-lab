@@ -300,9 +300,9 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"internal/collectionkit/forms14_additional_test.go":    "91f6ba65e825653c158abaa7823827c1082b3348b803ab589c3f517d8d91387d",
-	"internal/collectionkit/forms14_refusal_test.go":       "a4de9b840c12849bef44750a647beffa93aeb920418b447a947c455b238d3a76",
-	"internal/collectionkit/forms14_test.go":               "869fd6a20fb56c3e7032af5bbf477d2bf4a6676fd8c451c78268c42d952fca7c",
+	"internal/collectionkit/forms14_additional_test.go":    "d39828428ce36f0f6fe72ee6f0fa39f8406d61eeb99e13955d2af596c7f59fad",
+	"internal/collectionkit/forms14_refusal_test.go":       "b867117bace5d64f6c88514924e865f7809ceda45fd574c596937c7731923c35",
+	"internal/collectionkit/forms14_test.go":               "d377abe8781c74849b29e691f0ff4c7f00a69840348da79eaba1f7b045eaf052",
 	"internal/grade/listed_schema_test.go":                 "9734a82f99680604e008b5f3869cb798831d89ad817d56b0fce1da6a88c02da0",
 	"cmd/pql/steering_credential_wiring_test.go":           "d5a4c71957d473cfc4285781db4924b3434be8067a78e76f5ddd0b152b66fbf2",
 	"cmd/pql/steering_process_fault_test.go":               "660b96a335a9b057f440693af95da085a0f6813f43eb1ba61d89c85b250b81a7",
@@ -344,8 +344,8 @@ var reviewedProcessTests = map[string]string{
 	"internal/livesubjecttest/steering_test.go":        "0d872de1271771206470e85640514bd082bb9adbeac766a4840ab5c59da936f6",
 	"internal/gateway/server_process_test.go":          "5d86e5e4d5826e1e221b28c09a3a836627518a92770ede1e46a4d83a3549a714",
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
-	"internal/docrefs/u19_guards_test.go":              "b6d6ab48207ef5e0ec7ae1d1ee07c3a317fcf98d8128b38109783724b39a98d0",
-	"internal/docrefs/parts_test.go":                   "b5f44aa6fa62b6d4a92296cc2e58cf0b95cd57386e614e67bdcd494eb0cb2536",
+	"internal/docrefs/u19_guards_test.go":              "115d0399499d069fb1a4a5998bd001618705658aa8aacac7f033f5c3e47d00c2",
+	"internal/docrefs/parts_test.go":                   "357d7e0f2df876c932b2825946dd083bd1992558d40ac93d44119c3a9ec83aea",
 	"cmd/pql/u19h_test.go":                             "ea3a1a19866c7ac1e2afaa52154cd733939e7e0df10c5fd264c71683f2872a04",
 	"internal/corpusrunner/u19_execution_test.go":      "41406a6620584e0cde544454b71730bfca856a7541061fe9b4c2eba3729cf651",
 	"cmd/pql/u18_release_fixture_test.go":              "69c90437a1cc9de57a0ac41bd5230fbd96a9b7bf1efe48b2fcbcb9f78768e4a2",

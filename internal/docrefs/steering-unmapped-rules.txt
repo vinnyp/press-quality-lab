@@ -1,1 +1,3 @@
 # Draft clauses awaiting coverage of their new or changed rules.
+LS1
+LS41
