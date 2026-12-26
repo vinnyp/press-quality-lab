@@ -59,11 +59,7 @@ func (m *Masker) add(value string, canary bool) {
 		}
 		m.forms = append(m.forms, replacement{f.Text, to, canary})
 	}
-	sort.SliceStable(m.forms, func(i, j int) bool { return len(m.forms[i].from) > len(m.forms[j].from) })
-	m.index = [256][]replacement{}
-	for _, r := range m.forms {
-		m.index[r.from[0]] = append(m.index[r.from[0]], r)
-	}
+	m.reindexLocked()
 }
 func (m *Masker) AddCanary(value string) {
 	if live := m.Live(); live != nil {

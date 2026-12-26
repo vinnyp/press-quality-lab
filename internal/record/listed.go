@@ -10,13 +10,14 @@ import (
 
 // Listed builds the display facts of QE25 outside the judge input.
 func Listed(p plan.Plan, mode plan.Mode, sub Object, results map[string]Resolution, runs []observe.Invocation) Object {
-	listed := Object{"probes": nil, "refusals": nil, "rows": nil, "hints": nil, "exclusions": nil, "masks": nil, "stdin": Array{}}
+	listed := Object{"probes": nil, "refusals": nil, "rows": nil, "hints": nil, "exclusions": nil, "masks": nil, "stdin": nil}
 	if mode.IsLive() {
 		// Supply context even when the conformance required set is empty.
 		context := p
 		context.Checks = append([]plan.Check{{Mode: mode, Subject: sub}}, p.Checks...)
 		listed = LiveListed(context, runs)
 	} else {
+		listed["stdin"] = ListedStdin(sub)
 		listed["probes"] = listedProbes(p, sub, results)
 		if listedScope(p, "destructive") {
 			listed["refusals"] = listedRefusals(p, sub, results)
@@ -24,9 +25,6 @@ func Listed(p plan.Plan, mode plan.Mode, sub Object, results map[string]Resoluti
 	}
 	if listedScope(p, "conformance") || listedScope(p, "destructive") {
 		listed["rows"] = listedRows(p, mode, sub, results)
-	}
-	if mode.IsLive() {
-		listed["stdin"] = nil
 	}
 	if mode == plan.ReplayMode {
 		listed["masks"] = Object{"guarded": Array{}, "marked": Array{}}

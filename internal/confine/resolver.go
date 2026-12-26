@@ -45,6 +45,7 @@ func (r Resolver) Resolve(key observe.Key, spec observe.Spec) (Invocation, error
 	inv.Directory = spec.HomePath
 	inv.Words = nil
 	inv.Env = nil
+	inv.Stdin = ""
 	if _, refusal := key["refusal"]; refusal {
 		return r.resolveRefusal(key, inv)
 	}
@@ -62,6 +63,13 @@ func (r Resolver) Resolve(key observe.Key, spec observe.Spec) (Invocation, error
 			return inv, err
 		}
 		inv.Words = append(words, args...)
+		if digest, present := key["stdin"]; present {
+			input := plan.StandardInput(r.Planned.Subject, plan.Array(toAny(words)))
+			if input == "" || digest != fmt.Sprintf("%x", sha256.Sum256([]byte(input))) {
+				return inv, resolverFault("standard input digest mismatch")
+			}
+			inv.Stdin = input
+		}
 		_, values, _ := plan.Offline(r.Planned.Subject, plan.Array(toAny(words)))
 		slices.Sort(names)
 		for _, name := range names {
@@ -74,6 +82,7 @@ func (r Resolver) Resolve(key observe.Key, spec observe.Spec) (Invocation, error
 		return inv, nil
 	}
 	inv = r.Computation
+	inv.Stdin = ""
 	inv.Computation = true
 	inv.Directory = spec.HomePath
 	inv.Env = nil

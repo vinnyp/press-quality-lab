@@ -600,6 +600,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			}
 		}
 		for _, setting := range subjectArray(s["offline"]) {
+			d.Masker.AddStdin(stringValue(subjectObject(setting)["stdin"]))
 			for _, v := range subjectObject(subjectObject(setting)["env"]) {
 				if value, ok := v.(string); ok {
 					d.Masker.AddDeclared(value)

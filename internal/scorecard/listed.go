@@ -25,10 +25,17 @@ func renderListed(p *printer, listed object) {
 		}
 	}
 	if listed["stdin"] != nil {
-		p.line("standard input: commands=" + strconv.Itoa(len(arr(listed["stdin"]))))
-		for _, v := range arr(listed["stdin"]) {
-			input := obj(v)
-			p.line("  " + entryName(input) + ": bytes=" + text(input["bytes"]) + "; part too short to mask=" + answer(input["short_part"]))
+		p.line("commands with a standard input: " + strconv.Itoa(len(arr(listed["stdin"]))))
+		for _, raw := range arr(listed["stdin"]) {
+			input := obj(raw)
+			name := words(input["words"])
+			if len(arr(input["words"])) == 0 {
+				name = "bare binary"
+			}
+			p.line("standard input: " + name + ": " + text(input["bytes"]) + " bytes; short part: " + answer(input["short_part"]))
+			if input["short_part"] == true {
+				p.line("  a part shorter than 8 bytes is not masked")
+			}
 		}
 	}
 }

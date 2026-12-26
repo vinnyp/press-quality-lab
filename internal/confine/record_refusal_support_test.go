@@ -101,21 +101,9 @@ func behaviourVersion(invocations []any) string {
 	for _, raw := range invocations {
 		inv := behaviourAs[map[string]any](raw)
 		key := behaviourAs[observe.Key](inv["key"])
-		if key["refusal"] != nil {
-			return "1.1"
-		}
-		if !behaviourNeedsKept(key) {
-			continue
-		}
-		runs := append([]map[string]any(nil), behaviourAs[[]map[string]any](inv["confined"])...)
-		if inv["unconfined"] != nil {
-			runs = append(runs, behaviourAs[map[string]any](inv["unconfined"]))
-		}
-		for _, run := range runs {
-			if parityValue(run, "stdout.cut") == true || parityValue(run, "stderr.cut") == true {
-				return "1.1"
-			}
+		if _, present := key["stdin"]; present {
+			return "1.2"
 		}
 	}
-	return "1.0"
+	return "1.1"
 }

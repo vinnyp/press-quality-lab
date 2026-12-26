@@ -22,9 +22,11 @@ type GroupWorkspace interface {
 type Invocation struct {
 	// Executable selects a computation executable; empty selects the subject.
 	Executable string
-	suiteMode  string
-	Workspace  GroupWorkspace
-	Paths      Paths
+	// Stdin holds QS7's exact declared bytes; empty selects the null device.
+	Stdin     string
+	suiteMode string
+	Workspace GroupWorkspace
+	Paths     Paths
 	// Env contains literal declarations. Older complete tables are checked
 	// and rebuilt; the engine's environment is never inherited.
 	Words, Env                 []string
