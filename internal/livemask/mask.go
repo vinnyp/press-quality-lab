@@ -2,6 +2,7 @@ package livemask
 
 import (
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/credentialtext"
 	"math"
 	"sort"
 	"strings"
@@ -104,7 +105,7 @@ type Result struct {
 }
 
 // Span uses byte offsets into one text; it never crosses stored fields.
-type Span struct{ Start, End int }
+type Span = credentialtext.Span
 
 func New(credentials []Credential, environment []string) *Masker {
 	m := &Masker{next: 1}
@@ -426,42 +427,10 @@ type candidate struct {
 	user                *value
 }
 
-func normalized(s string, mode int) (string, []int) {
-	if mode == 1 && !strings.ContainsAny(s, " \t\n\r\f\v\x1b") || mode == 2 && !strings.ContainsAny(s, "\n\r") {
-		return s, nil
-	}
-	var b strings.Builder
-	b.Grow(len(s))
-	positions := make([]int, 0, len(s))
-	for i := 0; i < len(s); {
-		c := s[i]
-		if mode == 1 && c == 27 && i+1 < len(s) {
-			stop := i + 2
-			if s[i+1] == '[' {
-				j := i + 2
-				for j < len(s) && s[j] >= 0x30 && s[j] <= 0x3f {
-					j++
-				}
-				for j < len(s) && s[j] >= 0x20 && s[j] <= 0x2f {
-					j++
-				}
-				if j < len(s) && s[j] >= 0x40 && s[j] <= 0x7e {
-					stop = j + 1
-				}
-			}
-			i = stop
-			continue
-		}
-		if mode == 1 && strings.ContainsRune(" \t\n\r\f\v", rune(c)) || mode == 2 && (c == '\n' || c == '\r') {
-			i++
-			continue
-		}
-		b.WriteByte(c)
-		positions = append(positions, i)
-		i++
-	}
-	return b.String(), positions
+func normalized(s string, mode int) (string, []Span) {
+	return credentialtext.Normalized(s, mode)
 }
+
 func (m *Masker) candidates(s string) []candidate {
 	return m.allowedCandidates(s, nil)
 }
@@ -515,7 +484,7 @@ func locationSegments(size int, locations []Location) []Span {
 	var occupied []Span
 	for _, loc := range locations {
 		if loc.Value != "" {
-			occupied = append(occupied, Span{loc.Start, loc.End})
+			occupied = append(occupied, Span{Start: loc.Start, End: loc.End})
 		}
 	}
 	if len(occupied) == 0 {
@@ -526,12 +495,12 @@ func locationSegments(size int, locations []Location) []Span {
 	cursor := 0
 	for _, span := range occupied {
 		if span.Start > cursor {
-			segments = append(segments, Span{cursor, span.Start})
+			segments = append(segments, Span{Start: cursor, End: span.Start})
 		}
 		cursor = max(cursor, span.End)
 	}
 	if cursor < size {
-		segments = append(segments, Span{cursor, size})
+		segments = append(segments, Span{Start: cursor, End: size})
 	}
 	return segments
 }
@@ -553,6 +522,9 @@ func better(a, b candidate) bool {
 	}
 	if a.forced != b.forced {
 		return a.forced
+	}
+	if a.normalized != b.normalized {
+		return !a.normalized
 	}
 	if a.partial != b.partial {
 		return !a.partial
@@ -799,13 +771,13 @@ func (m *Masker) maskBodyEdits(s string, stars bool, locations []Location, exclu
 								m.number(d.user)
 								maskStart := decoded.Len()
 								decoded.WriteString(token(d.user))
-								inner = append(inner, Span{maskStart * 8 / 6, (decoded.Len()*8 + 5) / 6})
+								inner = append(inner, Span{Start: maskStart * 8 / 6, End: (decoded.Len()*8 + 5) / 6})
 							}
 							decoded.WriteByte(':')
 						}
 						maskStart := decoded.Len()
 						decoded.WriteString(token(d.v))
-						inner = append(inner, Span{maskStart * 8 / 6, (decoded.Len()*8 + 5) / 6})
+						inner = append(inner, Span{Start: maskStart * 8 / 6, End: (decoded.Len()*8 + 5) / 6})
 						p = off + len(d.matched)
 					}
 					decoded.Write(data[p:])

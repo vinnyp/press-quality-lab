@@ -233,13 +233,13 @@ func TestUnnumberedPlainBeforeEncoded(t *testing.T) {
 func TestSharedValueLocationsAndScanSpans(t *testing.T) {
 	m := New([]Credential{{Value: "abcdefgh"}, {Value: "abcdefgh"}}, nil)
 	raw := "abcdefgh|abcdefgh"
-	if m.ScanOutsideText(raw, []Span{{0, 8}, {9, 17}}) {
+	if m.ScanOutsideText(raw, []Span{{Start: 0, End: 8}, {Start: 9, End: 17}}) {
 		t.Fatal("shared value inside declared locations")
 	}
-	if !m.ScanOutsideText(raw, []Span{{0, 8}}) {
+	if !m.ScanOutsideText(raw, []Span{{Start: 0, End: 8}}) {
 		t.Fatal("outside occurrence missed")
 	}
-	if !m.Scan(Result{Texts: []string{"abcdefgh"}, Written: [][]Span{{{0, 7}}}}) {
+	if !m.Scan(Result{Texts: []string{"abcdefgh"}, Written: [][]Span{{{Start: 0, End: 7}}}}) {
 		t.Fatal("partially generated span exempted")
 	}
 	if m.ScanOutsideText("clean", nil) {

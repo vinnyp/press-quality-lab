@@ -47,11 +47,11 @@ func TestBase64BitSpans(t *testing.T) {
 		spans           []Span
 		basic           bool
 	}{
-		{"offset", `{"a":"eHNlY3JldHZhbHVleQ=="}`, `{"a":"eHBxbG1hc2tlZDAwMDAwMDAxeQ=="}`, []string{"secretvalue"}, []Span{{7, 30}}, false},
-		{"adjacent", `{"a":"c2VjcmV0dmFsdWVvdGhlcnZhbHVl"}`, `{"a":"cHFsbWFza2VkMDAwMDAwMDFwcWxtYXNrZWQwMDAwMDAwMg"}`, []string{"secretvalue", "othervalue"}, []Span{{6, 29}, {29, 52}}, false},
-		{"offset_padding", `{"a":"eHhzZWNyZXR2YWx1ZQ=="}`, `{"a":"eHhwcWxtYXNrZWQwMDAwMDAwMQ=="}`, []string{"secretvalue"}, []Span{{8, 34}}, false},
-		{"whole_padding", `{"a":"c2VjcmV0dmFsdWU="}`, `{"a":"cHFsbWFza2VkMDAwMDAwMDE="}`, []string{"secretvalue"}, []Span{{6, 30}}, false},
-		{"basic", `{"a":"WHNvbWV1c2VyOmh1bnRlcjJwYXNzWQ=="}`, `{"a":"WHBxbG1hc2tlZDAwMDAwMDAyOnBxbG1hc2tlZDAwMDAwMDAxWQ=="}`, nil, []Span{{7, 30}, {31, 54}}, true},
+		{"offset", `{"a":"eHNlY3JldHZhbHVleQ=="}`, `{"a":"eHBxbG1hc2tlZDAwMDAwMDAxeQ=="}`, []string{"secretvalue"}, []Span{{Start: 7, End: 30}}, false},
+		{"adjacent", `{"a":"c2VjcmV0dmFsdWVvdGhlcnZhbHVl"}`, `{"a":"cHFsbWFza2VkMDAwMDAwMDFwcWxtYXNrZWQwMDAwMDAwMg"}`, []string{"secretvalue", "othervalue"}, []Span{{Start: 6, End: 29}, {Start: 29, End: 52}}, false},
+		{"offset_padding", `{"a":"eHhzZWNyZXR2YWx1ZQ=="}`, `{"a":"eHhwcWxtYXNrZWQwMDAwMDAwMQ=="}`, []string{"secretvalue"}, []Span{{Start: 8, End: 34}}, false},
+		{"whole_padding", `{"a":"c2VjcmV0dmFsdWU="}`, `{"a":"cHFsbWFza2VkMDAwMDAwMDE="}`, []string{"secretvalue"}, []Span{{Start: 6, End: 30}}, false},
+		{"basic", `{"a":"WHNvbWV1c2VyOmh1bnRlcjJwYXNzWQ=="}`, `{"a":"WHBxbG1hc2tlZDAwMDAwMDAyOnBxbG1hc2tlZDAwMDAwMDAxWQ=="}`, nil, []Span{{Start: 7, End: 30}, {Start: 31, End: 54}}, true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			var creds []Credential
@@ -122,7 +122,7 @@ func TestBasicExcludedUserSpan(t *testing.T) {
 	m := New(nil, nil)
 	m.AddBasic("someuser", "hunter2pass")
 	got, spans := m.transformSelected(`{"a":"WHNvbWV1c2VyOmh1bnRlcjJwYXNzWQ=="}`, false, nil, map[string]bool{"someuser": true})
-	if got != `{"a":"WHNvbWV1c2VyOnBxbG1hc2tlZDAwMDAwMDAxWQ=="}` || !reflect.DeepEqual(spans, []Span{{19, 42}}) {
+	if got != `{"a":"WHNvbWV1c2VyOnBxbG1hc2tlZDAwMDAwMDAxWQ=="}` || !reflect.DeepEqual(spans, []Span{{Start: 19, End: 42}}) {
 		t.Fatalf("%s %v", got, spans)
 	}
 }

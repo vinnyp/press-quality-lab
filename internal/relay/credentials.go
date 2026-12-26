@@ -3,13 +3,11 @@ package relay
 import (
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/credentialtext"
 	"math"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"unicode/utf16"
 )
@@ -249,10 +247,14 @@ func (h *Handler) suppliedForm(text string, badOnly bool) bool {
 	if !badOnly {
 		forms = credentialForms(h.cfg.Credentials, false)
 	}
-	text = normalizeCredentialText(text)
-	for _, form := range forms {
-		if strings.Contains(text, form) {
-			return true
+	for reading := range credentialtext.Readings(text) {
+		if credentialtext.RemovalMode(reading.Mode) != 1 {
+			continue
+		}
+		for _, form := range forms {
+			if strings.Contains(reading.Text, form) {
+				return true
+			}
 		}
 	}
 	return false
@@ -262,11 +264,7 @@ func (h *Handler) suppliedForm(text string, badOnly bool) bool {
 // implementation. Masking and partial-run scanning belong to the engine.
 func valueForms(v string) []string {
 	b := []byte(v)
-	quoted, err := json.Marshal(v)
-	if err != nil {
-		return []string{v}
-	}
-	forms := []string{v, url.QueryEscape(v), strings.ReplaceAll(url.QueryEscape(v), "+", "%20"), hex.EncodeToString(b), strings.ToUpper(hex.EncodeToString(b)), string(quoted[1 : len(quoted)-1]), strings.ReplaceAll(v, "/", "\\/")}
+	forms := []string{v, url.QueryEscape(v), strings.ReplaceAll(url.QueryEscape(v), "+", "%20"), hex.EncodeToString(b), strings.ToUpper(hex.EncodeToString(b)), strings.ReplaceAll(v, "/", "\\/")}
 	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
 		forms = append(forms, enc.EncodeToString(b))
 		if len(b) >= 8 {
@@ -301,17 +299,9 @@ func valueForms(v string) []string {
 	return append(forms, fullUpper, fullLower, jsonUpper, jsonLower, lowerPercent(url.QueryEscape(v)), lowerPercent(strings.ReplaceAll(url.QueryEscape(v), "+", "%20")))
 }
 
-var ansiCredentialText = regexp.MustCompile("\x1b\\[[0-?]*[ -/]*[@-~]|\x1b.")
-
 func normalizeCredentialText(s string) string {
-	s = ansiCredentialText.ReplaceAllString(s, "")
-	return strings.Map(func(r rune) rune {
-		switch r {
-		case ' ', '\t', '\n', '\r', '\f', '\v':
-			return -1
-		}
-		return r
-	}, s)
+	text, _ := credentialtext.Normalized(s, 1)
+	return text
 }
 func lowerPercent(s string) string {
 	b := []byte(s)
@@ -434,7 +424,12 @@ func wholeCredentialForms(credentials []Credential) []string {
 	return forms
 }
 func (h *Handler) wholeSuppliedForm(value string) bool {
-	return contains(h.wholeForms, normalizeCredentialText(value))
+	for reading := range credentialtext.Readings(value) {
+		if credentialtext.RemovalMode(reading.Mode) == 1 && contains(h.wholeForms, reading.Text) {
+			return true
+		}
+	}
+	return false
 }
 
 func schemeWord(value string) bool {

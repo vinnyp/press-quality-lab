@@ -42,7 +42,7 @@ func (m *Masker) ReplayRecordingText(t Text, ordinals map[int]string, masks map[
 			i++
 		}
 		if masks[t.Raw[lo:i]] {
-			protectedSpans = append(protectedSpans, Span{lo, i})
+			protectedSpans = append(protectedSpans, Span{Start: lo, End: i})
 		}
 	}
 	protected := func(start, end int) bool {

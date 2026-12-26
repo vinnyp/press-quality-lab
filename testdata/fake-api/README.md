@@ -147,6 +147,11 @@ connection; the off-origin 3xx cases use it.
 
 `empty.json` is default.json with no record in either resource. A list answers one page with no record and the end marker; the corpus case that shows a determinism check over two empty runs uses it.
 
+`escaped-key.json` is small.json without next links and with a key that holds
+`&`, which Go's JSON encoder writes as `\u0026`; the key-leak case on JSON
+escapes uses it. The masking cases on JSON escapes need no fixture of their own:
+they set `quoted_echo` on default.json, whose encoder escapes `&` and `"`.
+
 ### JSON masking fixtures
 
 The switches `number_echo`, `quoted_echo`, `cursor_number`, `cursor_step`,
@@ -167,7 +172,7 @@ subject. The identity key keeps its `pql-synthetic-` prefix.
 | QL69 row | Fixture | Program and declaration |
 |---|---|---|
 | number | mask-number.json | pages_integer; environment `number`, or response part `/number` |
-| inside | mask-quotes.json | pages_integer; environment `quote-boundary`, the characters between a string's quotes. A cookie value `cookie="fixture"` in `mask-number.json` does not reach this row: QL69 reads a JSON string as it is written, so the escaped text `cookie=\"fixture\"` in the body is not the declared value |
+| inside | mask-quotes.json | pages_integer; environment `quote-boundary`, the characters between a string's quotes. Environment `inside`, `cookie="fixture"`, reaches this row in `mask-number.json` too: QL23 also reads the body with its JSON escapes resolved, so the escaped text `cookie=\"fixture\"` is the declared value |
 | quotes | mask-quotes.json | pages_integer; environment `quotes`, including both quotes |
 | number, as a declared response part | mask-numeric-part.json | pages_integer; declared response credential part `/echo`, the number 98765432 |
 | word | mask-word.json | pages_integer; declared response credential part `/echo` |

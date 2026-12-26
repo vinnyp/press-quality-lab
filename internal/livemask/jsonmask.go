@@ -39,10 +39,10 @@ func writeMaskEdits(s string, edits []maskEdit) (string, []Span) {
 		at := b.Len()
 		b.WriteString(e.replacement)
 		if e.inner == nil {
-			spans = append(spans, Span{at, b.Len()})
+			spans = append(spans, Span{Start: at, End: b.Len()})
 		} else {
 			for _, p := range e.inner {
-				spans = append(spans, Span{at + p.Start, at + p.End})
+				spans = append(spans, Span{Start: at + p.Start, End: at + p.End})
 			}
 		}
 		cursor = e.end
@@ -122,7 +122,7 @@ func (b *jsonBody) addValue(s string, start, end int) {
 		idx := len(b.nodes)
 		if parent < 0 {
 			b.roots = append(b.roots, idx)
-			b.lines = append(b.lines, Span{start, end})
+			b.lines = append(b.lines, Span{Start: start, End: end})
 		}
 		switch c {
 		case '{', '[':
@@ -137,8 +137,14 @@ func (b *jsonBody) addValue(s string, start, end int) {
 					e := i + 2
 					if s[i+1] == 'u' {
 						e = i + 6
+						if e+6 <= end {
+							var pair string
+							if json.Unmarshal([]byte(`"`+s[i:e+6]+`"`), &pair) == nil && len([]rune(pair)) == 1 && pair != "\ufffd" {
+								e += 6
+							}
+						}
 					}
-					n.escapes = append(n.escapes, Span{i, e})
+					n.escapes = append(n.escapes, Span{Start: i, End: e})
 					i = e
 				} else {
 					i++
@@ -518,7 +524,7 @@ func numberSites(t Text, b *jsonBody, numbers map[string]*numberMask) []numberSi
 			start = stop + 1
 		}
 	}
-	ranges := []Span{{0, len(t.Raw)}}
+	ranges := []Span{{Start: 0, End: len(t.Raw)}}
 	if b != nil {
 		ranges = nil
 		for _, n := range b.nodes {
@@ -527,7 +533,7 @@ func numberSites(t Text, b *jsonBody, numbers map[string]*numberMask) []numberSi
 			}
 			if n.kind == '"' {
 				add(n.start+1, n.end-1, true)
-				ranges = append(ranges, Span{n.start + 1, n.end - 1})
+				ranges = append(ranges, Span{Start: n.start + 1, End: n.end - 1})
 			}
 		}
 	}
@@ -728,7 +734,7 @@ func (m *Masker) finalize() Result {
 			shift += len(e.replacement) - (e.end - e.start)
 		}
 		if t.Placeholder {
-			spans = []Span{{0, len(s)}}
+			spans = []Span{{Start: 0, End: len(s)}}
 			masks = nil
 		}
 		if t.Force && t.Whole == "" && t.JSON {
@@ -738,7 +744,7 @@ func (m *Masker) finalize() Result {
 		}
 		if t.Method && s != t.Raw {
 			s = "PQLMASKED"
-			spans = []Span{{0, len(s)}}
+			spans = []Span{{Start: 0, End: len(s)}}
 			masks = nil
 		}
 		out.Texts = append(out.Texts, s)

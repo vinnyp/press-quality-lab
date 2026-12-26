@@ -92,7 +92,7 @@ func TestMatcherDifferential(t *testing.T) {
 				t.Fatalf("%s ScanText(%q)", name, s)
 			}
 			for _, end := range []int{0, len(s) / 2, len(s)} {
-				if m.ScanOutsideText(s, []Span{{0, end}}) != ref.ScanOutsideText(s, []referenceSpan{{0, end}}) {
+				if m.ScanOutsideText(s, []Span{{Start: 0, End: end}}) != ref.ScanOutsideText(s, []referenceSpan{{0, end}}) {
 					t.Fatalf("%s ScanOutsideText(%q,%d)", name, s, end)
 				}
 				locations := []ValueSpan{{Start: 0, End: end, Values: []string{credentials[0].Value}}}
@@ -100,7 +100,7 @@ func TestMatcherDifferential(t *testing.T) {
 				if m.ScanValuesOutsideText(s, locations) != ref.ScanValuesOutsideText(s, old) {
 					t.Fatalf("%s ScanValuesOutsideText(%q,%d)", name, s, end)
 				}
-				if m.Scan(Result{Texts: []string{s}, Written: [][]Span{{{0, end}}}}) != ref.Scan(referenceResult{Texts: []string{s}, Written: [][]referenceSpan{{{0, end}}}}) {
+				if m.Scan(Result{Texts: []string{s}, Written: [][]Span{{{Start: 0, End: end}}}}) != ref.Scan(referenceResult{Texts: []string{s}, Written: [][]referenceSpan{{{0, end}}}}) {
 					t.Fatalf("%s Scan(%q,%d)", name, s, end)
 				}
 			}

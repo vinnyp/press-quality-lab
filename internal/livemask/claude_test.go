@@ -22,7 +22,7 @@ func TestClaudeCredentialOnlyFullValue(t *testing.T) {
 func TestArtifactUnicodeSpans(t *testing.T) {
 	m := NewClaudeCredential("é/private")
 	text, spans := MaskArtifact("prefix é/private tail", m)
-	if text != "prefix ********* tail" || len(spans) != 1 || spans[0] != (Span{7, 16}) {
+	if text != "prefix ********* tail" || len(spans) != 1 || spans[0] != (Span{Start: 7, End: 16}) {
 		t.Fatal("Unicode span or character length incorrect")
 	}
 	if m.Scan(Result{Texts: []string{text}, Written: [][]Span{spans}}) {

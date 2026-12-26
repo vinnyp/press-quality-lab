@@ -1,6 +1,7 @@
 package livemask
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/credentialtext"
 	"sort"
 	"strings"
 	"unicode/utf16"
@@ -102,7 +103,7 @@ func (m *Masker) buildMatcher() *patternMatcher {
 				if partial {
 					pattern.ends = ends
 					full := specificForm(tail, f)
-					var positions []int
+					var positions []Span
 					pattern.extension = full
 					if mode != 0 {
 						pattern.extension, positions = normalized(full, mode)
@@ -121,7 +122,7 @@ func (m *Masker) buildMatcher() *patternMatcher {
 						}
 						stable := min(count, len(full))
 						if positions != nil {
-							stable = sort.SearchInts(positions, stable)
+							stable = sort.Search(len(positions), func(i int) bool { return positions[i].Start >= stable })
 						}
 						if positions != nil {
 							pattern.stable = append(pattern.stable, stable)
@@ -286,12 +287,9 @@ func (p *patternMatcher) visit(s string, all bool, segments []Span, report func(
 	// Keep equal-length identities: earlier replacements can assign ordinals
 	// that change the winning identity later in this very text.
 	best := make(map[[2]int32][]int)
-	for mode := 0; mode < 3; mode++ {
-		text := s
-		var positions []int
-		if mode != 0 {
-			text, positions = normalized(s, mode)
-		}
+	for reading := range readings(s) {
+		text, positions := reading.Text, reading.Positions
+		patternMode := credentialtext.RemovalMode(reading.Mode)
 		makeCandidate := func(index, start int) (candidate, bool) {
 			pattern := p.patterns[index]
 			f := pattern.f
@@ -314,8 +312,8 @@ func (p *patternMatcher) visit(s string, all bool, segments []Span, report func(
 
 				for j := lo; j >= 0 && ends[j] >= pattern.minimum; j-- {
 					test := specificForm(pattern.tail[:ends[j]], f)
-					if mode != 0 {
-						test, _ = normalized(test, mode)
+					if patternMode != 0 {
+						test, _ = normalized(test, patternMode)
 					}
 					if strings.HasPrefix(text[start:], test) {
 						raw = pattern.tail[:ends[j]]
@@ -338,10 +336,13 @@ func (p *patternMatcher) visit(s string, all bool, segments []Span, report func(
 			c := pattern.candidate
 			c.start, c.end = start, end
 			if positions != nil {
-				c.start, c.end = positions[start], positions[end-1]+1
+				c.start, c.end = positions[start].Start, positions[end-1].End
 			}
 			c.f, c.matched = f, raw
-			c.normalized = mode != 0 && c.end-c.start != len(spelling)
+			// Every resolution or removal strictly shortens its input.
+			// Compare lengths rather than re-reading a potentially long value
+			// at every matching position.
+			c.normalized = c.end-c.start != len(spelling) || len(spelling) != len(f.Text)
 			return c, true
 		}
 		segment := len(segments) - 1
@@ -363,7 +364,7 @@ func (p *patternMatcher) visit(s string, all bool, segments []Span, report func(
 			if segments != nil {
 				original := at
 				if positions != nil {
-					original = positions[at]
+					original = positions[at].Start
 				}
 				for segment >= 0 && original < segments[segment].Start {
 					segment--
@@ -402,7 +403,7 @@ func (p *patternMatcher) visit(s string, all bool, segments []Span, report func(
 				for output := p.nodes[n].output; output != 0; output = p.outputs[output-1].next {
 					index := p.outputs[output-1].index
 					pattern := p.patterns[index]
-					if pattern.mode != mode || pattern.partial {
+					if pattern.mode != patternMode || pattern.partial {
 						continue
 					}
 					if p.work != nil {
@@ -413,8 +414,8 @@ func (p *patternMatcher) visit(s string, all bool, segments []Span, report func(
 						return true
 					}
 				}
-			} else if terminal := p.nodes[n].whole[mode]; terminal != 0 {
-				cacheKey := [2]int32{terminal, int32(mode)}
+			} else if terminal := p.nodes[n].whole[patternMode]; terminal != 0 {
+				cacheKey := [2]int32{terminal, int32(patternMode)}
 
 				indices, exists := best[cacheKey]
 				if !exists {
@@ -423,7 +424,7 @@ func (p *patternMatcher) visit(s string, all bool, segments []Span, report func(
 					for output := p.nodes[terminal].output; output != 0; output = p.outputs[output-1].next {
 						i := p.outputs[output-1].index
 						pattern := p.patterns[i]
-						if pattern.mode != mode || pattern.partial {
+						if pattern.mode != patternMode || pattern.partial {
 							continue
 						}
 						if len(pattern.text) < length {
@@ -454,7 +455,7 @@ func (p *patternMatcher) visit(s string, all bool, segments []Span, report func(
 			}
 			for output := p.nodes[n].partial; output != 0; output = p.outputs[output-1].partialNext {
 				index := p.outputs[output-1].index
-				if p.patterns[index].mode != mode {
+				if p.patterns[index].mode != patternMode {
 					continue
 				}
 				if p.work != nil {
@@ -465,6 +466,7 @@ func (p *patternMatcher) visit(s string, all bool, segments []Span, report func(
 					return true
 				}
 			}
+
 		}
 	}
 	return false

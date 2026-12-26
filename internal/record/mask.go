@@ -420,7 +420,7 @@ func (w *MaskingWriter) writeLive(live *livemask.Masker, final bool) error {
 	end = max(end, lineEnd)
 	// A normalized match can span arbitrarily many removed bytes. Retain an
 	// unfinished line containing those bytes rather than release a secret prefix.
-	if strings.ContainsAny(text[lineEnd:], " \t\r\f\v\x1b") {
+	if strings.ContainsAny(text[lineEnd:], " \t\r\f\v\x1b\\") {
 		end = lineEnd
 	}
 	end = min(end, w.masker.ClaudeCredential().CredentialTail(text))

@@ -1334,5 +1334,25 @@
   },
   "replay-guard-tool-exception": {
     "case": "case-1023"
+  },
+  "mask-escape-cookie": {
+    "case": "case-1026",
+    "replay": "case-1027"
+  },
+  "mask-escape-quote": {
+    "case": "case-1028",
+    "replay": "case-1029"
+  },
+  "mask-escape-mcp": {
+    "case": "case-1030",
+    "replay": "case-1031"
+  },
+  "leak-escaped-key": {
+    "case": "case-1032",
+    "replay": "case-1033"
+  },
+  "mask-escape-deep-part": {
+    "case": "case-1034",
+    "replay": "case-1035"
   }
 }

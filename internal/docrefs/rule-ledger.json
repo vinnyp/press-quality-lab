@@ -4591,6 +4591,26 @@
       {
         "kind": "case",
         "case": "case-1008"
+      },
+      {
+        "kind": "case",
+        "case": "case-1026"
+      },
+      {
+        "kind": "case",
+        "case": "case-1028"
+      },
+      {
+        "kind": "case",
+        "case": "case-1030"
+      },
+      {
+        "kind": "case",
+        "case": "case-1032"
+      },
+      {
+        "kind": "case",
+        "case": "case-1034"
       }
     ],
     "QL3": [
