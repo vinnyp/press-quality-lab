@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -261,6 +263,9 @@ func TestOfflineFormPlans15(t *testing.T) {
 			for _, words := range [][]string{{"--help"}, {"account", "--help"}, {"add", "--help"}, {"count", "--help"}, {"list", "--help"}, {"remove", "--help"}} {
 				actual[keyText(map[string]any{"words": words, "offline_args": []string{}, "env": []string{}, "runbook": nil, "step": nil, "computation": nil, "home": "empty"})] = true
 			}
+			// A row the default subject does not plan must be planned, with its
+			// budget, by the subject file of one of this form's own 1.5 cases.
+			caseBudgets := caseKeyBudgets15(t, form, seed)
 			expected := map[string]bool{}
 			for _, row := range facts.Invocations {
 				key := keyText(row.Key)
@@ -283,6 +288,12 @@ func TestOfflineFormPlans15(t *testing.T) {
 				if row.Budget != budget || row.StoreControl != control || row.Planted != (row.Key["home"] == "planted") {
 					t.Fatalf("recording facts differ for %s: budget=%d control=%v planted=%v", key, row.Budget, row.StoreControl, row.Planted)
 				}
+				if !actual[key] {
+					if budgets, ok := caseBudgets[key]; ok && (budgets[row.Budget] || budgets[0]) {
+						continue
+					}
+					t.Fatalf("row is no key, with its budget, of any case's subject file: %s budget=%d", key, row.Budget)
+				}
 				wantsInput := strings.HasPrefix(tag, "input_") && !discovery && len(words) > 0 && words[0] == "list"
 				digest, present := row.Key["stdin"]
 				if wantsInput != present || (present && digest != "84c25d07ab451a0984299e914835708cfcd88808bf040f782c712d505f4d8f9a") {
@@ -290,7 +301,7 @@ func TestOfflineFormPlans15(t *testing.T) {
 				}
 			}
 			for key := range expected {
-				if !actual[key] {
+				if !actual[key] && caseBudgets[key] == nil {
 					t.Errorf("specification plan key absent from engine: %s", key)
 				}
 			}
@@ -301,6 +312,70 @@ func TestOfflineFormPlans15(t *testing.T) {
 			}
 		})
 	}
+}
+
+// caseKeyBudgets15 maps each key that a 1.5 case of the form plans from its own
+// subject file (case-893 to case-962, offline) to the budgets the plan gives it.
+// A budget of 0 means the plan states none, as the planted-secret check's.
+func caseKeyBudgets15(t *testing.T, form string, seed []plan.Entry) map[string]map[int]bool {
+	t.Helper()
+	files, err := filepath.Glob("../../" + kitpath.Active + "/cases/case-*/case.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]map[int]bool{}
+	for _, file := range files {
+		var c struct {
+			Input struct {
+				Form        string `json:"form"`
+				Mode        string `json:"mode"`
+				SubjectFile string `json:"subject_file"`
+			} `json:"input"`
+		}
+		decode(t, read(t, file), &c)
+		var number int
+		if _, err := fmt.Sscanf(filepath.Base(filepath.Dir(file)), "case-%d", &number); err != nil || number < 893 || number > 962 {
+			continue
+		}
+		if c.Input.Form != form || c.Input.Mode != "offline" {
+			continue
+		}
+		s, parseErr := subject.Parse(read(t, filepath.Join(filepath.Dir(file), c.Input.SubjectFile)))
+		if parseErr != nil {
+			t.Fatal(parseErr)
+		}
+		p, buildErr := plan.Build(plan.Input{Subject: s, Seed: seed, Scopes: []rulebook.Scope{rulebook.ConformanceScope, rulebook.DestructiveScope}})
+		if buildErr != nil {
+			t.Fatal(buildErr)
+		}
+		for _, ch := range p.Checks {
+			for _, key := range ch.Keys {
+				budget := ch.Preimage["budget_seconds"]
+				if refusal, ok := key["refusal"].(plan.Object); ok {
+					if role, _ := refusal["role"].(string); strings.HasPrefix(role, "read_") {
+						parameters, _ := ch.Preimage["parameters"].(plan.Object)
+						readBack, _ := parameters["read_back"].(plan.Object)
+						budget = readBack["budget_seconds"]
+					}
+				}
+				seconds := 0
+				if budget != nil {
+					if seconds, err = strconv.Atoi(fmt.Sprint(budget)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				text, err := json.Marshal(key)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if out[string(text)] == nil {
+					out[string(text)] = map[int]bool{}
+				}
+				out[string(text)][seconds] = true
+			}
+		}
+	}
+	return out
 }
 
 // Compile the reader witnesses with no form initializer, so they can inspect
