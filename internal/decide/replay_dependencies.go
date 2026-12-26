@@ -34,11 +34,13 @@ func ReplayDependencies(ch plan.Check, p plan.Plan, served []ReplayInvocation, g
 	keys := ch.Keys
 	e := Evidence{}
 	var owning []int
+	owned := make([]bool, len(served))
 	for i, inv := range served {
 		own := false
 		for _, key := range keys {
 			own = own || reflect.DeepEqual(inv.Key, observe.Key(key))
 		}
+		owned[i] = own
 		observation := observe.Invocation{Key: inv.Key}
 		if own {
 			owning = append(owning, i)
@@ -51,13 +53,8 @@ func ReplayDependencies(ch plan.Check, p plan.Plan, served []ReplayInvocation, g
 	explicit := append(comparedInvocations(ch, e), computationReads(ch, e)...)
 	var out []ReplayExchange
 	for i, inv := range served {
-		selected := false
 		// Responses of invocations the check judges.
-		for _, key := range keys {
-			if reflect.DeepEqual(inv.Key, observe.Key(key)) {
-				selected = true
-			}
-		}
+		selected := owned[i]
 		// Responses read or compared explicitly, including an earlier tool call.
 		for _, read := range explicit {
 			if reflect.DeepEqual(inv.Key, read.Key) {

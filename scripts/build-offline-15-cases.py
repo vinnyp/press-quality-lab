@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the offline cases of collection 1.5, case-893 to case-959.
+"""Build the offline cases of collection 1.5.
 
 Each case is one subject file, one scripted host and the behaviour the case states for
 its program, with every expected result taken from the clauses of `collection-rules.md`

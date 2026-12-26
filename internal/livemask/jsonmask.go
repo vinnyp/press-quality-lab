@@ -7,6 +7,13 @@ import (
 	"strings"
 )
 
+// QL69's numeric mask range and spacing between distinct numbers.
+const (
+	numberMaskBase   = 2000000000
+	numberMaskMax    = 2147483647
+	numberMaskStride = 1009
+)
+
 // MaskSpan is QL55 provenance in output byte coordinates. Value is present only
 // for a number equal to a placed JSON number, and is its lowest placed ordinal.
 type MaskSpan struct {
@@ -280,7 +287,7 @@ func (b *jsonBody) edits(s string, edits []maskEdit) []maskEdit {
 	// final spelling is chosen only after all texts have been examined.
 	for i := range out {
 		if out[i].number != "" {
-			out[i].replacement = "2000000000"
+			out[i].replacement = strconv.Itoa(numberMaskBase)
 		}
 	}
 	for {
@@ -482,47 +489,14 @@ func numberSites(t Text, b *jsonBody, numbers map[string]*numberMask) []numberSi
 	if t.Target {
 		// References can include a query and a fragment. Decode each component
 		// once, without treating plus as a space.
-		end := len(t.Raw)
-		if i := strings.IndexByte(t.Raw, '#'); i >= 0 {
-			end = i
-		}
-		pathEnd := end
-		if i := strings.IndexByte(t.Raw[:end], '?'); i >= 0 {
-			pathEnd = i
-		}
-		for start := 0; start <= pathEnd; {
-			stop := strings.IndexByte(t.Raw[start:pathEnd], '/')
-			if stop < 0 {
-				stop = pathEnd
-			} else {
-				stop += start
-			}
+		targetComponents(t.Raw, func(start, stop int) {
 			if decoded := decodeLocation(t.Raw[start:stop]); plainDecimal(decoded) {
 				key := decimalKey(decoded)
 				if n := numbers[key]; n != nil && n.sought {
 					sites = append(sites, numberSite{start, stop, key})
 				}
 			}
-			start = stop + 1
-		}
-		for start := pathEnd + 1; start < end; {
-			stop := strings.IndexAny(t.Raw[start:end], "&;")
-			if stop < 0 {
-				stop = end
-			} else {
-				stop += start
-			}
-			if eq := strings.IndexByte(t.Raw[start:stop], '='); eq >= 0 {
-				at := start + eq + 1
-				if decoded := decodeLocation(t.Raw[at:stop]); plainDecimal(decoded) {
-					key := decimalKey(decoded)
-					if n := numbers[key]; n != nil && n.sought {
-						sites = append(sites, numberSite{at, stop, key})
-					}
-				}
-			}
-			start = stop + 1
-		}
+		})
 	}
 	ranges := []Span{{Start: 0, End: len(t.Raw)}}
 	if b != nil {
@@ -617,12 +591,16 @@ func propagateNumbers(t Text, b *jsonBody, edits []maskEdit, numbers map[string]
 		if blocked {
 			continue
 		}
-		added = append(added, maskEdit{start: site.start, end: site.end, first: first, order: order, number: site.key, sought: true, replacement: "2000000000"})
+		added = append(added, maskEdit{start: site.start, end: site.end, first: first, order: order, number: site.key, sought: true, replacement: strconv.Itoa(numberMaskBase)})
 		cursor = site.end
 	}
 	if len(added) == 0 {
 		return edits
 	}
+	return mergeAddedEdits(edits, added)
+}
+
+func mergeAddedEdits(edits, added []maskEdit) []maskEdit {
 	out := make([]maskEdit, 0, len(edits)+len(added))
 	at := 0
 	for _, e := range edits {
@@ -712,7 +690,7 @@ func (m *Masker) finalize() Result {
 		list := edits[i]
 		for j := range list {
 			if n := numbers[list[j].number]; n != nil {
-				list[j].replacement = strconv.Itoa(2000000000 + offset + 1009*n.index)
+				list[j].replacement = strconv.Itoa(numberMaskBase + offset + numberMaskStride*n.index)
 			}
 		}
 		s, spans := writeMaskEdits(t.Raw, list)
@@ -758,10 +736,10 @@ func (m *Masker) numberOffset(count int) (int, bool) {
 	if count == 0 {
 		return 0, true
 	}
-	if count > (2147483647-2000000000)/1009+1 {
+	if count > (numberMaskMax-numberMaskBase)/numberMaskStride+1 {
 		return 0, false
 	}
-	var blocked [1009]bool
+	var blocked [numberMaskStride]bool
 	for _, t := range m.texts {
 		for i := 0; i+10 <= len(t.Raw); i++ {
 			if t.Raw[i] != '2' {
@@ -777,10 +755,10 @@ func (m *Masker) numberOffset(count int) (int, bool) {
 				}
 				v = v*10 + int(c-'0')
 			}
-			if valid && v >= 2000000000 && v <= 2147483647 {
-				v -= 2000000000
-				if v/1009 < count {
-					blocked[v%1009] = true
+			if valid && v >= numberMaskBase && v <= numberMaskMax {
+				v -= numberMaskBase
+				if v/numberMaskStride < count {
+					blocked[v%numberMaskStride] = true
 				}
 			}
 		}
@@ -829,18 +807,18 @@ func (m *Masker) numberOffset(count int) (int, bool) {
 				}
 				s := padding[:position] + f + padding[position:]
 				v, err := strconv.Atoi(s)
-				if err != nil || v < 2000000000 || v > 2147483647 {
+				if err != nil || v < numberMaskBase || v > numberMaskMax {
 					continue
 				}
-				v -= 2000000000
-				if v/1009 < count {
-					blocked[v%1009] = true
+				v -= numberMaskBase
+				if v/numberMaskStride < count {
+					blocked[v%numberMaskStride] = true
 				}
 			}
 		}
 	}
-	for j := 0; j < 1009; j++ {
-		if !blocked[j] && 2000000000+j+1009*(count-1) <= 2147483647 {
+	for j := 0; j < numberMaskStride; j++ {
+		if !blocked[j] && numberMaskBase+j+numberMaskStride*(count-1) <= numberMaskMax {
 			return j, true
 		}
 	}
@@ -867,4 +845,38 @@ func (b *jsonBody) base64Bounds(c candidate) (int, int, bool) {
 		hi = p.Start
 	}
 	return lo, hi, true
+}
+
+// targetComponents visits path segments, then query values, excluding the fragment.
+func targetComponents(raw string, visit func(start, end int)) {
+	end := len(raw)
+	if i := strings.IndexByte(raw, '#'); i >= 0 {
+		end = i
+	}
+	pathEnd := end
+	if i := strings.IndexByte(raw[:end], '?'); i >= 0 {
+		pathEnd = i
+	}
+	for start := 0; start <= pathEnd; {
+		stop := strings.IndexByte(raw[start:pathEnd], '/')
+		if stop < 0 {
+			stop = pathEnd
+		} else {
+			stop += start
+		}
+		visit(start, stop)
+		start = stop + 1
+	}
+	for start := pathEnd + 1; start < end; {
+		stop := strings.IndexAny(raw[start:end], "&;")
+		if stop < 0 {
+			stop = end
+		} else {
+			stop += start
+		}
+		if eq := strings.IndexByte(raw[start:stop], '='); eq >= 0 {
+			visit(start+eq+1, stop)
+		}
+		start = stop + 1
+	}
 }

@@ -29,10 +29,7 @@ func replayMaskControls(checks []collect.Check, p plan.Plan, set *ReplaySet, in 
 		if ch.Plan.Preimage["family"] == "key_leak" {
 			continue
 		}
-		live := "none"
-		if outcome, ok := set.Outcomes[ch.Plan.ID]; ok {
-			live = stringValue(outcome["outcome"])
-		}
+		live := replayLiveOutcome(set, ch.Plan.ID)
 		judged := ch.Result.Outcome == "held" || ch.Result.Outcome == "not_held"
 		if set.Facts["recording_version"] != "1" || !judged || same && live == string(ch.Result.Outcome) {
 			continue
@@ -52,10 +49,7 @@ func replayMaskControls(checks []collect.Check, p plan.Plan, set *ReplaySet, in 
 		if ch.Plan.Preimage["family"] == "key_leak" || ch.Result.Outcome != "not_held" {
 			continue
 		}
-		live := "none"
-		if outcome, ok := set.Outcomes[ch.Plan.ID]; ok {
-			live = stringValue(outcome["outcome"])
-		}
+		live := replayLiveOutcome(set, ch.Plan.ID)
 		own := replayDependencyCheck(*ch)
 		for _, x := range decide.ReplayDependencies(own, p, served, false) {
 			if !x.Masked {
@@ -79,4 +73,11 @@ func replayDependencyCheck(ch collect.Check) plan.Check {
 		own.Keys = append(own.Keys, plan.Object(inv.Key))
 	}
 	return own
+}
+
+func replayLiveOutcome(set *ReplaySet, id string) string {
+	if outcome, ok := set.Outcomes[id]; ok {
+		return stringValue(outcome["outcome"])
+	}
+	return "none"
 }

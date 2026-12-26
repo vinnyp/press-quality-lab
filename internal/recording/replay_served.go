@@ -26,14 +26,8 @@ type ServedInvocation struct {
 	Home      string
 	Exchanges []ServedExchange
 }
-type servedResponse struct {
-	Status int
-	Body   []byte
-}
 type servedMatch struct {
 	id       string
-	request  replayRequest
-	response servedResponse
 	row      strictjson.Object
 	observed bool
 }

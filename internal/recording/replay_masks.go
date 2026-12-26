@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/vinnyp/press-quality-lab/internal/credentialtext"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
@@ -14,22 +15,13 @@ import (
 // ReplayBodyMasks reads only the decoded response body. Version 2 provenance
 // distinguishes masks from identical text supplied by the API itself.
 func ReplayBodyMasks(version string, row strictjson.Object) (masked, broken bool) {
-	response, responseOK := row["response"].(strictjson.Object)
-	if !responseOK {
-		response = nil
-	}
+	response := replayObject(row["response"])
 	if response == nil || row["closed"] == "bound" {
 		return false, false
 	}
 	if version == "2" {
-		masks, masksOK := row["masks"].(strictjson.Object)
-		if !masksOK {
-			masks = nil
-		}
-		spans, spansOK := masks["response_body"].(strictjson.Array)
-		if !spansOK {
-			spans = nil
-		}
+		masks := replayObject(row["masks"])
+		spans := replayArray(masks["response_body"])
 		return len(spans) > 0, false
 	}
 	body := string(recordedBody(response))
@@ -37,16 +29,10 @@ func ReplayBodyMasks(version string, row strictjson.Object) (masked, broken bool
 	if len(spans) == 0 {
 		return false, false
 	}
-	headers, headersOK := response["headers"].(strictjson.Array)
-	if !headersOK {
-		headers = nil
-	}
+	headers := replayArray(response["headers"])
 	content := ""
 	for _, v := range headers {
-		pair, pairOK := v.(strictjson.Array)
-		if !pairOK {
-			pair = nil
-		}
+		pair := replayArray(v)
 		if len(pair) == 2 && strings.EqualFold(replayString(pair[0]), "Content-Type") {
 			content = strings.ToLower(strings.TrimSpace(strings.SplitN(replayString(pair[1]), ";", 2)[0]))
 			break
@@ -145,7 +131,7 @@ func replayMaskSpans(body string) []livemask.Span {
 	pattern := replayMaskRegexp()
 	var spans []livemask.Span
 	for _, mode := range []int{0, 1, 2} {
-		text, positions := replayMaskNormalized(body, mode)
+		text, positions := credentialtext.Normalized(body, mode)
 		for at := 0; at < len(text); {
 			match := pattern.FindStringIndex(text[at:])
 			if match == nil {
@@ -154,7 +140,7 @@ func replayMaskSpans(body string) []livemask.Span {
 			start, end := at+match[0], at+match[1]
 			at = start + 1
 			if positions != nil {
-				start, end = positions[start], positions[end-1]+1
+				start, end = positions[start].Start, positions[end-1].End
 			}
 			spans = append(spans, livemask.Span{Start: start, End: end})
 		}
@@ -172,42 +158,4 @@ func replayMaskSpans(body string) []livemask.Span {
 		}
 	}
 	return selected
-}
-
-// Normalized matches retain original coordinates, including removed bytes
-// between their first and last characters, as QL23 requires.
-func replayMaskNormalized(s string, mode int) (string, []int) {
-	if mode == 0 {
-		return s, nil
-	}
-	var b strings.Builder
-	var positions []int
-	for i := 0; i < len(s); {
-		c := s[i]
-		if mode == 1 && c == 27 && i+1 < len(s) {
-			stop := i + 2
-			if s[i+1] == '[' {
-				j := i + 2
-				for j < len(s) && s[j] >= 0x30 && s[j] <= 0x3f {
-					j++
-				}
-				for j < len(s) && s[j] >= 0x20 && s[j] <= 0x2f {
-					j++
-				}
-				if j < len(s) && s[j] >= 0x40 && s[j] <= 0x7e {
-					stop = j + 1
-				}
-			}
-			i = stop
-			continue
-		}
-		if mode == 1 && strings.ContainsRune(" \t\n\r\f\v", rune(c)) || mode == 2 && (c == '\n' || c == '\r') {
-			i++
-			continue
-		}
-		b.WriteByte(c)
-		positions = append(positions, i)
-		i++
-	}
-	return b.String(), positions
 }

@@ -51,18 +51,6 @@ def stream(data):
             'kept': base64.b64encode(data).decode(), 'sha256': sha(data)}
 
 
-def make_run(code=0, out=b'', err=b'', changes=(), control=None, end=None, planted=None):
-    """One confined run, as a recording holds it (QT5)."""
-    return {'decoys': [], 'end': end or {'code': code, 'kind': 'exit'},
-            'home_changes': {'changes': list(changes), 'control_detected': control},
-            'leak_scan': {'bound_reached': False, 'leaks': []},
-            'markers': {'confinement': True, 'could_not_start': False},
-            'planted': planted, 'printed_value': None, 'stderr': stream(err), 'stdout': stream(out)}
-
-
-KILLED = {'by': 'confinement', 'kind': 'signal', 'signal': 'SIGKILL'}
-
-
 class Recording:
     """The runs of a form, found by invocation key (QT5)."""
 
@@ -471,8 +459,7 @@ def listed_rows(subject, preimages, evidence, recording):
             pre = preimages[check_id]
             if pre['probe'] in ROW_PROBES and pre['words'] == words:
                 run = recording.get(oc.key(pre))
-                if run['end']['kind'] == 'exit' or True:
-                    counts.append({'check_id': check_id, 'run': 1, 'rows': oc.count_rows(run, pre['parameters']['rows']['location'])})
+                counts.append({'check_id': check_id, 'run': 1, 'rows': oc.count_rows(run, pre['parameters']['rows']['location'])})
         locations.append({'entry': {'words': words}, 'location': description, 'counts': counts, 'description': 'offline'})
     return {'read': len(read), 'unproven': unproven, 'none': none, 'may_be_empty': reasons, 'locations': locations, 'unused': []}
 

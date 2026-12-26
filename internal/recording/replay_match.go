@@ -148,14 +148,10 @@ func (r *Replayer) Match(frame *relaywire.Match) (*relaywire.Playback, error) {
 		if err != nil {
 			return nil, err
 		}
-		var servedResponse servedResponse
-		if err := json.Unmarshal(response, &servedResponse); err != nil {
-			return nil, err
-		}
 		if r.pending == nil {
 			r.pending = map[string][]servedMatch{}
 		}
-		r.pending[frame.Invocation] = append(r.pending[frame.Invocation], servedMatch{id: frame.ID, request: input.Request, response: servedResponse, row: row})
+		r.pending[frame.Invocation] = append(r.pending[frame.Invocation], servedMatch{id: frame.ID, row: row})
 		out.Unmatched, out.Response = false, response
 		return out, nil
 	}
@@ -169,6 +165,22 @@ func replayString(v any) string {
 	}
 	return s
 }
+func replayObject(v any) strictjson.Object {
+	object, ok := v.(strictjson.Object)
+	if !ok {
+		return nil
+	}
+	return object
+}
+
+func replayArray(v any) strictjson.Array {
+	array, ok := v.(strictjson.Array)
+	if !ok {
+		return nil
+	}
+	return array
+}
+
 func recordedBody(message strictjson.Object) []byte {
 	text := replayString(message["body"])
 	if message["body_encoding"] == "base64" {

@@ -62,10 +62,11 @@ func (m *Masker) discover(s string) {
 		}
 		return
 	}
-	for reading := range readings(s) {
-		if reading.Mode != 0 && reading.Mode != 1 {
-			continue
-		}
+	m.discoverReadings(s)
+}
+
+func (m *Masker) discoverReadings(s string) {
+	for reading := range plainReadings(s) {
 		if reading.Mode == 1 {
 			m.discoverNormalized(reading.Text)
 		} else {
@@ -126,11 +127,8 @@ func (m *Masker) shapeCandidates(s string) []candidate {
 	if ephemeral == nil {
 		ephemeral = map[string]*value{}
 	}
-	for reading := range readings(s) {
+	for reading := range plainReadings(s) {
 		mode := reading.Mode
-		if mode != 0 && mode != 1 {
-			continue
-		}
 		text, positions := reading.Text, reading.Positions
 		for _, p := range shapes() {
 			if !p.possible(text) {
@@ -170,16 +168,7 @@ func (m *Masker) LearnFrameText(text string) {
 	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for reading := range readings(text) {
-		if reading.Mode != 0 && reading.Mode != 1 {
-			continue
-		}
-		if reading.Mode == 1 {
-			m.discoverNormalized(reading.Text)
-		} else {
-			m.discoverRaw(reading.Text)
-		}
-	}
+	m.discoverReadings(text)
 }
 
 // LearnBody merges declared parts and shapes in their original body order.

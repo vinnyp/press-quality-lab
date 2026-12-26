@@ -89,36 +89,9 @@ func (m *Masker) ReplayRecordingText(t Text, ordinals map[int]string, masks map[
 		sites = append(sites, numberSite{start, end, key})
 	}
 	if t.Target {
-		end := len(t.Raw)
-		if i := strings.IndexByte(t.Raw, '#'); i >= 0 {
-			end = i
-		}
-		pathEnd := end
-		if i := strings.IndexByte(t.Raw[:end], '?'); i >= 0 {
-			pathEnd = i
-		}
-		for start := 0; start <= pathEnd; {
-			stop := strings.IndexByte(t.Raw[start:pathEnd], '/')
-			if stop < 0 {
-				stop = pathEnd
-			} else {
-				stop += start
-			}
-			addWhole(start, stop, true)
-			start = stop + 1
-		}
-		for start := pathEnd + 1; start < end; {
-			stop := strings.IndexAny(t.Raw[start:end], "&;")
-			if stop < 0 {
-				stop = end
-			} else {
-				stop += start
-			}
-			if eq := strings.IndexByte(t.Raw[start:stop], '='); eq >= 0 {
-				addWhole(start+eq+1, stop, true)
-			}
-			start = stop + 1
-		}
+		targetComponents(t.Raw, func(start, end int) {
+			addWhole(start, end, true)
+		})
 	}
 	if body != nil {
 		for _, n := range body.nodes {
@@ -171,18 +144,7 @@ func (m *Masker) ReplayRecordingText(t Text, ordinals map[int]string, masks map[
 		added = append(added, maskEdit{start: site.start, end: site.end, replacement: ordinals[placed.ordinal]})
 		cursor = site.end
 	}
-	out := make([]maskEdit, 0, len(edits)+len(added))
-	at := 0
-	for _, e := range edits {
-		for at < len(added) && added[at].end <= e.start {
-			at++
-		}
-		if at == len(added) || e.start < added[at].start || e.end > added[at].end {
-			out = append(out, e)
-		}
-	}
-	out = append(out, added...)
-	sort.SliceStable(out, func(i, j int) bool { return out[i].start < out[j].start })
+	out := mergeAddedEdits(edits, added)
 	result, _ := writeMaskEdits(t.Raw, out)
 	return result
 }

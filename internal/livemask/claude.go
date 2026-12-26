@@ -31,11 +31,7 @@ func ArtifactSpans(raw string, maskers ...*Masker) ([]Span, int) {
 		}
 	}
 
-	for reading := range readings(raw) {
-		mode := reading.Mode
-		if mode != 0 && mode != 1 {
-			continue
-		}
+	for reading := range plainReadings(raw) {
 		text, positions := reading.Text, reading.Positions
 		for _, match := range claudeShape.FindAllStringIndex(text, -1) {
 			start, end := match[0], match[1]

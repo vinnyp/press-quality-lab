@@ -166,22 +166,24 @@ func declarationRows(v any) *Rows {
 	}
 	o := obj(v)
 	r := &Rows{MayBeEmpty: declarationString(o["may_be_empty"])}
-	location := func(value any) *RowLocation {
-		p := obj(value)
-		if p == nil {
-			return nil
-		}
-		location := &RowLocation{Format: text(p["format"]), Pointer: text(p["pointer"]), Source: text(p["source"]), MayBeEmpty: declarationString(p["may_be_empty"]), SingleRecord: p["single_record"] == true}
-		if value, ok := p["item"].(strictjson.Number); ok {
-			n, err := strconv.Atoi(string(value))
-			if err != nil {
-				// The schema bounds item to an integer from 0 to 65535.
-				n = 0
-			}
-			location.Item = &n
-		}
-		return location
-	}
-	r.Offline, r.Live, r.Store = location(o["offline"]), location(o["live"]), location(o["store"])
+	r.Offline, r.Live, r.Store = DeclarationRowLocation(o["offline"]), DeclarationRowLocation(o["live"]), DeclarationRowLocation(o["store"])
 	return r
+}
+
+// DeclarationRowLocation retains a row location from a validated declaration.
+func DeclarationRowLocation(value any) *RowLocation {
+	p := obj(value)
+	if p == nil {
+		return nil
+	}
+	location := &RowLocation{Format: text(p["format"]), Pointer: text(p["pointer"]), Source: text(p["source"]), MayBeEmpty: declarationString(p["may_be_empty"]), SingleRecord: p["single_record"] == true}
+	if value, ok := p["item"].(strictjson.Number); ok {
+		n, err := strconv.Atoi(string(value))
+		if err != nil {
+			// The schema bounds item to an integer from 0 to 65535.
+			n = 0
+		}
+		location.Item = &n
+	}
+	return location
 }

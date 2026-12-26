@@ -17,12 +17,9 @@ func Normalized(s string, mode int) (string, []Span) {
 		return s, nil
 	}
 	if mode >= 3 {
-		depth, removal := 1, 0
+		depth, removal := 1, RemovalMode(mode)
 		if mode == 4 || mode >= 7 {
 			depth = 2
-		}
-		if mode >= 5 {
-			removal = 1 + (mode-5)%2
 		}
 		text, spans := resolveJSON(s)
 		if depth == 2 {
