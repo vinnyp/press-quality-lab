@@ -1158,7 +1158,7 @@ These cases show what collection 1.5 adds to an offline grade: a declared standa
 
 Each judge-checked case states the behaviour its program shows in each run, in the words of the clause, and the builder derives the required set and the ids from QP1 and QE2, the outcomes from `collection-rules.md`, and the verdict and exit code from `pql judge` alone. Every named check also carries an outcome stated by hand in the builder, and the build stops when the derived one differs. The two worked ids of QE2 for a preview and a standard input are checked in the test.
 
-The cases on the sixteen new forms (`preview-*`, `input-*`) need a recording of each form, and none is in `behaviour/` yet. They are recorded from the invocations of these cases: `scripts/check-case-ids.py` and `scripts/check-case-outcomes.py` check every id and preimage now, name each form that has no recording, and check the rest of every case on a form once its recording is there. A case on an existing form (`remove-crashes`, `remove-floods`, `remove-remote-empty`, `remove-touches-store`, `odd-rows`) needs none, because a refusal's key holds neither `text` nor `preview`.
+The cases on the sixteen new forms (`preview-*`, `input-*`) use a recording of each form in `behaviour/`, made from the invocations of these cases. `scripts/check-case-ids.py` checks every id and preimage, and `scripts/check-case-outcomes.py` checks each case against its form's recording. A case on an existing form (`remove-crashes`, `remove-floods`, `remove-remote-empty`, `remove-touches-store`, `odd-rows`) needs none, because a refusal's key holds neither `text` nor `preview`.
 
 | Case | Kind | Form | What it shows | Deciding clause | Coverage |
 |---|---|---|---|---|---|
