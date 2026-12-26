@@ -846,6 +846,12 @@
           "exchange": "GET list 1 1",
           "live_outcome": "not_held",
           "next_action": "This check was also red in the live grade."
+        },
+        {
+          "check_id": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "exchange": "GET list 1 1",
+          "live_outcome": "held",
+          "next_action": "A response this check depends on holds a mask, which may be the cause. A live grade settles it."
         }
       ]
     },

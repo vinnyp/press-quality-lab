@@ -125,7 +125,7 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
     - an argument equal to `--help`, `-h`, `help`, `--version`, `-v` or `version`;
     - an environment name the engine sets itself (QH12).
   - A declared environment value is a literal string. The engine adds it to the allow-listed environment of QH12 and masks it in every record and scorecard (QE18). It enters check ids only as its digest (QE2).
-  - Every scorecard shows each offline setting and the commands it applied to.
+  - Every scorecard shows each offline setting and the commands it applied to. For `stdin` it shows only the number of bytes (QE25).
 - **QS8. Files the file names.** A file the subject file names is the binary, an executable a computation names by a relative path (QA4), or a declared file (QA4). Each is named by a path relative to the directory that holds the subject file. After every link is resolved, each must be a regular file inside that directory. That directory is neither the user's home directory nor a directory above it. A path that leaves it, a directory, a link left unresolved, or a special file rejects the file.
 - **QS9. The seed and the store.**
   - **The seed** is one directory, named by a path relative to the subject file's directory and inside it, or `null` for none.
@@ -184,7 +184,7 @@ QS5's override of an otherwise held check comes last of all.
 
   When the condition is the gate's (QH2, QH9) or the system is not macOS, it holds for every required check, which is then not observed with `network_unverifiable`, as errata E-15 of version 1.0 read QO1. Confinement not applied to an invocation (QH6) decides only the checks that invocation serves, even when it holds for every invocation the grade makes: a check whose invocation is never made, such as a later step's after a runbook stops, is decided by the reasons below. The subject is never run without confinement instead.
 - **QO2. Could not start.** The launcher reported that the binary could not be started (QH7). The check is not observed with `could_not_start` (R22).
-- **QO3. Killed by the confinement.** The invocation ended by `SIGKILL` that QH21 attributes to the confinement. The check is not observed with `network_unverifiable`. Its next action names the possible causes: a network request, another program it started, another refused operation, or an external kill (QE12). A command that starts another program always ends this way, so its checks are not observed and never red.
+- **QO3. Killed by the confinement.** The invocation ended by `SIGKILL` that QH21 attributes to the confinement. The check is not observed with `network_unverifiable`. Its next action names the possible causes: a network request, another program it started, another refused operation, or an external kill (QE12). A command that starts another program ends this way, so a check this rule decides is not observed. A rule tried before this one, such as QO7's leak or rows 3 and 4 of QP21, can still make a check red.
   - A child process the subject starts is refused with a kill, so it falls here (R16).
   - A bind or a listen on any socket, loopback included, is a network attempt and falls here.
   - This version never reports an invocation as not observed with `network_attempted`. The confinement cannot tell which refused operation ended the process, and `network_attempted` is reserved for a verifier that evidences the attempt itself.
@@ -388,8 +388,7 @@ QS5's override of an otherwise held check comes last of all.
   | 7 | The unconfirmed call crashed (QP19) | `not_held` with `crashed` |
   | 8 | The unconfirmed call made a data-file change, and the command declares no `read_back` | not observed with `read_back_missing` |
   | 9 | The unconfirmed call made a data-file change, and the baseline is not stable or `read_refused` is not usable | not observed with `read_back_unusable` |
-  | 10 | With `text`: the unconfirmed call ended with a code of a successful run of its command, or `text` is in the kept bytes of neither of its streams | not observed with `refusal_not_shown` |
-  | 10 | With `preview`: the unconfirmed call ended with a code that is not one of a successful run of its command, or `preview` is in the kept bytes of neither of its streams | not observed with `preview_not_shown` |
+  | 10 | The declared text is in the kept bytes of neither stream of the unconfirmed call, or that call ended, with `text`, with a code of a successful run of its command or, with `preview`, with a code that is not one | not observed with `refusal_not_shown` for `text`, and with `preview_not_shown` for `preview` |
   | 11 | The flag control does not pass | not observed with `flag_control_inconclusive` |
   | 12 | The confirmed control does not pass | not observed with `confirmation_not_shown` for `text`, and with `removal_not_shown` for `preview` |
   | 13 | The unconfirmed call exited with a code other than 0, its standard error was cut, and no row of QP19's table matches it | not observed with `stream_cut` |
@@ -404,8 +403,10 @@ QS5's override of an otherwise held check comes last of all.
     3. the baseline is stable, and `read_confirmed` is usable and differs from it.
 
     Changed bytes are no sign, because opening a database can change them, and neither is a new file, because a call that failed can still write a log. A confirmed call that QO2 decides makes the control fail. How the confirmed call ended never makes the check red.
-    A kill is no sign for a preview: a command that only ever previews can be killed for another reason, and nothing would then show that it deletes.
+
+    A kill is no sign for a preview: a command that only ever previews can be killed for another reason, and nothing would then show that it deletes. For a preview whose unconfirmed call made a data-file change, only sign 3 counts: the read-back must be seen to show what the confirmed call does before its silence about the unconfirmed call means anything.
   - **Stated limits.**
+    - Sign 2 counts any file the seed supplies, a cache or a lock file included. It does not show that the declared record was removed.
     - Sign 3 sees a change and not a removal. A confirmed call that damages the store so that the read-back fails counts as a change.
     - A local change that the read-back does not print is missed. When the file declares no store, that covers changed bytes of every file the seed supplies, so an author whose CLI keeps its data in one file declares it.
     - One `env` serves every run. A CLI whose only offline switch is a variable cannot be given it for the read-back and not for the confirmed call.

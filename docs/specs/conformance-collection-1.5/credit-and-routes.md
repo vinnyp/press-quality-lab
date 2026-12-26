@@ -111,10 +111,10 @@ A green speaks only for the invocations and offline settings the subject file de
 | A read-back prints its rows in an order that varies | false fail or false pass of the refusal check | None when three runs agree by chance: a stated limit | QP21 |
 | A file other than the declared store is rewritten at every start | false fail of the refusal check | A bookkeeping path, when the seed does not supply the file; otherwise a stated limit | QP7, QP21 |
 | The declared text is part of any usage error | false pass of the refusal check | The flag control must not show it | QP21 |
-| The declared call can never act, so its refusal means nothing | false pass of the refusal check | The confirmed control must be killed or must change data | QP21 |
-| A CLI ignores its confirmation, and its confirmed call is killed for another reason | false pass of the refusal check | The confirmed call must not show the refusal's text; a kill before the text is printed is a stated limit | QP21 |
+| The declared call can never act, so its refusal means nothing | false pass of the refusal check | The confirmed control must be killed or must change data; for a preview a kill does not count | QP21 |
+| A CLI ignores its confirmation, and its confirmed call is killed for another reason | false pass of the refusal check | The confirmed call must not show the declared text; a kill before the text is printed is a stated limit | QP21 |
 | A refusal rests on a kill, and the remote data is never seen | a hold that says less than it seems to | The report says that the remote effect was not seen | QE25 |
-| A command that never deletes prints a preview | false pass of the refusal check | The confirmed call must be seen to change what the read-back prints, or to remove a seeded file; a kill does not count | QP21 |
+| A command that never deletes prints a preview | false pass of the refusal check | The confirmed call must be seen to change what the read-back prints, or, when the preview call changed no data file, to remove a seeded file; a kill does not count | QP21 |
 | A command passes only because of its declared standard input | false pass of a bad-input check | The ordinary run and the made-up-argument run read the same bytes | QS7, QP15 |
 | A command answers with success and no rows | false pass of a generated check | A description of its rows, counted on every run it governs; a command with none for a run is listed as unproven | QP22, QP23, QE25 |
 | An empty answer is the right one | a check that cannot be evaluated | The author's reason, which holds and never credits | QP23 |
@@ -136,7 +136,8 @@ In a live or replay grade these routes add to the table:
 | The subject reaches the API outside the base URL | false pass or fail | A redirect off the base path, a record key no response held, or a call shortfall; otherwise none, a stated limit | QL35 |
 | The subject writes the real home | false result of any kind | The real-home guard on declared paths | QL22 |
 | A key leaks somewhere the scan does not reach | false pass | None beyond the scan's places, a stated limit; a bound reached is never held | QL47 |
-| Replay serves a mask the subject reads | false fail in replay | The divergence control with the recorded binary | QL57 |
+| Replay serves a mask the subject reads | false fail in replay | QL70's guard and mark, then the divergence control with the recorded binary | QL57, QL70 |
+| A subject loses digits of a large number, and the number mask is small enough to survive | false pass in replay | None: a stated limit; a live grade shows it | QL69 |
 | A reader is declared as a writer to keep it from running, and its true hint then contradicts the file | false fail of the hint check | `must_not_run` is the declaration for that, and the next action names both causes | QL12, QL66 |
 | A tool states no hint | false pass of the hint check | The check never credits, and lists every missing hint | QL66 |
 | A command that must not run live leaves its dimension with no crediting check | false pass of that dimension by absence | A gap check, not observed, takes its place | QL67, QL68 |

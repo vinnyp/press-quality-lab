@@ -1749,9 +1749,31 @@
                         ]
                       },
                       "next_action": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 1024
+                        "enum": [
+                          "This check was also red in the live grade.",
+                          "A response this check depends on holds a mask, which may be the cause. A live grade settles it."
+                        ]
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "live_outcome": {
+                          "const": "not_held"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "next_action": {
+                          "const": "This check was also red in the live grade."
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "next_action": {
+                          "const": "A response this check depends on holds a mask, which may be the cause. A live grade settles it."
+                        }
                       }
                     }
                   }
@@ -1841,5 +1863,51 @@
       },
       "steering": false
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "not": {
+              "const": "replay"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "listed": {
+            "properties": {
+              "masks": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "not": {
+              "const": "offline"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "listed": {
+            "properties": {
+              "stdin": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

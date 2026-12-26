@@ -633,7 +633,101 @@
         "masks": {
           "$ref": "#/$defs/masks"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "request": {
+                "properties": {
+                  "body": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "masks": {
+                "properties": {
+                  "request_body": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "response": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "masks": {
+                "properties": {
+                  "response_headers": {
+                    "maxItems": 0
+                  },
+                  "response_body": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "location": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "masks": {
+                "properties": {
+                  "location": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "response": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "masks": {
+                "properties": {
+                  "response_body": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "outcomes": {
       "type": "object",
@@ -988,10 +1082,90 @@
           "const": "bound"
         },
         "masks": {
-          "$ref": "#/$defs/masks"
+          "allOf": [
+            {
+              "$ref": "#/$defs/masks"
+            },
+            {
+              "properties": {
+                "response_body": {
+                  "maxItems": 0
+                }
+              }
+            }
+          ]
         }
       },
-      "description": "An exchange a size or time bound of QL32 cut (closed bound): its status and kept headers when a status arrived before the cut, else response null; never a body; body_bytes counts the response body bytes read up to the cut (QL32, QL55)."
+      "description": "An exchange a size or time bound of QL32 cut (closed bound): its status and kept headers when a status arrived before the cut, else response null; never a body; body_bytes counts the response body bytes read up to the cut (QL32, QL55).",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "request": {
+                "properties": {
+                  "body": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "masks": {
+                "properties": {
+                  "request_body": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "response": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "masks": {
+                "properties": {
+                  "response_headers": {
+                    "maxItems": 0
+                  },
+                  "response_body": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "location": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "masks": {
+                "properties": {
+                  "location": {
+                    "maxItems": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "masks": {
       "description": "The spans the engine replaced in each text of an exchange, in order and without overlap; present exactly in a set of recording_version 2 (QL55).",
@@ -1033,7 +1207,21 @@
                   "integer",
                   "null"
                 ],
-                "minimum": 0
+                "minimum": 1
+              }
+            },
+            "if": {
+              "properties": {
+                "value": {
+                  "type": "integer"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "length": {
+                  "const": 10
+                }
               }
             }
           }
@@ -1066,12 +1254,26 @@
                   "integer",
                   "null"
                 ],
-                "minimum": 0
+                "minimum": 1
               },
               "header": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 255
+              }
+            },
+            "if": {
+              "properties": {
+                "value": {
+                  "type": "integer"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "length": {
+                  "const": 10
+                }
               }
             }
           }
@@ -1103,7 +1305,21 @@
                   "integer",
                   "null"
                 ],
-                "minimum": 0
+                "minimum": 1
+              }
+            },
+            "if": {
+              "properties": {
+                "value": {
+                  "type": "integer"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "length": {
+                  "const": 10
+                }
               }
             }
           }
@@ -1136,12 +1352,26 @@
                   "integer",
                   "null"
                 ],
-                "minimum": 0
+                "minimum": 1
               },
               "header": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 255
+              }
+            },
+            "if": {
+              "properties": {
+                "value": {
+                  "type": "integer"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "length": {
+                  "const": 10
+                }
               }
             }
           }
@@ -1173,7 +1403,21 @@
                   "integer",
                   "null"
                 ],
-                "minimum": 0
+                "minimum": 1
+              }
+            },
+            "if": {
+              "properties": {
+                "value": {
+                  "type": "integer"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "length": {
+                  "const": 10
+                }
               }
             }
           }
@@ -1206,13 +1450,27 @@
                   "integer",
                   "null"
                 ],
-                "minimum": 0
+                "minimum": 1
               },
               "member": {
                 "enum": [
                   "original",
                   "rewritten"
                 ]
+              }
+            },
+            "if": {
+              "properties": {
+                "value": {
+                  "type": "integer"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "length": {
+                  "const": 10
+                }
               }
             }
           }

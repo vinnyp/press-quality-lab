@@ -852,6 +852,13 @@ def plan_derivation(examples):
                 return True
             return rows["live"].get("may_be_empty", rows["may_be_empty"]) is None
 
+        def store_credits(entry):
+            # QP23: `store` governs the store run; without one, `live` does.
+            rows = entry.get("rows")
+            if not isinstance(rows, dict) or "store" not in rows:
+                return row_credits(entry)
+            return rows["store"].get("may_be_empty", rows["may_be_empty"]) is None
+
         def command_key(words):
             best = max((w for w in offline if list(w) == words[:len(w)]), key=len, default=None)
             return ("command", best)
@@ -877,6 +884,9 @@ def plan_derivation(examples):
             if safe and local_writes is not True:
                 place("side-effect-integrity", [key], credits)
         canary = False
+        if sync:
+            sync_decl = live_entries.get(tuple(sync["command"]))
+            sync_key = command_key(sync["command"] + (sync_decl["live_args"] if sync_decl else []))
         for entry in live["commands"]:
             old = offline.get(tuple(entry["words"]))
             if not allowed(entry, old):
@@ -889,6 +899,8 @@ def plan_derivation(examples):
                     place("determinism", [key], credits)
                     if entry["prints_source"] is True:
                         place("provenance-honesty", [key], credits)
+                        if sync and sync_has_own_run and entry["network_down"] == "store":
+                            place("provenance-honesty", [key, sync_key], store_credits(old or {}))
                 # QL15 retains key-unset, canary and closed-port for once writers.
                 place("robustness", [key])
                 if entry["needs_credential"] is not False:
@@ -911,8 +923,6 @@ def plan_derivation(examples):
         if budget and budget_tool is not None and allowed(budget_tool) and budget_tool["remote_safe"] != "once":
             place("completeness-signaling", [("tool", budget["tool"])])
         if sync and sync_has_own_run:
-            sync_decl = live_entries.get(tuple(sync["command"]))
-            sync_key = command_key(sync["command"] + (sync_decl["live_args"] if sync_decl else []))
             if sync_decl is None or allowed(sync_decl, offline.get(tuple(sync["command"]))):
                 place("execution", [sync_key])
                 for member in ("list", "search", "count"):
@@ -1455,6 +1465,59 @@ def draft(root):
         ("schema/baseline.schema.json", "/properties/preimages/additionalProperties/properties/parameters/anyOf/8/properties/env"),
     })
 
+    # QL55, QE25, QT5: rules that tie a list of masks, a recording version or a mode to the rest.
+    fragments.update({
+        ('schema/recording-set.schema.json', '/$defs/masks/properties/target/items/if'),
+        ('schema/recording-set.schema.json', '/$defs/masks/properties/target/items/then'),
+        ('schema/recording-set.schema.json', '/$defs/masks/properties/request_headers/items/if'),
+        ('schema/recording-set.schema.json', '/$defs/masks/properties/request_headers/items/then'),
+        ('schema/recording-set.schema.json', '/$defs/masks/properties/request_body/items/if'),
+        ('schema/recording-set.schema.json', '/$defs/masks/properties/request_body/items/then'),
+        ('schema/recording-set.schema.json', '/$defs/masks/properties/response_headers/items/if'),
+        ('schema/recording-set.schema.json', '/$defs/masks/properties/response_headers/items/then'),
+        ('schema/recording-set.schema.json', '/$defs/masks/properties/response_body/items/if'),
+        ('schema/recording-set.schema.json', '/$defs/masks/properties/response_body/items/then'),
+        ('schema/recording-set.schema.json', '/$defs/masks/properties/location/items/if'),
+        ('schema/recording-set.schema.json', '/$defs/masks/properties/location/items/then'),
+        ('schema/recording-set.schema.json', '/$defs/exchange_bound/properties/masks/allOf/1'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/0/if'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/0/if/properties/request'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/0/then'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/0/then/properties/masks'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/1/if'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/1/then'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/1/then/properties/masks'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/2/if'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/2/then'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/2/then/properties/masks'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/3/if'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/3/if/properties/response'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/3/then'),
+        ('schema/recording-set.schema.json', '/$defs/exchange/allOf/3/then/properties/masks'),
+        ('schema/recording-set.schema.json', '/$defs/exchange_bound/allOf/0/if'),
+        ('schema/recording-set.schema.json', '/$defs/exchange_bound/allOf/0/if/properties/request'),
+        ('schema/recording-set.schema.json', '/$defs/exchange_bound/allOf/0/then'),
+        ('schema/recording-set.schema.json', '/$defs/exchange_bound/allOf/0/then/properties/masks'),
+        ('schema/recording-set.schema.json', '/$defs/exchange_bound/allOf/1/if'),
+        ('schema/recording-set.schema.json', '/$defs/exchange_bound/allOf/1/then'),
+        ('schema/recording-set.schema.json', '/$defs/exchange_bound/allOf/1/then/properties/masks'),
+        ('schema/recording-set.schema.json', '/$defs/exchange_bound/allOf/2/if'),
+        ('schema/recording-set.schema.json', '/$defs/exchange_bound/allOf/2/then'),
+        ('schema/recording-set.schema.json', '/$defs/exchange_bound/allOf/2/then/properties/masks'),
+        ('schema/behaviour.schema.json', '/allOf/1/then'),
+        ('schema/behaviour.schema.json', '/allOf/1/then/properties/invocations/contains'),
+        ('schema/behaviour.schema.json', '/$defs/key/oneOf/0/allOf/3/not'),
+        ('schema/record.schema.json', '/allOf/0/if'),
+        ('schema/record.schema.json', '/allOf/0/then'),
+        ('schema/record.schema.json', '/allOf/0/then/properties/listed'),
+        ('schema/record.schema.json', '/allOf/1/if'),
+        ('schema/record.schema.json', '/allOf/1/then'),
+        ('schema/record.schema.json', '/allOf/1/then/properties/listed'),
+        ('schema/record.schema.json', '/$defs/listed/properties/masks/oneOf/1/properties/marked/items/if'),
+        ('schema/record.schema.json', '/$defs/listed/properties/masks/oneOf/1/properties/marked/items/then'),
+        ('schema/record.schema.json', '/$defs/listed/properties/masks/oneOf/1/properties/marked/items/else'),
+    })
+
     for name, pointer in open_objects | fragments | arbitrary_values:
         resolve_site(name, pointer)
 
@@ -1724,6 +1787,23 @@ def draft(root):
                 f"{filename} {clause} differs from {name} {pointer}: "
                 f"missing from enum {sorted(table - allowed)}, "
                 f"absent from table {sorted(allowed - table)}")
+
+    # QT6: the tags of `covers` are those the tables name, so a missing tag cannot hide a missing case.
+    pattern = resolve_site("schema/case.schema.json", "/properties/covers/items/pattern")
+    tags = {t.replace("\\", "") for t in pattern.removeprefix("^(?:").removesuffix(")$").split("|")}
+    contract = read(root / "collection-contract.md").decode("utf-8")
+    live_text = read(root / "live-and-replay.md").decode("utf-8")
+    ql69 = live_text.split("- **QL69.", 1)[1].split("\n- **", 1)[0]
+    ql69_rows = re.findall(r"^    \| [^|]*\(`([a-z]+)`\) \|", ql69, re.MULTILINE)
+    ql70_row = re.search(r"^    \| QL70 \| `row:QL70\.<name>` \| (.*) \|$", contract, re.MULTILINE)
+    if not ql69_rows or ql70_row is None:
+        raise Error("no QL69 or QL70 tags in the text")
+    wanted = {"row:QL69." + n for n in ql69_rows} | {"row:QL70." + n for n in re.findall(r"`([a-z_]+)`", ql70_row[1])}
+    wanted |= {"cause:" + c for filename, clause, _, _ in cause_tables for c in table_causes(filename, clause)}
+    present = {t for t in tags if t.startswith(("row:QL69.", "row:QL70.", "cause:"))}
+    if present != wanted:
+        cause_failures.append(f"covers tags differ from the tables: missing {sorted(wanted - present)}, "
+                              f"unknown {sorted(present - wanted)}")
 
     # C29: added coverage examples extend the existing numeric example sequence.
     counts = {kind: Counter() for kind in ("unknown_field", "wrong_type", "missing_required", "forbidden_member")}
