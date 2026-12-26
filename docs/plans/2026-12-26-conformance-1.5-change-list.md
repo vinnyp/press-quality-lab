@@ -1,6 +1,6 @@
 # Conformance collection 1.5: the change list (draft)
 
-**Status:** draft, revision 2, 2026-12-25. This becomes the closed list of changes in `docs/specs/conformance-collection-1.5/` and `docs/specs/steering-collection-1.2/`. Each starts as a full copy of its sealed predecessor, and these are the only changes it makes. VR, VAE and KTD ids are those of `docs/plans/2026-12-25-2223-feat-conformance-collection-1-5-plan.md`. The specification text does not use them.
+**Status:** draft, revision 3, 2026-12-25. This becomes the closed list of changes in `docs/specs/conformance-collection-1.5/` and `docs/specs/steering-collection-1.2/`. Each starts as a full copy of its sealed predecessor, and these are the only changes it makes. VR, VAE and KTD ids are those of `docs/plans/2026-12-25-2223-feat-conformance-collection-1-5-plan.md`. The specification text does not use them.
 
 ## What the trials showed
 
@@ -14,9 +14,14 @@ The tool behind FR-5 was graded with the 1.4 engine and with a scratch build who
 |---|---|---|
 | Commands the confinement killed | 8 | 2 |
 | Checks not observed, `confined_kill` | 33 | 8 |
+| Checks not observed for another cause | 9 | 25 |
+| Checks held | 5 | 9 |
+| Checks red | 3 | 8 |
+
+Both grades read the tool's version 1.0 subject file. The 1.4 close-out counts 37 kills because it read the version 1.3 copy, whose offline settings differ.
 
 - Three grades with the two lines gave the same outcome for every check.
-- Of the six freed commands, one is now measured. The other five run to their end and fail, because the seed lacks the file each one imports.
+- Of the six freed commands, one is now measured. The other five run to their end and fail, because the seed lacks the file each one imports. Each of the five has one new red, its exit code, which the author fixes by seeding the file.
 - The two commands still killed start another program. The system log names `process-fork` for both when they are run by hand under the same profile. The grade's own runs left no log line for them.
 - Each of these stays refused: resolving a directory beside the home, a question about the root or about an unrelated volume, reading the mount list, and resolving a link in the home that points outside it.
 - A link in the home that points to a directory above the home is answered with that directory.
@@ -51,7 +56,7 @@ No run was killed. The delete therefore meets VR11 by both signs, and its subjec
 
 ## Masks that keep JSON valid (FR-1)
 
-- **C1. New clause QL69, a body that is JSON.** Masking treats a request or response body as JSON when its decoded bytes are one JSON value by RFC 8259's grammar, or when each of its lines that is not empty is one. The content type is not read. A repeated member name and a string that is not UTF-8 do not matter. A body nested deeper than 10,000 levels is not JSON. A line ends at a line feed, and a line of JSON whitespace only is empty. Every other body, and every target, header value and location, is *text*.
+- **C1. New clause QL69, a body that is JSON.** Masking treats a request or response body as JSON when its decoded bytes are one JSON value by RFC 8259's grammar, or when each of its lines that is not empty is one. The content type is not read. A repeated member name and a string that is not UTF-8 do not matter. A body nested deeper than 10,000 levels is not JSON. A line ends at a line feed, and a line of JSON whitespace only is empty. A text, as the readings table defines it, that is not such a body is *plain text*.
 - **C2. QL69, what is replaced in JSON.** Matches are found and resolved as QL23 says today. Then, for each match:
 
   | The match lies in | What is replaced |
@@ -60,33 +65,47 @@ No run was killed. The delete therefore meets VR11 by both signs, and its subjec
   | the characters between the quotes of a string or a member name | the match, widened to whole escapes, by the text mask in the match's form |
   | the same, with one or both of those quotes | the whole string or name, by a text mask in quotes |
   | `true`, `false` or `null` | the value, by a text mask in quotes |
-  | more than one of these, or the characters between them | the smallest object or array that holds the match, by a text mask in quotes |
-  | more than one line | the top-level value of each line it touches, by a text mask in quotes, with the line ends kept |
+  | more than one of these, or the characters between them | the smallest object or array that holds the match, or the top-level value when none does, by a text mask in quotes |
+  | more than one line of a body that is not itself one JSON value | the top-level value of each line it touches, by a text mask in quotes, with the line ends kept |
 
-  - When two replacements overlap, the larger stands. A text mask in quotes is the plain mask of the first match in what it replaces.
-  - The result is parsed again. If a line, or a body of one value, no longer parses, the replaced part grows to the object or array around it, and at last to the whole line or body.
+  - **Overlaps are joined.** Everything that any of the overlapping replacements covers is replaced. Inside one string the joined span takes one text mask. On lines, each line touched is replaced once. Otherwise the smallest value that holds them all is replaced. A joined text mask, and a text mask in quotes, is the plain mask of the first match in what it replaces.
+  - **The result is parsed again.** If a line, or a body of one value, no longer parses, every replaced part of it grows to the object or array around it, and at last to the whole line or body.
+  - **A base64 run** that is encoded again stops at an escape. The span of its mask is the characters that hold at least one bit of the mask. When the run cannot be decoded within that limit, the matched characters take the plain mask.
   - A declared response credential part follows the table: a number there becomes a number mask. In 1.4 it became a string.
 - **C3. QL69, number masks.** A number mask is a decimal integer from 2,000,000,000 to 2,147,483,647.
-  - **One number, one mask.** Two numbers are the same when their exact decimal values are equal, with no rounding, so `12345678` and `1.2345678e7` share a mask. Masks are given in the order numbers are first replaced, by QL23's order of occurrences.
-  - **The block.** The `i`-th number, from 0, gets `2,000,000,000 + j + 1,009 × i`. `j` is the smallest of 0 to 1,008 for which no mask clashes. A mask clashes when its digits occur in any text of the set before masking, or when they hold a masked value of 8 bytes or more. When no `j` serves, or a mask would pass the range, masking is unconfirmed (QL23).
+  - **One number, one mask.** Two numbers are the same when their exact decimal values are equal, with no rounding, so `12345678` and `1.2345678e7` share a mask. Masks are given in the order numbers are first replaced, a replacement under C4 included, by QL23's order of occurrences.
+  - **The block.** The `i`-th number, from 0, gets `2,000,000,000 + j + 1,009 × i`. `j` is the smallest of 0 to 1,008 for which no mask clashes. A mask clashes when its digits occur in any text the masker reads, JSON bodies included, before masking, or when they hold a masked value of 8 bytes or more. When no `j` serves, or a mask would pass the range, masking is unconfirmed (QL23).
   - Every number uses the same range, so nothing about the hidden number can be read from its mask.
   - An occurrence replaced by a number mask still counts as an occurrence of its value when QL23 gives text ordinals.
-- **C4. QL69, the same mask everywhere.** A number is *sought everywhere* when it was replaced because it holds a match of a value QL23 seeks everywhere. A value masked only at its declared place, or in its own cookie header, does not make it so.
-  - In every JSON body of the set, each number equal to one sought everywhere gets its mask.
-  - In text, and between the quotes of a JSON string or name, two things get its mask: a whole query value, path segment or string that is written as a JSON number of that value; and a run of digits, with no digit on either side, whose value is that number. A percent escape or a JSON escape is not part of a run.
+- **C4. QL69, the same mask everywhere.** A number is *sought everywhere* when it was replaced in a JSON body because it holds a match of a value QL23 seeks everywhere. A value masked only at its declared place, or in its own cookie header, does not make it so.
+  - **In JSON,** each number equal to one sought everywhere gets its mask.
+  - **In plain text, and between the quotes of a JSON string or name,** two things get its mask:
+    - a whole query value, path segment or string that is the number's *plain spelling*: a minus sign if it is negative, no zero in front except one before a point, no zero at the end of a fraction, and no exponent. A query value and a path segment are read after percent-decoding once;
+    - a run of digits that does not start with `0`, has no digit on either side, and has that number as its value.
+  - A percent escape or a JSON escape counts as one character that is not a digit, inside a run and beside it.
+  - Every other spelling keeps QL23's text mask. So `0012345678` never gets the mask of `12345678`, and a build that drops the zeros is not taken for a right one.
   - Where another match overlaps such a run and reaches outside it, that match is replaced as before and the run is not.
-  - A credential location keeps its text mask, so the state of a credential is read as before.
-- **C5. QL55, `recording_version` `2`.** Each exchange line gains `masks`, an object with the members `target`, `request_headers`, `request_body`, `response_headers`, `response_body` and `location`. Each is a list of `{"at", "length", "value"}`, in order and without overlap, one for each span the engine replaced.
-  - `at` and `length` count bytes of the text as the set holds it. For a body they count its decoded bytes. The two header lists and `location` also name the header's position or the location's member.
-  - `value` is a mask ordinal when the span is a number mask that stands for one whole value the engine placed. Otherwise it is `null`.
+  - **What keeps its text mask because of where it stands:** a credential location, an always-masked header, a `Set-Cookie` value, a declared response-credential header, and a declared response credential part that is a string. The state of a credential is therefore read as before.
+- **C5. QL55, `recording_version` `2`.** Each exchange line gains `masks`, an object with the members `target`, `request_headers`, `request_body`, `response_headers`, `response_body` and `location`. Every member is present. Each is a list of `{"at", "length", "value"}`, in order and without overlap, one for each span the engine replaced, and is `[]` when nothing was replaced, when the text is `null`, and for a body a bound cut.
+  - `at` and `length` count bytes of the text as the set holds it. For a body they count its decoded bytes. An entry of the two header lists also has `header`, the header's position from 0, and lists spans of values only. An entry of `location` also has `member`.
+  - `value` is a mask ordinal when the span is a number mask that equals, read as a JSON number, a value the engine placed: the lowest such ordinal. Otherwise it is `null`.
   - A set is unusable when a list names bytes outside its text, is out of order, or overlaps.
-  - Text that looks like a mask and is in no list is the API's own text.
-  - Refusal records have no list, because replay never serves them. The lists count toward QL32's 1 GiB.
-- **C6. QL23** points to QL69 for bodies and number masks, and says two things the engine already does: a foreign value of fewer than 8 bytes is masked in its own place and is not sought elsewhere, and the scan passes over exactly the spans C5 lists. Masking in a grade that keeps no recording follows the same rules, so both kinds agree on when masking is unconfirmed. Everything QL23 masks outside a recording set still becomes `*`.
-- **C7. QL45, live computations.** In a live grade a computation reads response and request bodies with QL23's text masks, as in 1.4, in numbers too. In a replay it reads what replay served. With a number mask, a live computation would succeed on a number the tool never printed, a false red.
-- **C8. QL56 and QL57, matching.** For a set of `recording_version` `2`, replay's replacement of canaries follows C4. Where the canary stands as a whole number, value, segment or run, it gets the number mask whose span names that credential's ordinal, when the set has one. Matching is otherwise unchanged: a request that holds a number the recording does not is not recorded. Replay draws another canary when the first holds, or is, a number mask of the set.
+  - Text that looks like a mask and is in no list of its own text is the API's own text.
+  - The other places a mask can stand have no list, because replay serves none of them: refusal records, header names, the method and `accept_encoding`.
+  - The lists count toward QL32's 1 GiB in the set as it is written, not in the count made during the grade.
+- **C6. QL23** points to QL69 for bodies and number masks, and says two things the engine already does:
+  - A foreign value of fewer than 8 bytes is masked in its own place and is not sought elsewhere.
+  - The scan passes over exactly the spans the engine itself replaced or wrote, in every text it reads. It knows them from the masking pass, whether or not C5 lists them.
+
+  Masking in a grade that keeps no recording follows the same rules, so both kinds agree on when masking is unconfirmed. Everything QL23 masks outside a recording set still becomes `*`.
+- **C7. QL45, live computations.** In a live grade a computation reads response and request bodies with QL23's text masks, as in 1.4, in numbers too. In a replay it reads what replay served. With a number mask, a live computation would succeed on a number the tool never printed, a false red. A masked string behaves as in 1.4.
+- **C8. QL56 and QL57, matching.** For a set of `recording_version` `2`, replay's replacement of canaries follows C4. Where the canary stands as a whole number, value, segment or run, it gets the number mask whose span names that credential's ordinal, when the set has one. Matching is otherwise unchanged: a request that holds a number the recording does not is not recorded. Two rules keep a canary and a number mask apart:
+  - A run of digits that is a number mask of the set is passed over when canaries are sought.
+  - Where the credential's form allows another, a canary made only of digits is drawn again when it starts with `0`, and a canary of 8 characters or more is drawn again when it holds, is, or lies in a number mask of the set.
 - **C9. Stated limits of number masks.**
   - Arithmetic on a mask can land on another mask. Steps of 1,009 keep a difference of 1 and of a common page size clear of one.
+  - A mask does not keep a number's size or order. A tool that sorts, compares or filters on it, reads it as a date, or is checked against the real value may be red in replay. A tool that loses digits of a large number, by reading it as a float or a 32-bit integer, may hold in replay, because a mask fits both. Only a live grade shows that.
+  - A body that holds JSON but is not JSON by C1 is plain text, so a mask can still break it for the tool: an event stream, JSON after a guard prefix or a byte order mark, JSON with `NaN`, and JSON nested deeper than 10,000 levels. A red there is marked.
   - A tool that writes a number in another form than it read, such as with zeros in front or grouped digits, is not matched.
   - A supplied value of digits that the tool builds into a longer number is not matched.
   - A masked `true`, `false`, `null`, object or array becomes a string, and a masked fraction or negative number becomes a positive integer. A tool that depends on the type or the sign may fail in replay. Its red is marked (C12).
@@ -97,21 +116,25 @@ No run was killed. The delete therefore meets VR11 by both signs, and its subjec
 
 - **C10. New clause QL70, the responses a check depends on.** In a replay, a check depends on the responses served to:
   - each invocation it judges;
-  - each invocation that ran earlier in the same home: a runbook's earlier steps, and the sync before a generated check that reads its home;
+  - each invocation, a server start included, that ran earlier in the same home: a runbook's earlier steps, and the sync before a generated check that reads its home;
   - each step it compares (QL39);
   - each step its computations read (QL45).
 
-  A check of an MCP call also depends on the responses served to that server's start, and not on those served to earlier calls of the same start unless it compares or reads them. Only response bodies count.
+  There is one exception, in a runbook too: a check of a tool call does not depend on the earlier calls of its own server start, unless it compares or reads them. Only response bodies count. A stated limit follows: a server that keeps a broken response from one call can make a later call red, and that red stands, unmarked.
 - **C11. QL70, the guard.** It applies to a set of `recording_version` `1`, to every check but key-leak, and only when the check is `not_held` after QL42's steps 1 to 25 and QS5's override. The check becomes not observed with `input_missing` and the cause `recorded_body_broken` when it depends on a broken body, unless the replayed programs are the recorded ones and its live outcome was `not_held`.
   - **A mask broke a body** when all four hold: its content type, without parameters and letter case, is `application/json` or ends in `+json`; it holds a mask; it is not one JSON value (C1); and it is one after each mask in it is replaced by the digit `1`.
   - In such a set a mask is `pqlmasked` and eight lowercase hexadecimal digits, in any form of QL23.
-  - The record names the first such exchange, and says when the check was also red live.
-  - A set of version `2` needs no guard. C2 leaves every body that parsed parsing, so a body that does not parse there was invalid before masking, and its red stands.
-  - A stated limit: version `1` does not say whether a body was valid before masking. One that was invalid only because of the secret itself, such as a key without quotes, counts as broken.
+  - The record names the first such exchange, in the order replay served them, and the check's live outcome: `held`, `not_held`, `not_observed`, or `none` when the recording has none for its id.
+  - A set of version `2` needs no guard. C2 leaves every body that was JSON by C1 as JSON, so a body that is not JSON there was not JSON before masking, and its red stands.
+  - Stated limits:
+    - Any red of a check that depends on a broken body, whatever its cause, is not measured until a live grade.
+    - Lines of JSON, and JSON under another content type, are not guarded. A red there is marked.
+    - Version `1` does not say whether a body was valid before masking. One that was invalid only because of the secret itself, such as a key without quotes, counts as broken.
+    - A body whose escape or quoted member name a mask cut does not parse with the digit either, so it is not guarded. A red there is marked.
 - **C12. QL70, the mark.** A check that is still `not_held` after step 26, and is not key-leak, is marked when it depends on a response body that holds a mask, by C5's list or C11's pattern. The mark changes no outcome. Its next action is the first of these that applies:
   - The check was red live as well: "This check was also red in the live grade."
   - Otherwise: "A response this check depends on holds a mask, which may be the cause. A live grade settles it."
-- **C13. QL42, step 26.** QL70's guard is tried first in step 26, on the result that step reads. When it does not apply, the divergence control follows as before. No other step moves. The guard never makes a check hold, and nothing in it applies live or offline.
+- **C13. QL42, step 26.** QL70's guard is tried first in step 26, on the result that step reads. When it does not apply, the divergence control follows as before. No other step moves. Step 26 and the readings table say that a check with no live outcome is never changed by that step. Both sentences now speak of the divergence control only: the guard applies to such a check, because an edited subject file gives a check a new id. The guard never makes a check hold, and nothing in it applies live or offline.
 
 ## Where rows are (FR-2, FR-6, FR-7)
 
@@ -134,10 +157,19 @@ No run was killed. The delete therefore meets VR11 by both signs, and its subjec
   | `single_record` | `{}` or `null` | zero |
   | `single_record` | anything else, or nothing | unreadable |
 
-  With `item`, the output is that text item alone. A result with no such item is unreadable. An error object, or an object around an empty list, counts as a record, a stated limit: the author points at the record itself.
+  With `item`, the output is that text item alone. A result with no such item is unreadable. An error object, or an object around an empty list, counts as a record, a stated limit: the author points at the record itself. So does an empty record that a tool prints with its fields blank, such as `{"id": 0, "name": ""}`.
 - **C17. QP23** reads the description that governs the check's run, and its reason. A description that governs none of a check's runs changes nothing about it.
-- **C18. A store description no run uses** is accepted. The grade lists it with the first of these that is true: `placeholder`, `excluded`, `out_of_scope`, `no_store_label` (the command does not declare `network_down` `store` and `prints_source`, or does not reach the API), `no_sync`.
+- **C18. A store description no run uses** is accepted. In a live or replay grade it is unused when the required set holds no source-label store check for its command. The grade lists it with the first of these that is true:
 
+  | Reason | When |
+  |---|---|
+  | `placeholder` | a placeholder in the file keeps the check out |
+  | `excluded` | the command must not run live (QL67) |
+  | `out_of_scope` | the requested scope leaves the command out |
+  | `no_sync` | no sync is declared |
+  | `no_store_label` | every other case, such as a writer, or a command that does not declare `network_down` `store` and `prints_source` |
+
+  A store check whose sync failed still uses its description. An offline grade lists none.
 ## Deletes that preview (FR-3)
 
 - **C19. QS6, `preview`.** In a version 1.4 file a `refusal` holds exactly one of `text` and `preview`. `preview` is 8 to 1,024 characters that the unconfirmed call prints when it only shows what it would delete.
@@ -148,16 +180,16 @@ No run was killed. The delete therefore meets VR11 by both signs, and its subjec
   | 10 | The unconfirmed call ended with a code that is not one of a successful run, or `preview` is in the kept bytes of neither stream: not observed with `preview_not_shown` |
   | 12 | The confirmed control does not pass: not observed with `removal_not_shown`. Its first sign, a kill, does not count |
 
-  A preview that changes data, crashes or runs past its budget is `not_held`, as for a refusal. With a seed that has no content neither remaining sign can be seen, so a preview never holds there, a stated limit.
+  A preview that changes data, crashes or runs past its budget is `not_held`, as for a refusal. With a seed that has no content neither remaining sign can be seen, so a preview never holds there, a stated limit. Another limit is that sign 3 sees a change and not a removal: a confirmed call that damages the store so that the read-back fails counts as a change.
 
 ## Standard input (FR-4)
 
 - **C21. QS7, `stdin`.** In a version 1.4 file an offline setting may hold `stdin`, a string of 1 to 4,096 bytes in UTF-8. The runs its command's offline arguments reach get those bytes, nothing added, and then the end of the input. No help, refusal-check, live or replay run gets it, and no computation. Two settings that give `stdin` to one command reject the file.
-- **C22. QH13.** Standard input reads a pipe that holds the declared bytes, or `/dev/null` when none are declared. The engine writes the bytes while the program runs and stops when the program ends. A program that reads none or some of them is judged like any other. The planted-secret control (QH27) gets the same input.
+- **C22. QH13.** Standard input reads a pipe that holds the declared bytes, or `/dev/null` when none are declared. The engine writes the bytes while the program runs and stops when the program ends. A program that reads none or some of them is judged like any other. The planted-secret control (QH27) gets the same input. QH15's list of streams gains reading its own standard input.
   - Stated limits: a program that opens `/dev/stdin` or `/dev/fd/0` by name is killed, as in 1.4. An interpreter or a shell script is killed before it reads anything, as in 1.4.
 - **C23. QE9.** An invocation that gets `stdin` applies an offline setting, so its tier is `offline`.
 - **C24. QT5.** An invocation's key gains the optional member `stdin`, the SHA-256 of the bytes, present only when declared. Such a recording has `behaviour_version` `1.2`.
-- **C25. QE18.** The declared text is masked wherever a declared environment value is: the whole text, and each of its lines without its line end and outer whitespace, each from 8 bytes. The scorecard says when a part that is not empty is shorter. A value that is part of a line and is printed alone is not masked, a stated limit.
+- **C25. QE18.** The declared text is masked wherever a declared environment value is: the whole text, and each of its lines without its line end and outer whitespace (the six characters of QL23), each from 8 bytes. The scorecard says when a part that is not empty is shorter. A value that is part of a line and is printed alone is not masked, a stated limit.
 
 ## The confinement (FR-5)
 
@@ -170,7 +202,7 @@ This part joins the drafts only if VKD12's date is met. The six other fixes do n
   (allow fs-info (require-all (path-ancestors (param "HOME")) (require-not (literal (param "ROOT")))))
   ```
 
-  QH15 says: a program may ask about the file system of its home, of everything in it, and of each directory above it but the root. That lets it resolve a path in its home. It still cannot list a directory above its home, resolve one beside it, ask about another volume or read the mount list.
+  QH15 says: a program may ask about the file system of its home, of everything in it, and of each directory above it but the root. That lets it resolve a path in its home. It still cannot list a directory above its home, resolve one beside it, ask about another volume or read the mount list. The trial showed all of these but the first, which the unit that adds these lines tries. The text and the guide say that a command freed this way can now be red for want of seed data.
 - **C27. QO3.** A command that starts another program stays not observed. This is not new. The text and the guide now say it, because the finding's tool has two such commands.
 - **C28. QR2, QR18 and QL61, the carry-forward.** The two versions of this clause:
   - **With C26:** the subject profile's digest changes, so no promotion made under 1.1 to 1.4 matches. A release is flagged until it is promoted again, and no verdict changes.
@@ -185,6 +217,7 @@ This part joins the drafts only if VKD12's date is met. The six other fixes do n
   - `refusal` has `preview` in place of `text`.
   - A check whose invocation gets `stdin` has one more parameter, `stdin`, the SHA-256 of the bytes. That covers authored checks. For the planted secret it stands in the command's own object.
   - `stdin` given to one step of a runbook changes the ids of its later steps, through `earlier`, as an offline argument does.
+  - QL43's sentences on `rows` in an id and on crediting, QE8's `empty_satisfiable`, and the rows paragraph of `credit-and-routes.md` §1 read the description that governs the check's run (C15), not the `live` location.
   - One worked id is added for each: a preview, a standard input and a store description.
 - **C30. QE24 and QL40, causes.**
 
@@ -192,15 +225,15 @@ This part joins the drafts only if VKD12's date is met. The six other fixes do n
   |---|---|---|
   | `recorded_body_broken` | `input_missing` | A mask broke the JSON of a recorded response this check depends on. Record again with this version, or grade live. |
   | `preview_not_shown` | `precondition_unmet` | Check the declared call and preview text. A command that refuses with an error code declares `text` instead. |
-  | `removal_not_shown` | `precondition_unmet` | The confirmed call was not seen to remove anything, or it printed the preview too. Seed data it removes, and declare a read command that shows that data. |
+  | `removal_not_shown` | `precondition_unmet` | The confirmed call was not seen to change what the read-back prints or to remove a seeded file, or it printed the preview too. Seed data it removes, and declare a read command that shows that data. |
 
   `rows_unreadable` also names a missing text item. `flag_control_inconclusive` says "the declared text" for both kinds.
 - **C31. QE12, `confined_kill`.** The next action adds: "The macOS log may name the refused operation: `log show --last 5m --predicate 'subsystem == "com.apple.sandbox.reporting"'`." It says "may", because in one trial the log held no line for eight such checks.
 - **C32. QE25, what is listed.**
   - **Refusals:** each check has `kind`, `refusal` or `preview`. Previews have their own count, and are not counted as refusals.
   - **Rows:** each description used has its own entry, with its rows, its reason and whether that reason is its own or the object's. A store description no run uses is listed with C18's reason. The unproven count works by run: a command with only a `store` description is unproven for its API runs.
-  - **Masks,** a new member, in a replay only: the checks C11 changed, each with the exchange and whether it was red live, and the checks C12 marked, each with its next action. `null` in every other mode.
-  - Each offline setting that gives `stdin` shows its number of bytes and whether a part was too short to mask. The text is never shown.
+  - **Masks,** a new member, in a replay only: the checks C11 changed, each with the exchange and its live outcome, and the checks C12 marked, each with its next action. `null` in every other mode.
+  - **Standard input,** a new member `stdin`, in an offline grade: each command that gets one, with its number of bytes and whether a part was too short to mask. The text is never shown. `null` in every other mode.
 - **C33. QE1 and versions.** The string is `1.5`.
 
   | Format | Written | Read |
@@ -214,8 +247,10 @@ This part joins the drafts only if VKD12's date is met. The six other fixes do n
   | `report_version` | `5` | none |
   | `plan_version` | `3` | none |
 
-  Every clause that names version 1.3 of the subject file names 1.4 as well: QS1, QS5, QS6, QS7, QS13, QL9, QL12, QL19, QL20 and QL59. A new member in an earlier file is rejected by QS1. The advice to move an older file names version 1.4.
-- **C34. `credit-and-routes.md`.** The route for `destructive-guard` names the preview. No new check, probe or dimension is added, so QE10 and QL20 keep their bounds.
+  Every clause that names version 1.3 of the subject file names 1.4 as well: QS1, QS3, QS5, QS6, QS7, QS13, QL6, QL9, QL12, QL19, QL20 and QL59. QL54 and QL55 name the recording versions. Every reference to steering 1.1 becomes 1.2. A new member in an earlier file is rejected by QS1. The advice to move an older file names version 1.4.
+- **C34. `credit-and-routes.md`.** The route for `destructive-guard` names the preview. Its §1 changes as C29 says. No new check, probe or dimension is added, so QE10 and QL20 keep their bounds.
+
+- **C35. The readings table and the stated limits of `live-and-replay.md`.** These rows, and the limits on masks in replay, are changed to agree with QL45, QL69 and QL70: the value of a response credential part; the extent of a base64 run; a base64 offset match; a masking input no other row settles; a base64 match in a normalized text; what the scans read; what a computation receives; a replay request that holds a masked value; the set's 1 GiB; and steps 17, 18 and 26.
 
 ## Steering 1.2
 
@@ -234,15 +269,17 @@ This part joins the drafts only if VKD12's date is met. The six other fixes do n
 
 | Rule | How it could be wrongly red | What prevents it | How it could wrongly pass | What prevents it |
 |---|---|---|---|---|
-| Number masks | The tool fails on a mask of another type or sign | The mark, and a stated limit | Two different values share a mask, so a mix-up is missed | Exact values, and no mask that occurs in the set |
-| The same mask everywhere | A page number the tool sends back is not matched | C4; not matched is not observed, never red | A changed number matches a recorded page | Only the exact mask matches; steps of 1,009 |
-| Live computations | The computation reads a mask while the tool printed the number | C7 keeps the text mask, so the computation fails | None: a failed computation never holds | `computation_failed` |
-| Guard | A mask broke a body of an old recording | C11 | A real break on a broken body is hidden | It is not observed, never held, and is listed; a red of the recorded programs stands |
+| Number masks | The tool depends on the number's type, sign, size or order, or a check expects the real number | The mark, and a stated limit | The tool loses digits of a large number, and the mask is small enough to survive | Nothing in replay: a stated limit, and a live grade shows it |
+| The same mask everywhere | A page number the tool sends back is not matched | C4; not matched is not observed, never red | Two spellings share a mask, so a dropped zero is missed | Only the plain spelling takes the mask |
+| JSON inside plain text | A mask breaks an event stream or a prefixed body | The mark, and a stated limit | None: a body the tool cannot read does not hold by itself | — |
+| Live computations | The computation reads a mask while the tool printed the number | C7 keeps the text mask, so the computation fails. A masked string is as in 1.4 | None: a failed computation never holds | `computation_failed` |
+| Guard | A mask broke a body of an old recording | C11 | A real break is hidden, on that body or later in the same home | It is not observed, never held, and is listed with its live outcome; a red of the recorded programs stands |
+| Earlier tool call | A server keeps a broken response, and a later call is red | Nothing: a stated limit | None | — |
 | Mark | None: it changes no outcome | — | None | — |
 | Text item | The tool puts its JSON in another item | It is unreadable, so not observed | Rows of another item are counted | Only the named item is read |
-| Single record | A rightly empty record | Its reason | An error object counts as a record | A stated limit, and the guide's example |
+| Single record | A rightly empty record | Its reason | An error object, or a record with blank fields, counts as a record | A stated limit, and the guide's example |
 | Store description | The store cannot answer a filter | Its own reason | An empty API answer passes on the store's reason | A reason of one description never reaches another |
 | A reason on the object | None: it only takes credit away | — | A leftover reason lets an empty API answer hold | It never credits, and the listing shows that the reason is the object's |
-| Preview | Opening the store rewrites its bytes | The read-back, as for a refusal | A command that never deletes prints a preview | The confirmed call must be seen to remove data; a kill does not count |
+| Preview | Opening the store rewrites its bytes | The read-back, as for a refusal | A command that never deletes prints a preview | The confirmed call must be seen to change what the read-back prints, or to remove a seeded file; a kill does not count |
 | Standard input | The program never reads it | That is judged as usual | A command passes only because of the text | The ordinary run and the bad-input run get the same text |
-| File-system question | None: it only stops kills | — | A program learns more than its home | Every other question stays refused, and the census shows it |
+| File-system question | A freed command fails because the seed lacks its data | The author seeds it; the text and the guide say so | A program learns more than its home | Every other question stays refused, and the census shows it |
