@@ -57,8 +57,17 @@ type jsonNode struct {
 	escapes            []Span
 }
 type jsonBody struct {
-	nodes []jsonNode
-	roots []int
+	nodes  []jsonNode
+	roots  []int
+	lines  []Span
+	single bool
+	work   func()
+}
+
+func (b *jsonBody) step() {
+	if b != nil && b.work != nil {
+		b.work()
+	}
 }
 
 // JSON validation owns the grammar and depth bound. The following lexical walk
@@ -66,6 +75,7 @@ type jsonBody struct {
 func bodyJSON(s string) *jsonBody {
 	b := &jsonBody{}
 	if json.Valid([]byte(s)) {
+		b.single = true
 		b.addValue(s, 0, len(s))
 		return b
 	}
@@ -112,6 +122,7 @@ func (b *jsonBody) addValue(s string, start, end int) {
 		idx := len(b.nodes)
 		if parent < 0 {
 			b.roots = append(b.roots, idx)
+			b.lines = append(b.lines, Span{start, end})
 		}
 		switch c {
 		case '{', '[':
@@ -159,12 +170,6 @@ func (b *jsonBody) containing(start, end int) int {
 	}
 	return -1
 }
-func (b *jsonBody) root(i int) int {
-	for b.nodes[i].parent >= 0 {
-		i = b.nodes[i].parent
-	}
-	return i
-}
 func quotedMask(e maskEdit) maskEdit {
 	e.replacement = `"` + token(e.first.v) + `"`
 	e.inner = nil
@@ -176,25 +181,21 @@ func (b *jsonBody) adjust(s string, e maskEdit) []maskEdit {
 	i := b.containing(e.start, e.end)
 	if i < 0 {
 		var out []maskEdit
-		// A match crossing a line end also touches empty lines, whose line ends
-		// remain intact. Only nonempty values need replacement.
-		for _, root := range b.roots {
+		if b.single {
+			root := b.roots[0]
 			n := b.nodes[root]
-			// Include whitespace around a line's value in the touched-line test.
-			lo := strings.LastIndexByte(s[:n.start], '\n') + 1
-			hi := strings.IndexByte(s[n.end:], '\n')
-			if hi < 0 {
-				hi = len(s)
-			} else {
-				hi += n.end
-			}
-			if e.start <= hi && e.end > lo {
-				d := quotedMask(e)
-				d.start = n.start
-				d.end = n.end
-				d.node = root
-				out = append(out, d)
-			}
+			e.start, e.end, e.node = n.start, n.end, root
+			return []maskEdit{quotedMask(e)}
+		}
+		// Only values on touched nonempty lines participate; line ends remain.
+		first := sort.Search(len(b.lines), func(i int) bool { return b.lines[i].End > e.start })
+		for at := first; at < len(b.roots) && b.lines[at].Start < e.end; at++ {
+			b.step()
+			root := b.roots[at]
+			n := b.nodes[root]
+			d := quotedMask(e)
+			d.start, d.end, d.node = n.start, n.end, root
+			out = append(out, d)
 		}
 		return out
 	}
@@ -208,23 +209,16 @@ func (b *jsonBody) adjust(s string, e maskEdit) []maskEdit {
 		return []maskEdit{e}
 	}
 	if n.kind == '"' && e.start > n.start && e.end < n.end && !e.first.json {
-		for _, p := range n.escapes {
-			if e.start < p.End && e.end > p.Start {
-				if e.start > p.Start {
-					e.start = p.Start
-				}
-				if e.end < p.End {
-					e.end = p.End
-				}
-			}
-		}
-		// A base64 run ends at an escape. If it included part of an escape,
-		// decoded-run provenance no longer describes the bytes being replaced.
-		for _, p := range n.escapes {
-			if e.first.f.kind >= 1 && e.first.f.kind <= 4 && e.start < p.End && e.end > p.Start {
+		first := sort.Search(len(n.escapes), func(i int) bool { return n.escapes[i].End > e.start })
+		for at := first; at < len(n.escapes) && n.escapes[at].Start < e.end; at++ {
+			b.step()
+			p := n.escapes[at]
+			e.start = min(e.start, p.Start)
+			e.end = max(e.end, p.End)
+			// Widening into an escape loses decoded-run provenance.
+			if e.first.f.kind >= 1 && e.first.f.kind <= 4 {
 				e.replacement = token(e.first.v)
 				e.inner = nil
-				break
 			}
 		}
 		return []maskEdit{e}
@@ -290,43 +284,54 @@ func (b *jsonBody) edits(s string, edits []maskEdit) []maskEdit {
 		}
 		// Grow every replacement in each failing value, then join. This also
 		// handles a mask in an escaped member name without changing untouched bytes.
-		changed := false
-		for _, r := range b.roots {
-			n := b.nodes[r]
-			var local []maskEdit
-			for _, e := range out {
-				if e.start >= n.start && e.end <= n.end {
-					d := e
-					d.start -= n.start
-					d.end -= n.start
-					local = append(local, d)
-				}
-			}
-			t, _ := writeMaskEdits(s[n.start:n.end], local)
-			if json.Valid([]byte(t)) {
-				continue
-			}
-			for i := range out {
-				e := &out[i]
-				if e.start < n.start || e.end > n.end {
-					continue
-				}
-				p := b.nodes[e.node].parent
-				if p < 0 {
-					p = r
-				}
-				e.node = p
-				e.start = b.nodes[p].start
-				e.end = b.nodes[p].end
-				*e = quotedMask(*e)
-				changed = true
-			}
-		}
+		var changed bool
+		out, changed = b.grow(s, out)
 		if !changed {
 			return out
 		}
 		out = b.join(out)
 	}
+}
+
+// grow widens replacements in values that fail the structural reparse.
+func (b *jsonBody) grow(s string, out []maskEdit) ([]maskEdit, bool) {
+	changed, cursor := false, 0
+	for _, r := range b.roots {
+		b.step()
+		n := b.nodes[r]
+		first := cursor
+		var local []maskEdit
+		for cursor < len(out) && out[cursor].start < n.end {
+			b.step()
+			e := out[cursor]
+			if e.start >= n.start && e.end <= n.end {
+				e.start -= n.start
+				e.end -= n.start
+				local = append(local, e)
+			}
+			cursor++
+		}
+		if len(local) == 0 {
+			continue
+		}
+		t, _ := writeMaskEdits(s[n.start:n.end], local)
+		if json.Valid([]byte(t)) {
+			continue
+		}
+		for i := first; i < cursor; i++ {
+			b.step()
+			e := &out[i]
+			p := b.nodes[e.node].parent
+			if p < 0 {
+				p = r
+			}
+			e.node = p
+			e.start, e.end = b.nodes[p].start, b.nodes[p].end
+			*e = quotedMask(*e)
+			changed = true
+		}
+	}
+	return out, changed
 }
 
 // decimalKey compares a decimal without expanding it. Exponents stay decimal
@@ -426,9 +431,7 @@ func plainDecimal(s string) bool {
 	if s == "0" {
 		return true
 	}
-	if strings.HasPrefix(s, "-") {
-		s = s[1:]
-	}
+	s = strings.TrimPrefix(s, "-")
 	if s == "" || s == "0" {
 		return false
 	}
@@ -572,6 +575,9 @@ func propagateNumbers(t Text, b *jsonBody, edits []maskEdit, numbers map[string]
 		return edits
 	}
 	sites := numberSites(t, b, numbers)
+	locations := append([]Location(nil), t.Locations...)
+	sort.Slice(locations, func(i, j int) bool { return locations[i].Start < locations[j].Start })
+	locationCursor := 0
 	var added []maskEdit
 	cursor := 0
 	for _, site := range sites {
@@ -579,18 +585,20 @@ func propagateNumbers(t Text, b *jsonBody, edits []maskEdit, numbers map[string]
 			continue
 		}
 		blocked := false
-		for _, loc := range t.Locations {
-			if site.start < loc.End && site.end > loc.Start {
-				blocked = true
-				break
-			}
+		for locationCursor < len(locations) && locations[locationCursor].End <= site.start {
+			b.step()
+			locationCursor++
+		}
+		if locationCursor < len(locations) {
+			b.step()
+			blocked = locations[locationCursor].Start < site.end
 		}
 		first := candidate{}
 		order := site.start
 		if !blocked {
 			for at := sort.Search(len(edits), func(i int) bool { return edits[i].end > site.start }); at < len(edits) && edits[at].start < site.end; at++ {
 				e := edits[at]
-				if e.start < site.start || e.end > site.end || e.first.forced {
+				if e.start < site.start || e.end > site.end || e.first.forced || e.quoted {
 					blocked = true
 					break
 				}
@@ -840,17 +848,17 @@ func (b *jsonBody) base64Bounds(c candidate) (int, int, bool) {
 	}
 	n := b.nodes[i]
 	lo, hi := n.start+1, n.end-1
-	for _, p := range n.escapes {
-		if c.start < p.End && c.end > p.Start {
+	at := sort.Search(len(n.escapes), func(i int) bool { return n.escapes[i].End > c.start })
+	b.step()
+	if at > 0 {
+		lo = n.escapes[at-1].End
+	}
+	if at < len(n.escapes) {
+		p := n.escapes[at]
+		if p.Start < c.end {
 			return 0, 0, false
 		}
-		if p.End <= c.start {
-			lo = p.End
-		}
-		if p.Start >= c.end {
-			hi = p.Start
-			break
-		}
+		hi = p.Start
 	}
 	return lo, hi, true
 }

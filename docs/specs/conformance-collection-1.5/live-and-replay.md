@@ -358,7 +358,7 @@
     | the same, with one or both of those quotes (`quotes`) | the whole string or name, by a text mask in quotes |
     | `true`, `false` or `null` (`word`) | the value, by a text mask in quotes |
     | more than one of these, or the characters between them (`container`) | the smallest object or array that holds the match, which may be exactly the match, or the top-level value when none does, by a text mask in quotes |
-    | more than one line of a body that is not itself one JSON value (`lines`) | the top-level value of each line it touches, by a text mask in quotes, with the line ends kept |
+    | a line feed between the lines of a body that is not itself one JSON value, with or without parts of those lines (`lines`) | the top-level value of each line it touches, by a text mask in quotes. A line's own line feed is not part of it and is kept, and a line that is empty has no value to replace |
 
     - **Overlaps are joined.** Replacements that overlap become one, by the first of these that applies:
       1. all of them replace the same number: one number mask replaces it;

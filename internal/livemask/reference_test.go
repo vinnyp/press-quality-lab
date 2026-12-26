@@ -575,18 +575,33 @@ func (m *referenceMasker) transformLocations(s string, stars bool, locations []r
 						}
 						m.number(d.v)
 						decoded.Write(data[p:off])
-						maskStart := decoded.Len()
 						if d.user != nil {
 							m.number(d.user)
+							from := decoded.Len()
 							decoded.WriteString(referenceToken(d.user))
+							// Byte k contributes bits to sextet floor(8*k/6).
+							inner = append(inner, referenceSpan{from * 8 / 6, (decoded.Len()*8 + 5) / 6})
 							decoded.WriteByte(':')
 						}
+						from := decoded.Len()
 						decoded.WriteString(referenceToken(d.v))
-						inner = append(inner, referenceSpan{(maskStart*8 + 5) / 6, decoded.Len() * 8 / 6})
+						inner = append(inner, referenceSpan{from * 8 / 6, (decoded.Len()*8 + 5) / 6})
 						p = off + len(d.matched)
 					}
 					decoded.Write(data[p:])
 					replacement = referenceB64(kind).EncodeToString([]byte(decoded.String()))
+					// A shared sextet is owned by the earlier mask. Padding
+					// immediately following a mask is owned by that mask too.
+					covered := 0
+					for i, p := range inner {
+						if p.Start < covered {
+							p.Start = covered
+						}
+						for p.End < len(replacement) && replacement[p.End] == '=' {
+							p.End++
+						}
+						inner[i], covered = p, p.End
+					}
 					start, end = rs, re
 				} else {
 					replacement = referenceToken(c.v)

@@ -589,12 +589,7 @@ func alphabet(c byte, kind int) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || kind <= 2 && (c == '+' || c == '/') || kind >= 3 && (c == '-' || c == '_')
 }
 
-// baseRun returns a successfully decoded enclosing run and the offset in its
-// decoded bytes. Otherwise QL23's fallback masks only the matched characters.
-func baseRun(s string, c candidate) (int, int, []byte, int, bool) {
-	return baseRunWithin(s, c, 0, len(s))
-}
-
+// baseRunWithin decodes the enclosing run within the supplied text bounds.
 func baseRunWithin(s string, c candidate, lo, hi int) (int, int, []byte, int, bool) {
 	start := c.start
 	for start > lo && alphabet(s[start-1], c.f.kind) {
@@ -797,22 +792,32 @@ func (m *Masker) maskBodyEdits(s string, stars bool, locations []Location, exclu
 						}
 						m.number(d.v)
 						decoded.Write(data[p:off])
-						maskStart := decoded.Len()
 						if d.user != nil {
 							if excluded[d.user.text] {
 								decoded.WriteString(d.user.text)
 							} else {
 								m.number(d.user)
+								maskStart := decoded.Len()
 								decoded.WriteString(token(d.user))
+								inner = append(inner, Span{maskStart * 8 / 6, (decoded.Len()*8 + 5) / 6})
 							}
 							decoded.WriteByte(':')
 						}
+						maskStart := decoded.Len()
 						decoded.WriteString(token(d.v))
-						inner = append(inner, Span{(maskStart*8 + 5) / 6, decoded.Len() * 8 / 6})
+						inner = append(inner, Span{maskStart * 8 / 6, (decoded.Len()*8 + 5) / 6})
 						p = off + len(d.matched)
 					}
 					decoded.Write(data[p:])
 					replacement = b64(kind).EncodeToString([]byte(decoded.String()))
+					for i := range inner {
+						if i > 0 {
+							inner[i].Start = max(inner[i].Start, inner[i-1].End)
+						}
+						for inner[i].End < len(replacement) && replacement[inner[i].End] == '=' {
+							inner[i].End++
+						}
+					}
 					start, end = rs, re
 				} else {
 					replacement = token(c.v)
