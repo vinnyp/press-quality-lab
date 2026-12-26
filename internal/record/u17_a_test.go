@@ -27,7 +27,7 @@ func TestU17LiveActionCells(t *testing.T) {
 		}
 		want[strings.Trim(strings.TrimSpace(cols[1]), "`")] = LiveAction{Reason: strings.Trim(strings.TrimSpace(cols[2]), "`"), Action: strings.TrimSpace(cols[4])}
 	}
-	if len(want) != 50 {
+	if len(want) != 51 {
 		t.Fatalf("table rows %d", len(want))
 	}
 	if got := LiveActions(); !reflect.DeepEqual(got, want) {

@@ -382,7 +382,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/unconfined/relay_client_test.go":         "24390dfa2ff0203ac0f9200c92e44a925f37d4b54dffed68ddd7d02bc87ec8c9",
 	"cmd/pql/privacy_linux_test.go":                    "091895663ad67b829c990c1639b0a91827c2fa514a37cb04537e75467b888743",
 	"internal/unconfined/review_process_test.go":       "b6a1244a19d2ad90beee4ee68c6b6b64c78e381856dbd7158ff865fb5443f1ce",
-	"internal/store/u10_test.go":                       "a2c059812e625cb9fff5ded1cd2846c65340b6de756e179ec260ebe147945779",
+	"internal/store/u10_test.go":                       "be0c98ecb7d8892db0406ea065e5310b04e57a900c83c2a05b46f1ad1c1f53bf",
 	"internal/livesubjecttest/seed_comparison_test.go": "ca58338c6b013fcf5496ccb89242939430848bba5373ac02f3e8f2d21dcd7472",
 	"internal/livesubjecttest/round4_test.go":          "09f60eab78ddfe70638912453c5e277ddf4e0c296e4e41dac4fc685865fcbca3",
 	"internal/livesubjecttest/value_forms_test.go":     "14a7d8cab6487769895bdd7077f5674f80d686f2fd16307af7ca0cc54186d710",

@@ -370,8 +370,8 @@ func TestLiveFrontMissingApprovalState(t *testing.T) {
 	assertFailure(t, code, err, 2, "QL27", "approval_missing")
 	want := strictjson.Object{"report_version": "5", "listed": nil, "mode": "live", "refusal": strictjson.Object{"rule": "QL27", "cause": "approval_missing"},
 		"host": strictjson.Object{"os_version": "synthetic", "os_build": "build", "arch": "arch"}, "standing": "none", "baseline_standing": nil, "withdrawn": strictjson.Array{}}
-	want["listed"] = strictjson.Object{"probes": nil, "refusals": nil, "hints": nil,
-		"rows":       strictjson.Object{"read": strictjson.Number("1"), "unproven": strictjson.Array{strictjson.Object{"words": strictjson.Array{}}}, "none": strictjson.Array{}, "may_be_empty": strictjson.Array{}, "locations": strictjson.Array{}},
+	want["listed"] = strictjson.Object{"probes": nil, "refusals": nil, "hints": nil, "masks": nil, "stdin": nil,
+		"rows":       strictjson.Object{"read": strictjson.Number("1"), "unproven": strictjson.Array{strictjson.Object{"words": strictjson.Array{}}}, "none": strictjson.Array{}, "may_be_empty": strictjson.Array{}, "locations": strictjson.Array{}, "unused": strictjson.Array{}},
 		"exclusions": strictjson.Object{"declared": strictjson.Number("0"), "ran": strictjson.Number("0"), "entries": strictjson.Array{}, "gaps": strictjson.Array{}, "destructive_tools": strictjson.Array{}}}
 	report := r.Report()
 	// TestU18ApprovalRefusalPlan checks the stated plan carried here.

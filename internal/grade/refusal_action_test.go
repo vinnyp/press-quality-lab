@@ -21,7 +21,7 @@ func TestRefusalCauseReachesTheNextAction(t *testing.T) {
 		t.Fatalf("actions %#v", actions)
 	}
 	got, ok := actions[0].(strictjson.Object)
-	if !ok || got["cause"] != "read_back_missing" || got["action"] != "The refused call changed the store's bytes. Declare a read command that shows the data the delete removes." {
+	if !ok || got["cause"] != "read_back_missing" || got["action"] != "The unconfirmed call changed the store's bytes. Declare a read command that shows the data the delete removes." {
 		t.Fatalf("action %#v", actions[0])
 	}
 }
