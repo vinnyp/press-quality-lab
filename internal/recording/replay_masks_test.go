@@ -1,6 +1,7 @@
 package recording
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -11,6 +12,12 @@ func TestReplayBodyMasks(t *testing.T) {
 		name, body, content string
 		masked, broken      bool
 	}{
+		{"repeated_member_broken", `{"n":0,"n":pqlmasked000000af}`, "application/json", true, true},
+		{"repeated_member_quoted", `{"n":0,"n":"pqlmasked000000af"}`, "application/json", true, false},
+		{"invalid_utf8_broken", "{\"s\":\"\x80\",\"n\":pqlmasked000000af}", "application/json", true, true},
+		{"invalid_utf8_quoted", "{\"s\":\"\xff\",\"n\":\"pqlmasked000000af\"}", "application/json", true, false},
+		{"lone_surrogate_broken", `{"s":"\uD800","n":pqlmasked000000af}`, "application/json", true, true},
+		{"lone_surrogate_quoted", `{"s":"\uDFFF","n":"pqlmasked000000af"}`, "application/json", true, false},
 		{"broken_number", `{"n":pqlmasked000000af}`, "application/json", true, true},
 		{"quoted", `{"n":"pqlmasked000000af"}`, "application/json", true, false},
 		{"broken_before", `{"n":pqlmasked000000af,}`, "application/json", true, false},
@@ -91,5 +98,26 @@ func TestReplayBodyMasksStoredBase64(t *testing.T) {
 	masked, broken := ReplayBodyMasks("1", row)
 	if !masked || !broken {
 		t.Fatalf("stored base64: masked=%v broken=%v", masked, broken)
+	}
+}
+
+// QL69 counts containers: the scalar inside the arrays adds no level.
+func TestReplayBodyMasksNesting(t *testing.T) {
+	for _, row := range []struct {
+		name   string
+		depth  int
+		broken bool
+	}{
+		{"at_limit", 10000, true},
+		{"over_limit", 10001, false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			body := strings.Repeat("[", row.depth) + "pqlmasked000000af" + strings.Repeat("]", row.depth)
+			response := strictjson.Object{"body": body, "headers": strictjson.Array{strictjson.Array{"Content-Type", "application/json"}}}
+			masked, broken := ReplayBodyMasks("1", strictjson.Object{"response": response})
+			if !masked || broken != row.broken {
+				t.Fatalf("masked=%v broken=%v want true %v", masked, broken, row.broken)
+			}
+		})
 	}
 }

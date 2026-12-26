@@ -299,6 +299,9 @@ func (s *liveCommandSource) invokeMCP(key observe.Key, spec observe.Spec, in obs
 		start = liveObject(key["start"])
 	}
 	session, err := s.startMCP(start, spec, in)
+	if key["kind"] == "tool_call" && session != nil {
+		err = errors.Join(err, s.positionReplayServed(start, session.run))
+	}
 	if err != nil {
 		return observe.Run{}, err
 	}

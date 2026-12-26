@@ -21,10 +21,11 @@ type ServedExchange struct {
 
 // ServedInvocation retains an opaque home identity even if it made no request.
 type ServedInvocation struct {
-	arrivals  []int
-	Key       strictjson.Object
-	Home      string
-	Exchanges []ServedExchange
+	positioned bool
+	arrivals   []int
+	Key        strictjson.Object
+	Home       string
+	Exchanges  []ServedExchange
 }
 type servedMatch struct {
 	id       string
@@ -137,6 +138,11 @@ func (r *Replayer) PositionServed(key strictjson.Object, positions [][2]int) err
 		if !reflect.DeepEqual(inv.Key, key) {
 			continue
 		}
+		// A start can be reached through several calls and then observed itself.
+		// Its positions are final after the first successful reconciliation.
+		if inv.positioned {
+			return nil
+		}
 		arrivals := append([]int(nil), inv.arrivals...)
 		sort.Ints(arrivals)
 		if len(arrivals) != len(positions) {
@@ -152,6 +158,7 @@ func (r *Replayer) PositionServed(key strictjson.Object, positions [][2]int) err
 				x.Position, x.Ordinal = position[0], position[1]
 			}
 		}
+		inv.positioned = true
 		return nil
 	}
 	if len(positions) != 0 {

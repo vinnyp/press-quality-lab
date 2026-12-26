@@ -300,6 +300,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"cmd/pql/replay_mcp_start_test.go":                     "f2ca60f1353ab7fe6315befc033841c46e02e3565be96b762aca7d024baeef2f",
 	"internal/livesubjecttest/masking_test.go":             "cca06ed254a02757af63a49ebc7a429a2b42e8cf3449d5f1b45493e74841947e",
 	"internal/livesubjecttest/masking_failures_test.go":    "981cc01d1bfa1f993bec8a9cef565b73e954fb6f1a4f52a4d21b4c684f254eb2",
 	"internal/collectionkit/forms15_test.go":               "3e8a1ca3946212aa540810b54838caa8b6bde7414b14eecca937ad2c31de440b",
@@ -364,8 +365,8 @@ var reviewedProcessTests = map[string]string{
 	"internal/mcp/start_fix_test.go":                   "05bf97d1b2e4c4819d81c3a07bd085a9e155add20371db7e8a6552fb79cc3ee9",
 	"cmd/pql/forced_budget_test.go":                    "d6165271306bdd70fed0bbf3d5516941ed53b943435fe12d9f5bdd0ede22bf94",
 	"internal/mcp/ping_test.go":                        "35bb94ebfc0a94fa403dfba17d78459916f47e7bc638233aed1fcb9ec271ed1c",
-	"cmd/pql/live_mcp_process_test.go":                 "29aa5c78309f20c328653e7fc3ac072fab2b69cd2058469c6a2884183656acfc",
-	"cmd/pql/live_mcp_api_process_test.go":             "a2bfebb887f2ccef36f2ed425d16e455fa1124573add52059093d2c0fa7b9793",
+	"cmd/pql/live_mcp_process_test.go":                 "e2dae6cce5712ff3b08791dfa9c8219b66dc4284365b5a7b23d2b16c46107ebe",
+	"cmd/pql/live_mcp_api_process_test.go":             "feef2fbf2f385ea6b192c5320849d26b208b9b4879182144d4011ec04906e133",
 	"internal/mcp/client_test.go":                      "713f550fbcc404950c950667fe031eff00a0b6fe9b4f344479c3326bb02d236f",
 	"internal/mcp/wire_test.go":                        "f00392ee5c022b440d96d4b19e457cb09b1788286aa5775bc2eb2b8b5d2f26ab",
 	"cmd/pql/replay_grade_test.go":                     "f4146a625d2fe88729296eb4bbdf66e08af6ca7b5b92548d060155d4ce45c089",

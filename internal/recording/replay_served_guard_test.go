@@ -80,3 +80,25 @@ func TestReplayServedNonPlaybackArrivals(t *testing.T) {
 		})
 	}
 }
+
+func TestReplayServedPositionOnce(t *testing.T) {
+	r := matcherFixture(t, `{"method":"GET","target":"items","body":null}`, `[]`, nil, ReplayInvocation{})
+	for i, id := range []string{"first", "second"} {
+		response, err := r.Match(&relaywire.Match{ID: id, Invocation: "run", Request: []byte(`{"request":{"method":"GET","target":"items","body":null},"credentials":[]}`)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.ObserveServed(&relaywire.Exchange{Invocation: "run", Position: int64(i + 1), Class: "answered", Request: []byte(`{"method":"GET"}`), Response: response.Response, Timing: []byte(`{"start":1}`), Attribution: []byte(`{"replay_match":"` + id + `"}`)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 3 {
+		if err := r.PositionServed(matchObject(t, matchKey), [][2]int{{1, 1}, {1, 2}}); err != nil {
+			t.Fatal(err)
+		}
+		got := r.Served()[0].Exchanges
+		if len(got) != 2 || got[0].Position != 1 || got[0].Ordinal != 1 || got[1].Position != 1 || got[1].Ordinal != 2 {
+			t.Fatalf("positioned twice: %+v", got)
+		}
+	}
+}

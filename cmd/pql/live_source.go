@@ -674,6 +674,9 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	}()
 
 	if s.replay != nil && key["computation"] == nil {
+		if key["kind"] == "tool_call" {
+			s.replay.RegisterInvocation(liveObject(key["start"]), spec.HomePath)
+		}
 		s.replay.RegisterInvocation(strictjson.Object(key), spec.HomePath)
 	}
 	if err := validateLiveCredentialValues(s.config, in); err != nil {
