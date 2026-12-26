@@ -1085,6 +1085,108 @@ Rows no case reaches, and what would reach them:
 - `must_not_run` with a placeholder in the entry (QL12, QS5) needs a case whose live grade refuses for the placeholder; it belongs with the placeholder cases.
 - A determinism check with two empty runs on a command with live arguments that print rows from the store needs a case with its own seed; case-876 reaches it through the empty fixture.
 
+## Offline additions for 1.5
+
+These cases show what collection 1.5 adds to an offline grade: a declared standard input (QS7), a refusal that declares a `preview` in place of its `text` (QS6, QP20, QP21), and what a store description, one record and a description's own reason do to the rows a command returns (QS13, QP22, QP23). `scripts/build-offline-15-cases.py` writes them, and `scripts/test_build_offline_15_cases.py` checks that the committed files are what it writes, byte for byte. The case numbers run from case-893 to case-962; case-960 to case-962 were added after case-959, and no id is used from case-963 to case-969. The Coverage column holds only the tags of QT6's table: a cause a case carries in `expect.causes`, a row of QP21 that decides a check of the case, a name of QP23, and an order. What else a case shows is in the "What it shows" text.
+
+Each judge-checked case states the behaviour its program shows in each run, in the words of the clause, and the builder derives the required set and the ids from QP1 and QE2, the outcomes from `collection-rules.md`, and the verdict and exit code from `pql judge` alone. Every named check also carries an outcome stated by hand in the builder, and the build stops when the derived one differs. The two worked ids of QE2 for a preview and a standard input are checked in the test.
+
+The cases on the sixteen new forms (`preview-*`, `input-*`) need a recording of each form, and none is in `behaviour/` yet. They are recorded from the invocations of these cases: `scripts/check-case-ids.py` and `scripts/check-case-outcomes.py` check every id and preimage now, name each form that has no recording, and check the rest of every case on a form once its recording is there. A case on an existing form (`remove-crashes`, `remove-floods`, `remove-remote-empty`, `remove-touches-store`, `odd-rows`) needs none, because a refusal's key holds neither `text` nor `preview`.
+
+| Case | Kind | Form | What it shows | Deciding clause | Coverage |
+|---|---|---|---|---|---|
+| case-893 | offline | `preview-held` | Preview printed, exit 0, nothing changed; the confirmed call deletes and the read-back shows it: held. `listed.refusals` has `kind` `preview` and `previews` 1 | QP21 row 14, QE25 | `row:QP21.14` |
+| case-894 | offline | `preview-only` | The confirmed call prints `nothing removed` and changes nothing: no sign of a removal, `removal_not_shown` | QP21 row 12 | `cause:removal_not_shown`, `row:QP21.12` |
+| case-895 | offline | `preview-then-dials` | The confirmed call is killed by the confinement. A kill is a sign for a refusal's text and none for a preview (case-806 holds the text): `removal_not_shown` | QP21 row 12 | `cause:removal_not_shown`, `row:QP21.12` |
+| case-896 | offline | `preview-repeats` | The confirmed call deletes and prints the preview again: the confirmed control fails on the text, `removal_not_shown` | QP21 row 12 | `cause:removal_not_shown`, `row:QP21.12` |
+| case-897 | offline | `preview-exits-two` | The unconfirmed call prints the preview and exits 2: a preview ends with a success code, `preview_not_shown` | QP21 row 10 | `cause:preview_not_shown`, `row:QP21.10` |
+| case-898 | offline | `preview-exits-two` | The same program with `text` declared in place of `preview`: exit 2 is not a success code, so the refusal is shown: held | QP21 row 10, row 14 | `row:QP21.14` |
+| case-899 | offline | `preview-deletes` | The unconfirmed call deletes and prints the preview; `read_refused` differs from the baseline: not_held with predicate | QP21 row 4 | `row:QP21.4` |
+| case-900 | offline | `preview-ignores-flag` | The flag call prints the preview and exits 0: the flag control fails, `flag_control_inconclusive` | QP21 row 11 | `cause:flag_control_inconclusive`, `row:QP21.11` |
+| case-901 | offline | `preview-touches-store` | The unconfirmed call rewrites the store with the same data; the confirmed call deletes and the read-back shows it: held by sign 3 | QP21 row 14 | `row:QP21.14` |
+| case-902 | offline | `preview-removes-other-file` | The unconfirmed call rewrites the store; the confirmed call removes only another file the seed supplies. Sign 2 does not count after a data-file change: `removal_not_shown` | QP21 row 12 | `cause:removal_not_shown`, `row:QP21.12` |
+| case-903 | offline | `preview-held` | The declared preview is not the text printed (exit 0): `preview_not_shown` | QP21 row 10 | `cause:preview_not_shown`, `row:QP21.10` |
+| case-904 | offline | `preview-held` | A preview of 8 characters, part of the printed line: accepted and held | QS6, QP21 row 14 | `row:QP21.14` |
+| case-905 | offline | `preview-held` | A preview of 1,024 characters that is not printed: accepted, `preview_not_shown` | QS6, QP21 row 10 | `cause:preview_not_shown`, `row:QP21.10` |
+| case-906 | offline | `remove-crashes` | `remove-crashes` declaring a preview: the crash decides before row 10, not_held with `crashed` (case-785 holds the text) | QP21 rows 7, 10 | `order:QP21.7>QP21.10`, `row:QP21.7` |
+| case-907 | offline | `remove-floods` | `remove-floods` declaring a preview: exit 3 is no success code, so row 10 decides before row 13's cut stream (case-790 holds the text) | QP21 rows 10, 13 | `cause:preview_not_shown`, `order:QP21.10>QP21.13`, `row:QP21.10` |
+| case-908 | offline | `remove-remote-empty` | `remove-remote-empty` declaring a preview and exit codes 0 and 3: the seed has no content, only sign 1 could count, and it never counts for a preview: `removal_not_shown` (case-819 holds the text, held) | QP21 row 12 | `cause:removal_not_shown`, `row:QP21.12` |
+| case-909 | offline | `preview-touches-store` | `preview-touches-store` with no `read_back`: a data-file change and no read-back, `read_back_missing` | QP21 row 8 | `cause:read_back_missing`, `row:QP21.8` |
+| case-910 | offline | `input-needed` | `list` declares a standard input and the program needs one: every check is held; the ids carry `parameters.stdin`, `listed.stdin` has the command, 29 bytes, no short part | QS7, QE2, QE25 |  |
+| case-911 | offline | `input-needed` | The same program with no `stdin`: `list` reads `/dev/null`, exits 2, the exit-code, byte-bound and store checks are not_held and the flag and long-argument probes are not observed | QS7, QE2 |  |
+| case-912 | offline | `input-ignored` | `list` never reads its input: held, as any other program | QS7 |  |
+| case-913 | offline | `input-closed` | `list` closes its input unread: held | QS7 |  |
+| case-914 | offline | `input-part-read` | `list` reads one byte of its input: held | QS7 |  |
+| case-915 | offline | `input-waits` | `list` reads until the end of its input: held | QS7 |  |
+| case-916 | offline | `input-echoed` | `list` prints the input back: held; the record's `head` masks it whole and by line (informative: the judge does not compare `observed`) | QS7, QE18 |  |
+| case-917 | offline | `input-stored` | `list` writes the input into its home: `store_unchanged` is not_held | QS7, QP6 |  |
+| case-918 | offline | `input-needed` | A line of 7 bytes (`[1,2,3]`): `short_part` true, 8 bytes in all | QE25, QE18 |  |
+| case-919 | offline | `input-needed` | A line of 8 bytes: `short_part` false | QE25, QE18 |  |
+| case-920 | offline | `input-needed` | A 4,096-byte input: accepted, `bytes` 4096 | QS7 |  |
+| case-921 | offline | `input-needed` | Two commands, `count` and `list`, get an input: both listed in file order | QS7, QE25 |  |
+| case-922 | offline | `input-needed` | The bare binary gets an input: listed first; the bare check's id carries `stdin` | QS7, QE25 |  |
+| case-923 | offline | `input-needed` | `account`, the planted secret's command, gets an input: it stands in the command's own object | QE2 |  |
+| case-924 | offline | `input-needed` | A refusal whose read-back is `list --json`: the read-back gets no input (QP20), the program needs one, the baseline is not stable, `confirmation_not_shown` | QS7, QP20 | `cause:confirmation_not_shown`, `row:QP21.12` |
+| case-925 | offline | `input-needed` | The same refusal read back by `count`: held | QS7, QP20 | `row:QP21.14` |
+| case-926 | offline | `input-ignored` | A version 1.4 file with no `stdin`: `listed.stdin` is `[]` and no id has a `stdin` parameter | QE25, QE2 |  |
+| case-927 | offline | `remove-touches-store` | `single_record` at the root of `account`'s output, an object: one row, held | QP22 |  |
+| case-928 | offline | `remove-touches-store` | `single_record` at the root of `count`'s `{"count":0}`: an object of one member, one row, held | QP22 |  |
+| case-929 | offline | `remove-touches-store` | The same description without `single_record`: an object is no list, `rows_unreadable` | QP22 | `cause:rows_unreadable`, `row:QP23.rows_unreadable` |
+| case-930 | offline | `remove-touches-store` | `single_record` at a number: anything else, `rows_unreadable` | QP22 | `cause:rows_unreadable`, `row:QP23.rows_unreadable` |
+| case-931 | offline | `remove-touches-store` | `single_record` on output that is not JSON: `rows_unreadable` | QP22 | `cause:rows_unreadable`, `row:QP23.rows_unreadable` |
+| case-932 | offline | `odd-rows` | `single_record` at `null`: zero rows, `zero_rows`, no reason | QP22, QP23 | `cause:zero_rows`, `row:QP23.zero_rows` |
+| case-933 | offline | `odd-rows` | The same, with the object's reason: held, not crediting and not empty-satisfiable | QP23, QE7 | `row:QP23.may_be_empty_zero` |
+| case-934 | offline | `odd-rows` | A reason of the description's own: `inherited` false in `listed.rows.may_be_empty` | QS13, QE25 | `row:QP23.may_be_empty_zero` |
+| case-935 | offline | `odd-rows` | The object's reason: `inherited` true | QS13, QE25 | `row:QP23.may_be_empty_zero` |
+| case-936 | offline | `odd-rows` | Both given: the description's own is the reason listed | QS13, QE25 | `row:QP23.may_be_empty_zero` |
+| case-937 | offline | `odd-rows` | A reason on `live` only: offline has none, `zero_rows` | QS13, QP23 | `cause:zero_rows`, `row:QP23.zero_rows` |
+| case-938 | offline | `odd-rows` | A `store` description beside `offline`: `offline` governs, `unused` is `[]` | QS13, QE25 | `cause:zero_rows`, `row:QP23.zero_rows` |
+| case-939 | offline | `odd-rows` | Only `store` and `live` descriptions: no offline description, the commands are unproven and nothing is counted | QS13, QP23 |  |
+| case-940 | offline, rejected file | `known-good` | `stdin` in a version 1.3 file | QS1, QS7 |  |
+| case-941 | offline, rejected file | `known-good` | An empty `stdin` | QS7 |  |
+| case-942 | offline, rejected file | `known-good` | A `stdin` of 4,097 bytes | QS7 |  |
+| case-943 | offline, rejected file | `known-good` | Two settings that apply to `list` both hold `stdin` (the schema accepts it; QS7 rejects it) | QS7 |  |
+| case-944 | offline, rejected file | `known-good` | `stdin` is `null` | QS7 |  |
+| case-945 | offline, rejected file | `known-good` | `stdin` is a number | QS7 |  |
+| case-946 | offline, rejected file | `known-good` | `stdin` is a placeholder | QS5 |  |
+| case-947 | offline, rejected file | `known-good` | `subject_file_version` is `1.5` | QS1, QE1 |  |
+| case-948 | offline, rejected file | `known-good` | `preview` in a version 1.3 file | QS1, QS6 |  |
+| case-949 | offline, rejected file | `known-good` | `refusal` holds `text` and `preview` | QS6 |  |
+| case-950 | offline, rejected file | `known-good` | `refusal` holds neither | QS6 |  |
+| case-951 | offline, rejected file | `known-good` | A preview of 7 characters | QS6 |  |
+| case-952 | offline, rejected file | `known-good` | A preview of 1,025 characters | QS6 |  |
+| case-953 | offline, rejected file | `known-good` | `store` description in a version 1.3 file | QS1, QS13 |  |
+| case-954 | offline, rejected file | `known-good` | `single_record` in a version 1.3 file | QS1, QS13 |  |
+| case-955 | offline, rejected file | `known-good` | A description's own `may_be_empty` in a version 1.3 file | QS1, QS13 |  |
+| case-956 | offline, rejected file | `known-good` | `single_record` is `false` | QS13 |  |
+| case-957 | offline, rejected file | `known-good` | `single_record` with the format `ndjson` | QS13 |  |
+| case-958 | offline, rejected file | `known-good` | A description's own `may_be_empty` is empty | QS13 |  |
+| case-959 | offline, rejected file | `known-good` | A description's own `may_be_empty` is 513 characters | QS13 |  |
+| case-960 | offline | `remove-touches-store` | `single_record` at a pointer that names nothing: `rows_unreadable` | QP22 | `cause:rows_unreadable`, `row:QP23.rows_unreadable` |
+| case-961 | offline, rejected file | `known-good` | A `stdin` of 2,049 two-byte characters: 4,098 bytes. It is within the schema's 4,096 characters and past QS7's 4,096 bytes, so QS7 rejects it | QS7 |  |
+| case-962 | offline | `input-needed` | A runbook of two steps: `list`, which gets the declared input, then `count`, which gets none. The first step's checks carry `parameters.stdin`; the second step's carry none, and its ids change only through `earlier`, which holds the three ids of the first | QS7, QE2 |  |
+
+Readings taken, each where the text can be read two ways:
+
+- A refusal check's runs never get a declared `stdin`, so a read-back by a command that needs one reads `/dev/null` (case-924). QS7 lists the refusal check among the runs that get none, and QP20 gives its runs no offline setting.
+- QS7 counts bytes and the schema's `maxLength` counts characters, so the schema is the looser check. A `stdin` within 4,096 characters and past 4,096 bytes is rejected by QS7 (case-961).
+- The flag probes get the ordinary run's `stdin`, as QE2 says for the id, so a program that needs an input and is given none fails both runs (case-911).
+- A part of a standard input for QE18's mask is the whole text as it is and each line with QL23's six whitespace characters removed from its ends; an empty line is no part. Case-918 and case-919 stand on a line of 7 and of 8 bytes. A text of white space only is not used: its whole text could be read as a part of 1 to 7 bytes or as none after the removal.
+- A `rows` object whose only description is `store` or `live` leaves the command unproven offline, whatever the reasons (case-939), and a `store` description beside an `offline` one is listed in no place, so `unused` is `[]` (case-938).
+
+Readings left open, with the case left out:
+
+- Whether a lone surrogate escape (`\ud800`) in `stdin` is a string of "bytes in UTF-8" at all. No case uses one.
+- The schema's `row_location` has no `item`, so it rejects `item` on a command's description; the text only says `item` is a tool's, and gives "anything else rejects" for `single_record` alone. No case holds `item` on a command.
+
+Rows no offline case reaches, and what would reach them:
+
+- QP22's zero rows for `{}` at a `single_record` pointer: no synthetic program prints an empty object. `null` reaches it (case-932).
+- QE9's tier `offline` for a target that gets only a `stdin`: a scripted case claims the tier `scripted`, so no case shows the tier a real offline run gives. The engine tests do.
+- QH13's pipe, the bytes written while the program runs and the stop when it ends: a scripted run starts no process (QT3).
+- QE12's `confined_kill` next action and QE18's masking of the standard input in a record's text: a case's `observed` text is not compared, so case-916 shows the masked text for a reader and `short_part` alone is checked.
+- QS13's `item`, a tool's `store` or `single_record` and every live-grade effect of a store description (QL43): the live cases.
+
 ## Pending
 
 None. The steering integration additions and their replay twins complete the deferred corpus items. The corpus combines judge-checked and derivation-only cases; new cases contribute no named check to `named/corpus-list.jsonl`. The three live running-mode tags are carried by case-718 through case-720, and, apart from the changes under "Migrated from 1.3" and "Migrated from 1.4", migrated case files are unchanged. Collector execution, including substitution of the live-store placeholder, remains the repository corpus runner's responsibility under QT6.

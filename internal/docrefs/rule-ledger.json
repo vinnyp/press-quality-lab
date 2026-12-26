@@ -3864,6 +3864,42 @@
         "file": "internal/decide/mcp_hints_test.go",
         "function": "TestExclusionGapPrecedesOverrides"
       }
+    ],
+    "QS6": [
+      {
+        "kind": "case",
+        "case": "case-893"
+      }
+    ],
+    "QS7": [
+      {
+        "kind": "case",
+        "case": "case-910"
+      }
+    ],
+    "QP20": [
+      {
+        "kind": "case",
+        "case": "case-893"
+      }
+    ],
+    "QP21": [
+      {
+        "kind": "case",
+        "case": "case-893"
+      }
+    ],
+    "QE7": [
+      {
+        "kind": "case",
+        "case": "case-933"
+      }
+    ],
+    "QE2": [
+      {
+        "kind": "case",
+        "case": "case-962"
+      }
     ]
   }
 }
