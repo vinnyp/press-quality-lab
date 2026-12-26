@@ -137,6 +137,7 @@ In a live or replay grade these routes add to the table:
 | The subject writes the real home | false result of any kind | The real-home guard on declared paths | QL22 |
 | A key leaks somewhere the scan does not reach | false pass | None beyond the scan's places, a stated limit; a bound reached is never held | QL47 |
 | Replay serves a mask the subject reads | false fail in replay | QL70's guard and mark, then the divergence control with the recorded binary | QL57, QL70 |
+| A subject reads a body a mask broke as an empty answer | false pass in replay | QL70's guard, for a set of `recording_version` `1`; a set of version `2` keeps JSON whole | QL69, QL70 |
 | A subject loses digits of a large number, and the number mask is small enough to survive | false pass in replay | None: a stated limit; a live grade shows it | QL69 |
 | A reader is declared as a writer to keep it from running, and its true hint then contradicts the file | false fail of the hint check | `must_not_run` is the declaration for that, and the next action names both causes | QL12, QL66 |
 | A tool states no hint | false pass of the hint check | The check never credits, and lists every missing hint | QL66 |

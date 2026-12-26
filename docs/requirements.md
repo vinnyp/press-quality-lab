@@ -343,7 +343,7 @@ flowchart TB
 
 - R123. A request or response body that is JSON, or whose lines each are, still is after masking. A masked number becomes another number, the same one for the same number throughout a recording, and different numbers get different masks. Everything the earlier masks hid stays hidden.
 - R124. When a tool sends a masked value back in a later request, replay matches the recorded request, whether the body gave the value as a number or inside text. Only the same value matches.
-- R125. In a replay of a recording made before this version, a check that would be red is not measured, with its own cause, when it depends on a response body that a mask broke. A red that the same programs already had in the live grade stands.
+- R125. In a replay of a recording made before this version, a check that would be red or would hold is not measured, with its own cause, when it depends on a response body that a mask broke. A result that the same programs already had in the live grade stands.
 - R126. A red that depends on a response body holding a mask is marked, with a next action. Neither the guard nor the mark ever makes a check hold, and neither touches the key-leak check, a live grade or an offline grade. The scorecard lists every check they reach.
 
 **Collection 1.5: Rows, previews and standard input**
@@ -437,7 +437,7 @@ flowchart TB
 - AE72. **Covers R121.** Given a file that marks a tool as live-safe for steering and as one that must not run live, when it is read, then it is refused.
 - AE73. **Covers R123.** Given an API that sets a cookie of eight digits and returns the same digits as a bare number, when a live grade records it, then the recorded body is still JSON, a client that reads the member as an integer succeeds, and the digits appear nowhere in the recording.
 - AE74. **Covers R124.** Given an API that pages twice, each time on a different number that is masked, when the tool asks for each page in replay, then each recorded page is served for its own number; given a changed build that asks for another number, then the request is not recorded.
-- AE75. **Covers R125.** Given an old recording with a body that a mask broke, when an unmodified rebuild is replayed, then a check that held live and would now be red because of that body is not measured.
+- AE75. **Covers R125.** Given an old recording with a body that a mask broke, when an unmodified rebuild is replayed, then a check that held live and would now be red because of that body is not measured, and neither is one that would hold on it.
 - AE76. **Covers R125, R126.** Given a check that was red live on such a body, when the recorded program fails it again in replay, then it is red and marked; given a rebuilt program that fails it, then it is not measured and the report says it was red live.
 - AE77. **Covers R126.** Given a recording whose bodies hold masks and a live grade with no leak, when a changed build prints its key in replay, then the key-leak check is red.
 - AE78. **Covers R127.** Given a tool that returns its JSON and then a sentence, when the description names the first text item, then its rows are counted.

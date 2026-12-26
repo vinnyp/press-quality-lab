@@ -1,0 +1,31 @@
+# Reviews of the drafts of conformance collection 1.5 and steering 1.2
+
+Date: 2026-12-26. Drafts read: commit `4ec2f470`. Corrected in `b3fa5bee` and the commit that adds this file. The change list's row C37 names what changed.
+
+Reviewers, none of whom wrote the drafts: standards, measurement, security and tests, each on Claude, and a staff engineer on a different model (Gemini, through `agy`). The writer checked each finding against the text before acting on it.
+
+| Finding | Raised by | Check | Disposition |
+|---|---|---|---|
+| Overlapping replacements in a JSON body can be joined in two ways | engineer B1 | confirmed on `1234567887654321` with two masked values | QL69: one ordered list |
+| Where a plain spelling is looked for, and what wins over it | engineer B2 | confirmed | QL69 |
+| A canary inside a longer number can match a request that was never recorded | engineer B3 | confirmed | QL56 |
+| Nothing makes a set with missing or extra `masks` unusable | engineer B4, standards M6 | confirmed | QL55 |
+| The case schema refuses every new tag, and no check notices | tests, Blocker | confirmed | pattern, and a kit check shown to fail when a tag is missing |
+| QT5 as drafted makes three published recordings invalid | tests | confirmed: they are `1.1` with no `refusal` key | QT5, schema, example 111 |
+| A check can hold on a body a mask broke | measurement M1 | confirmed: the guard read only `not_held` | the owner chose to guard both; QL70, R125, AE75 |
+| A preview that deletes can hold | measurement M2 | confirmed by walking QP21's rows | QP21 |
+| A red after an earlier tool call carries no mark | measurement M3 | confirmed; R126 asks for the mark | QL70 |
+| The scan can pass over a secret in a base64 run or a redirect | security 1, 2 | confirmed: "replaced or wrote" covers both | QL23 |
+| Overlapping parts of a standard input, and one inside a JSON string | security 3, 4 | confirmed | QE18 |
+| A number written with an exponent is not masked | security 5 | confirmed; 1.4 has the gap too | the sentence corrected, and a stated limit |
+| QO3 says such checks are never red | standards M8 | confirmed: rows 3 and 4 of QP21 and QO7 come first | QO3 |
+| QL40, QL58, QR9, the readings rows and QE25 lag the new clauses | standards, engineer | confirmed | corrected |
+| The lists of masks accept what the text forbids | tests | confirmed | schema, with a failing example for each rule |
+| `listed.masks` and `listed.stdin` are not tied to the mode | tests | confirmed | schema, with failing examples |
+| The kit reads only `live` for a store check's credit | tests, engineer | confirmed | `common.py` |
+| A case cannot show that a replacement is right | tests | confirmed: a set's bytes are never compared | engine tests prove it; C37 says so |
+| `row:QL70.live_outcome_stands` has no possible case | tests | confirmed | an entry in `CASES.md` when the cases migrate |
+| Name the kind of the red a guard replaced | measurement m4 | true, and no verdict depends on it | declined: the entry names the check and its live outcome |
+| A base64 value echoed with `\/`, and a secret holding a quote in JSON, match no form | security | 1.4 has both gaps | left for a later version |
+
+Not checked by any reviewer: the prices against the provider's pages (done on the date of the seal), and real confinement behaviour.
