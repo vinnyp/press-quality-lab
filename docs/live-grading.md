@@ -2,7 +2,7 @@
 
 A live grade runs a subject against its real API and checks what it did. A replay grade runs the same checks against a recording of one live grade, with no call to the real API. This guide covers how to prepare a subject file, how to approve and run a live grade, where its recording goes, how to replay it, and what neither grade can show.
 
-The rules are family QL of collection specification 1.5, `docs/specs/conformance-collection-1.5/live-and-replay.md`. Where this guide and the specification differ, the specification governs. Version 1.5 is sealed. Its predecessor is version 1.4. Version 1.5 changes how a recording masks a response that is JSON, what replay does with a recording made before it, where a command's rows are declared, and what a grade lists. It keeps what grades under 1.2, 1.3 and 1.4 recorded readable (see "Replay" and "Versions").
+The rules are family QL of collection specification 1.5, `docs/specs/conformance-collection-1.5/live-and-replay.md`. Where this guide and the specification differ, the specification governs. Version 1.5 is a draft. Its sealed predecessor is version 1.4. Version 1.5 changes how a recording masks a response that is JSON, what replay does with a recording made before it, where a command's rows are declared, and what a grade lists. It keeps what grades under 1.2, 1.3 and 1.4 recorded readable (see "Replay" and "Versions").
 
 ## What a live grade is
 
@@ -355,6 +355,8 @@ Stated limits:
 Each mode keeps its own baseline lane: offline, `live`, and `replay/<digest>`, one per recording set. A grade reads only its own lane. A replay grade reads only the lane of the set it replays, and a replay baseline of another set is refused (`baseline_other_set`, exit 2), as is one whose set `delete-recording` removed (`baseline_set_gone`). A baseline of one lane named for a grade of another compares nothing: the checks come out missing or not compared, and the comparison is not measured.
 
 `pql anchor` works in live and replay as in offline mode. An anchor of a live grade writes the live lane. An anchor of a replay grade writes the lane of its set, and a replay baseline is tied to that one set. A baseline written by this version has `baseline_version` `1.5`. Any anchor, offline included, writes this version. This version also reads baselines of versions 1.0 to 1.4. An older binary refuses a store holding a 1.5 baseline, as a 1.0 binary refuses a 1.1 baseline. The `--json` report's `report_version` is 5 in every mode.
+
+When a check that the baseline holds is no longer placed, for example because its declaration changed and gave it a new id, the grade lists its old id and the cause, and prints `ids not in the new required set:` with the path of a file (on stderr with `--json`). That file is the retired list to give `pql anchor --retired`, once you have checked each cause. Do not build the list from the checks the comparison counts as `missing`: that class is the judge's, and is not the list of ids that are gone.
 
 ### Versions
 
