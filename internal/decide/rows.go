@@ -30,6 +30,15 @@ func CountRows(raw []byte, cut bool, location subject.RowLocation) (int64, RowSt
 		if v == nil {
 			return 0, ""
 		}
+		if location.SingleRecord {
+			if record, ok := v.(strictjson.Object); ok {
+				if len(record) == 0 {
+					return 0, ""
+				}
+				return 1, ""
+			}
+			return 0, "unreadable"
+		}
 		if a, ok := v.(strictjson.Array); ok {
 			return int64(len(a)), ""
 		}
@@ -81,6 +90,12 @@ func CountToolRows(raw []byte, cut bool, location subject.RowLocation) (int64, R
 				items = append(items, []byte(text))
 			}
 		}
+	}
+	if location.Item != nil {
+		if *location.Item >= len(items) {
+			return 0, "unreadable"
+		}
+		return CountRows(items[*location.Item], false, location)
 	}
 	var separator []byte
 	if location.Format == "ndjson" {

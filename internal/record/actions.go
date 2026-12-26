@@ -64,6 +64,6 @@ func InvocationActions() map[string]string {
 		"invocation_rejected": "Report it with the stored record: this release accepted pql's profile at the gate but not this invocation's rendering.",
 		"nested_sandbox":      gate["nested_sandbox"],
 		"not_applied":         gate["not_applied"],
-		"confined_kill":       NextActions()["network_unverifiable"],
+		"confined_kill":       "The confinement ended the subject. Possible causes: a network request, another program it started, another refused operation, or an external kill. Check that the command has an offline setting that keeps it off the network, and that it starts no other program: a command that does cannot be measured here. The macOS log may name the refused operation: `log show --last 5m --predicate 'subsystem == \"com.apple.sandbox.reporting\"'`.",
 	}
 }

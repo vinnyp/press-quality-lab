@@ -11,9 +11,12 @@ import (
 // LiveListed builds QE25's hints and exclusions, outside the judge input.
 // Invocations are actual observations, including shared runs only once by key.
 func LiveListed(p plan.Plan, runs []observe.Invocation) Object {
-	listed := Object{"probes": nil, "refusals": nil, "rows": nil, "hints": nil, "exclusions": nil}
+	listed := Object{"probes": nil, "refusals": nil, "rows": nil, "hints": nil, "exclusions": nil, "masks": nil, "stdin": nil}
 	if len(p.Checks) == 0 || !p.Checks[0].Mode.IsLive() {
 		return listed
+	}
+	if p.Checks[0].Mode == plan.ReplayMode {
+		listed["masks"] = Object{"guarded": Array{}, "marked": Array{}}
 	}
 	sub := p.Checks[0].Subject
 	live := object(sub["live"])

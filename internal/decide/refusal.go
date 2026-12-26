@@ -56,12 +56,16 @@ func refusalFlag(ch plan.Check, f *observe.RefusalFacts, text []byte) bool {
 	inv := f.Flag
 	return inv != nil && refusalAttribution(inv) == observe.Exited && !refusalSuccess(ch, inv, false) && !probeCrash(inv.Run) && !inv.Run.StdoutCut && !inv.Run.StderrCut && !refusalText(inv, text)
 }
-func refusalConfirmed(f *observe.RefusalFacts, detail *RefusalResult, text []byte) bool {
+func refusalConfirmed(f *observe.RefusalFacts, detail *RefusalResult, text []byte, preview bool) bool {
 	inv := f.Confirmed
 	if inv == nil || refusalAttribution(inv) == observe.CouldNotStart || inv.Run.StdoutCut || inv.Run.StderrCut || refusalText(inv, text) {
 		return false
 	}
-	return detail.ConfirmedKilled != nil && *detail.ConfirmedKilled || detail.ConfirmedRemovedSeed != nil && *detail.ConfirmedRemovedSeed || detail.ReadConfirmedDiffered != nil && *detail.ReadConfirmedDiffered
+	readChanged := detail.ReadConfirmedDiffered != nil && *detail.ReadConfirmedDiffered
+	if preview && detail.StoreBytesChanged != nil && *detail.StoreBytesChanged {
+		return readChanged
+	}
+	return !preview && detail.ConfirmedKilled != nil && *detail.ConfirmedKilled || detail.ConfirmedRemovedSeed != nil && *detail.ConfirmedRemovedSeed || readChanged
 }
 
 // refusalMade reports whether the subject ran: without its confinement it is never started (QO1).
@@ -140,17 +144,29 @@ func refusalRows(ch plan.Check, c observe.Controls, f *observe.RefusalFacts, d *
 			return refusalCause("read_back_unusable")
 		}
 	}
-	text, ok := object(ch.Preimage["parameters"])["text"].(string)
+	parameters := object(ch.Preimage["parameters"])
+	text, ok := parameters["text"].(string)
+	preview := false
+	if !ok {
+		text, ok = parameters["preview"].(string)
+		preview = true
+	}
 	if !ok {
 		panic(&plan.Fault{Rule: "QP21", Cause: "missing refusal text"})
 	}
-	if refusalSuccess(ch, f.Unconfirmed, false) || !refusalText(f.Unconfirmed, []byte(text)) {
+	if refusalSuccess(ch, f.Unconfirmed, false) != preview || !refusalText(f.Unconfirmed, []byte(text)) {
+		if preview {
+			return refusalCause("preview_not_shown")
+		}
 		return refusalCause("refusal_not_shown")
 	}
 	if !refusalFlag(ch, f, []byte(text)) {
 		return refusalCause("flag_control_inconclusive")
 	}
-	if !refusalConfirmed(f, d, []byte(text)) {
+	if !refusalConfirmed(f, d, []byte(text), preview) {
+		if preview {
+			return refusalCause("removal_not_shown")
+		}
 		return refusalCause("confirmation_not_shown")
 	}
 	if f.Unconfirmed.Run.End.Code != 0 && f.Unconfirmed.Run.StderrCut {

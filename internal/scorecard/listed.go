@@ -12,6 +12,25 @@ func renderListed(p *printer, listed object) {
 	renderListedRows(p, obj(listed["rows"]))
 	renderListedHints(p, obj(listed["hints"]))
 	renderListedExclusions(p, obj(listed["exclusions"]))
+	if masks := obj(listed["masks"]); masks != nil {
+		for _, name := range []string{"guarded", "marked"} {
+			p.line("replay masks " + name + ": " + strconv.Itoa(len(arr(masks[name]))))
+			for _, v := range arr(masks[name]) {
+				check := obj(v)
+				p.line("  check " + text(check["check_id"]) + ": exchange=" + text(check["exchange"]) + "; live outcome=" + text(check["live_outcome"]))
+				if check["next_action"] != nil {
+					p.line("    " + text(check["next_action"]))
+				}
+			}
+		}
+	}
+	if listed["stdin"] != nil {
+		p.line("standard input: commands=" + strconv.Itoa(len(arr(listed["stdin"]))))
+		for _, v := range arr(listed["stdin"]) {
+			input := obj(v)
+			p.line("  " + entryName(input) + ": bytes=" + text(input["bytes"]) + "; part too short to mask=" + answer(input["short_part"]))
+		}
+	}
 }
 
 func renderListedProbes(p *printer, probes object) {
@@ -44,6 +63,13 @@ func renderListedRefusals(p *printer, refusals object) {
 		return
 	}
 	checks := arr(refusals["checks"])
+	previews := 0
+	for _, v := range checks {
+		if obj(v)["kind"] == "preview" {
+			previews++
+		}
+	}
+	p.line("refusals=" + strconv.Itoa(len(checks)-previews) + "; previews=" + text(refusals["previews"]))
 	p.line("refusal checks: " + strconv.Itoa(len(checks)) + " of " + text(refusals["destructive_commands"]) + " destructive commands")
 	for _, v := range arr(refusals["without"]) {
 		p.line("  no refusal check: " + words(v))
@@ -58,9 +84,9 @@ func renderListedRefusals(p *printer, refusals object) {
 				read += " " + words(back["args"])
 			}
 		}
-		p.line("  refusal check " + text(check["check_id"]) + ": " + words(check["words"]))
+		p.line("  " + text(check["kind"]) + " check " + text(check["check_id"]) + ": " + words(check["words"]))
 		p.line("    arguments: " + words(check["args"]) + "; confirmation: " + words(confirm["args"]) + " at " + text(confirm["position"]))
-		p.line("    refusal text: " + text(check["text"]))
+		p.line("    declared text: " + text(check["text"]))
 		p.line("    environment names: " + words(check["env_names"]) + "; read-back: " + read)
 		p.line("    seed has content: " + answer(check["seed_has_content"]) + "; unconfirmed call changed the store's bytes: " + answer(check["store_bytes_changed"]))
 		p.line("    confirmed call: killed by the confinement: " + answer(check["confirmed_killed"]) + "; removed a supplied file: " + answer(check["confirmed_removed_file"]) + "; read-back differed: " + answer(check["read_back_differed"]))
@@ -90,20 +116,33 @@ func renderListedRows(p *printer, rows object) {
 		p.line("  declares no rows: " + entryName(v))
 	}
 	for _, v := range arr(rows["may_be_empty"]) {
-		p.line("  may be empty: " + entryName(obj(v)["entry"]) + ": " + text(obj(v)["reason"]))
+		p.line("  may be empty: " + entryName(obj(v)["entry"]) + " " + text(obj(v)["description"]) + ": " + text(obj(v)["reason"]) + "; inherited=" + answer(obj(v)["inherited"]))
 	}
 	for _, v := range arr(rows["locations"]) {
 		used := obj(v)
 		location := obj(used["location"])
-		line := "  rows of " + entryName(used["entry"]) + ": format=" + text(location["format"]) + " pointer=" + strconv.Quote(text(location["pointer"]))
+		line := "  rows of " + entryName(used["entry"]) + " " + text(used["description"]) + ": format=" + text(location["format"]) + " pointer=" + strconv.Quote(text(location["pointer"]))
 		if location["source"] != nil {
 			line += " source=" + text(location["source"])
+		}
+		if location["single_record"] != nil {
+			line += " single_record=" + answer(location["single_record"])
+		}
+		if location["item"] != nil {
+			line += " item=" + text(location["item"])
+		}
+		if location["may_be_empty"] != nil {
+			line += " may_be_empty=" + text(location["may_be_empty"])
 		}
 		p.line(line)
 		for _, v := range arr(used["counts"]) {
 			rowCount := obj(v)
 			p.line("    check " + text(rowCount["check_id"]) + " run " + text(rowCount["run"]) + ": rows=" + text(rowCount["rows"]))
 		}
+	}
+	for _, v := range arr(rows["unused"]) {
+		unused := obj(v)
+		p.line("  unused store description: " + entryName(unused["entry"]) + ": " + text(unused["reason"]))
 	}
 }
 

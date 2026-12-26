@@ -9,13 +9,17 @@ func refusalAction(context ActionContext, id string) (string, string, bool) {
 	case "home_not_inspected":
 		action = "The refused call left an entry the engine could not read. Rerun; if it repeats, make the command leave readable files."
 	case "read_back_missing":
-		action = "The refused call changed the store's bytes. Declare a read command that shows the data the delete removes."
+		action = "The unconfirmed call changed the store's bytes. Declare a read command that shows the data the delete removes."
 	case "read_back_unusable":
 		action = "Declare a read command that succeeds, prints the data, and prints the same each time."
 	case "refusal_not_shown":
 		action = "Check the declared call and text, or write an authored check. When the output passed 1 MiB, the text may lie in what was dropped."
+	case "preview_not_shown":
+		action = "Check the declared call and preview text. A command that refuses with an error code declares `text` instead. When the output passed 1 MiB, the text may lie in what was dropped."
+	case "removal_not_shown":
+		action = "The confirmed call was not seen to change what the read-back prints or to remove a seeded file, or it printed the preview too. Seed data it removes, and declare a read command that shows that data."
 	case "flag_control_inconclusive":
-		action = "The CLI ignored a made-up flag, or its usage error shows the declared text. Declare text that only the refusal prints."
+		action = "The CLI ignored a made-up flag, or its usage error shows the declared text. Declare text that only the refusal or the preview prints."
 	case "confirmation_not_shown":
 		action = "The confirmed call was not seen to act, or it printed the declared text too. Declare a dummy credential in the check's environment, a read command that shows what the delete removes, or text that only the refusal prints; or write an authored check."
 	case "stream_cut":
