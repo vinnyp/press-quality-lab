@@ -83,7 +83,7 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
   - A command whose class or `writes` is a placeholder is a candidate of every probe that would run it were the placeholder filled with `safe` and `false`. It enters the required set with its own check of that probe, not observed with `placeholder_unfilled`.
   - A placeholder enters a check id as the parsed placeholder object (QE2).
   - In addition, any placeholder in the file, except one inside `steering`, makes every required check on an always-applicable dimension that would otherwise be held, whatever its observed precondition, not observed with `placeholder_unfilled`, so the run cannot exit 0. A check that is not held stays not held. A discovered command that the file does not declare does the same (QD3), but only when every declared command was found; when one was not, QD4 decides instead.
-  - A placeholder inside `steering` changes no conformance check. Steering 1.1 states what it does to prompt checks.
+  - A placeholder inside `steering` changes no conformance check. Steering 1.2 states what it does to prompt checks.
   - The scorecard names each placeholder by its location in the file.
 - **QS6. Commands.** Each declared command gives:
   - `words`: the list of words naming it from the binary. The empty list declares the bare binary.
