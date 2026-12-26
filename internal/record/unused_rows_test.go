@@ -21,6 +21,7 @@ func TestUnusedStoreReasons(t *testing.T) {
 		}, "placeholder"},
 		{"exclusion_before_scope", []rulebook.Scope{"destructive"}, "none", func(_ Object, c Object) { c["must_not_run"] = "unsafe" }, "excluded"},
 		{"sync_excluded", []rulebook.Scope{"conformance"}, Object{"command": Array{"read"}}, func(_ Object, c Object) { c["must_not_run"] = "unsafe" }, "excluded"},
+		{"different_sync_excluded", []rulebook.Scope{"conformance"}, Object{"command": Array{"sync"}}, func(Object, Object) {}, "excluded"},
 		{"scope_before_sync", []rulebook.Scope{"destructive"}, "none", func(Object, Object) {}, "out_of_scope"},
 		{"no_sync", []rulebook.Scope{"conformance"}, "none", func(Object, Object) {}, "no_sync"},
 		{"no_store_label", []rulebook.Scope{"conformance"}, Object{}, func(Object, Object) {}, "no_store_label"},
@@ -30,6 +31,11 @@ func TestUnusedStoreReasons(t *testing.T) {
 			liveCommand := Object{"words": Array{"read"}, "remote_effect": "none", "calls": Object{}, "prints_source": true, "network_down": "store"}
 			row.change(command, liveCommand)
 			sub := Object{"commands": Array{command}, "live": Object{"sync": row.sync, "commands": Array{liveCommand}}}
+			if row.name == "different_sync_excluded" {
+				sub["commands"] = append(array(sub["commands"]), Object{"words": Array{"sync"}, "class": "safe"})
+				live := object(sub["live"])
+				live["commands"] = append(array(live["commands"]), Object{"words": Array{"sync"}, "remote_effect": "none", "calls": Object{}, "must_not_run": "unsafe"})
+			}
 			got := listedRows(plan.Plan{Scopes: row.scope}, plan.LiveMode, sub, nil)
 			unused := array(got["unused"])
 			if len(unused) != 1 || object(unused[0])["reason"] != row.want {

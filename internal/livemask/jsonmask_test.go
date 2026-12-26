@@ -15,6 +15,8 @@ func TestJSONMaskRows(t *testing.T) {
 		{"number", `[-12345678.5e2]`, "12345678", `[2000000000]`},
 		{"inside", `{"a":"x\u0061y"}`, "0061", `{"a":"xpqlmasked00000001y"}`},
 		{"quotes", `{"a":"abcdefgh"}`, `"abcdefgh"`, `{"a":"pqlmasked00000001"}`},
+		{"closing_quote", `{"a":"abcdefgh"}`, `abcdefgh"`, `{"a":"pqlmasked00000001"}`},
+		{"opening_quote", `{"a":"abcdefgh"}`, `"abcdefgh`, `{"a":"pqlmasked00000001"}`},
 		{"word", `[true]`, "true", `["pqlmasked00000001"]`},
 		{"container", `{"a":"first","b":"last"}`, `first","b":"last`, `"pqlmasked00000001"`},
 		{"lines", "[1]\n[2]", "]\n[", "\"pqlmasked00000001\"\n\"pqlmasked00000001\""},
@@ -328,5 +330,56 @@ func TestJSONNumberKeptLinksAndLocations(t *testing.T) {
 	r := m.Finalize()
 	if r.Texts[link] != `</items/2000000000?next=2000000000>; rel=next` || r.Texts[location] != `/items/2000000000?next=2000000000` || m.Scan(r) {
 		t.Fatal(r.Texts)
+	}
+}
+
+// QL69: cookie names and attributes are plain text; forced values stay text masks.
+func TestJSONNumberSetCookieAttributes(t *testing.T) {
+	rows := []struct {
+		name, header, raw, want string
+		policy                  HeaderPolicy
+		numberAt                int
+	}{
+		{"attribute", "Set-Cookie", "sid=issued; Max-Age=112345678", "sid=pqlmasked00000002; Max-Age=2000000000", HeaderPolicy{Response: true}, 31},
+		{"cookie_name", "Set-Cookie", "112345678=issued", "2000000000=pqlmasked00000002", HeaderPolicy{Response: true}, 0},
+		{"authorization", "Authorization", "112345678", "pqlmasked00000002", HeaderPolicy{}, -1},
+		{"proxy_authorization", "Proxy-Authorization", "112345678", "pqlmasked00000002", HeaderPolicy{}, -1},
+		{"cookie_header", "Cookie", "112345678", "pqlmasked00000002", HeaderPolicy{}, -1},
+		{"declared_header", "X-Key", "112345678", "pqlmasked00000002", HeaderPolicy{Declared: []string{"X-Key"}}, -1},
+		{"response_credential", "X-Issued", "112345678", "pqlmasked00000002", HeaderPolicy{Response: true, ResponseCredentials: []string{"X-Issued"}}, -1},
+		{"no_equals", "Set-Cookie", "112345678", "pqlmasked00000002", HeaderPolicy{Response: true}, -1},
+		{"empty_value", "Set-Cookie", "sid=; Max-Age=112345678", "sid=; Max-Age=2000000000", HeaderPolicy{Response: true}, 14},
+		{"number_value", "Set-Cookie", "sid=112345678; Max-Age=112345678", "sid=pqlmasked00000002; Max-Age=2000000000", HeaderPolicy{Response: true}, 31},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			m := New([]Credential{{Value: "12345678"}}, nil)
+			m.Collect(Text{Raw: "[112345678]", Body: true})
+			_, value := m.CollectHeader(Header{Name: row.header, Value: row.raw}, row.policy)
+			r := m.Finalize()
+			if r.Texts[0] != "[2000000000]" || r.Texts[value] != row.want {
+				t.Fatalf("body %q header %q; want header %q", r.Texts[0], r.Texts[value], row.want)
+			}
+			if m.Scan(r) {
+				t.Fatal("masked result failed scan")
+			}
+			found := 0
+			for _, span := range r.Masks[value] {
+				if span.At != row.numberAt {
+					continue
+				}
+				found++
+				if span.Length != 10 || span.Value != nil {
+					t.Fatalf("number span: %+v", span)
+				}
+			}
+			wantCount := 0
+			if row.numberAt >= 0 {
+				wantCount = 1
+			}
+			if found != wantCount {
+				t.Fatalf("number spans: got %d want %d; all spans %+v", found, wantCount, r.Masks[value])
+			}
+		})
 	}
 }

@@ -551,7 +551,7 @@ func numberSites(t Text, b *jsonBody, numbers map[string]*numberMask) []numberSi
 func isHex(c byte) bool { return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F' }
 
 func propagateNumbers(t Text, b *jsonBody, edits []maskEdit, numbers map[string]*numberMask) []maskEdit {
-	if t.Force || t.Placeholder || t.Method {
+	if t.Placeholder || t.Method {
 		return edits
 	}
 	sites := numberSites(t, b, numbers)
