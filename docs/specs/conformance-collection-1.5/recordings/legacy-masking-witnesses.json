@@ -505,30 +505,32 @@
         "kind": "tool_call",
         "start": {
           "kind": "server_start",
-          "runbook": "masking",
+          "runbook": "reads",
           "family": null,
           "occurrence": 1
         },
-        "tool": "list",
+        "tool": "list_items",
         "arguments": {},
         "position": 1
       },
       "position": 1
     },
     "check": {
-      "id": "83270f82b90bb305b9811d18d72d63bb763c12778fead17edada7fe49997aa9b",
+      "id": "761ecd17a46dcef9f7582592e05656d9f88392e8c2606c3206b0ba64549bd01e",
       "family": "response_equal",
       "judged": [
         {
           "kind": "tool_call",
           "start": {
             "kind": "server_start",
-            "runbook": "masking",
+            "runbook": "reads",
             "family": null,
             "occurrence": 1
           },
-          "tool": "list",
-          "arguments": {},
+          "tool": "get_item",
+          "arguments": {
+            "id": "a"
+          },
           "position": 2
         }
       ],
@@ -537,11 +539,11 @@
           "kind": "tool_call",
           "start": {
             "kind": "server_start",
-            "runbook": "masking",
+            "runbook": "reads",
             "family": null,
             "occurrence": 1
           },
-          "tool": "list",
+          "tool": "list_items",
           "arguments": {},
           "position": 1
         }
@@ -550,16 +552,16 @@
       "computation": []
     },
     "replay": {
-      "outcome": "not_held",
+      "outcome": "held",
       "binary_digest": "dededededededededededededededededededededededededededededededede",
       "mcp_executable_digest": null
     },
     "body_shape": "broken_mask",
     "content_type": "application/json",
     "live_outcome": "held",
-    "replay_outcome": "not_held",
+    "replay_outcome": "held",
     "guard": false,
-    "mark": true,
+    "mark": false,
     "dependency": "tool_exception",
     "spec_version": "1.4",
     "recording_version": "1"

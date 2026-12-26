@@ -1327,5 +1327,12 @@
   "rows-single-record-zero": {
     "case": "case-1021",
     "replay": "case-1022"
+  },
+  "rows-unused-out-of-scope": {
+    "case": "case-1024",
+    "replay": "case-1025"
+  },
+  "replay-guard-tool-exception": {
+    "case": "case-1023"
   }
 }

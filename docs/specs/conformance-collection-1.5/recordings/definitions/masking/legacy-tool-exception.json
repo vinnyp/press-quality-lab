@@ -27,18 +27,17 @@
   "invocations": [
     {
       "argv": [
-        "get",
-        "a"
+        "list_items"
       ],
       "key": {
         "kind": "tool_call",
         "start": {
           "kind": "server_start",
-          "runbook": "masking",
+          "runbook": "reads",
           "family": null,
           "occurrence": 1
         },
-        "tool": "list",
+        "tool": "list_items",
         "arguments": {},
         "position": 1
       },
@@ -51,29 +50,31 @@
             ]
           ],
           "interval": {
-            "end_ms": 1,
-            "start_ms": 0
+            "start_ms": 0,
+            "end_ms": 1
           },
           "method": "GET",
-          "target": "/api/widgets/a"
+          "target": "/api/widgets",
+          "raw_body": "eyJlbmQiOnRydWUsInJlY29yZHMiOltdLCJ2YWx1ZSI6MTIzNDU2Nzh9Cg=="
         }
       ]
     },
     {
       "argv": [
-        "get",
-        "a"
+        "get_item"
       ],
       "key": {
         "kind": "tool_call",
         "start": {
           "kind": "server_start",
-          "runbook": "masking",
+          "runbook": "reads",
           "family": null,
           "occurrence": 1
         },
-        "tool": "list",
-        "arguments": {},
+        "tool": "get_item",
+        "arguments": {
+          "id": "a"
+        },
         "position": 2
       },
       "requests": [
@@ -89,7 +90,7 @@
             "end_ms": 3
           },
           "method": "GET",
-          "target": "/api/gadgets/a"
+          "target": "/api/widgets/a"
         }
       ]
     }
@@ -97,7 +98,13 @@
   "origin": "http://127.0.0.1:1",
   "outcomes": [
     {
-      "check_id": "83270f82b90bb305b9811d18d72d63bb763c12778fead17edada7fe49997aa9b",
+      "check_id": "761ecd17a46dcef9f7582592e05656d9f88392e8c2606c3206b0ba64549bd01e",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null
+    },
+    {
+      "check_id": "f255cfed0bbb0227b4ca33aa9bed195a6f82b49888cdb0c025e56f44668bd124",
       "outcome": "held",
       "reason": null,
       "failure_kind": null
@@ -106,9 +113,5 @@
   "environment": {
     "LIVE_SUBJECT_NUMBER": "12345678"
   },
-  "switches": {
-    "widgets": {
-      "raw_body": "eyJ2YWx1ZSI6MTIzNDU2Nzh9Cg=="
-    }
-  }
+  "switches": {}
 }

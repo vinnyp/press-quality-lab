@@ -546,7 +546,7 @@ def owner_of(subject, entry):
     return next((c for c in subject['commands'] if c['words'] == entry['words']), {})
 
 
-def unused_reason(subject, command):
+def unused_reason(subject, command, scope=()):
     """QE25: the first reason, in the order the table gives them, why no run uses a `store` description."""
     live = subject['live']
     entries = {tuple(c['words']): c for c in live['commands']}
@@ -558,6 +558,8 @@ def unused_reason(subject, command):
         return 'placeholder'
     if any(isinstance(e, dict) and e.get('must_not_run') for e in (mine, sync_entry)):
         return 'excluded'
+    if command.get('class') == 'destructive' and 'destructive' not in scope:
+        return 'out_of_scope'
     if sync == 'none':
         return 'no_sync'
     return 'no_store_label'
@@ -615,7 +617,7 @@ def rows_listed(subject, rows, scope, counts):
             used = any(r['preimage'].get('family') == 'source_label' and r['preimage'].get('probe') == 'store'
                        and entry_of(subject, r['preimage']['invocation'], declared=True) == dict(words=command['words']) for r in rows)
             if not used:
-                reason = unused_reason(subject, command)
+                reason = unused_reason(subject, command, scope)
                 result['unused'].append(dict(entry=dict(words=command['words']), reason=reason))
     return result
 

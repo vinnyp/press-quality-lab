@@ -15,6 +15,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
+// QL70: which checks the guard stops and which reds the mark names.
 func TestReplayMaskControls(t *testing.T) {
 	for _, row := range []struct {
 		name, version, live, replay, binary, family, cause string

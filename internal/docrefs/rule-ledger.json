@@ -3900,6 +3900,37 @@
         "kind": "case",
         "case": "case-962"
       }
+    ],
+    "QL70": [
+      {
+        "kind": "case",
+        "case": "case-1000"
+      },
+      {
+        "kind": "case",
+        "case": "case-1002"
+      },
+      {
+        "kind": "case",
+        "case": "case-1003"
+      },
+      {
+        "kind": "case",
+        "case": "case-1004"
+      },
+      {
+        "kind": "case",
+        "case": "case-1005"
+      },
+      {
+        "kind": "case",
+        "case": "case-1023"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/replay_masks_test.go",
+        "function": "TestReplayMaskControls"
+      }
     ]
   }
 }

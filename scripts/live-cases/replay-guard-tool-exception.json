@@ -1,0 +1,338 @@
+{
+  "profile": "mcp",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/store_only_args",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/mcp/tools/3/remote_safe",
+      "value": false
+    },
+    {
+      "op": "add",
+      "path": "/live/runbooks/-",
+      "value": {
+        "name": "reads",
+        "modes": [
+          "live",
+          "replay"
+        ],
+        "steps": [
+          {
+            "name": "fetch",
+            "call": {
+              "tool": "list_items",
+              "arguments": {}
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "execution",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 0
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          },
+          {
+            "name": "read",
+            "call": {
+              "tool": "get_item",
+              "arguments": {
+                "id": "a"
+              }
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "output-conformance",
+                "predicate": "json_path_equals",
+                "path": "/id",
+                "expected": {
+                  "literal": "a"
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "form": "skips_unparseable_page",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "replay",
+  "approval": "not_needed",
+  "baseline": null,
+  "rules": [
+    "QL70",
+    "QL42",
+    "QL55",
+    "QL56",
+    "QL57",
+    "QL69",
+    "QL47",
+    "QL16",
+    "QL43",
+    "QA7"
+  ],
+  "covers": [
+    "row:QL70.tool_exception",
+    "row:QL70.judged",
+    "cause:recorded_body_broken"
+  ],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/unset:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/rejected:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/injected_429:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/injected_5xx:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/closed_port:get": "held",
+    "mcp/start": "held",
+    "mcp/listing": "held",
+    "mcp/hints": "held",
+    "mcp/call:list_items": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "mcp/invalid:list_items": "held",
+    "mcp/recovers:list_items": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "mcp/bounding:list_items": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "mcp/call:get_item": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "mcp/invalid:get_item": "held",
+    "mcp/recovers:get_item": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "mcp/bounding:get_item": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "mcp/call:search_items": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "mcp/invalid:search_items": "held",
+    "mcp/recovers:search_items": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "mcp/bounding:search_items": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "mcp/forced_budget:list_items": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "reads/fetch/0": {
+      "not_observed": "input_missing",
+      "cause": "recorded_body_broken"
+    },
+    "reads/read/0": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [],
+    "exchanges": [
+      {
+        "class": "unmatched",
+        "count": 18
+      },
+      {
+        "class": "answered",
+        "count": 2
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "The runbook `reads` makes one server start with two tool calls: `fetch` calls list_items and expects a result that is not an error (exit code 0), and `read` calls get_item for `a` and expects `/id` to equal `a`. The set `legacy-tool-exception` is of specification 1.4 and recording version 1. Its recorded response to the first call is `{\"end\":true,\"records\":[],\"value\":pqlmasked00000002}` with the content type `application/json`: a mask broke the body, which is JSON with the mask read as the digit 1 (QL70). Its response to the second call, `{\"id\":\"a\"}`, is clean. The live outcome of both runbook checks was held.",
+    "The replayed MCP server is a program that answers an unparseable list page with an empty successful listing (form `skips_unparseable_page`) and is not the recorded one, so the exception for recorded programs does not apply. `fetch`'s result is not an error and its check is held at step 25. It judges the broken exchange and the set is of version 1, so the guard replaces the hold with not observed, `input_missing` and `recorded_body_broken`; `masks` lists it as guarded with the live outcome held, the exchange named by the canonical JSON of the tool call's key, method, position and ordinal (QL40, QL70).",
+    "`read`'s check is held and is not guarded. It depends on the response of an invocation that ran earlier in its own server start, and that response is broken, but QL70's one exception, for the guard alone and in a runbook too, says a check of a tool call does not depend on the earlier calls of its own server start unless it compares or reads them; `read` does neither, so only its own clean response counts. It is not marked either, since it is held. This is the `tool_exception` row: without the exception both checks would be guarded.",
+    "Every other check follows the same rules as the get-only replays on a short set: no recorded exchange matches a request of get's other checks, of the MCP family's valid calls (`call`, `bounding`, `recovers`, the forced budget) or of any other tool, so each is not observed with `input_missing` and `not_recorded` (QL42 step 14, QL56). `start`, `listing` and `hints` make no API request (`calls_per_start` is 0) and hold; `invalid` makes an invalid call that never reaches the API and holds. The key-leak check holds and is never guarded (QL70), its read proof coming from the runbook's matched requests. The unmatched count, 18, is one request for each invocation that makes one and is refused: 9 of get's, 9 of the tools'."
+  ],
+  "recording": "legacy-tool-exception",
+  "masks": {
+    "guarded": [
+      {
+        "check": "reads/fetch/0",
+        "exchange": {
+          "key": {
+            "kind": "tool_call",
+            "start": {
+              "kind": "server_start",
+              "runbook": "reads",
+              "family": null,
+              "occurrence": 1
+            },
+            "tool": "list_items",
+            "arguments": {},
+            "position": 1
+          },
+          "method": "GET",
+          "position": 1,
+          "ordinal": 1
+        },
+        "live_outcome": "held"
+      }
+    ],
+    "marked": []
+  }
+}
