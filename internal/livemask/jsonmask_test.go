@@ -216,6 +216,22 @@ func TestJSONNumberOffsetAvoidsForms(t *testing.T) {
 	}
 }
 
+func TestJSONNumberOffsetAvoidsLongFormOfShortValue(t *testing.T) {
+	// QL69: the form's own length counts. The value of 4 bytes has the hexadecimal form 20000000.
+	raw := `{"t":" \u0000\u0000\u0000","n":68250917}`
+	locations, err := ResponseLocationSpans(raw, []string{"/t"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := New([]Credential{{Value: "68250917"}}, nil)
+	m.LimitLearned(4096, 256<<10)
+	m.Collect(Text{Raw: raw, Body: true, Locations: locations})
+	r := m.Finalize()
+	if r.Texts[0] != `{"t":"pqlmasked00000002","n":2000000100}` || m.Scan(r) {
+		t.Fatal(r.Texts[0])
+	}
+}
+
 func TestJSONJoinedMasks(t *testing.T) {
 	rows := []struct {
 		name, raw string
