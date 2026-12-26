@@ -66,7 +66,8 @@ type Masker struct {
 }
 
 // Location identifies a declared credential interval in its original field.
-// JSON replaces its entire JSON value with a mask written as a JSON string.
+// JSON marks a whole declared response credential part. QL69 keeps a
+// number numeric when its enclosing Text is a body.
 type Location struct {
 	Start, End int
 	Value      string
@@ -77,6 +78,12 @@ type Location struct {
 // is set. Prefix/Suffix preserve syntax around a whole location. Placeholder
 // is reserved for the generated pqlheader marker, which consumes no ordinal.
 type Text struct {
+	// Body enables QL69 for decoded request and response bodies.
+	Body bool
+	// Target marks a request target or a location member; Header marks a
+	// structured header value. They enable QL69 whole plain spellings.
+	Target         bool
+	Header         bool
 	Method         bool
 	Placeholder    bool
 	Locations      []Location
@@ -90,8 +97,10 @@ type Text struct {
 // Result contains only the texts the masker read, for scan-confirm before keep.
 // Written marks generated masks, including encoded masks, in each output.
 type Result struct {
-	Texts   []string
-	Written [][]Span
+	Texts       []string
+	Written     [][]Span
+	Masks       [][]MaskSpan `json:"-"`
+	Unconfirmed bool         `json:"-"`
 }
 
 // Span uses byte offsets into one text; it never crosses stored fields.
@@ -583,8 +592,12 @@ func alphabet(c byte, kind int) bool {
 // baseRun returns a successfully decoded enclosing run and the offset in its
 // decoded bytes. Otherwise QL23's fallback masks only the matched characters.
 func baseRun(s string, c candidate) (int, int, []byte, int, bool) {
+	return baseRunWithin(s, c, 0, len(s))
+}
+
+func baseRunWithin(s string, c candidate, lo, hi int) (int, int, []byte, int, bool) {
 	start := c.start
-	for start > 0 && alphabet(s[start-1], c.f.kind) {
+	for start > lo && alphabet(s[start-1], c.f.kind) {
 		start--
 	}
 	// Offset sextets start at ceil(k*8/6), relative to the encoding alignment.
@@ -597,10 +610,10 @@ func baseRun(s string, c candidate) (int, int, []byte, int, bool) {
 		return 0, 0, nil, 0, false
 	}
 	end := c.end
-	for end < len(s) && (end == 0 || s[end-1] != '=') && alphabet(s[end], c.f.kind) {
+	for end < hi && (end == 0 || s[end-1] != '=') && alphabet(s[end], c.f.kind) {
 		end++
 	}
-	for end < len(s) && s[end] == '=' {
+	for end < hi && s[end] == '=' {
 		end++
 	}
 	run := s[start:end]
@@ -645,6 +658,25 @@ func (m *Masker) transformLocations(s string, stars bool, locations []Location) 
 	return m.transformSelected(s, stars, locations, nil)
 }
 func (m *Masker) transformSelected(s string, stars bool, locations []Location, excluded map[string]bool) (string, []Span) {
+	return writeMaskEdits(s, m.maskEdits(s, stars, locations, excluded))
+}
+
+func (m *Masker) maskEdits(s string, stars bool, locations []Location, excluded map[string]bool) []maskEdit {
+	return m.maskBodyEdits(s, stars, locations, excluded, nil)
+}
+
+func (m *Masker) maskBodyEdits(s string, stars bool, locations []Location, excluded map[string]bool, body *jsonBody) []maskEdit {
+	base := func(c candidate) (int, int, []byte, int, bool) {
+		lo, hi := 0, len(s)
+		if body != nil {
+			var ok bool
+			lo, hi, ok = body.base64Bounds(c)
+			if !ok {
+				return 0, 0, nil, 0, false
+			}
+		}
+		return baseRunWithin(s, c, lo, hi)
+	}
 	segments := locationSegments(len(s), locations)
 	candidates := m.allowedCandidates(s, segments)
 	if m.learnedEnd {
@@ -670,8 +702,7 @@ func (m *Masker) transformSelected(s string, stars bool, locations []Location, e
 		v := m.locationValue(loc.Value)
 		candidates = append(candidates, candidate{start: loc.Start, end: loc.End, v: v, forced: true, json: loc.JSON})
 	}
-	var b strings.Builder
-	var spans []Span
+	var edits []maskEdit
 	cursor := 0
 	matches := candidates
 	sort.SliceStable(matches, func(i, j int) bool { return better(matches[i], matches[j]) })
@@ -706,7 +737,7 @@ func (m *Masker) transformSelected(s string, stars bool, locations []Location, e
 			} else if c.normalized {
 				replacement = token(c.v)
 			} else if c.f.kind >= 1 && c.f.kind <= 4 {
-				rs, re, data, kind, ok := baseRun(s, c)
+				rs, re, data, kind, ok := base(c)
 				var selected []candidate
 				selectedEnd := cursor
 				for i := 0; i < len(matches) && matches[i].start < re; {
@@ -731,7 +762,7 @@ func (m *Masker) transformSelected(s string, stars bool, locations []Location, e
 						if d.start >= re || d.end <= rs {
 							continue
 						}
-						ds, de, _, _, valid := baseRun(s, d)
+						ds, de, _, _, valid := base(d)
 						if d.f.kind < 1 || d.f.kind > 4 || d.normalized || !valid || ds != rs || de != re {
 							ok = false
 							break
@@ -753,7 +784,7 @@ func (m *Masker) transformSelected(s string, stars bool, locations []Location, e
 						if d.normalized {
 							continue
 						}
-						ds, de, _, _, valid := baseRun(s, d)
+						ds, de, _, _, valid := base(d)
 						if !valid || ds != rs || de != re {
 							continue
 						}
@@ -788,20 +819,10 @@ func (m *Masker) transformSelected(s string, stars bool, locations []Location, e
 				}
 			}
 		}
-		b.WriteString(s[cursor:start])
-		at := b.Len()
-		b.WriteString(replacement)
-		if inner == nil {
-			spans = append(spans, Span{at, b.Len()})
-		} else {
-			for _, p := range inner {
-				spans = append(spans, Span{at + p.Start, at + p.End})
-			}
-		}
+		edits = append(edits, maskEdit{start: start, end: end, replacement: replacement, inner: inner, first: c, order: c.start, sought: !c.forced || m.byValue[c.v.text] != nil})
 		cursor = end
 	}
-	b.WriteString(s[cursor:])
-	return b.String(), spans
+	return edits
 }
 
 // Finalize recomputes non-placed ordinals from the full collected text sequence.
@@ -813,7 +834,7 @@ func (m *Masker) Finalize() Result {
 	return m.finalize()
 }
 
-func (m *Masker) finalize() Result {
+func (m *Masker) resetOrdinals() {
 	if m.seedNext == 0 {
 		m.seedNext = m.next
 	}
@@ -826,35 +847,6 @@ func (m *Masker) finalize() Result {
 	for _, v := range m.locationValues {
 		v.ordinal = 0
 	}
-	m.finalShapes = map[string]*value{}
-	defer func() { m.finalShapes = nil }()
-	out := Result{}
-	for _, t := range m.texts {
-		s := t.Raw
-		var spans []Span
-		if t.Placeholder {
-			spans = []Span{{0, len(s)}}
-		} else if t.Force {
-			if t.Whole != "" {
-				locations := []Location{{Start: len(t.Prefix), End: len(t.Raw) - len(t.Suffix), Value: t.Whole, JSON: t.JSON}}
-				s, spans = m.transformLocations(t.Raw, false, locations)
-			} else if t.JSON {
-				s = `""`
-			} else {
-				s, spans = m.transform(t.Raw, false)
-			}
-		} else {
-			s, spans = m.transformLocations(s, false, t.Locations)
-		}
-
-		if t.Method && s != t.Raw {
-			s = "PQLMASKED"
-			spans = []Span{{0, len(s)}}
-		}
-		out.Texts = append(out.Texts, s)
-		out.Written = append(out.Written, spans)
-	}
-	return out
 }
 
 // Live masks one immediate output using only values currently known. It never
@@ -893,6 +885,9 @@ func (m *Masker) Scan(r Result) bool {
 	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if r.Unconfirmed {
+		return true
+	}
 	for i, s := range r.Texts {
 		if m.visitScanCandidates(s, func(c candidate) bool {
 			if i < len(r.Written) {

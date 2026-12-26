@@ -53,7 +53,7 @@ func (m *Masker) CollectHeader(h Header, p HeaderPolicy) (int, int) {
 }
 
 func headerText(h Header, p HeaderPolicy) Text {
-	t := Text{Raw: h.Value}
+	t := Text{Raw: h.Value, Header: true}
 	switch {
 	case always(h.Name, p):
 		t.Force = true
