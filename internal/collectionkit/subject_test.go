@@ -542,6 +542,12 @@ func testDefectSubject(t *testing.T, binary, form string) {
 		return
 	}
 
+	if strings.HasPrefix(form, "input-") {
+		// TestOfflineForms15 runs these with and without their declared input.
+		testSubjectHelp(t, binary)
+		return
+	}
+
 	home := t.TempDir()
 	subjectCopy(t, filepath.Join(kit, "subjects", form, "seed"), home)
 	args := []string{"list", "--json"}
