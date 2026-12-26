@@ -512,7 +512,7 @@
     "standing": "none",
     "baseline_standing": null,
     "report": {
-      "report_version": "4",
+      "report_version": "5",
       "host": {
         "os_version": null,
         "os_build": null,
@@ -660,7 +660,9 @@
                   "list"
                 ]
               },
-              "reason": "A new account holds no records, so an empty list is right."
+              "reason": "A new account holds no records, so an empty list is right.",
+              "description": "live",
+              "inherited": true
             }
           ],
           "locations": [
@@ -705,9 +707,11 @@
                   "run": 1,
                   "rows": 0
                 }
-              ]
+              ],
+              "description": "live"
             }
-          ]
+          ],
+          "unused": []
         },
         "hints": null,
         "exclusions": {
@@ -826,7 +830,9 @@
             "determinism"
           ],
           "destructive_tools": []
-        }
+        },
+        "masks": null,
+        "stdin": null
       }
     },
     "machine_facts": true

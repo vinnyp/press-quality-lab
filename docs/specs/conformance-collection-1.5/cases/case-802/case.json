@@ -894,7 +894,7 @@
     },
     "baseline_standing": null,
     "report": {
-      "report_version": "4",
+      "report_version": "5",
       "host": {
         "os_version": "A-test.1",
         "os_build": "TEST1",
@@ -958,7 +958,9 @@
                   "account"
                 ]
               },
-              "reason": "An account with nothing listed is a right answer."
+              "reason": "An account with nothing listed is a right answer.",
+              "description": "offline",
+              "inherited": true
             }
           ],
           "locations": [
@@ -988,7 +990,8 @@
                   "run": 1,
                   "rows": 0
                 }
-              ]
+              ],
+              "description": "offline"
             },
             {
               "entry": {
@@ -1016,7 +1019,8 @@
                   "run": 1,
                   "rows": 1
                 }
-              ]
+              ],
+              "description": "offline"
             },
             {
               "entry": {
@@ -1044,12 +1048,16 @@
                   "run": 1,
                   "rows": 0
                 }
-              ]
+              ],
+              "description": "offline"
             }
-          ]
+          ],
+          "unused": []
         },
         "hints": null,
-        "exclusions": null
+        "exclusions": null,
+        "masks": null,
+        "stdin": []
       }
     },
     "machine_facts": false,

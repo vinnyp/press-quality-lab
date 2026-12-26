@@ -1050,7 +1050,7 @@
     },
     "baseline_standing": null,
     "report": {
-      "report_version": "4",
+      "report_version": "5",
       "host": {
         "os_version": "A-test.1",
         "os_build": "TEST1",
@@ -1132,9 +1132,11 @@
               "confirmed_removed_file": null,
               "read_back_differed": null,
               "changed_paths": [],
-              "remote_effect_not_seen": true
+              "remote_effect_not_seen": true,
+              "kind": "refusal"
             }
-          ]
+          ],
+          "previews": 0
         },
         "rows": {
           "read": 4,
@@ -1160,10 +1162,13 @@
           ],
           "none": [],
           "may_be_empty": [],
-          "locations": []
+          "locations": [],
+          "unused": []
         },
         "hints": null,
-        "exclusions": null
+        "exclusions": null,
+        "masks": null,
+        "stdin": []
       }
     },
     "machine_facts": false,

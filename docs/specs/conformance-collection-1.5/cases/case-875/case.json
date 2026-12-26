@@ -484,7 +484,7 @@
     "standing": "none",
     "baseline_standing": null,
     "report": {
-      "report_version": "4",
+      "report_version": "5",
       "host": {
         "os_version": null,
         "os_build": null,
@@ -635,9 +635,11 @@
                   "run": 1,
                   "rows": "cut"
                 }
-              ]
+              ],
+              "description": "live"
             }
-          ]
+          ],
+          "unused": []
         },
         "hints": null,
         "exclusions": {
@@ -646,7 +648,12 @@
           "entries": [],
           "gaps": [],
           "destructive_tools": []
-        }
+        },
+        "masks": {
+          "guarded": [],
+          "marked": []
+        },
+        "stdin": null
       }
     },
     "machine_facts": true

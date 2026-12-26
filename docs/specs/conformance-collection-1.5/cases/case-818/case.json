@@ -854,7 +854,7 @@
     },
     "baseline_standing": null,
     "report": {
-      "report_version": "4",
+      "report_version": "5",
       "host": {
         "os_version": "A-test.1",
         "os_build": "TEST1",
@@ -918,7 +918,9 @@
                   "count"
                 ]
               },
-              "reason": "A fresh store has no rows to count."
+              "reason": "A fresh store has no rows to count.",
+              "description": "offline",
+              "inherited": true
             },
             {
               "entry": {
@@ -926,7 +928,9 @@
                   "list"
                 ]
               },
-              "reason": "A store with nothing in it lists nothing."
+              "reason": "A store with nothing in it lists nothing.",
+              "description": "offline",
+              "inherited": true
             }
           ],
           "locations": [
@@ -956,7 +960,8 @@
                   "run": 1,
                   "rows": 0
                 }
-              ]
+              ],
+              "description": "offline"
             },
             {
               "entry": {
@@ -984,12 +989,16 @@
                   "run": 1,
                   "rows": 3
                 }
-              ]
+              ],
+              "description": "offline"
             }
-          ]
+          ],
+          "unused": []
         },
         "hints": null,
-        "exclusions": null
+        "exclusions": null,
+        "masks": null,
+        "stdin": []
       }
     },
     "machine_facts": false

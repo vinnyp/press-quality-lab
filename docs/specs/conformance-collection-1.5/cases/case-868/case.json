@@ -816,7 +816,7 @@
     "standing": "none",
     "baseline_standing": null,
     "report": {
-      "report_version": "4",
+      "report_version": "5",
       "host": {
         "os_version": null,
         "os_build": null,
@@ -992,7 +992,9 @@
                   "list"
                 ]
               },
-              "reason": "The remote account may hold no records."
+              "reason": "The remote account may hold no records.",
+              "description": "live",
+              "inherited": true
             },
             {
               "entry": {
@@ -1000,7 +1002,9 @@
                   "search"
                 ]
               },
-              "reason": "The seed home holds no records, so an empty answer is right."
+              "reason": "The seed home holds no records, so an empty answer is right.",
+              "description": "live",
+              "inherited": true
             }
           ],
           "locations": [
@@ -1045,7 +1049,8 @@
                   "run": 1,
                   "rows": 6
                 }
-              ]
+              ],
+              "description": "live"
             },
             {
               "entry": {
@@ -1073,9 +1078,11 @@
                   "run": 1,
                   "rows": 0
                 }
-              ]
+              ],
+              "description": "live"
             }
-          ]
+          ],
+          "unused": []
         },
         "hints": null,
         "exclusions": {
@@ -1084,7 +1091,9 @@
           "entries": [],
           "gaps": [],
           "destructive_tools": []
-        }
+        },
+        "masks": null,
+        "stdin": null
       }
     },
     "machine_facts": true

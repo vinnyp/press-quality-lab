@@ -60,7 +60,7 @@
     "exit_code": 2,
     "rule": "QS12",
     "report": {
-      "report_version": "4",
+      "report_version": "5",
       "host": "not_determined",
       "standing": "not_determined",
       "baseline_standing": null,

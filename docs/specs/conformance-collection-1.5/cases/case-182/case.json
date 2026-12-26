@@ -812,7 +812,7 @@
     "standing": "none",
     "baseline_standing": null,
     "report": {
-      "report_version": "4",
+      "report_version": "5",
       "host": {
         "os_version": null,
         "os_build": null,
@@ -992,7 +992,8 @@
           ],
           "none": [],
           "may_be_empty": [],
-          "locations": []
+          "locations": [],
+          "unused": []
         },
         "hints": null,
         "exclusions": {
@@ -1001,7 +1002,9 @@
           "entries": [],
           "gaps": [],
           "destructive_tools": []
-        }
+        },
+        "masks": null,
+        "stdin": null
       }
     },
     "machine_facts": true

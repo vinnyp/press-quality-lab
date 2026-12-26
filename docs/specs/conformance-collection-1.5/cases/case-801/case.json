@@ -893,7 +893,7 @@
     },
     "baseline_standing": null,
     "report": {
-      "report_version": "4",
+      "report_version": "5",
       "host": {
         "os_version": "A-test.1",
         "os_build": "TEST1",
@@ -972,7 +972,8 @@
                   "run": 1,
                   "rows": "unreadable"
                 }
-              ]
+              ],
+              "description": "offline"
             },
             {
               "entry": {
@@ -1000,7 +1001,8 @@
                   "run": 1,
                   "rows": "unreadable"
                 }
-              ]
+              ],
+              "description": "offline"
             },
             {
               "entry": {
@@ -1028,7 +1030,8 @@
                   "run": 1,
                   "rows": "unreadable"
                 }
-              ]
+              ],
+              "description": "offline"
             },
             {
               "entry": {
@@ -1056,12 +1059,16 @@
                   "run": 1,
                   "rows": "unreadable"
                 }
-              ]
+              ],
+              "description": "offline"
             }
-          ]
+          ],
+          "unused": []
         },
         "hints": null,
-        "exclusions": null
+        "exclusions": null,
+        "masks": null,
+        "stdin": []
       }
     },
     "machine_facts": false,

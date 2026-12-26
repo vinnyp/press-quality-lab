@@ -1714,5 +1714,186 @@ class Migration14Tests(unittest.TestCase):
             self.assertEqual(listed["exclusions"]["entries"], [])
 
 
+class Migration15Tests(unittest.TestCase):
+    """QE23, QL60 and QE25: migrate sealed expectations without a collector."""
+
+    source = ROOT / "docs/specs/conformance-collection-1.4"
+    kit = ROOT / "docs/specs/conformance-collection-1.5"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.scratch = tempfile.TemporaryDirectory(prefix="collection-15-migration-")
+        cls.addClassCleanup(cls.scratch.cleanup)
+        cls.target = Path(cls.scratch.name) / "target"
+        cls.script = ROOT / "scripts/migrate-collection-1.5.py"
+        subprocess.run([sys.executable, "-I", "-B", str(cls.script),
+                        "--kit-1-4", str(cls.source), "--kit-1-5", str(cls.target)],
+                       check=True, capture_output=True)
+
+    def test_reproduces_cases(self):
+        wanted = {p.relative_to(self.kit / "cases"): p.read_bytes()
+                  for p in (self.kit / "cases").rglob("*") if p.is_file()}
+        actual = {p.relative_to(self.target / "cases"): p.read_bytes()
+                  for p in (self.target / "cases").rglob("*") if p.is_file()}
+        self.assertEqual(wanted.keys(), actual.keys())
+        for name in wanted:
+            self.assertEqual(wanted[name], actual[name], str(name))
+
+    def test_refuses_to_replace_cases(self):
+        before = (self.target / "cases/case-001/case.json").read_bytes()
+        args = [sys.executable, "-I", "-B", str(self.script),
+                "--kit-1-4", str(self.source), "--kit-1-5", str(self.target)]
+        result = subprocess.run(args, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.target / "cases/case-001/case.json").read_bytes(), before)
+        subprocess.run(args + ["--replace-cases"], check=True, capture_output=True)
+        self.assertEqual((self.target / "cases/case-001/case.json").read_bytes(), before)
+
+    @staticmethod
+    def differences(old, new):
+        # Compare every byte outside the named additions, including ancillary files.
+        found = []
+        names = {p.name for p in old.iterdir()} | {p.name for p in new.iterdir()}
+        for name in sorted(names):
+            a, b = old / name, new / name
+            if not a.exists() or not b.exists():
+                found.append(name)
+            elif name != "case.json":
+                if a.read_bytes() != b.read_bytes():
+                    found.append(name)
+            else:
+                left, right = json.loads(a.read_bytes()), json.loads(b.read_bytes())
+                report = right["expect"]["report"]
+                report["report_version"] = "4"
+                listed = report["listed"]
+                if listed is not None:
+                    listed.pop("masks", None)
+                    listed.pop("stdin", None)
+                    if listed["rows"] is not None:
+                        listed["rows"].pop("unused", None)
+                        for location in listed["rows"]["locations"]:
+                            location.pop("description", None)
+                        for reason in listed["rows"]["may_be_empty"]:
+                            reason.pop("description", None)
+                            reason.pop("inherited", None)
+                    if listed["refusals"] is not None:
+                        listed["refusals"].pop("previews", None)
+                        for check in listed["refusals"]["checks"]:
+                            check.pop("kind", None)
+                if left != right:
+                    found.append(name)
+        return found
+
+    def test_only_named_fields_change(self):
+        for old in sorted((self.source / "cases").iterdir()):
+            with self.subTest(case=old.name):
+                self.assertEqual(self.differences(old, self.target / "cases" / old.name), [])
+
+    def test_planted_difference_in_every_file_kind(self):
+        seen = set()
+        with tempfile.TemporaryDirectory(prefix="collection-15-planted-") as scratch:
+            for old in sorted((self.source / "cases").iterdir()):
+                for file in sorted(old.iterdir()):
+                    if file.name in seen:
+                        continue
+                    seen.add(file.name)
+                    new = Path(scratch) / old.name
+                    if not new.exists():
+                        shutil.copytree(self.target / "cases" / old.name, new)
+                    planted = new / file.name
+                    original = planted.read_bytes()
+                    if file.name == "case.json":
+                        value = json.loads(original)
+                        value["expect"]["exit_code"] = 99
+                        planted.write_text(json.dumps(value))
+                    else:
+                        planted.write_bytes(original + b" ")
+                    self.assertIn(file.name, self.differences(old, new), file.name)
+                    planted.write_bytes(original)
+        self.assertTrue({"case.json", "subject.json", "plan.json", "input.json",
+                         "preimages.json", "baseline.json"}.issubset(seen))
+
+    def test_counts_by_kind_and_mode(self):
+        counts = Counter()
+        for path in (self.target / "cases").glob("*/case.json"):
+            case = json.loads(path.read_bytes())
+            counts[(case["input"]["mode"], case["kind"])] += 1
+            self.assertNotEqual(path.read_bytes(), (self.source / "cases" / path.parent.name / "case.json").read_bytes())
+        self.assertEqual(counts, Counter({
+            ("offline", "judge-checked"): 210, ("offline", "derivation-only"): 37,
+            ("live", "judge-checked"): 270, ("live", "derivation-only"): 49,
+            ("replay", "judge-checked"): 281, ("replay", "derivation-only"): 5}))
+
+    def test_replay_mask_fixture_audit(self):
+        # QL70 counts bodies, including earlier calls for the mark, never headers.
+        # All red twin cases have fixtures without a secret-bearing body source.
+        switches = json.loads((ROOT / "testdata/fake-api/switches.json").read_bytes())
+        red_cases = []
+        for path in sorted((self.source / "cases").glob("*/case.json")):
+            case = json.loads(path.read_bytes())
+            if case["input"]["mode"] != "replay" or not (path.parent / "input.json").exists():
+                continue
+            evidence = json.loads((path.parent / "input.json").read_bytes())["evidence"]
+            if not any(e["outcome"] == "not_held" for e in evidence):
+                continue
+            red_cases.append(case["id"])
+            live = case["input"]["live"]
+            if live["recording"] != "twin":
+                self.assertEqual(case["id"], "case-575")
+                recording = self.source / "recordings" / live["recording"]
+                for exchanges in (recording / "exchanges").glob("*.jsonl"):
+                    for line in exchanges.read_text().splitlines():
+                        response = json.loads(line).get("response")
+                        if response is not None:
+                            self.assertNotIn("pqlmasked", response.get("body") or "")
+                continue
+            self.assertIn(live["fixture"], {"default", "small", "deleted", "off-origin-host", "long-random", "hex16"})
+            fixture = json.loads((ROOT / "testdata/fake-api" / (live["fixture"] + ".json")).read_bytes())
+            subject = json.loads((path.parent / case["input"]["subject_file"]).read_bytes())
+            self.assertEqual(subject["live"]["response_credentials"], [])
+            for resource in fixture["resources"]:
+                merged = dict(resource["switches"])
+                for switch in live["switches"]:
+                    merged.update(switches[switch] if isinstance(switch, str) else switch)
+                self.assertTrue(set(merged).issubset({"links", "past_end_status", "status", "retry_after",
+                    "fault_calls", "fault_when", "repeat_create", "per_grade_param"}), case["id"])
+                records = json.dumps(resource["records"])
+                for value in subject["live"]["env"].values():
+                    if len(value.encode()) >= 8:
+                        self.assertNotIn(value, records, case["id"])
+                self.assertNotIn("pql-synthetic-", records)
+        self.assertIn("case-575", red_cases)
+        self.assertIn("case-843", red_cases)
+
+    def test_listed_shapes_and_values(self):
+        schemas = [json.loads(p.read_bytes()) for p in (self.kit / "schema").glob("*.json")]
+        registry = Registry().with_resources((s["$id"], Resource.from_contents(s)) for s in schemas)
+        validator = jsonschema.Draft202012Validator(
+            json.loads((self.kit / "schema/json-report.schema.json").read_bytes()), registry=registry)
+        for path in (self.target / "cases").glob("*/case.json"):
+            case = json.loads(path.read_bytes())
+            report = case["expect"]["report"]
+            with self.subTest(case=case["id"]):
+                validator.validate(report)
+                self.assertEqual(report["report_version"], "5")
+                listed = report["listed"]
+                if listed is None:
+                    continue
+                mode = case["input"]["mode"]
+                self.assertEqual(listed["masks"], {"guarded": [], "marked": []} if mode == "replay" else None)
+                self.assertEqual(listed["stdin"], [] if mode == "offline" else None)
+                if listed["rows"] is not None:
+                    self.assertEqual(listed["rows"]["unused"], [])
+                    for row in listed["rows"]["locations"]:
+                        self.assertEqual(row["description"], "offline" if mode == "offline" else "live")
+                    for row in listed["rows"]["may_be_empty"]:
+                        self.assertEqual(row["description"], "offline" if mode == "offline" else "live")
+                        self.assertIs(row["inherited"], True)
+                if listed["refusals"] is not None:
+                    self.assertEqual(listed["refusals"]["previews"], 0)
+                    for check in listed["refusals"]["checks"]:
+                        self.assertEqual(check["kind"], "refusal")
+
+
 if __name__ == "__main__":
     unittest.main()

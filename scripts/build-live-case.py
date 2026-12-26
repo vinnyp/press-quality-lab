@@ -31,7 +31,7 @@ def module(name):
 
 required = module('live_required')
 plans = module('stated_plan')
-collection = module('migrate-collection-1.3')
+collection = module('migrate-collection-1.5')
 ids = required.ids
 
 
@@ -838,6 +838,7 @@ def build_derivation(spec, case_id, binary, directory, subject):
         _, rows, info = enumerate_spec(spec)
         report['listed'] = listed_object(subject, dict(spec, outcomes={}), rows, info, [], [], [(r['preimage'], r['id']) for r in rows],
                                          spec['scope'], observed=dict(hints='none_listed'))
+    collection.upgrade_report(report, subject, spec['mode'])
     live = dict(fixture=spec['fixture'], switches=spec['switches'], plan='plan.json' if plan else None,
         approval=spec['approval'] if plan else 'not_needed', recording=spec.get('recording') if spec['mode'] == 'replay' else None,
         replay_twin=None, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')]
@@ -871,7 +872,7 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
         evidence=sorted(evidence, key=lambda e: e['check_id']), trials=[], markers=subject['markers'], baseline=None, retired=[], accepted_regressions=[])
     baseline = make_baseline(spec, subject, rows, document, binary, destination, mapping)
     if baseline and (case_dir / 'baseline.json').exists():
-        # A rebuild keeps the form version the baseline file was written under (QT6 accepts 1.2 to 1.4).
+        # A rebuild keeps the form version the baseline file was written under (QE1 accepts 1.2 to 1.5).
         previous = ids.load(case_dir / 'baseline.json')
         baseline.update(baseline_version=previous['baseline_version'], spec_version=previous['spec_version'])
     if baseline:
@@ -967,6 +968,7 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
     keys = invocation_keys(subject, rows, observations)
     pairs = [(r['preimage'], r['id']) for r in rows]
     report['listed'] = listed_object(subject, spec, rows, info, keys, evidence, pairs, spec['scope'])
+    collection.upgrade_report(report, subject, mode)
     case = dict(id=case_id, rules=rules_of(spec, subject, rows), kind=kind, expect=expect, twin=spec['twin'],
         input=dict(subject_file='subject.json', request=spec['request'], scope=spec['scope'], form=spec['form'], baseline='baseline.json' if baseline else None,
             fixtures=[], verifier=None, host=None, mode=mode, live=dict(fixture=spec['fixture'], switches=spec['switches'],
