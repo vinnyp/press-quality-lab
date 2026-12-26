@@ -369,13 +369,13 @@ def define():
                named=('exit_codes', ['list']))
     stdin_case(915, 'input-waits', subject_of('input-waits'), ['stdin:then_end_of_input'], named=('exit_codes', ['list']))
     stdin_case(916, 'input-echoed', subject_of('input-echoed'), ['mask:stdin_whole_and_line'], named=('byte_bound', ['list']),
-               rules=['QE18'])
+               rules=[])
     stdin_case(917, 'input-stored', subject_of('input-stored'), ['row:QP6.store_unchanged_red'], twin='case-910',
                named=('store_unchanged', ['list']))
     stdin_case(918, 'input-needed', with_stdin(subject_of('input-needed'), '[1,2,3]\n'), ['listed:stdin.short_part_true'],
-               named=('byte_bound', ['list']), rules=['QE18'])
+               named=('byte_bound', ['list']), rules=[])
     stdin_case(919, 'input-needed', with_stdin(subject_of('input-needed'), '[1,2,34]\n'), ['listed:stdin.short_part_false'],
-               twin='case-918', named=('byte_bound', ['list']), rules=['QE18'])
+               twin='case-918', named=('byte_bound', ['list']), rules=[])
     big = '"' + 'a' * 4093 + '"\n'
     stdin_case(920, 'input-needed', with_stdin(subject_of('input-needed'), big), ['bound:stdin_4096_bytes'],
                named=('byte_bound', ['list']))
@@ -408,9 +408,9 @@ def define():
               ['cause:rows_unreadable'], twin='case-928', named=('byte_bound', ['count']))
     rows_case(930, 'remove-touches-store', with_rows(version14(ign()), {('count',): {'offline': dict(one, pointer='/count'),
                                                                              'may_be_empty': None}}),
-              ['cause:rows_unreadable', 'row:QP22.single_record_other_value'], named=('byte_bound', ['count']))
+              ['cause:rows_unreadable', 'row:QP22.single_record_other_value'], twin='case-928', named=('byte_bound', ['count']))
     rows_case(931, 'remove-touches-store', with_rows(version14(ign()), {('list',): {'offline': dict(one), 'may_be_empty': None}}),
-              ['cause:rows_unreadable', 'row:QP22.single_record_not_json'], named=('byte_bound', ['list']))
+              ['cause:rows_unreadable', 'row:QP22.single_record_not_json'], twin='case-928', named=('byte_bound', ['list']))
     rows_case(932, 'odd-rows', with_rows(version14(odd()), {('count',): {'offline': dict(one, pointer='/rows'), 'may_be_empty': None}}),
               ['cause:zero_rows', 'row:QP22.single_record_null'], twin='case-933', named=('byte_bound', ['count']))
     rows_case(933, 'odd-rows', with_rows(version14(odd()), {('count',): {'offline': dict(one, pointer='/rows'),
@@ -439,7 +439,7 @@ def define():
               ['listed:rows.unproven_without_offline'], named=('byte_bound', ['count']))
     rows_case(960, 'remove-touches-store', with_rows(version14(ign()), {('count',): {'offline': dict(one, pointer='/missing'),
                                                                              'may_be_empty': None}}),
-              ['cause:rows_unreadable', 'row:QP22.single_record_nothing_at_pointer'], named=('byte_bound', ['count']))
+              ['cause:rows_unreadable', 'row:QP22.single_record_nothing_at_pointer'], twin='case-928', named=('byte_bound', ['count']))
     # -- rejected files ------------------------------------------------------------
     two_step = subject_of('input-needed')
     two_step['runbooks'] = [runbook_of(case_subject('case-001'))]
@@ -616,9 +616,14 @@ def build(spec, judge_path, out):
         cause = next((c['cause'] for c in causes if c['check_id'] == named), None)
         if (found['outcome'], cause) != WANT[number]:
             raise ValueError('%s: derived %s, stated %s' % (name, (found['outcome'], cause), WANT[number]))
-    covers = tags(spec, named, found_named(evidence, named), causes)
+    found = found_named(evidence, named)
+    covers = tags(spec, named, found, causes)
+    # QT6: `named_check` is a focal check that is not held, and `null` otherwise. A case that is red on
+    # several checks has no single one.
+    red = [e['check_id'] for e in evidence if e['outcome'] == 'not_held']
+    focal = named if found and found['outcome'] != 'held' and red in ([], [named]) else None
     case = {'id': name, 'kind': 'judge-checked', 'rules': sorted(set(spec['rules'])), 'input': case_input,
-            'named_check': named, 'twin': spec['twin'], 'invocations': core.all_invocations(pre, recording, subject, host),
+            'named_check': focal, 'twin': spec['twin'], 'invocations': core.all_invocations(pre, recording, subject, host),
             'covers': covers, 'expect': expect, 'live_expect': None}
     case_input_order = ['subject_file', 'request', 'scope', 'form', 'baseline', 'fixtures', 'verifier', 'host', 'mode', 'live']
     case['input'] = {k: case_input[k] for k in case_input_order}

@@ -546,6 +546,23 @@ def owner_of(subject, entry):
     return next((c for c in subject['commands'] if c['words'] == entry['words']), {})
 
 
+def unused_reason(subject, command):
+    """QE25: the first reason, in the order the table gives them, why no run uses a `store` description."""
+    live = subject['live']
+    entries = {tuple(c['words']): c for c in live['commands']}
+    mine = entries.get(tuple(command['words']))
+    sync = live['sync']
+    sync_entry = entries.get(tuple(sync['command'])) if isinstance(sync, dict) and isinstance(sync.get('command'), list) else None
+    if any('placeholder' in json.dumps(e) for e in (mine, sync_entry if isinstance(sync, dict) else None) if e is not None) \
+            or (isinstance(sync, dict) and 'placeholder' in sync) or (isinstance(sync, dict) and 'placeholder' in json.dumps(sync.get('command'))):
+        return 'placeholder'
+    if any(isinstance(e, dict) and e.get('must_not_run') for e in (mine, sync_entry)):
+        return 'excluded'
+    if sync == 'none':
+        return 'no_sync'
+    return 'no_store_label'
+
+
 def rows_listed(subject, rows, scope, counts):
     """QE25 Rows, QP22, QP23: over the commands and tools of which at least one check QP23
     names, in the required set, reads a run. `counts` maps a selector to the rows counted in
@@ -567,19 +584,68 @@ def rows_listed(subject, rows, scope, counts):
         readers.setdefault(key, []).append(row)
     order = [dict(words=c['words']) for c in subject['commands']] + declared_entries(subject)
     read.sort(key=order.index)
-    result = dict(read=len(read), unproven=[], none=[], may_be_empty=[], locations=[])
+    result = dict(read=len(read), unproven=[], none=[], may_be_empty=[], locations=[], unused=[])
     for entry in read:
         declared = owner_of(subject, entry).get('rows')
         if declared == 'none':
             result['none'].append(entry)
-        elif isinstance(declared, dict) and 'live' in declared:
-            if declared['may_be_empty'] is not None:
-                result['may_be_empty'].append(dict(entry=entry, reason=declared['may_be_empty']))
-            result['locations'].append(dict(entry=entry, location=declared['live'], counts=[
-                dict(check_id=row['id'], run=run, rows=value)
-                for row in sorted(readers[ids.canon(entry)], key=lambda r: r['id']) for run, value in enumerate(counts.get(row['selector'], []), 1)]))
-        else:
+            continue
+        governing = {}
+        for row in sorted(readers[ids.canon(entry)], key=lambda r: r['id']):
+            pre = row['preimage']
+            name = 'store' if pre.get('family') == 'source_label' and pre.get('probe') == 'store' and isinstance(declared, dict) and 'store' in declared else 'live'
+            if isinstance(declared, dict) and name in declared:
+                governing.setdefault(name, []).append(row)
+        if not governing:
             result['unproven'].append(entry)
+            continue
+        for name in ('live', 'store'):
+            if name not in governing:
+                continue
+            description = declared[name]
+            reason = description.get('may_be_empty', declared['may_be_empty'])
+            if reason is not None:
+                result['may_be_empty'].append(dict(entry=entry, reason=reason, description=name, inherited='may_be_empty' not in description))
+            result['locations'].append(dict(entry=entry, location=description, counts=[
+                dict(check_id=row['id'], run=run, rows=value)
+                for row in governing[name] for run, value in enumerate(counts.get(row['selector'], []), 1)], description=name))
+    for command in subject['commands']:
+        declared = command.get('rows')
+        if isinstance(declared, dict) and 'store' in declared:
+            used = any(r['preimage'].get('family') == 'source_label' and r['preimage'].get('probe') == 'store'
+                       and entry_of(subject, r['preimage']['invocation'], declared=True) == dict(words=command['words']) for r in rows)
+            if not used:
+                reason = unused_reason(subject, command)
+                result['unused'].append(dict(entry=dict(words=command['words']), reason=reason))
+    return result
+
+
+MARK_ACTIONS = dict(not_held='This check was also red in the live grade.',
+                    other='A response this check depends on holds a mask, which may be the cause. A live grade settles it.')
+
+
+def exchange_name(key, method, position, ordinal):
+    """QL40, §12: the RFC 8785 form of `key`, `method`, `ordinal` and `position`."""
+    return json.dumps(dict(key=key, method=method, ordinal=ordinal, position=position), sort_keys=True,
+                      separators=(',', ':'), ensure_ascii=False)
+
+
+def listed_masks(spec, rows):
+    """QL70, QE25: what a replay's guard decided and what it marked, as the spec states them."""
+    declared = spec.get('masks')
+    if declared is None:
+        return None
+    ids_by_selector = {r['selector']: r['id'] for r in rows}
+    result = dict(guarded=[], marked=[])
+    for kind in ('guarded', 'marked'):
+        for item in declared.get(kind, []):
+            entry = dict(check_id=ids_by_selector[item['check']], exchange=exchange_name(**item['exchange']),
+                         live_outcome=item['live_outcome'])
+            if kind == 'marked':
+                entry['next_action'] = MARK_ACTIONS['not_held' if item['live_outcome'] == 'not_held' else 'other']
+            result[kind].append(entry)
+    result['guarded'].sort(key=lambda e: e['check_id'])
+    result['marked'].sort(key=lambda e: e['check_id'])
     return result
 
 
@@ -834,11 +900,12 @@ def build_derivation(spec, case_id, binary, directory, subject):
     # set is fixed before the host facts are read, so it is an object from that row of QL59 on.
     after = bool(plan) or standing == 'none'
     report['listed'] = None
+    rows = []
     if after:
         _, rows, info = enumerate_spec(spec)
         report['listed'] = listed_object(subject, dict(spec, outcomes={}), rows, info, [], [], [(r['preimage'], r['id']) for r in rows],
                                          spec['scope'], observed=dict(hints='none_listed'))
-    collection.upgrade_report(report, subject, spec['mode'])
+    collection.upgrade_report(report, subject, spec['mode'], masks=listed_masks(spec, rows) if rows else None)
     live = dict(fixture=spec['fixture'], switches=spec['switches'], plan='plan.json' if plan else None,
         approval=spec['approval'] if plan else 'not_needed', recording=spec.get('recording') if spec['mode'] == 'replay' else None,
         replay_twin=None, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')]
@@ -968,7 +1035,7 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
     keys = invocation_keys(subject, rows, observations)
     pairs = [(r['preimage'], r['id']) for r in rows]
     report['listed'] = listed_object(subject, spec, rows, info, keys, evidence, pairs, spec['scope'])
-    collection.upgrade_report(report, subject, mode)
+    collection.upgrade_report(report, subject, mode, masks=listed_masks(spec, rows))
     case = dict(id=case_id, rules=rules_of(spec, subject, rows), kind=kind, expect=expect, twin=spec['twin'],
         input=dict(subject_file='subject.json', request=spec['request'], scope=spec['scope'], form=spec['form'], baseline='baseline.json' if baseline else None,
             fixtures=[], verifier=None, host=None, mode=mode, live=dict(fixture=spec['fixture'], switches=spec['switches'],
@@ -1055,6 +1122,8 @@ def build_specs(paths, *, binary, destination=None, mapping_file=None, cases_md=
                 replay['_baseline_file'] = ids.load(destination / allocation['case'] / 'baseline.json')
             if spec['replay'] != 'same':
                 replay['outcomes'] = spec['replay']['outcomes']
+                if 'observed' in spec['replay']:
+                    replay['observed'] = spec['replay']['observed']
                 if spec['replay']['exempt'] == 'unusable':
                     replay['observations'] = copy.deepcopy(spec.get('observations', ids.load(PROFILES / (spec['profile'] + '.observations.json'))))
                     replay['observations']['help_walk'] = replay['observations']['help_walk'][:1]

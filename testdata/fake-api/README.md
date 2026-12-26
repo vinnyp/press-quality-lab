@@ -167,8 +167,9 @@ subject. The identity key keeps its `pql-synthetic-` prefix.
 | QL69 row | Fixture | Program and declaration |
 |---|---|---|
 | number | mask-number.json | pages_integer; environment `number`, or response part `/number` |
-| inside | mask-number.json | pages_integer; environment `inside` matches the escaped quoted cookie; `number` also matches the member name |
+| inside | mask-quotes.json | pages_integer; environment `quote-boundary`, the characters between a string's quotes. A cookie value `cookie="fixture"` in `mask-number.json` does not reach this row: QL69 reads a JSON string as it is written, so the escaped text `cookie=\"fixture\"` in the body is not the declared value |
 | quotes | mask-quotes.json | pages_integer; environment `quotes`, including both quotes |
+| number, as a declared response part | mask-numeric-part.json | pages_integer; declared response credential part `/echo`, the number 98765432 |
 | word | mask-word.json | pages_integer; declared response credential part `/echo` |
 | container | mask-container.json | pages_integer; environment `container` crosses two members |
 | lines | mask-line-boundary.json | pages_integer; environment `lines` crosses the line feed |

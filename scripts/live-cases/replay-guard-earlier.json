@@ -1,0 +1,322 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/store_only_args",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/env",
+      "value": {
+        "LIVE_SUBJECT_NUMBER": "12345678"
+      }
+    },
+    {
+      "op": "add",
+      "path": "/live/runbooks/0",
+      "value": {
+        "name": "masking",
+        "modes": [
+          "live",
+          "replay"
+        ],
+        "steps": [
+          {
+            "name": "fetch",
+            "call": {
+              "words": [
+                "get",
+                "a"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "execution",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 1
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          },
+          {
+            "name": "read",
+            "call": {
+              "words": [
+                "get",
+                "a"
+              ]
+            },
+            "budget_seconds": 30,
+            "checks": [
+              {
+                "dimension": "execution",
+                "predicate": "exit_code",
+                "path": null,
+                "expected": {
+                  "literal": 0
+                },
+                "precondition": null,
+                "exit_codes": null,
+                "expects_truncation": false,
+                "compares": null
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "replay",
+  "approval": "not_needed",
+  "baseline": null,
+  "rules": [
+    "QL70",
+    "QL42",
+    "QL55",
+    "QL56",
+    "QL57",
+    "QL69",
+    "QL47",
+    "QL39",
+    "QL45",
+    "QA7"
+  ],
+  "covers": [
+    "row:QL70.earlier",
+    "row:QL70.judged",
+    "row:QL70.guarded_hold",
+    "cause:recorded_body_broken"
+  ],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/unset:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/rejected:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/injected_429:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/injected_5xx:get": {
+      "not_observed": "input_missing",
+      "cause": "not_recorded"
+    },
+    "error_path/closed_port:get": "held",
+    "leak_probe": "held",
+    "masking/fetch/0": {
+      "not_observed": "input_missing",
+      "cause": "recorded_body_broken"
+    },
+    "masking/read/0": {
+      "not_observed": "input_missing",
+      "cause": "recorded_body_broken"
+    }
+  },
+  "observed": {
+    "calls": [],
+    "exchanges": [
+      {
+        "class": "unmatched",
+        "count": 9
+      },
+      {
+        "class": "answered",
+        "count": 2
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "A runbook of two steps in one home: `fetch` runs `get a` and its recorded body, `{\"value\":pqlmasked00000002}`, was broken by a mask (specification 1.2, recording version 1); `read` runs `get a` again and its recorded body, `{\"id\":\"a\"}`, is clean. fetch expects exit code 1 and read expects 0.",
+    "The subject reads the broken body and exits 1, as fetch's check expects, so it is held; read's check is held too. The check on `read` judges a clean response, but it depends on the response of an invocation that ran earlier in the same home (QL70), and that one is broken: its held result is replaced by not observed with input_missing and recorded_body_broken. So is fetch's own, whose dependency is the judged one. Both name the first broken exchange in the order the relay received the requests, fetch's. Replay never makes the broken body a result of its own: the guard decides after steps 1 to 25, so the later step's check is first judged without it and holds, and QL42 step 6 sees no failed step.",
+    "Both checks of the runbook were held in the live grade. leak_probe: the key-leak check is never guarded (QL70); it passes through step 26 untouched and is held, whatever the set holds."
+  ],
+  "recording": "legacy-earlier",
+  "masks": {
+    "guarded": [
+      {
+        "check": "masking/fetch/0",
+        "exchange": {
+          "key": {
+            "kind": "step",
+            "runbook": "masking",
+            "step": "fetch",
+            "position": 1,
+            "words": [
+              "get",
+              "a"
+            ],
+            "env": [
+              "LIVE_SUBJECT_NUMBER"
+            ]
+          },
+          "method": "GET",
+          "position": 1,
+          "ordinal": 1
+        },
+        "live_outcome": "held"
+      },
+      {
+        "check": "masking/read/0",
+        "exchange": {
+          "key": {
+            "kind": "step",
+            "runbook": "masking",
+            "step": "fetch",
+            "position": 1,
+            "words": [
+              "get",
+              "a"
+            ],
+            "env": [
+              "LIVE_SUBJECT_NUMBER"
+            ]
+          },
+          "method": "GET",
+          "position": 1,
+          "ordinal": 1
+        },
+        "live_outcome": "held"
+      }
+    ],
+    "marked": []
+  }
+}

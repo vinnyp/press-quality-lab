@@ -96,10 +96,14 @@ class Controls(unittest.TestCase):
             if not FIRST <= int(path.name[5:]) <= LAST:
                 continue
             case = json.loads((path / 'case.json').read_text(encoding='utf-8'))
-            named = None
+            preimages = {}
+            if case['kind'] == 'judge-checked':
+                preimages = json.loads((path / 'preimages.json').read_text(encoding='utf-8'))
+            refusal = next((p for p in preimages.values() if p['probe'] == 'refusal'), None)
+            self.assertEqual(tag_problems(case, text, refusal), [], path.name)
             if case['named_check']:
-                named = json.loads((path / 'preimages.json').read_text(encoding='utf-8'))[case['named_check']]
-            self.assertEqual(tag_problems(case, text, named), [], path.name)
+                results = {c['id']: c['result'] for c in case['expect']['judge_output']['checks']}
+                self.assertIn(results[case['named_check']], ('failed', 'unobserved'), path.name)
 
     def test_a_tag_that_names_no_row_is_found(self):
         text = (core.KIT / 'collection-contract.md').read_text(encoding='utf-8')

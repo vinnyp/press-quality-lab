@@ -80,7 +80,7 @@ def entries(text):
         head = entry.split(':', 1)[0]
         rules = re.findall(r'\bQ[A-Z][0-9]+\b', head)
         tags = [t for t in re.findall(r'`([^`]+)`', entry)
-                if re.fullmatch(r'(?:route|credit|encoding|help|predicate|order|cause|family|refusal|term|usage):[^\s`]+', t)]
+                if re.fullmatch(r'(?:route|credit|encoding|help|predicate|order|cause|family|refusal|term|usage|row):[^\s`]+', t)]
         yield ([] if tags else rules), tags
 
 

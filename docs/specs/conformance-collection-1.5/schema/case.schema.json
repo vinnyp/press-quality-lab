@@ -19,7 +19,7 @@
   "properties": {
     "id": {
       "type": "string",
-      "pattern": "^case-[0-9]{3}$"
+      "pattern": "^case-([0-9]{3}|[1-9][0-9]{3})$"
     },
     "rules": {
       "type": "array",
@@ -54,7 +54,7 @@
         "string",
         "null"
       ],
-      "pattern": "^case-[0-9]{3}$"
+      "pattern": "^case-([0-9]{3}|[1-9][0-9]{3})$"
     },
     "input": {
       "type": "object",
@@ -768,7 +768,7 @@
             "string",
             "null"
           ],
-          "pattern": "^case-[0-9]{3}$"
+          "pattern": "^case-([0-9]{3}|[1-9][0-9]{3})$"
         },
         "seams": {
           "type": "array",
@@ -1164,7 +1164,7 @@
             "string",
             "null"
           ],
-          "pattern": "^case-[0-9]{3}$"
+          "pattern": "^case-([0-9]{3}|[1-9][0-9]{3})$"
         },
         "seams": {
           "type": "array",

@@ -16,6 +16,31 @@ spec.loader.exec_module(validation)
 KIT = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('kitpath.txt').read_text().strip())
 
 
+class CaseIdPattern(unittest.TestCase):
+    """Case ids run from case-001 to case-999 and from case-1000 to case-9999, never with a zero in front."""
+
+    def test_four_digit_ids(self):
+        schema = json.loads((KIT / 'schema/case.schema.json').read_text())
+        found = []
+
+        def walk(node):
+            if isinstance(node, dict):
+                if str(node.get('pattern', '')).startswith('^case-'):
+                    found.append(node['pattern'])
+                for value in node.values():
+                    walk(value)
+            elif isinstance(node, list):
+                for value in node:
+                    walk(value)
+        walk(schema)
+        self.assertEqual(len(found), 4)
+        for pattern in found:
+            for valid in ('case-001', 'case-999', 'case-1000', 'case-1099', 'case-9999'):
+                self.assertRegex(valid, pattern)
+            for invalid in ('case-0999', 'case-0000', 'case-10000', 'case-99', 'case-'):
+                self.assertNotRegex(invalid, pattern)
+
+
 class SchemaControls(unittest.TestCase):
     def test_schema_examples(self):
         for name, record, baseline, error, message in [

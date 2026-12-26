@@ -33,6 +33,8 @@ def rows_descriptions(rows, subject, mode):
     if rows is None:
         return
     description = 'offline' if mode == 'offline' else 'live'
+    if 'unused' in rows:
+        return
     for location in rows['locations']:
         declared = owner(subject, location['entry'])['rows']
         if declared[description] != location['location']:
@@ -79,7 +81,7 @@ def replay_masks(mode):
     return dict(guarded=[], marked=[]) if mode == 'replay' else None
 
 
-def upgrade_report(report, subject, mode):
+def upgrade_report(report, subject, mode, masks=None):
     """QE23, QL60: version 5, including reports whose listed is null."""
     report['report_version'] = '5'
     listed = report['listed']
@@ -87,7 +89,7 @@ def upgrade_report(report, subject, mode):
         return
     rows_descriptions(listed['rows'], subject, mode)
     refusal_kinds(listed['refusals'], subject)
-    listed['masks'] = replay_masks(mode)
+    listed['masks'] = replay_masks(mode) if masks is None else masks
     listed['stdin'] = standard_input(subject, mode)
 
 

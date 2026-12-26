@@ -462,6 +462,11 @@ def generate(definition):
                 raise ValueError('origin-form request target required')
             value, accepted = api.presented(request)
             status, headers, data = api.answer(request)
+            if 'raw_body' in request:
+                # One request may carry its own body, so that two steps of a runbook can differ.
+                data = base64.b64decode(request['raw_body'])
+            if 'content_type' in request:
+                headers = [h for h in headers if h[0].lower() != 'content-type'] + [['Content-Type', request['content_type']]]
             c = config['credential']
             if value:
                 masker.add(value)

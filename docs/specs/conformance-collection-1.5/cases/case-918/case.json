@@ -2,7 +2,6 @@
   "id": "case-918",
   "kind": "judge-checked",
   "rules": [
-    "QE18",
     "QE2",
     "QE24",
     "QE25",
@@ -57,7 +56,7 @@
     "mode": "offline",
     "live": null
   },
-  "named_check": "71e18ee9fd53a4fe6423fc9db553da2679ccfe954460f1b784f0d6c5db914dfb",
+  "named_check": null,
   "twin": null,
   "invocations": [
     {

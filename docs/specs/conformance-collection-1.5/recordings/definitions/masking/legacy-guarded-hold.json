@@ -27,16 +27,14 @@
   "invocations": [
     {
       "argv": [
-        "get",
-        "a"
+        "list"
       ],
       "key": {
         "kind": "probe",
         "family": "byte_bound",
         "probe": null,
         "words": [
-          "get",
-          "a"
+          "list"
         ],
         "occurrence": 1
       },
@@ -53,7 +51,7 @@
             "start_ms": 0
           },
           "method": "GET",
-          "target": "/api/widgets/a"
+          "target": "/api/widgets"
         }
       ]
     }
@@ -61,7 +59,7 @@
   "origin": "http://127.0.0.1:1",
   "outcomes": [
     {
-      "check_id": "83270f82b90bb305b9811d18d72d63bb763c12778fead17edada7fe49997aa9b",
+      "check_id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
       "outcome": "held",
       "reason": null,
       "failure_kind": null
@@ -72,7 +70,7 @@
   },
   "switches": {
     "widgets": {
-      "raw_body": "eyJ2YWx1ZSI6MTIzNDU2Nzh9Cg=="
+      "raw_body": "eyJlbmQiOnRydWUsInJlY29yZHMiOltdLCJ2YWx1ZSI6MTIzNDU2Nzh9Cg=="
     }
   }
 }

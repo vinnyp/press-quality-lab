@@ -52,6 +52,16 @@ class CoverageTests(unittest.TestCase):
         self.write('cases/one/case.json', {'covers': [], 'rules': ['QL1']})
         self.result(covers=sorted(tokens))
 
+    def test_row_tags(self):
+        self.write('schema/case.schema.json', {'properties': {'covers': {'items': {
+            'pattern': '^(?:row:QL70.live_outcome_stands|row:QL69.number)$'}}}})
+        self.write('cases/one/case.json', {'covers': ['row:QL69.number'], 'rules': ['QL1', 'QL2']})
+        self.result(covers=['row:QL70.live_outcome_stands'])
+        self.text('CASES.md', '## Not expressible as a case\n- QL70 (`row:QL70.live_outcome_stands`): needs the recorded binary. `TestU19ReadRefusal`.\n')
+        self.result()
+        self.text('CASES.md', '## Not expressible as a case\n- QL70 (`row:QL70.live_outcome_stands`): needs the recorded binary. `TestNoSuchTestAnywhere`.\n')
+        self.assertEqual(coverage.uncovered(self.kit, self.specs)['covers'], ['row:QL70.live_outcome_stands'])
+
     def test_usage_exemptions(self):
         self.write('schema/case.schema.json', {'properties': {'covers': {'items': {
             'pattern': '^(?:usage:1|usage:6)$'}}}})
