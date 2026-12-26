@@ -412,7 +412,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/hidden_test.go":                           "47dd89f11748d6a3a0de755ee78f2ddbcdc6b11718d8e82c5b9cdb1e3e0654d2",
 	"cmd/pql/main_test.go":                             "1ff394d6cd06d4ebe1aa86ba0abfb6c1498b08550e5bdb7140501c37bd29ebe7",
 	"cmd/pql/pipeline_test.go":                         "bb93ef4082cbefb3bdd70e5de949a6ae79f93147985c20af68e0a9fe6d5c77dd",
-	"internal/collectionkit/subject_test.go":           "7b4f5fd0d948cd83818148bf5bbe4e549e9f6551d7af90282606d924f3ce602c",
+	"internal/collectionkit/subject_test.go":           "817453ab3c72997bd5b85a247f983a24bfb7ff0e9b22d945b5580e866d0b7502",
 	"internal/corpusrunner/controls_test.go":           "5a8f2c2315a11c45b5251a69e736278728a3b9fdac65be8ff045930c5a92042a",
 	"internal/corpusrunner/fakeclaude_test.go":         "f0c6abd9c6b42ad578cf2845ca4f5a143525c87d3ea9dc187c1006fa5138c1bc",
 	"internal/corpusrunner/placeholders_test.go":       "7cd8e386feead4f24efa44ebeb4e3cb1f7d0994447b9aa0803762877e9229ba6",

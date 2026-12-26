@@ -415,7 +415,7 @@ def listed_report(subject, scope, preimages, evidence, recording, host, seed_pat
                            'text': r.get('text', r.get('preview')), 'confirm': r['confirm'], 'read_back': r.get('read_back'),
                            'seed_has_content': has, 'store_bytes_changed': f['data'] if has else None,
                            'confirmed_killed': f['killed'], 'confirmed_removed_file': f['removed'] if has else None,
-                           'read_back_differed': f['differs'] if has else None,
+                           'read_back_differed': f['differs'] if has and r.get('read_back') is not None else None,
                            'changed_paths': sorted(c['path'] for c in f['other'])[:16] if has and f['other'] else [],
                            'remote_effect_not_seen': (by_id[check_id]['outcome'] == 'held' and f['killed'] and 'text' in r and
                                                       not (has and (f['removed'] or f['differs']))),

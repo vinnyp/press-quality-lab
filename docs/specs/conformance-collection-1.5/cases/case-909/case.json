@@ -1041,7 +1041,7 @@
               "store_bytes_changed": true,
               "confirmed_killed": false,
               "confirmed_removed_file": false,
-              "read_back_differed": false,
+              "read_back_differed": null,
               "changed_paths": [],
               "remote_effect_not_seen": false,
               "kind": "preview"

@@ -73,6 +73,7 @@ type subjectRecording struct {
 			Home        string
 			Computation []string               `json:"computation"`
 			Refusal     *struct{ Role string } `json:"refusal"`
+			Stdin       string                 `json:"stdin"`
 		} `json:"key"`
 		Confined []struct {
 			Stdout struct {
@@ -188,6 +189,7 @@ func TestCollectionSubject(t *testing.T) {
 		t.Fatal("no subject forms")
 	}
 	tags["form_not_executable"] = true
+	inputs := subjectInputs(t)
 	for tag := range tags {
 		t.Run(tag, func(t *testing.T) {
 			form := strings.ReplaceAll(strings.TrimPrefix(tag, "form_"), "_", "-")
@@ -311,7 +313,14 @@ func TestCollectionSubject(t *testing.T) {
 				if key.Refusal != nil && key.Refusal.Role == "read_repeat" {
 					subjectInvoke(t, binary, home, args...)
 				}
-				out, _, code := subjectInvoke(t, binary, home, args...)
+				input := ""
+				if key.Stdin != "" {
+					var known bool
+					if input, known = inputs[key.Stdin]; !known {
+						t.Fatalf("no case declares the standard input %s", key.Stdin)
+					}
+				}
+				out, _, code := subjectInvokeInput(t, binary, home, input, args...)
 				if len(out) != first.Stdout.Bytes || subjectHash(out[:min(len(out), 1<<20)]) != first.Stdout.SHA256 || first.End.Kind != "exit" || code != first.End.Code {
 					t.Errorf("direct invocation %v differs from recording", args)
 				}
@@ -320,12 +329,50 @@ func TestCollectionSubject(t *testing.T) {
 	}
 }
 
+// subjectInputs maps the digest a key holds to the standard input a case declares.
+func subjectInputs(t *testing.T) map[string]string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(kit, "cases", "*", "subject.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs := map[string]string{}
+	for _, path := range paths {
+		data := read(t, path)
+		if !bytes.Contains(data, []byte(`"stdin"`)) {
+			continue
+		}
+		var file struct {
+			Offline []struct{ Stdin string }
+		}
+		// Rejected files may declare an input of another type; no recording holds one.
+		if err := json.Unmarshal(data, &file); err != nil {
+			continue
+		}
+		for _, setting := range file.Offline {
+			if setting.Stdin != "" {
+				inputs[subjectHash([]byte(setting.Stdin))] = setting.Stdin
+			}
+		}
+	}
+	return inputs
+}
+
 func subjectInvoke(t *testing.T, binary, home string, args ...string) ([]byte, []byte, int) {
+	t.Helper()
+	return subjectInvokeInput(t, binary, home, "", args...)
+}
+
+// subjectInvokeInput gives the program input, or the null device when it is empty.
+func subjectInvokeInput(t *testing.T, binary, home, input string, args ...string) ([]byte, []byte, int) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C", "TZ=UTC"}
+	if input != "" {
+		cmd.Stdin = strings.NewReader(input)
+	}
 	var out, diagnostic bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &diagnostic
