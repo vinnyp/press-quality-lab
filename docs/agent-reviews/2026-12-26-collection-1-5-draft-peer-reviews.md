@@ -29,3 +29,20 @@ Reviewers, none of whom wrote the drafts: standards, measurement, security and t
 | A base64 value echoed with `\/`, and a secret holding a quote in JSON, match no form | security | 1.4 has both gaps | left for a later version |
 
 Not checked by any reviewer: the prices against the provider's pages (done on the date of the seal), and real confinement behaviour.
+
+## Blind derivation
+
+Two readers on different models, one of them Gemini, derived the results of 29 inputs from the text alone, at commit `8eb19757`. The writer had recorded the expected results first. Both readers gave the expected result for every input, except where they called the text open: the span of a mask in quotes (both), and `behaviour_version` (one gave both readings, the other the expected one).
+
+| Open to two readings | Raised by | Disposition |
+|---|---|---|
+| Whether the listed span of a mask in quotes includes the quotes | both | QL55: it does |
+| `behaviour_version` with no `refusal` key and `kept` text of a cut stream | both | QT5 |
+| One `j` for the set, or one for each number | Gemini | QL69: one for the set, as the limits already assumed |
+| Which bodies are JSON when a canary takes a number mask | Gemini | QL56: those of QL69 |
+| Whether a match that is exactly an array is held by that array | Gemini | QL69: it is |
+| Encoded masks in the mark of an old set | Gemini | QL70: they count |
+| What is trimmed and counted in a standard input | Gemini | QE18 |
+| Which reason comes first for an unused `store` description | Gemini | QE25 |
+| `confirmed_removed_file` where the sign does not count | Gemini | QE25: it says what was seen |
+| A stale steering version in `collection-rules.md` | Claude | corrected |
