@@ -50,11 +50,12 @@ Clauses named QL are in `live-and-replay.md`, QS and QP in `collection-rules.md`
 ## FR-5. A program that asks about its file system is killed, and the opt-out covers only part of it
 
 - **Clauses:** the profile's `fs-info` rule in `confinement.md`; QO3 and the next action of `confined_kill` (QE24).
-- **The trait:** a local tool that uses no network and starts no child process, and asks the system about the file system of a directory above its home when it starts.
+- **The trait:** a local tool that uses no network, and asks the system about the file system of a directory above its home when it starts.
 - **What a conforming engine does:** the profile refuses the question and ends the process, so nearly every check of the subject is not observed, `confined_kill`.
-- **Effect on the verdict:** 9 of the tool's 11 `safe` commands could not be measured. The next action tells the author to look for a network request or a child process, and this tool has neither. It does name "another refused operation" as a possible cause, and for the bad-input checks it names the opt-out. Opting out removes 27 of the 37 checks. No declaration removes the other 10, which run the command as declared.
+- **Effect on the verdict:** 9 of the tool's 11 `safe` commands could not be measured. The next action tells the author to look for a network request or a child process, and neither is the cause here. It does name "another refused operation" as a possible cause, and for the bad-input checks it names the opt-out. Opting out removes 27 of the 37 checks. No declaration removes the other 10, which run the command as declared.
 - **Changes a verdict:** yes, if a later profile answered the question. That changes a profile digest, so it needs new confinement evidence and new promotions.
 - **Established by:** runs by hand under the profile, and the system log's line for the refusal.
+- **Correction, 2026-12-25:** this entry first said that the tool starts no child process. Two of its commands do, once the question is answered, and the confinement kills them for that (QO3). The other killed commands were killed for the question alone.
 
 ## FR-6. A reason to be empty covers every run of a command, not only the one it is true of
 
