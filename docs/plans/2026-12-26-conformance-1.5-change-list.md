@@ -248,6 +248,7 @@ This part joins the drafts only if VKD12's date is met. The six other fixes do n
   | `plan_version` | `3` | none |
 
   Every clause that names version 1.3 of the subject file names 1.4 as well: QS1, QS3, QS5, QS6, QS7, QS13, QL6, QL9, QL12, QL19, QL20 and QL59. QL54 and QL55 name the recording versions. Every reference to steering 1.1 becomes 1.2. A new member in an earlier file is rejected by QS1. The advice to move an older file names version 1.4.
+- **C36. Case tags (QT6).** Two rows join the table of `covers`: one tag for each row of QL69's table, and one for each outcome of QL70 and each way a check depends on a response. The corpus is not complete without a case for each, or an entry that says why there is none.
 - **C34. `credit-and-routes.md`.** The route for `destructive-guard` names the preview. Its §1 changes as C29 says. No new check, probe or dimension is added, so QE10 and QL20 keep their bounds.
 
 - **C35. The readings table and the stated limits of `live-and-replay.md`.** These rows, and the limits on masks in replay, are changed to agree with QL45, QL69 and QL70: the value of a response credential part; the extent of a base64 run; a base64 offset match; a masking input no other row settles; a base64 match in a normalized text; what the scans read; what a computation receives; a replay request that holds a masked value; the set's 1 GiB; and steps 17, 18 and 26.

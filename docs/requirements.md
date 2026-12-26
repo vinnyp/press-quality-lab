@@ -339,6 +339,27 @@ flowchart TB
 - R121. Steering collection specification 1.1 pairs with collection 1.4 and is sealed with it. It refuses a file that marks a must-not-run tool as live-safe, or that gives one tool two destructive declarations that disagree. Trial observation does not change, so stored pools keep counting.
 - R122. The engine reproduces every public and private case before the seal, and each outcome of each new check has a case. A run that a sealed recording already holds matches it when it is recorded again, or the difference is explained before the seal.
 
+**Collection 1.5: Masks and replay**
+
+- R123. A request or response body that is JSON, or whose lines each are, still is after masking. A masked number becomes another number, the same one for the same number throughout a recording, and different numbers get different masks. Everything the earlier masks hid stays hidden.
+- R124. When a tool sends a masked value back in a later request, replay matches the recorded request, whether the body gave the value as a number or inside text. Only the same value matches.
+- R125. In a replay of a recording made before this version, a check that would be red is not measured, with its own cause, when it depends on a response body that a mask broke. A red that the same programs already had in the live grade stands.
+- R126. A red that depends on a response body holding a mask is marked, with a next action. Neither the guard nor the mark ever makes a check hold, and neither touches the key-leak check, a live grade or an offline grade. The scorecard lists every check they reach.
+
+**Collection 1.5: Rows, previews and standard input**
+
+- R127. A tool's row description may name one text item of the result by its position. A missing item cannot be read, so the check is not measured.
+- R128. A command may describe the rows of its offline output, its live output and its store output separately, each with its own reason to be empty, and may say that an output is one record. The rows rule takes credit from a check only when the description of a run it reads has a reason.
+- R129. A destructive command may declare the text its preview prints, in place of a refusal text. The check holds only when the unconfirmed call ends as a success, shows that text and changes nothing, and the confirmed call is seen to change what a read command prints or to remove a seeded file. A kill is not enough. A preview that changes data is red. The scorecard counts previews apart from refusals.
+- R130. A command may be given a fixed made-up text on standard input in offline grades. The runs its offline arguments reach get exactly those bytes, and no help, refusal, live or replay run and no computation does. The engine masks the text, and each of its lines, wherever it writes, and says when a part is too short to mask.
+
+**Collection 1.5: Specification and governance**
+
+- R131. The new declarations need subject-file version 1.4. Collection 1.5 reads every subject file, baseline, recording set and recorded behaviour that 1.4 reads. A check keeps its id while its declarations are unchanged, and gets a new one when a declaration changes what it runs or how it is judged. The wording of a reason never enters an id.
+- R132. Every new list, count and cause is on the scorecard, in the stored record and in the report `--json` writes, and each new cause has a next action.
+- R133. Steering collection specification 1.2 pairs with collection 1.5 and is sealed with it. It accepts existing steering declarations unchanged, and stored trials keep counting. Every value of its price table is checked against the provider's published figures on the day of the seal.
+- R134. Before the seal, each new rule is tried on the tool that showed the need for it, offline or in replay, and the engine reproduces every public and private case. Each new outcome has a case.
+
 ### Acceptance Examples
 
 - AE1. **Covers R7, R8.** Given a conformance subject where one required check passes and two required checks cannot run because the harness failed, when it is graded, then the affected dimension, its dimension group and the run are all not-measured and the two checks are named.
@@ -414,6 +435,18 @@ flowchart TB
 - AE70. **Covers R115.** Given a command whose rows are declared as possibly empty, when it returns rows, then its checks hold and earn no credit.
 - AE71. **Covers R117, R118.** Given a sync that must not run live and is the only command whose checks credit `completeness-signaling`, when the plan is stated, then it shows the exclusion, its reason and the gap, and the live grade is not measured on that dimension.
 - AE72. **Covers R121.** Given a file that marks a tool as live-safe for steering and as one that must not run live, when it is read, then it is refused.
+- AE73. **Covers R123.** Given an API that sets a cookie of eight digits and returns the same digits as a bare number, when a live grade records it, then the recorded body is still JSON, a client that reads the member as an integer succeeds, and the digits appear nowhere in the recording.
+- AE74. **Covers R124.** Given an API that pages twice, each time on a different number that is masked, when the tool asks for each page in replay, then each recorded page is served for its own number; given a changed build that asks for another number, then the request is not recorded.
+- AE75. **Covers R125.** Given an old recording with a body that a mask broke, when an unmodified rebuild is replayed, then a check that held live and would now be red because of that body is not measured.
+- AE76. **Covers R125, R126.** Given a check that was red live on such a body, when the recorded program fails it again in replay, then it is red and marked; given a rebuilt program that fails it, then it is not measured and the report says it was red live.
+- AE77. **Covers R126.** Given a recording whose bodies hold masks and a live grade with no leak, when a changed build prints its key in replay, then the key-leak check is red.
+- AE78. **Covers R127.** Given a tool that returns its JSON and then a sentence, when the description names the first text item, then its rows are counted.
+- AE79. **Covers R128.** Given a command whose store answer alone may be empty, when it is graded live, then its store check earns no credit and its other checks do.
+- AE80. **Covers R129.** Given a delete that shows a preview and exits 0, when its confirmed call removes the record, then the check holds and is counted as a preview; when the confirmed call is only killed, then it is not measured.
+- AE81. **Covers R129.** Given a delete that prints its preview and also removes the record, when it is graded, then the check is red.
+- AE82. **Covers R130.** Given a command that stores a value it reads from standard input, when the file supplies a made-up value, then its three bad-input checks are measured, and the value appears in no record, report or scorecard.
+- AE83. **Covers R131.** Given an unchanged file and its 1.4 baseline, when the file is graded under 1.5, then every entry of the baseline is compared and none is missing.
+- AE84. **Covers R133.** Given a trial store written under steering 1.1, when it is read under 1.2, then its trials count.
 
 ### Success Criteria
 

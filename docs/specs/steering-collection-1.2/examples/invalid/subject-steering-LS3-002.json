@@ -1,0 +1,26 @@
+{
+  "steering_version": "1.0",
+  "model": "",
+  "credential": {
+    "env": "SYNTHETIC_SUBSCRIPTION",
+    "kind": "subscription"
+  },
+  "estimate": "0.1",
+  "live_safe": [
+    {
+      "tool": "list",
+      "destructive": false
+    }
+  ],
+  "prompts": [
+    {
+      "name": "find-listing",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    }
+  ]
+}

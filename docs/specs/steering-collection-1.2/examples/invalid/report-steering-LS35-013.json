@@ -1,0 +1,8 @@
+{
+  "stop": "completed",
+  "trials": 1,
+  "launch_failures": 0,
+  "errored": 9007199254740992,
+  "spent": "0.1",
+  "complete": true
+}

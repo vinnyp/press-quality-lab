@@ -1,0 +1,20 @@
+{
+  "name": "find-listing",
+  "check_id": "a67de18ed86abc0dd126017868e93adc8f6145c7c7e5bc7264bafc76f3adf6f8",
+  "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+  "declared_count": 40,
+  "pool": {
+    "sequence": 1,
+    "trials": 1,
+    "counted": 1,
+    "held": 1,
+    "errored": {},
+    "ends": {
+      "result": 1
+    },
+    "cap_refused": 0,
+    "builds": null,
+    "versions": []
+  },
+  "earlier": []
+}
