@@ -46,3 +46,10 @@ Two readers on different models, one of them Gemini, derived the results of 29 i
 | Which reason comes first for an unused `store` description | Gemini | QE25 |
 | `confirmed_removed_file` where the sign does not count | Gemini | QE25: it says what was seen |
 | A stale steering version in `collection-rules.md` | Claude | corrected |
+
+## Found while building
+
+| Open or wrong in the text | Raised by | Disposition |
+|---|---|---|
+| A grade that writes no recording set was to agree with one that does on when no number mask is free. It cannot: a value learned late can make an earlier number a masked one | the coding worker, with two histories that need different answers | QL69: such a grade gives no number masks |
+| Two adjacent masks in one base64 run shared a character, so their spans overlapped, and padding belonged to neither | the reviewer of the masking code | QL23: the first mask has the shared character, and the padding belongs to the mask before it |
