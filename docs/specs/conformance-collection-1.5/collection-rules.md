@@ -117,7 +117,7 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
 - **QS7. Offline settings.** The file may declare arguments and environment that make the subject run offline. Each setting lists the words of the commands it applies to.
   - A setting applies to an invocation exactly when it lists the words of the invocation's command. It applies the same way to every generated probe except the refusal check, and to every runbook step. It never applies to discovery (§3), nor to any run of the refusal check (QP20).
   - Its arguments are appended after the invocation's own words. When several settings apply, their arguments are appended in the order the settings appear in the file.
-  - **Standard input.** In a version 1.4 file a setting may hold `stdin`, a literal string of 1 to 4,096 bytes in UTF-8. Every invocation the setting applies to reads exactly those bytes as its standard input, with nothing added, and then the end of the input (QH13). A help run (§3), a run of the refusal check, a live or replay run and a computation never get it. The engine masks it as QE18 says, and it enters check ids only as its digest (QE2).
+  - **Standard input.** In a version 1.4 file a setting may hold `stdin`, a literal string of 1 to 4,096 bytes in UTF-8; the schema's `maxLength` counts characters and is the looser check. Every invocation the setting applies to reads exactly those bytes as its standard input, with nothing added, and then the end of the input (QH13). A help run (§3), a run of the refusal check, a live or replay run and a computation never get it. The engine masks it as QE18 says, and it enters check ids only as its digest (QE2).
   - Rejecting conditions:
     - two settings that apply to one command and both hold `stdin`;
     - a setting that lists words no command has, the bare binary's empty list being always allowed;
@@ -152,7 +152,7 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
     |---|---|
     | `may_be_empty` | a reason of 1 to 512 characters, for this description alone |
     | `single_record` | `true`, in a command's description whose format is `json`: the output is one record and not a list. Any other value, format or place rejects the file |
-    | `item` | in a tool's description whose `source` is `text`: an integer from 0 to 65,535, the position of the one text item that holds the rows, counting the result's text items only, from 0. With `structured` it rejects the file |
+    | `item` | in a tool's description whose `source` is `text`: an integer from 0 to 65,535, the position of the one text item that holds the rows, counting the result's text items only, from 0. With `structured`, or in a command's description, it rejects the file |
 
   - **`may_be_empty`.** The object's own is required: `null`, or a reason of 1 to 512 characters saying why an answer with no rows is right. A description's *reason* is its own `may_be_empty` when it has one, and otherwise the object's. A description has no reason when it has none of its own and the object's is `null`.
   - **Which description governs a run.** `offline` governs every run of an offline grade. In a live or replay grade `store` governs the store run of the `source_label` family (QL43), or `live` when the object has no `store`, and `live` governs every other run, one that falls back to the store included. A run whose description the object leaves out has none, and its checks run as if nothing were declared.
