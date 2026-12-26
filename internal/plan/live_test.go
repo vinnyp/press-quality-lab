@@ -256,7 +256,9 @@ func TestLiveCorpus(t *testing.T) {
 	// Collection 1.3 adds seven live/replay identity cases and four plans:
 	// three steering scope cells and the version 1.2 conformance control.
 	// Collection 1.4 adds the live and replay cases for hints, exclusions and rows.
-	if ids != 551 || declaredPlans != 270 {
+	// Collection 1.5 adds 55 with ids and 23 plans, for the mask, guard, store
+	// description and version 1.4 file cases.
+	if ids != 606 || declaredPlans != 293 {
 		t.Fatalf("corpus inventory: ids=%d plans=%d", ids, plans)
 	}
 	if ids == 0 {

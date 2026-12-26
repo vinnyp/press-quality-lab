@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// QE1, QE2: a 1.4 baseline remains complete against the current grade.
+// QE1, QE2, QL6, QR5, QR17: a 1.4 baseline remains complete against the current grade.
 func TestBaseline14Comparison(t *testing.T) {
 	o, d, root := scriptedAnchorFixture(t)
 	code, err := Run(o, d, io.Discard)

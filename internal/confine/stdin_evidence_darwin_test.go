@@ -10,6 +10,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 )
 
+// QH13, QH15: under confinement a subject reads its declared standard input to the end.
 func TestMacOSDeclaredStdin(t *testing.T) {
 	_, launcher := evidenceLauncher(t)
 	program := evidenceProgram(t, "markerless-null-input")

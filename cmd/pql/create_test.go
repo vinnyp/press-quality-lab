@@ -25,7 +25,7 @@ func TestCreate(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got["binary"] != "bin/subject" || got["subject_file_version"] != "1.3" {
+	if got["binary"] != "bin/subject" || got["subject_file_version"] != "1.4" {
 		t.Fatal(got)
 	}
 	for _, key := range []string{"declared_count", "seed", "store", "secret"} {
@@ -49,7 +49,7 @@ func TestCreate(t *testing.T) {
 	if !reflect.DeepEqual(got["prompts"], map[string]any{"version": ""}) || len(got) != 14 {
 		t.Fatal(got)
 	}
-	// QL19: create emits only placeholders and empty live declarations.
+	// QL19: create writes a version 1.4 file with only placeholders and empty live declarations.
 	live, ok := got["live"].(map[string]any)
 	if !ok || len(live) != 20 {
 		t.Fatalf("live declarations: %#v", got["live"])

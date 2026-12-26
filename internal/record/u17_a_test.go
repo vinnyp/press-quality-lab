@@ -12,6 +12,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QL40: every live cause has the reason and the next action of the clause's table.
 func TestU17LiveActionCells(t *testing.T) {
 	b, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/live-and-replay.md")
 	if err != nil {

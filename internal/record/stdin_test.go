@@ -8,6 +8,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 )
 
+// QE18: every part of a declared standard input from 8 bytes is masked, in plain
+// and JSON-string form, and overlapping matches become stars.
 func TestDeclaredStdinMasking(t *testing.T) {
 	m := NewMasker(nil, []string{"ghijklmn"})
 	adder, ok := any(m).(interface{ AddStdin(string) })
@@ -36,6 +38,27 @@ func TestDeclaredStdinMasking(t *testing.T) {
 	}
 }
 
+// QE18: matches are found in the original text, so an overlap hides neither
+// match, and the canary keeps its own mask where a declared input covers it.
+func TestDeclaredStdinCanaryOverlap(t *testing.T) {
+	const canary = "pqlcanary0123456789abcdef0123456789abcdef"
+	const mask = "pqlcanary00000000000000000000000000000000"
+	m := NewMasker([]string{canary}, nil)
+	m.AddStdin("before " + canary + " after\nabcdef89abcdef")
+	for _, row := range []struct{ name, input, want string }{
+		{"Alone", canary, mask},
+		{"Inside", "before " + canary + " after", "*******" + mask + "******"},
+		{"OtherText", "before it after", "before it after"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			if got := m.Mask(row.input); got != row.want {
+				t.Fatalf("got %q want %q", got, row.want)
+			}
+		})
+	}
+}
+
+// QE25: the list names the command, its bytes and a short part, never the text.
 func TestDeclaredStdinListed(t *testing.T) {
 	sub := Object{"commands": Array{Object{"words": Array{"second"}}, Object{"words": Array{"first"}}}, "offline": Array{
 		Object{"applies_to": Array{Array{"first"}, Array{}}, "stdin": "12345678\n"},
@@ -54,6 +77,7 @@ func TestDeclaredStdinListed(t *testing.T) {
 	}
 }
 
+// QE9: a setting that gives only a standard input still makes the tier offline.
 func TestDeclaredStdinTier(t *testing.T) {
 	ch := plan.Check{ID: "input", Keys: []Object{{"words": Array{}, "offline_args": Array{}, "env": Array{}, "stdin": "1b00c3e1c22a4a49969ee94fabc50d88a3383aa3bc92bd35d45d29b76c2b48a8"}}}
 	doc, _, err := Build(Input{Plan: plan.Plan{Checks: []plan.Check{ch}}, Results: map[string]Resolution{"input": {Result: decide.Result{Outcome: "held"}}}, Masker: NewMasker(nil, nil)})

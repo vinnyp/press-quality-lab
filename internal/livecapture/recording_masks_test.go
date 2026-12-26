@@ -8,6 +8,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 )
 
+// QL55: the lists name each mask with its place, length and value.
 func TestRecordingNumberMasks(t *testing.T) {
 	m := livemask.New([]livemask.Credential{{Value: "12345678", Secret: true}}, nil)
 	s := storeFixture(t, RelayStoreConfig{Masker: m})
@@ -32,6 +33,7 @@ func TestRecordingNumberMasks(t *testing.T) {
 	}
 }
 
+// QL55: the lists count toward the masked set's bound.
 func TestRecordingMaskListsCountTowardBound(t *testing.T) {
 	s := storeFixture(t, RelayStoreConfig{SetLimit: 500})
 	s.AccountFile(0)
@@ -54,6 +56,7 @@ func TestRecordingMaskListsCountTowardBound(t *testing.T) {
 	}
 }
 
+// QL55: every list is present and in order.
 func TestRecordingMaskFieldOrder(t *testing.T) {
 	m := livemask.New([]livemask.Credential{{Value: "12345678"}}, nil)
 	s := storeFixture(t, RelayStoreConfig{Masker: m})

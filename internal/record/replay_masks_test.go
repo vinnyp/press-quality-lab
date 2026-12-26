@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// QE25: guarded and marked checks follow their ids.
 func TestListedMasksSorted(t *testing.T) {
 	// Repeat to exercise independently randomized map iteration orders.
 	for range 40 {

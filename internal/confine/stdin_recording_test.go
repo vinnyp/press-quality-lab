@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+// QT5: a recording is of behaviour version 1.2 exactly when a run has a standard input.
 func TestDeclaredStdinRecordingVersion(t *testing.T) {
 	inv := func(key observe.Key) any { return map[string]any{"key": key} }
 	for _, row := range []struct {

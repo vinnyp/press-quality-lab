@@ -8,6 +8,7 @@ import (
 	"testing"
 )
 
+// QE12, QO3: the gate's and an invocation's actions are the contract's tables.
 func TestCauseActionsContract(t *testing.T) {
 	b, err := os.ReadFile("../../" + kitpath.Active + "/collection-contract.md")
 	if err != nil {

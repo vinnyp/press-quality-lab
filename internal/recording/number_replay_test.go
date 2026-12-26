@@ -9,6 +9,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QL56: a numeric canary matches its number mask at each site.
 func TestReplayNumberCanarySites(t *testing.T) {
 	for _, site := range []string{"query", "path", "body", "string", "member", "run", "longer"} {
 		t.Run(site, func(t *testing.T) {
@@ -64,6 +65,7 @@ func TestReplayNumberCanarySites(t *testing.T) {
 	}
 }
 
+// QL55: text like a mask that no list names is the API's own.
 func TestReplayLiteralMaskText(t *testing.T) {
 	key := matchObject(t, matchKey)
 	digest, err := jcs.Digest(key)

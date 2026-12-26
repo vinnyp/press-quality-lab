@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+// QP22: a single record counts one row.
 func TestSingleRecordRows(t *testing.T) {
 	for _, row := range []struct {
 		name, raw string
@@ -26,6 +27,7 @@ func TestSingleRecordRows(t *testing.T) {
 	}
 }
 
+// QP22: a tool's rows are read from the declared text item.
 func TestNamedTextItemRows(t *testing.T) {
 	raw := []byte(`{"content":[{"type":"image"},{"type":"text","text":"summary"},{"type":"text","text":"[1,2]"}]}`)
 	for _, row := range []struct {

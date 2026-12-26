@@ -22,10 +22,12 @@ func recordingWithMasks(t *testing.T) (string, string) {
 	completeReplayFixture(t, root)
 	return root, name
 }
+
+// QL54, QL55: each condition that makes a set of version 1.5 unusable.
 func TestRecordingMaskValidation(t *testing.T) {
 	root, name := recordingWithMasks(t)
 	assertReplayUsable(t, root)
-	for _, kind := range []string{"outside", "overlap", "order", "header", "location", "not_number", "ordinal_conflict", "missing"} {
+	for _, kind := range []string{"outside", "overlap", "order", "header", "location", "not_number", "below_range", "above_range", "ordinal_conflict", "missing"} {
 		t.Run(kind, func(t *testing.T) {
 			root, name := recordingWithMasks(t)
 			editReplayJSON(t, root, name, func(doc map[string]any) {
@@ -53,6 +55,12 @@ func TestRecordingMaskValidation(t *testing.T) {
 					masks["location"] = []any{p}
 				case "not_number":
 					req["target"] = "abcdefghij"
+					masks["target"] = []any{span(0, 10, 1)}
+				case "below_range":
+					req["target"] = "1999999999"
+					masks["target"] = []any{span(0, 10, 1)}
+				case "above_range":
+					req["target"] = "2147483648"
 					masks["target"] = []any{span(0, 10, 1)}
 				case "ordinal_conflict":
 					masks["target"] = []any{span(0, 10, 1), span(11, 10, 1)}
@@ -84,6 +92,7 @@ func TestRecordingMaskValidation(t *testing.T) {
 	}
 }
 
+// QE1, QL54, QL55: the recording version each specification version allows.
 func TestRecordingMaskVersions(t *testing.T) {
 	for _, version := range []string{"1", "2"} {
 		t.Run("version"+version, func(t *testing.T) {
@@ -100,6 +109,17 @@ func TestRecordingMaskVersions(t *testing.T) {
 			}
 		})
 	}
+	t.Run("wrong_pair_1_5", func(t *testing.T) {
+		// Without masks the lines fit recording version 1, so only the pair is wrong.
+		root, name := recordingWithMasks(t)
+		editReplayJSON(t, root, name, func(doc map[string]any) { delete(doc, "masks") })
+		editReplayJSON(t, root, "facts.json", func(doc map[string]any) { doc["recording_version"] = "1" })
+		completeReplayFixture(t, root)
+		set, err := ReadReplay(root, replayOrigin, "/api")
+		if err != nil || set.Unusable != "recording schema: facts.json" {
+			t.Fatalf("version pairing: %v %v", set, err)
+		}
+	})
 	for _, spec := range []string{"1.2", "1.3", "1.4"} {
 		t.Run("wrong_pair_"+strings.ReplaceAll(spec, ".", "_"), func(t *testing.T) {
 			root, _ := recordingWithMasks(t)

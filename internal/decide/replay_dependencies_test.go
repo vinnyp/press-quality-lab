@@ -81,6 +81,7 @@ func TestReplayDependenciesToolEarlierCalls(t *testing.T) {
 	}
 }
 
+// QL52, QL42: a sync check depends on the sync's responses, in request order.
 func TestReplayDependenciesSyncAndRequestOrder(t *testing.T) {
 	sync := plan.ProbeKey("sync", "run", plan.Array{"sync"}, 1)
 	list := plan.ProbeKey("sync", "list", plan.Array{"list"}, 1)

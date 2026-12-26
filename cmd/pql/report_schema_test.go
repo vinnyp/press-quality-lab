@@ -45,6 +45,36 @@ func reportSchemaError(t *testing.T, value any) error {
 		for key, rule := range s {
 			switch key {
 			case "$schema", "$id", "title", "description":
+			case "then", "else":
+				if _, ok := s["if"]; !ok {
+					t.Fatal("condition without if")
+				}
+			case "if":
+				condition, ok := rule.(map[string]any)
+				if !ok {
+					t.Fatal("invalid condition")
+				}
+				branch := "else"
+				if check(condition, v, file) {
+					branch = "then"
+				}
+				if chosen, present := s[branch]; present {
+					schema, ok := chosen.(map[string]any)
+					if !ok {
+						t.Fatal("invalid branch")
+					}
+					if !check(schema, v, file) {
+						return false
+					}
+				}
+			case "not":
+				schema, ok := rule.(map[string]any)
+				if !ok {
+					t.Fatal("invalid not")
+				}
+				if check(schema, v, file) {
+					return false
+				}
 			case "$ref":
 				ref, ok := rule.(string)
 				if !ok {
@@ -249,10 +279,11 @@ func reportSchemaError(t *testing.T, value any) error {
 	return nil
 }
 
+// QE23: the report's own members are refused when they break the schema.
 func TestReportSchemaRefusals(t *testing.T) {
 	for _, name := range []string{"Duplicate", "Digest", "Extra", "Host"} {
 		t.Run(name, func(t *testing.T) {
-			raw := []byte(`{"report_version":"4","listed":null,"mode":"offline","live":null,"refusal":null,"host":{"os_version":"release","os_build":null,"arch":null},"standing":"not_determined","baseline_standing":null,"withdrawn":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`)
+			raw := []byte(`{"report_version":"5","listed":null,"mode":"offline","live":null,"refusal":null,"host":{"os_version":"release","os_build":null,"arch":null},"standing":"not_determined","baseline_standing":null,"withdrawn":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`)
 			var value map[string]any
 			if err := json.Unmarshal(raw, &value); err != nil {
 				t.Fatal(err)

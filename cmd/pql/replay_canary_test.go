@@ -10,6 +10,7 @@ import (
 	"testing"
 )
 
+// QL57: replay draws a canary again when it clashes with the set's number masks.
 func TestReplayCanaryRedraw(t *testing.T) {
 	for _, row := range []struct {
 		name, first, next, prefix string
@@ -48,6 +49,7 @@ func TestReplayCanaryRedraw(t *testing.T) {
 	}
 }
 
+// QL57: every placement of a canary is drawn by the same rule.
 func TestReplayCanaryConfigAllPlacements(t *testing.T) {
 	for _, version := range []string{"1", "2"} {
 		t.Run(version, func(t *testing.T) {

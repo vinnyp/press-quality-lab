@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// QE25: an unused store description gives the first reason that holds.
 func TestUnusedStoreReasons(t *testing.T) {
 	for _, row := range []struct {
 		name   string

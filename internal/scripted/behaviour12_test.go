@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// QT5: 1.2 is used exactly when an invocation has a declared input digest.
+// QE1, QT5: 1.2 is used exactly when an invocation has a declared input digest.
 func TestBehaviour12Stdin(t *testing.T) {
 	original := readFile(t, kit+"/examples/behaviour-01.json")
 	for _, version := range []string{"1.0", "1.1", "1.2"} {

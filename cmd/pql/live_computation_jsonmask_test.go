@@ -8,6 +8,7 @@ import (
 	"testing"
 )
 
+// QL23, QL45: a live computation reads text masks alone.
 func TestLiveComputationKeepsTextMasksForJSON(t *testing.T) {
 	m := livemask.New([]livemask.Credential{{Value: "12345678", Secret: true}}, nil)
 	m.Collect(livemask.Text{Raw: `[-12345678.5]`, Body: true})

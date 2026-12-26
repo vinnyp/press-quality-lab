@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+// QE1, QL54, QL55: a recorded set names version 1.5 and recording version 2.
 func TestRecordingFactsVersion(t *testing.T) {
 	s := &liveCommandSource{}
 	data := s.recordingFacts()

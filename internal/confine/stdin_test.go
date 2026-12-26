@@ -41,6 +41,7 @@ func TestDeclaredStdinResolver(t *testing.T) {
 	}
 }
 
+// QH13: discovery and refusal runs keep the empty standard input.
 func TestDeclaredStdinExcludedInvocations(t *testing.T) {
 	r := resolverFixture()
 	r.Subject.Stdin = "foreign-template-input"

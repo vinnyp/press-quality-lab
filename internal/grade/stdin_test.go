@@ -29,6 +29,7 @@ func (stdinPublicationSource) Observe(key observe.Key, _ observe.Spec) (observe.
 	return observe.Run{Stdout: []byte(text), StdoutSeen: int64(len(text)), Markers: observe.Markers{Confinement: true}}, nil
 }
 
+// QE18, QE25: no output of a grade shows a declared standard input.
 func TestDeclaredStdinPublication(t *testing.T) {
 	for _, rejected := range []bool{false, true} {
 		name := "Accepted"

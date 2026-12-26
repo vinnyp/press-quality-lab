@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// QE25, QP23: each governing description with a reason is named, inherited or its own.
 func TestListedDescriptionNames(t *testing.T) {
 	sub := Object{"commands": Array{Object{"words": Array{"read"}, "rows": Object{"live": Object{"format": "json", "pointer": "/items"}, "store": Object{"format": "json", "pointer": "", "single_record": true, "may_be_empty": "missing locally"}, "may_be_empty": "empty account"}}}, "live": Object{"sync": "none", "commands": Array{}, "mcp": "none"}}
 	p := plan.Plan{Scopes: []rulebook.Scope{"conformance"}, Checks: []plan.Check{
@@ -27,6 +28,7 @@ func TestListedDescriptionNames(t *testing.T) {
 	}
 }
 
+// QE25: a preview is counted and named, and empty lists are present.
 func TestListedPreviewAndEmptyLists(t *testing.T) {
 	sub := Object{"commands": Array{Object{"words": Array{"erase"}, "class": "destructive", "refusal": Object{"preview": "would remove", "args": Array{}, "confirm": Object{}, "env": Object{}}}}}
 	p := plan.Plan{Scopes: []rulebook.Scope{"destructive"}, Checks: []plan.Check{{ID: "a", Preimage: Object{"probe": "refusal", "words": Array{"erase"}}}}}

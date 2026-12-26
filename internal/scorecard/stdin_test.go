@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// QE25: the scorecard shows each declared standard input's size and short part.
 func TestDeclaredStdinDisplay(t *testing.T) {
 	var out bytes.Buffer
 	doc := object{"request": "grade", "judge_output": object{}, "listed": object{"stdin": array{object{"words": array{"read"}, "bytes": 12, "short_part": true}, object{"words": array{}, "bytes": 8, "short_part": false}}}}

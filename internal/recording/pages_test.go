@@ -148,6 +148,7 @@ func TestReplayReturnedValues(t *testing.T) {
 	}
 }
 
+// QL23, QL69: a short foreign value is masked only where it stands.
 func TestReplayShortForeignValue(t *testing.T) {
 	m := livemask.New(nil, nil)
 	m.LimitLearned(4096, 256<<10)

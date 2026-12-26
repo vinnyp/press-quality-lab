@@ -378,6 +378,9 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 		}
 		u19ClearRecords(t, store)
 	}
+	if err := maskTagFault(list(c["covers"]), set); err != nil {
+		t.Error(err)
+	}
 	if mode == "live" && live["replay_twin"] != nil {
 		received := append(inherited, api.API.ReceivedValues()...)
 		twinSource := filepath.Join(kit, "cases", stringField(live["replay_twin"]))

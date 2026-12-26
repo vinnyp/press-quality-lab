@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+// QT5: the invocation key holds the digest of a declared standard input.
 func TestDeclaredStdinKey(t *testing.T) {
 	s := Object{"commands": Array{Object{"words": Array{"read"}}}, "offline": Array{Object{"applies_to": Array{Array{"read"}}, "stdin": "{\"name\":\"gear\"}\n"}}}
 	for _, home := range []string{"seed", "planted", "runbook"} {

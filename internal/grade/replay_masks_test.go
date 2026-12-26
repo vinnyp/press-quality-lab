@@ -16,6 +16,8 @@ import (
 )
 
 // QL70: which checks the guard stops and which reds the mark names.
+// QL42, QL70, QE25: the guard, the divergence control and the mark, in order, and
+// what the record lists of them.
 func TestReplayMaskControls(t *testing.T) {
 	for _, row := range []struct {
 		name, version, live, replay, binary, family, cause string
@@ -100,6 +102,35 @@ func TestReplayMaskControls(t *testing.T) {
 						}
 					}
 				}
+			}
+		})
+	}
+}
+
+// QL42, QL52: step 26 decides the sync's own run as it decides any check: the
+// guard first, and the divergence control when no mask broke the body.
+func TestReplayMaskSyncRun(t *testing.T) {
+	for _, row := range []struct {
+		name, live, replay, cause string
+		broken                    bool
+	}{
+		{"guard_before_divergence", "held", "not_held", "recorded_body_broken", true},
+		{"divergence", "held", "not_held", "replay_diverged", false},
+		{"live_result_stands", "held", "held", "", true},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			key := plan.ProbeKey("sync", "run", plan.Array{"sync"}, 1)
+			ch := plan.Check{ID: "check", Mode: plan.ReplayMode, Keys: []plan.Object{key}, Preimage: plan.Object{"family": "sync", "probe": "run"}}
+			checks := []collect.Check{{Plan: ch, Result: decide.Result{Outcome: decide.Outcome(row.replay), Level: 24}, Invocations: []observe.Invocation{{Key: observe.Key(key)}}}}
+			set := &ReplaySet{Facts: strictjson.Object{"recording_version": "1", "binary_digest": "binary"}, Outcomes: map[string]strictjson.Object{ch.ID: {"outcome": row.live}}, Served: func() []decide.ReplayInvocation {
+				return []decide.ReplayInvocation{{Key: observe.Key(key), Exchanges: []decide.ReplayExchange{{Name: "page", Broken: row.broken, Masked: row.broken}}}}
+			}}
+			if err := replayMaskControls(checks, plan.Plan{Checks: []plan.Check{ch}}, set, snapshot{Binary: Executable{Digest: "binary"}}); err != nil {
+				t.Fatal(err)
+			}
+			got := checks[0].Result
+			if got.Cause != row.cause || (row.cause == "") != (got.Outcome == "held") {
+				t.Fatalf("result=%+v want cause %q", got, row.cause)
 			}
 		})
 	}

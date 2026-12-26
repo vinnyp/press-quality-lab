@@ -2,6 +2,7 @@ package livemask
 
 import "testing"
 
+// QL56: a canary the subject sends matches the mask recorded for it.
 func TestReplayRecordingWholeCanary(t *testing.T) {
 	for _, test := range []struct {
 		name string
@@ -25,6 +26,7 @@ func TestReplayRecordingWholeCanary(t *testing.T) {
 	}
 }
 
+// QL56: a canary inside a longer number is no match.
 func TestReplayRecordingLongerNumber(t *testing.T) {
 	m := Replay([]Credential{{Value: "87654321"}})
 	for _, test := range []struct{ raw, want string }{
@@ -39,6 +41,7 @@ func TestReplayRecordingLongerNumber(t *testing.T) {
 	}
 }
 
+// QL56: overlapping canaries are resolved as the masks were.
 func TestReplayRecordingOverlappingCanary(t *testing.T) {
 	m := Replay([]Credential{{Value: "87654321"}, {Value: "prefix87654321"}})
 	got := m.ReplayRecordingText(Text{Raw: "items/prefix87654321", Target: true}, map[int]string{1: "2000000000"}, map[string]bool{"2000000000": true})

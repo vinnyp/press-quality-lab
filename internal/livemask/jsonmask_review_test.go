@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// QL69: a number inside a larger replacement is not sought everywhere.
 func TestJSONQuotedNumberIsNotPropagated(t *testing.T) {
 	m := New([]Credential{{Value: "12345678"}, {Value: "12345678\n9"}}, nil)
 	m.Collect(Text{Raw: `[12345678]`, Body: true})
@@ -38,6 +39,7 @@ func TestJSONLineFeedStartsMatch(t *testing.T) {
 	}
 }
 
+// QL23: in an encoded run a mask covers the characters that hold a bit of it.
 func TestBase64BitSpans(t *testing.T) {
 	for _, row := range []struct {
 		name, raw, want string
@@ -115,6 +117,7 @@ func TestBase64BitSpans(t *testing.T) {
 	}
 }
 
+// QL23: the not-secret part of a composite form is no span the engine replaced.
 func TestBasicExcludedUserSpan(t *testing.T) {
 	m := New(nil, nil)
 	m.AddBasic("someuser", "hunter2pass")
@@ -124,6 +127,7 @@ func TestBasicExcludedUserSpan(t *testing.T) {
 	}
 }
 
+// QL69: a replacement grows until the body parses again.
 func TestJSONGrowthDirect(t *testing.T) {
 	for _, raw := range []string{`{"outer":{"inner":1}}`, "[0]\n{\"outer\":{\"inner\":1}}\n[2]"} {
 		b := bodyJSON(raw)

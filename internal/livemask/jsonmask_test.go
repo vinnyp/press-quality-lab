@@ -9,6 +9,7 @@ import (
 	"testing"
 )
 
+// QL69: each row of the table of replacements.
 func TestJSONMaskRows(t *testing.T) {
 	rows := []struct{ name, raw, secret, want string }{
 		{"number", `[-12345678.5e2]`, "12345678", `[2000000000]`},
@@ -36,6 +37,7 @@ func TestJSONMaskRows(t *testing.T) {
 	}
 }
 
+// QL69: equal numbers share one mask across the set.
 func TestJSONNumberSet(t *testing.T) {
 	m := New([]Credential{{Value: "12345678"}, {Value: "87654321"}}, nil)
 	m.Collect(Text{Raw: `/87654321?q=12345678&z=0012345678`, Target: true})
@@ -58,6 +60,7 @@ func TestJSONNumberSet(t *testing.T) {
 	}
 }
 
+// QL69: a value masked only where it stands is not sought elsewhere.
 func TestJSONNumberShortLocation(t *testing.T) {
 	m := New(nil, nil)
 	m.LimitLearned(4096, 256<<10)
@@ -77,6 +80,7 @@ func TestJSONNumberShortLocation(t *testing.T) {
 	}
 }
 
+// QL69: masking is unconfirmed when no mask of the range is free.
 func TestJSONNumberUnconfirmed(t *testing.T) {
 	m := New([]Credential{{Value: "12345678"}}, nil)
 	m.Collect(Text{Raw: `[12345678]`, Body: true})
@@ -91,6 +95,7 @@ func TestJSONNumberUnconfirmed(t *testing.T) {
 	}
 }
 
+// QL69: replacements at the edges of strings, names and containers.
 func TestJSONStructuralEdges(t *testing.T) {
 	rows := []struct {
 		name, raw string
@@ -125,6 +130,7 @@ func TestJSONStructuralEdges(t *testing.T) {
 	}
 }
 
+// QL69: numbers are compared by exact decimal value.
 func TestJSONExactDecimalNumbers(t *testing.T) {
 	huge := strings.Repeat("9", 20000)
 	raw := `[12345678,1.2345678e7,9007199254740992,9007199254740993,-0,0e` + huge + `,12345678e` + huge + `,123456780e` + strings.Repeat("9", 19999) + `8]`
@@ -157,6 +163,7 @@ func TestJSONSeededProperties(t *testing.T) {
 	}
 }
 
+// QL69, QL55: a quoted mask spans its two quotes.
 func TestJSONMaskSpanQuotes(t *testing.T) {
 	m := New([]Credential{{Value: `"secret"`}}, nil)
 	m.Collect(Text{Raw: `["secret"]`, Body: true})
@@ -166,6 +173,7 @@ func TestJSONMaskSpanQuotes(t *testing.T) {
 	}
 }
 
+// QL69: where a plain spelling or a digit run takes the number mask.
 func TestJSONNumberPlainLocations(t *testing.T) {
 	m := New([]Credential{{Value: "12345678"}}, nil)
 	m.Collect(Text{Raw: `[-12345678.5,12345678]`, Body: true})
@@ -185,6 +193,7 @@ func TestJSONNumberPlainLocations(t *testing.T) {
 	}
 }
 
+// QL69: number masks stay within a 32-bit signed integer.
 func TestJSONNumberMaskRange(t *testing.T) {
 	m := New(nil, nil)
 	if j, ok := m.numberOffset(146169); !ok || j != 0 {
@@ -195,6 +204,7 @@ func TestJSONNumberMaskRange(t *testing.T) {
 	}
 }
 
+// QL69: an encoded run stops at an escape.
 func TestJSONBase64StopsAtEscape(t *testing.T) {
 	m := New([]Credential{{Value: "abc"}}, nil)
 	m.Collect(Text{Raw: `["\u0061YWJj"]`, Body: true})
@@ -207,6 +217,7 @@ func TestJSONBase64StopsAtEscape(t *testing.T) {
 	}
 }
 
+// QL69: the offset avoids a mask that clashes.
 func TestJSONNumberOffsetAvoidsForms(t *testing.T) {
 	m := New([]Credential{{Value: "12345678"}, {Value: "20000000"}}, nil)
 	m.Collect(Text{Raw: `[12345678]`, Body: true})
@@ -232,6 +243,7 @@ func TestJSONNumberOffsetAvoidsLongFormOfShortValue(t *testing.T) {
 	}
 }
 
+// QL69: overlapping replacements become one.
 func TestJSONJoinedMasks(t *testing.T) {
 	rows := []struct {
 		name, raw string
@@ -258,6 +270,7 @@ func TestJSONJoinedMasks(t *testing.T) {
 	}
 }
 
+// QL69: repeated names, raw bytes and lone surrogates are still JSON.
 func TestJSONGrammarBoundary(t *testing.T) {
 	for _, raw := range []string{`{"a":"abcdefgh","a":"\ud800"}`, "[\"abcdefgh\",\"\xff\"]", strings.Repeat("[", 10000) + `"abcdefgh"` + strings.Repeat("]", 10000)} {
 		m := New([]Credential{{Value: "abcdefgh"}}, nil)
@@ -269,6 +282,26 @@ func TestJSONGrammarBoundary(t *testing.T) {
 	}
 }
 
+// QL69: a body nested deeper than 10,000 levels is plain text, so a match in it
+// takes a text mask and its number takes no number mask.
+func TestJSONDepthLimit(t *testing.T) {
+	for _, row := range []struct {
+		name string
+		deep int
+		want string
+	}{{"at_limit", 10000, "2000000000"}, {"over_limit", 10001, "pqlmasked00000001"}} {
+		t.Run(row.name, func(t *testing.T) {
+			m := New([]Credential{{Value: "12345678"}}, nil)
+			m.Collect(Text{Raw: strings.Repeat("[", row.deep) + "12345678" + strings.Repeat("]", row.deep), Body: true})
+			r := m.Finalize()
+			if got := strings.Trim(r.Texts[0], "[]"); got != row.want || m.Scan(r) {
+				t.Fatalf("got %q want %q", got, row.want)
+			}
+		})
+	}
+}
+
+// QL69: number masks in kept and always-masked headers.
 func TestJSONNumberStructuredHeaders(t *testing.T) {
 	m := New([]Credential{{Value: "12345678"}}, nil)
 	m.Collect(Text{Raw: `[-12345678.5]`, Body: true})
@@ -286,6 +319,7 @@ func TestJSONNumberStructuredHeaders(t *testing.T) {
 	}
 }
 
+// QL69: number masks in links and request targets.
 func TestJSONNumberKeptLinksAndLocations(t *testing.T) {
 	m := New([]Credential{{Value: "12345678"}}, nil)
 	m.Collect(Text{Raw: `[12345678]`, Body: true})
