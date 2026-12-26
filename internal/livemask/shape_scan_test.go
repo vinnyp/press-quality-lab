@@ -22,3 +22,16 @@ func TestShapeValues(t *testing.T) {
 		})
 	}
 }
+
+// QL47: output shape scans do not resolve JSON escapes at token boundaries.
+func TestShapeValuesEscapedBoundary(t *testing.T) {
+	const token = "npm_abcdefghijklmnopqrstuvwxyzABCDEFGHIJ"
+	if got := ShapeValues("\n" + token); !reflect.DeepEqual(got, []string{token}) {
+		t.Fatalf("literal line end matches %q", got)
+	}
+	for _, text := range []string{`\nnpm_abcdefghijklmnopqrstuvwxyzABCDEFGHIJ`, `\\nnpm_abcdefghijklmnopqrstuvwxyzABCDEFGHIJ`} {
+		if got := ShapeValues(text); len(got) != 0 {
+			t.Fatalf("escaped line end matched %q", got)
+		}
+	}
+}

@@ -3284,6 +3284,16 @@
       {
         "kind": "case",
         "case": "case-182"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/key_leak_test.go",
+        "function": "TestKeyLeakNormalizedSuppliedShapes"
+      },
+      {
+        "kind": "test",
+        "file": "internal/livemask/shape_scan_test.go",
+        "function": "TestShapeValuesEscapedBoundary"
       }
     ],
     "QL48": [

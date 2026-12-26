@@ -72,6 +72,54 @@ func TestKeyLeakShapes(t *testing.T) {
 		})
 	}
 }
+
+// QL47: responses and the pristine seed supply shapes in every normalized text.
+func TestKeyLeakNormalizedSuppliedShapes(t *testing.T) {
+	const token = "npm_abcdefghijklmnopqrstuvwxyzABCDEFGHIJ"
+	for _, row := range []struct {
+		name, body, output            string
+		seed, declared, found, exempt bool
+	}{
+		{"response", `{"value":"\nnpm_abcdefghijklmnopqrstuvwxyzABCDEFGHIJ"}`, "\n" + token, false, false, false, true},
+		{"seed", `{"value":"\nnpm_abcdefghijklmnopqrstuvwxyzABCDEFGHIJ"}`, "\n" + token, true, false, false, true},
+		{"response_twice", `{"value":"\\nnpm_abcdefghijklmnopqrstuvwxyzABCDEFGHIJ"}`, "\n" + token, false, false, false, true},
+		{"seed_twice", `{"value":"\\nnpm_abcdefghijklmnopqrstuvwxyzABCDEFGHIJ"}`, "\n" + token, true, false, false, true},
+		{"declared", `{"value":"\nnpm_abcdefghijklmnopqrstuvwxyzABCDEFGHIJ"}`, "\n" + token, false, true, true, false},
+		{"absent", `{"value":"ordinary response"}`, "\n" + token, false, false, true, false},
+		{"escaped_output", `{"value":"ordinary response"}`, `\nnpm_abcdefghijklmnopqrstuvwxyzABCDEFGHIJ`, false, false, false, false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			c := newKeyLeakCollector(relaywire.Config{}, nil)
+			c.text("stdout", []byte(row.output), false, true)
+			if row.seed {
+				c.response(row.body)
+			} else {
+				cfg := relaywire.Config{}
+				if row.declared {
+					cfg.ResponseBodies = []string{"/value"}
+				}
+				c.exchange(&relaywire.Exchange{Invocation: "subject", Response: learnedJSON(t, map[string]any{"status": 200, "body": []byte(row.body)}), Attribution: []byte(`{"credentials":[]}`)}, cfg)
+			}
+			got := c.result()
+			wantLeaks, wantExempt := 0, 0
+			if row.found {
+				wantLeaks = 1
+			}
+			if row.exempt {
+				wantExempt = 1
+			}
+			if got.Found != row.found || len(got.Leaks) != wantLeaks || len(got.ExemptShapes) != wantExempt || got.ScanBound {
+				t.Fatalf("scan %+v", got)
+			}
+			for _, leak := range append(got.Leaks, got.ExemptShapes...) {
+				if leak.Place != "stdout" || leak.Encoding != "known_shape" {
+					t.Fatalf("shape place %+v", leak)
+				}
+			}
+		})
+	}
+}
+
 func TestKeyLeakFile(t *testing.T) {
 	value := "pql-synthetic-file-value"
 	for _, r := range []struct {
