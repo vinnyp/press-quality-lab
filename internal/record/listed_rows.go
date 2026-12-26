@@ -144,7 +144,7 @@ func unusedStoreReason(p plan.Plan, sub, command Object) string {
 	if !listedScope(p, "conformance") || command["class"] == "destructive" && !listedScope(p, "destructive") {
 		return "out_of_scope"
 	}
-	if live["sync"] == "absent" {
+	if live["sync"] == "none" {
 		return "no_sync"
 	}
 	return "no_store_label"

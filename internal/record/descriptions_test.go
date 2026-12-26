@@ -7,7 +7,7 @@ import (
 )
 
 func TestListedDescriptionNames(t *testing.T) {
-	sub := Object{"commands": Array{Object{"words": Array{"read"}, "rows": Object{"live": Object{"format": "json", "pointer": "/items"}, "store": Object{"format": "json", "pointer": "", "single_record": true, "may_be_empty": "missing locally"}, "may_be_empty": "empty account"}}}, "live": Object{"sync": "absent", "commands": Array{}, "mcp": "none"}}
+	sub := Object{"commands": Array{Object{"words": Array{"read"}, "rows": Object{"live": Object{"format": "json", "pointer": "/items"}, "store": Object{"format": "json", "pointer": "", "single_record": true, "may_be_empty": "missing locally"}, "may_be_empty": "empty account"}}}, "live": Object{"sync": "none", "commands": Array{}, "mcp": "none"}}
 	p := plan.Plan{Scopes: []rulebook.Scope{"conformance"}, Checks: []plan.Check{
 		{ID: "b", Preimage: Object{"family": "source_label", "probe": "store", "invocation": Object{"words": Array{"read"}}}},
 		{ID: "a", Preimage: Object{"family": "determinism", "invocation": Object{"words": Array{"read"}}}},

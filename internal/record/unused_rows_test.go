@@ -14,14 +14,14 @@ func TestUnusedStoreReasons(t *testing.T) {
 		change func(Object, Object)
 		want   string
 	}{
-		{"placeholder_before_exclusion", []rulebook.Scope{"conformance"}, "absent", func(_ Object, c Object) {
+		{"placeholder_before_exclusion", []rulebook.Scope{"conformance"}, "none", func(_ Object, c Object) {
 			c["prints_source"] = Object{"placeholder": "declare source"}
 			c["must_not_run"] = "unsafe"
 		}, "placeholder"},
-		{"exclusion_before_scope", []rulebook.Scope{"destructive"}, "absent", func(_ Object, c Object) { c["must_not_run"] = "unsafe" }, "excluded"},
+		{"exclusion_before_scope", []rulebook.Scope{"destructive"}, "none", func(_ Object, c Object) { c["must_not_run"] = "unsafe" }, "excluded"},
 		{"sync_excluded", []rulebook.Scope{"conformance"}, Object{"command": Array{"read"}}, func(_ Object, c Object) { c["must_not_run"] = "unsafe" }, "excluded"},
-		{"scope_before_sync", []rulebook.Scope{"destructive"}, "absent", func(Object, Object) {}, "out_of_scope"},
-		{"no_sync", []rulebook.Scope{"conformance"}, "absent", func(Object, Object) {}, "no_sync"},
+		{"scope_before_sync", []rulebook.Scope{"destructive"}, "none", func(Object, Object) {}, "out_of_scope"},
+		{"no_sync", []rulebook.Scope{"conformance"}, "none", func(Object, Object) {}, "no_sync"},
 		{"no_store_label", []rulebook.Scope{"conformance"}, Object{}, func(Object, Object) {}, "no_store_label"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
