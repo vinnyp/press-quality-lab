@@ -1,0 +1,146 @@
+package grade
+
+import (
+	"io"
+	"reflect"
+	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/collect"
+	"github.com/vinnyp/press-quality-lab/internal/decide"
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/store"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
+)
+
+func TestReplayMaskControls(t *testing.T) {
+	for _, row := range []struct {
+		name, version, live, replay, binary, family, cause string
+		broken, masked, guarded, marked                    bool
+	}{
+		{"guard_red", "1", "held", "not_held", "binary", "", "recorded_body_broken", true, true, true, false},
+		{"guard_hold", "1", "not_held", "held", "binary", "", "recorded_body_broken", true, true, true, false},
+		{"guard_new_check", "1", "", "held", "binary", "", "recorded_body_broken", true, true, true, false},
+		{"live_red_stands", "1", "not_held", "not_held", "binary", "", "", true, true, false, true},
+		{"live_hold_stands", "1", "held", "held", "binary", "", "", true, true, false, false},
+		{"changed_binary", "1", "held", "held", "changed", "", "recorded_body_broken", true, true, true, false},
+		{"already_unobserved", "1", "held", "not_observed", "binary", "", "original", true, true, false, false},
+		{"key_leak_exempt", "1", "not_held", "not_held", "binary", "key_leak", "", true, true, false, false},
+		{"divergence_before_mark", "2", "held", "not_held", "binary", "", "replay_diverged", false, true, false, false},
+		{"version_two_red", "2", "not_held", "not_held", "binary", "", "", false, true, false, true},
+		{"version_two_new_check", "2", "", "not_held", "binary", "", "", false, true, false, true},
+		{"no_mask", "2", "not_held", "not_held", "binary", "", "", false, false, false, false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			key := plan.ProbeKey("byte_bound", nil, plan.Array{"list"}, 1)
+			ch := plan.Check{ID: "check", Mode: plan.ReplayMode, Keys: []plan.Object{key}, Preimage: plan.Object{"family": row.family}}
+			result := decide.Result{Outcome: decide.Outcome(row.replay), Level: 8}
+			if row.replay == "not_observed" {
+				result.Cause = "original"
+			}
+			checks := []collect.Check{{Plan: ch, Result: result, Invocations: []observe.Invocation{{Key: observe.Key(key)}}}}
+			set := &ReplaySet{Facts: strictjson.Object{"recording_version": row.version, "binary_digest": row.binary}, Outcomes: map[string]strictjson.Object{}, Served: func() []decide.ReplayInvocation {
+				return []decide.ReplayInvocation{{Key: observe.Key(key), Exchanges: []decide.ReplayExchange{{Name: "first", Broken: row.broken, Masked: row.masked}, {Name: "second", Broken: true, Masked: row.masked}}}}
+			}}
+			if !row.broken {
+				set.Served = func() []decide.ReplayInvocation {
+					return []decide.ReplayInvocation{{Key: observe.Key(key), Exchanges: []decide.ReplayExchange{{Name: "first", Masked: row.masked}}}}
+				}
+			}
+			if row.live != "" {
+				set.Outcomes[ch.ID] = strictjson.Object{"outcome": row.live}
+			}
+			replayMaskControls(checks, plan.Plan{Checks: []plan.Check{ch}}, set, snapshot{Binary: Executable{Digest: "binary"}})
+			got := checks[0].Result
+			if row.marked {
+				expected := result
+				expected.ReplayMask = got.ReplayMask
+				if !reflect.DeepEqual(got, expected) {
+					t.Fatalf("mark changed result: got=%+v want=%+v", got, expected)
+				}
+			}
+			if got.Cause != row.cause {
+				t.Fatalf("result=%+v want cause=%s", got, row.cause)
+			}
+			if row.guarded && (got.Outcome != decide.NotObserved || got.Reason != "input_missing" || got.CauseExchange != "first") {
+				t.Fatalf("guard=%+v", got)
+			}
+			listed := record.Listed(plan.Plan{}, plan.ReplayMode, nil, map[string]record.Resolution{ch.ID: {Result: got}}, nil)
+			masks := listed["masks"].(strictjson.Object)
+			for _, name := range []string{"guarded", "marked"} {
+				rows := masks[name].(strictjson.Array)
+				want := row.guarded
+				if name == "marked" {
+					want = row.marked
+				}
+				if (len(rows) == 1) != want {
+					t.Fatalf("%s=%v want present=%v", name, rows, want)
+				}
+				if want {
+					detail := rows[0].(strictjson.Object)
+					live := row.live
+					if live == "" {
+						live = "none"
+					}
+					if detail["check_id"] != ch.ID || detail["exchange"] != "first" || detail["live_outcome"] != live {
+						t.Fatal(detail)
+					}
+					if name == "marked" {
+						action := "A response this check depends on holds a mask, which may be the cause. A live grade settles it."
+						if row.live == "not_held" {
+							action = "This check was also red in the live grade."
+						}
+						if detail["next_action"] != action {
+							t.Fatal(detail)
+						}
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestReplayMaskGradeWiring(t *testing.T) {
+	o, d, r, set := wiringReplay(t)
+	original := d.LiveSource
+	d.LiveSource = func(p Planned, w *throwaway.Workspace, m *record.Masker) (observe.LiveSource, func() error, error) {
+		source, close, err := original(p, w, m)
+		set.Facts["recording_version"] = "1"
+		var served []decide.ReplayInvocation
+		for _, ch := range p.Plan.Checks {
+			for _, key := range ch.Keys {
+				served = append(served, decide.ReplayInvocation{Key: observe.Key(key), Exchanges: []decide.ReplayExchange{{Name: "synthetic-exchange", Masked: true, Broken: true}}})
+			}
+		}
+		set.Served = func() []decide.ReplayInvocation { return served }
+		return source, close, err
+	}
+	var saved store.Record
+	d.Write = func(rec store.Record) error { saved = rec; return nil }
+	code, err := Run(o, d, io.Discard)
+	if err != nil || code == 70 || code == 2 {
+		t.Fatalf("code=%d err=%v", code, err)
+	}
+	masks := subjectObject(r.Listed["masks"])
+	if len(subjectArray(masks["guarded"])) == 0 {
+		t.Fatalf("no guarded checks: %s", strictjson.Write(r.Listed))
+	}
+	if !strictjson.EqualJSON(saved.Listed, r.Listed) {
+		t.Fatal("stored record and report listed facts differ")
+	}
+	found := false
+	for _, v := range subjectArray(r.Live["causes"]) {
+		cause := subjectObject(v)
+		if cause["cause"] == "recorded_body_broken" {
+			found = true
+			if cause["exchange"] != "synthetic-exchange" {
+				t.Fatal(cause)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("guarded result did not reach report causes")
+	}
+}

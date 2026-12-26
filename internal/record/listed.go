@@ -27,7 +27,7 @@ func Listed(p plan.Plan, mode plan.Mode, sub Object, results map[string]Resoluti
 		listed["rows"] = listedRows(p, mode, sub, results)
 	}
 	if mode == plan.ReplayMode {
-		listed["masks"] = Object{"guarded": Array{}, "marked": Array{}}
+		listed["masks"] = listedMasks(results)
 	}
 	return listed
 }
@@ -198,4 +198,26 @@ func listedSeedHasContent(ch plan.Check) bool {
 		}
 	}
 	return observe.RefusalSeedFile(seed, store, books) != ""
+}
+
+func listedMasks(results map[string]Resolution) Object {
+	guarded, marked := Array{}, Array{}
+	ids := make([]string, 0, len(results))
+	for id := range results {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		detail := results[id].Result.ReplayMask
+		if detail == nil {
+			continue
+		}
+		if detail.Guarded != "" {
+			guarded = append(guarded, Object{"check_id": id, "exchange": detail.Guarded, "live_outcome": detail.LiveOutcome})
+		}
+		if detail.Marked != "" {
+			marked = append(marked, Object{"check_id": id, "exchange": detail.Marked, "live_outcome": detail.LiveOutcome, "next_action": detail.NextAction})
+		}
+	}
+	return Object{"guarded": guarded, "marked": marked}
 }

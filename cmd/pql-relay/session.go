@@ -13,13 +13,14 @@ import (
 )
 
 type session struct {
-	mu        sync.Mutex
-	waitingMu sync.Mutex
-	writer    *relaywire.Writer
-	waiting   map[string]chan *relaywire.Playback
-	serial    uint64
-	dropped   uint64
-	ctx       context.Context
+	mu          sync.Mutex
+	waitingMu   sync.Mutex
+	playbackIDs sync.Map
+	writer      *relaywire.Writer
+	waiting     map[string]chan *relaywire.Playback
+	serial      uint64
+	dropped     uint64
+	ctx         context.Context
 }
 
 func (s *session) send(f relaywire.Frame) error {
@@ -45,7 +46,15 @@ func (s *session) exchange(e relay.Exchange, degraded bool) error {
 	if err != nil {
 		return err
 	}
+	replayID := ""
+	if id, ok := s.playbackIDs.Load(e.Response); ok {
+		replayID, _ = id.(string)
+		if !degraded {
+			defer s.playbackIDs.Delete(e.Response)
+		}
+	}
 	attribution, err := json.Marshal(struct {
+		ReplayMatch               string        `json:"replay_match,omitempty"`
 		RawHeaders                []byte        `json:"raw_headers,omitempty"`
 		Credentials               []relay.State `json:"credentials"`
 		TransportCause            string        `json:"transport_cause"`
@@ -56,7 +65,7 @@ func (s *session) exchange(e relay.Exchange, degraded bool) error {
 		RequestMaskingUnconfirmed bool          `json:"request_masking_unconfirmed"`
 		OriginalLocation          string        `json:"original_location"`
 		RewrittenLocation         string        `json:"rewritten_location"`
-	}{e.RawHeaders, e.Credentials, e.TransportCause, e.Closed, e.Cause, e.RequestTruncated, e.MaskingUnconfirmed, e.RequestMaskingUnconfirmed, e.OriginalLocation, e.RewrittenLocation})
+	}{replayID, e.RawHeaders, e.Credentials, e.TransportCause, e.Closed, e.Cause, e.RequestTruncated, e.MaskingUnconfirmed, e.RequestMaskingUnconfirmed, e.OriginalLocation, e.RewrittenLocation})
 	if err != nil {
 		return err
 	}
@@ -132,6 +141,7 @@ func (s *session) Match(ctx context.Context, id string, r relay.Request, states 
 			return nil, err
 		}
 		response.WireBody = response.Body
+		s.playbackIDs.Store(&response, name)
 		return &response, nil
 	}
 }

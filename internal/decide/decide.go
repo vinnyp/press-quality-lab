@@ -14,7 +14,13 @@ type Reason string
 const NotObserved Outcome = "not_observed"
 const NetworkUnverifiable Reason = "network_unverifiable"
 
+// ReplayMaskDetail is display evidence from QL70, outside the judge input.
+type ReplayMaskDetail struct {
+	Guarded, Marked, LiveOutcome, NextAction string
+}
+
 type Result struct {
+	ReplayMask    *ReplayMaskDetail
 	Rows          *RowCounts
 	Refusal       *RefusalResult
 	Unasserted4xx bool

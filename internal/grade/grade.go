@@ -843,7 +843,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var finishRecording func(strictjson.Object, strictjson.Object, bool)
 	finish := func(checks []collect.Check, controls observe.Controls) (int, error) {
 		if o.Mode == plan.ReplayMode {
-			replayDivergence(checks, replaySet, in)
+			replayMaskControls(checks, p, replaySet, in)
 		}
 		if o.Mode.IsLive() {
 			result.Live["causes"] = liveCheckCauses(checks)

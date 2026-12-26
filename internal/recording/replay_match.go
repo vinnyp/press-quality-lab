@@ -41,6 +41,9 @@ type replayInvocation struct {
 // contacts an upstream, judges a check, or mutates the recording set.
 type Replayer struct {
 	mu             sync.Mutex
+	served         []*ServedInvocation
+	servedByID     map[string]*ServedInvocation
+	pending        map[string][]servedMatch
 	set            *ReplaySet
 	credentials    []ReplayCredential
 	masker         *livemask.Masker
@@ -90,6 +93,10 @@ func (r *Replayer) Open(id string, policy ReplayInvocation) error {
 	}
 	rows := r.set.Exchanges[digest]
 	r.invocations[id] = &replayInvocation{policy: policy, rows: rows, used: make([]bool, len(rows))}
+	if r.servedByID == nil {
+		r.servedByID = map[string]*ServedInvocation{}
+	}
+	r.servedByID[id] = r.registerServed(policy.Key, "")
 	return nil
 }
 
@@ -141,6 +148,14 @@ func (r *Replayer) Match(frame *relaywire.Match) (*relaywire.Playback, error) {
 		if err != nil {
 			return nil, err
 		}
+		var servedResponse servedResponse
+		if err := json.Unmarshal(response, &servedResponse); err != nil {
+			return nil, err
+		}
+		if r.pending == nil {
+			r.pending = map[string][]servedMatch{}
+		}
+		r.pending[frame.Invocation] = append(r.pending[frame.Invocation], servedMatch{id: frame.ID, request: input.Request, response: servedResponse, row: row})
 		out.Unmatched, out.Response = false, response
 		return out, nil
 	}

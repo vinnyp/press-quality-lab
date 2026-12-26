@@ -1,0 +1,87 @@
+package recording
+
+import (
+	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+)
+
+func TestReplayBodyMasks(t *testing.T) {
+	for _, r := range []struct {
+		name, body, content string
+		masked, broken      bool
+	}{
+		{"broken_number", `{"n":pqlmasked000000af}`, "application/json", true, true},
+		{"quoted", `{"n":"pqlmasked000000af"}`, "application/json", true, false},
+		{"broken_before", `{"n":pqlmasked000000af,}`, "application/json", true, false},
+		{"lines", "{\"n\":pqlmasked000000af}\n{}", "application/json", true, false},
+		{"other_type", `{"n":pqlmasked000000af}`, "text/plain", true, false},
+		{"suffix_and_parameters", `{"n":pqlmasked000000af}`, " Application/Problem+JSON ; charset=utf-8", true, true},
+		{"uppercase_hex", `{"n":pqlmasked000000AF}`, "application/json", false, false},
+		{"encoded", `{"n":cHFsbWFza2VkMDAwMDAwYWY=}`, "application/json", true, true},
+		{"hex", `{"n":70716c6d61736b65643030303030306166}`, "application/json", true, true},
+		{"normalized", "{\"n\":pql\x1b[31mmasked0000\n00af}", "application/json", true, true},
+		{"escape_cut", `{"n":"\pqlmasked000000af"}`, "application/json", true, false},
+		{"member_cut", `{pqlmasked000000af:1}`, "application/json", true, false},
+	} {
+		t.Run(r.name, func(t *testing.T) {
+			row := strictjson.Object{"response": strictjson.Object{"body": r.body, "headers": strictjson.Array{strictjson.Array{"Content-Type", r.content}}}}
+			masked, broken := ReplayBodyMasks("1", row)
+			if masked != r.masked || broken != r.broken {
+				t.Fatalf("masked=%v broken=%v want %v %v", masked, broken, r.masked, r.broken)
+			}
+		})
+	}
+}
+
+func TestReplayBodyMasksProvenance(t *testing.T) {
+	for _, r := range []struct {
+		name string
+		row  strictjson.Object
+		want bool
+	}{
+		{"text_is_not_provenance", strictjson.Object{"response": strictjson.Object{"body": "pqlmasked00000001"}, "masks": strictjson.Object{"response_body": strictjson.Array{}}}, false},
+		{"number_span", strictjson.Object{"response": strictjson.Object{"body": "2000000000"}, "masks": strictjson.Object{"response_body": strictjson.Array{strictjson.Object{"at": strictjson.Number("0"), "length": strictjson.Number("10"), "value": strictjson.Number("1")}}}}, true},
+		{"header_only", strictjson.Object{"response": strictjson.Object{"body": "{}"}, "masks": strictjson.Object{"response_body": strictjson.Array{}, "response_headers": strictjson.Array{strictjson.Object{"at": strictjson.Number("0")}}}}, false},
+	} {
+		t.Run(r.name, func(t *testing.T) {
+			masked, broken := ReplayBodyMasks("2", r.row)
+			if masked != r.want || broken {
+				t.Fatalf("got=%v %v", masked, broken)
+			}
+		})
+	}
+}
+
+func TestReplayBodyMasksFirstContentType(t *testing.T) {
+	row := strictjson.Object{"response": strictjson.Object{"body": "pqlmasked00000001", "headers": strictjson.Array{strictjson.Array{"CONTENT-TYPE", "text/plain"}, strictjson.Array{"Content-Type", "application/json"}}}}
+	masked, broken := ReplayBodyMasks("1", row)
+	if !masked || broken {
+		t.Fatalf("first Content-Type: masked=%v broken=%v", masked, broken)
+	}
+}
+
+func TestReplayBodyMaskForms(t *testing.T) {
+	for _, text := range []string{
+		"pqlmasked000000af",
+		"cHFsbWFza2VkMDAwMDAwYWY=",
+		"cHFsbWFza2VkMDAwMDAwYWY",
+		"70716c6d61736b65643030303030306166",
+		"70716C6D61736B65643030303030306166",
+		"%70%71%6C%6D%61%73%6B%65%64%30%30%30%30%30%30%61%66",
+		"%70%71%6c%6d%61%73%6b%65%64%30%30%30%30%30%30%61%66",
+		`\u0070\u0071\u006c\u006d\u0061\u0073\u006b\u0065\u0064\u0030\u0030\u0030\u0030\u0030\u0030\u0061\u0066`,
+		`\u0070\u0071\u006C\u006D\u0061\u0073\u006B\u0065\u0064\u0030\u0030\u0030\u0030\u0030\u0030\u0061\u0066`,
+		"cHFsbWFza2VkMDAwMDAwYW",
+		"BxbG1hc2tlZDAwMDAwMGFm",
+		"wcWxtYXNrZWQwMDAwMDBhZ",
+	} {
+		t.Run(text, func(t *testing.T) {
+			row := strictjson.Object{"response": strictjson.Object{"body": "[" + text + "]", "headers": strictjson.Array{strictjson.Array{"Content-Type", "application/json"}}}}
+			masked, broken := ReplayBodyMasks("1", row)
+			if !masked || !broken {
+				t.Fatalf("form: masked=%v broken=%v", masked, broken)
+			}
+		})
+	}
+}

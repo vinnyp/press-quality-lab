@@ -17,6 +17,7 @@ import (
 
 // ReplaySet contains only validated facts; cmd owns recording reads and transport.
 type ReplaySet struct {
+	Served           func() []decide.ReplayInvocation
 	Digest, Unusable string
 	Facts            strictjson.Object
 	Outcomes         map[string]strictjson.Object
@@ -57,15 +58,19 @@ func replayBaseline(chosen strictjson.Object, set *ReplaySet, lookup func(string
 	return err
 }
 
-func replayDivergence(checks []collect.Check, set *ReplaySet, in snapshot) {
-	if set == nil {
-		return
-	}
+func replayRecordedBinaries(set *ReplaySet, in snapshot) bool {
 	var mcp any
 	if in.MCPExecutable != nil {
 		mcp = in.MCPExecutable.Digest
 	}
-	same := set.Facts != nil && set.Facts["binary_digest"] == in.Binary.Digest && set.Facts["mcp_executable_digest"] == mcp
+	return set != nil && set.Facts != nil && set.Facts["binary_digest"] == in.Binary.Digest && set.Facts["mcp_executable_digest"] == mcp
+}
+
+func replayDivergence(checks []collect.Check, set *ReplaySet, in snapshot) {
+	if set == nil {
+		return
+	}
+	same := replayRecordedBinaries(set, in)
 	for i := range checks {
 		ch := &checks[i]
 		live, exists := set.Outcomes[ch.Plan.ID]
@@ -84,6 +89,9 @@ func replayLive(set *ReplaySet) strictjson.Object {
 		"Replay cannot prove the API's current behaviour, authentication with the real key, real rate limits, the remote effect of writes, bypass traffic, timing, or the effect of request headers, which matching does not compare.",
 		"Playback serves response headers without Content-Encoding and with a recomputed Content-Length; headers outside the kept and always-masked lists have the value pqlheader.",
 		"Replay cannot see requests holding masked values other than values the engine placed. A recording's digest proves integrity, not origin; synthetic facts guard against accident, not intent.",
+		"A masked response can change a value's type, sign, size or order, and can change sorting, filtering, comparisons and dates. A red check that depends on a masked response body is marked; a live grade settles it.",
+		"In recording version 1, a mask-broken JSON response makes dependent checks not observed unless the recorded binaries had the same result live. Earlier calls of the same server start are excluded from that guard unless explicitly compared or read; their red results are marked.",
+		"The guard does not cover JSON lines, JSON under another content type, or masks cutting escapes or quoted member names. Mask text supplied by the API counts as a version 1 mask. Response-header masks are neither guarded nor marked.",
 	}
 	if set.Facts != nil {
 		mcp := set.Facts["mcp_executable_digest"]
