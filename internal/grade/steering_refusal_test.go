@@ -117,3 +117,26 @@ func TestSteeringEarlyRefusalReport(t *testing.T) {
 		})
 	}
 }
+
+// LS1, LS37: every accepted subject version can declare either new priced model.
+func TestSteeringCurrentDeclarations(t *testing.T) {
+	data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-718/subject.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, version := range []string{"1.2", "1.3", "1.4"} {
+		for _, model := range []string{"claude-sonnet-5-6", "claude-opus-5-6"} {
+			t.Run(version+"/"+model, func(t *testing.T) {
+				s, failure := subject.Parse(data)
+				if failure != nil {
+					t.Fatal(failure)
+				}
+				s["subject_file_version"] = version
+				subjectObject(s["steering"])["model"] = model
+				if _, err := liveDeclarations(Options{Mode: plan.LiveMode, PlanOnly: true, Scope: []string{"steering"}}, s, record.NewMasker(nil, nil)); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	}
+}

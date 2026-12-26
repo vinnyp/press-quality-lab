@@ -21,9 +21,11 @@ type SteeringPlanInput struct {
 	ReportedCosts []string
 }
 
-// SteeringPrice returns the sealed price row, or model_unpriced for an absent model.
+// SteeringPrice returns the LS41 price row, or model_unpriced for an absent model.
 func SteeringPrice(model string) (Object, error) {
 	prices := map[string][]string{
+		"claude-sonnet-5-6": {"2", "2.5", "4", "0.1", "10"},
+		"claude-opus-5-6":   {"4", "5", "8", "0.2", "20"},
 		"claude-sonnet-5-5": {"2", "2.5", "4", "0.1", "10"},
 		"claude-opus-5-5":   {"4", "5", "8", "0.2", "20"},
 		"claude-haiku-5-5":  {"0.5", "0.625", "1", "0.05", "2.5"},
