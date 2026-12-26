@@ -166,10 +166,11 @@ type relayExchangePlan struct {
 	originalEncoding, originalLocation, rewrittenLocation relayStoredText
 	start, end                                            int64
 	cut                                                   bool
+	recordMasks                                           bool
 }
 
 func planRelayExchange(f *relaywire.Exchange, context RelayRefusalContext, cfg RelayStoreConfig, m *livemask.Masker) (*relayExchangePlan, error) {
-	p := &relayExchangePlan{frame: f, context: context}
+	p := &relayExchangePlan{frame: f, context: context, recordMasks: m != nil && !cfg.DisableSetBound}
 	if err := json.Unmarshal(f.Request, &p.request); err != nil {
 		return nil, err
 	}
@@ -202,11 +203,11 @@ func planRelayExchange(f *relaywire.Exchange, context RelayRefusalContext, cfg R
 		}
 	}
 	p.method = collectRelayText(m, livemask.Text{Raw: p.request.Method, Method: true})
-	p.target = collectRelayText(m, livemask.Text{Raw: p.request.Target, Locations: livemask.QueryLocationSpans(p.request.Target, cfg.QueryLocations)})
+	p.target = collectRelayText(m, livemask.Text{Raw: p.request.Target, Target: p.recordMasks, Locations: livemask.QueryLocationSpans(p.request.Target, cfg.QueryLocations)})
 	p.requestHeaders = collectRelayHeaders(m, requestRelayHeaders(p.attr.RawHeaders, p.request.Headers), cfg.Request)
 	p.requestBody = relayStoredText{ref: -1}
 	if !p.cut {
-		p.requestBody = collectRelayText(m, livemask.Text{Raw: string(p.request.Body)})
+		p.requestBody = collectRelayText(m, livemask.Text{Raw: string(p.request.Body), Body: p.recordMasks})
 	}
 	policy := cfg.Response
 	policy.Response = true
@@ -221,13 +222,13 @@ func planRelayExchange(f *relaywire.Exchange, context RelayRefusalContext, cfg R
 		if err != nil {
 			return nil, err
 		}
-		p.responseBody = collectRelayText(m, livemask.Text{Raw: string(p.response.Body), Locations: locations})
+		p.responseBody = collectRelayText(m, livemask.Text{Raw: string(p.response.Body), Body: p.recordMasks, Locations: locations})
 	}
 	// Metadata repeats actual received texts; QL23's defined occurrence order
 	// has already seen their first occurrence in the message fields above.
 	p.originalEncoding = collectRelayText(m, livemask.Text{Raw: strings.Join(p.request.OriginalEncoding, ", ")})
-	p.originalLocation = collectRelayText(m, livemask.Text{Raw: p.attr.OriginalLocation})
-	p.rewrittenLocation = collectRelayText(m, livemask.Text{Raw: p.attr.RewrittenLocation})
+	p.originalLocation = collectRelayText(m, livemask.Text{Raw: p.attr.OriginalLocation, Target: p.recordMasks})
+	p.rewrittenLocation = collectRelayText(m, livemask.Text{Raw: p.attr.RewrittenLocation, Target: p.recordMasks})
 	return p, nil
 }
 
@@ -298,7 +299,11 @@ func (p *relayExchangePlan) line(r livemask.Result) ([]byte, error) {
 	if len(key) == 0 {
 		return nil, fmt.Errorf("missing exchange invocation key")
 	}
-	line, err := marshalRelayRecord(map[string]any{"part": "exchange", "key": key, "position": p.frame.Position, "class": p.frame.Class, "request": request, "response": response, "credentials": credentials, "location": location, "interval": map[string]any{"start_ms": p.start / 1000000, "end_ms": p.end / 1000000}, "closed": closed})
+	document := map[string]any{"part": "exchange", "key": key, "position": p.frame.Position, "class": p.frame.Class, "request": request, "response": response, "credentials": credentials, "location": location, "interval": map[string]any{"start_ms": p.start / 1000000, "end_ms": p.end / 1000000}, "closed": closed}
+	if p.recordMasks {
+		document["masks"] = p.maskLists(r)
+	}
+	line, err := marshalRelayRecord(document)
 	return append(line, '\n'), err
 }
 func rawRelayExchangeLine(f *relaywire.Exchange, context RelayRefusalContext, cfg RelayStoreConfig) ([]byte, error) {
@@ -376,7 +381,9 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 	for _, event := range events {
 		if event.exchange != nil {
 			f := event.exchange
-			p, err := planRelayExchange(f, s.contexts[f.Invocation], s.config, m)
+			cfg := s.config
+			cfg.DisableSetBound = !s.enforcingSet()
+			p, err := planRelayExchange(f, s.contexts[f.Invocation], cfg, m)
 			if err != nil {
 				return out, err
 			}
@@ -399,6 +406,12 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 		r := m.Finalize()
 		changed := false
 		for _, p := range plans {
+			if p.boundMaskLists(m, &r, recordingMaskListLimit) {
+				changed = true
+				if p.cut {
+					out.FinalExchangeBounds[p.frame.Invocation] = true
+				}
+			}
 			changed = boundRelayHeaders(p.requestHeaders, m, &r) || changed
 			changed = boundRelayHeaders(p.responseHeaders, m, &r) || changed
 			for _, t := range []relayStoredText{p.originalLocation, p.rewrittenLocation} {
@@ -437,7 +450,7 @@ func (s *RelayStore) Finalize() (RelayStoreResult, error) {
 			continue
 		}
 		out.Scan = func() bool { return m.Scan(r) }
-		out.MaskingUnconfirmed = out.MaskingUnconfirmed || out.Scan()
+		out.MaskingUnconfirmed = out.MaskingUnconfirmed || r.Unconfirmed || out.Scan()
 		out.MaskedBytes = s.receivedBytes
 		for _, p := range plans {
 			line, err := p.line(r)
@@ -535,11 +548,11 @@ func planRelayRefusal(f relayStoredRefusal, cfg RelayStoreConfig, m *livemask.Ma
 	}
 	p.method = collectRelayText(m, livemask.Text{Raw: wire.Request.Method, Method: true})
 	p.record.Request = &relayRefusalRequest{Method: wire.Request.Method, BodyBytes: facts.BodyBytes, Truncated: facts.Truncated, HeadersTruncated: facts.HeadersTruncated, Headers: make([][2]string, 0)}
-	p.target = collectRelayText(m, livemask.Text{Raw: wire.Request.Target, Locations: livemask.QueryLocationSpans(wire.Request.Target, cfg.QueryLocations)})
+	p.target = collectRelayText(m, livemask.Text{Raw: wire.Request.Target, Target: !cfg.DisableSetBound, Locations: livemask.QueryLocationSpans(wire.Request.Target, cfg.QueryLocations)})
 	p.relative = keyed
 	if keyed {
 		if relative := relayRelativeTarget(wire.Request.Target, p.prefix); relative != nil {
-			t := collectRelayText(m, livemask.Text{Raw: *relative, Locations: livemask.QueryLocationSpans(*relative, cfg.QueryLocations)})
+			t := collectRelayText(m, livemask.Text{Raw: *relative, Target: !cfg.DisableSetBound, Locations: livemask.QueryLocationSpans(*relative, cfg.QueryLocations)})
 			p.relativeTarget = &t
 		}
 	}
