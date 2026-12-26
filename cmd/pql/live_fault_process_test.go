@@ -22,6 +22,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/recording"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -100,6 +101,12 @@ func liveFaultRelayHelper() {
 				write(&relaywire.EngineResult{ID: f.Acknowledge, Handled: true})
 			}
 			switch c.BasePath {
+			case "/replay_missing_match", "/replay_unknown_match":
+				attr := json.RawMessage(`{"closed":"completed","credentials":[]}`)
+				if c.BasePath == "/replay_unknown_match" {
+					attr = json.RawMessage(`{"closed":"completed","credentials":[],"replay_match":"unknown"}`)
+				}
+				write(&relaywire.Exchange{Invocation: f.Invocation, Position: 1, Class: "answered", Request: json.RawMessage(`{"method":"GET","target":"items","body":null}`), Response: json.RawMessage(`{"status":200,"body":null}`), Timing: json.RawMessage(`{"start":0,"end":0}`), Attribution: attr})
 			case "/end_after_ack":
 				time.Sleep(100 * time.Millisecond)
 				os.Exit(96)
@@ -142,7 +149,7 @@ func liveFaultRelayHelper() {
 // Both companion and engine are identical, so the real build check still runs.
 func TestLiveSourceRelayFaults(t *testing.T) {
 	binary := liveFaultFixture(t)
-	for _, mode := range []string{"steering_only", "mixed_scope", "open_ready", "mcp_relaunch", "control", "end", "noack", "end_after_ack", "scoped", "unscoped", "stop", "hang", "stream"} {
+	for _, mode := range []string{"replay_missing_match", "replay_unknown_match", "replay_positions", "steering_only", "mixed_scope", "open_ready", "mcp_relaunch", "control", "end", "noack", "end_after_ack", "scoped", "unscoped", "stop", "hang", "stream"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
 			defer cancel()
@@ -240,7 +247,13 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src, closeSource, err := newLiveCommandSource(commandOptions{}, p, w, record.NewMasker(nil, nil), checked)
+	var src observe.LiveSource
+	var closeSource func() error
+	if strings.HasPrefix(mode, "replay_") {
+		src, closeSource, err = newReplayCommandSource(commandOptions{Mode: "replay"}, p, w, record.NewMasker(nil, nil), checked, &recording.ReplaySet{Facts: strictjson.Object{"synthetic": strictjson.Object{"loopback_identity": true, "synthetic_credentials": true}}, Exchanges: map[string][]strictjson.Object{}})
+	} else {
+		src, closeSource, err = newLiveCommandSource(commandOptions{}, p, w, record.NewMasker(nil, nil), checked)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +342,9 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	}
 	key := observe.Key{"kind": "probe", "family": "bare", "probe": nil, "words": strictjson.Array{}, "occurrence": strictjson.Number("1")}
 	id := fmt.Sprintf("%x", sha256.Sum256(strictjson.Write(strictjson.Object(key))))
-	s.exchanges[id] = []observe.Exchange{{Position: 1, Ordinal: 1, RequestBody: []byte("synthetic-request-body"), ResponseBody: []byte("synthetic-response-body")}}
+	if !strings.HasPrefix(mode, "replay_") || mode == "replay_positions" {
+		s.exchanges[id] = []observe.Exchange{{Position: 1, Ordinal: 1, RequestBody: []byte("synthetic-request-body"), ResponseBody: []byte("synthetic-response-body")}}
+	}
 	budget := 1
 	if mode == "end_after_ack" {
 		budget = 3
@@ -338,6 +353,25 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 		budget = 120
 	}
 	run, invokeErr := s.Invoke(key, observe.Spec{HomePath: home, Before: before, BudgetSeconds: budget, Preimage: map[string]any{"invocation": map[string]any{"words": strictjson.Array{}}}}, observe.LiveInput{Credentials: "none"})
+	if strings.HasPrefix(mode, "replay_") {
+		var fault *unconfined.RelayFault
+		if !errors.As(invokeErr, &fault) || !fault.RelayEnded() {
+			t.Fatalf("replay lost relay fault: %v", invokeErr)
+		}
+		closeErr := closeSource()
+		in := s.store.Inputs()
+		if !in.RelayFault || !in.AnyRelayFault || in.Complete {
+			t.Fatalf("replay fault not retained: stop=%v inputs=%+v", closeErr, in)
+		}
+		if fault.Error() != "relay_fault" {
+			t.Fatalf("replay cause=%s", fault.Error())
+		}
+		facts, err := s.KeyLeakEvidence()
+		if err != nil || !facts.RelayFault {
+			t.Fatalf("key-leak missed relay fault: %+v %v", facts, err)
+		}
+		return
+	}
 	if mode == "noack" {
 		if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("subject ran before acknowledgement: stat=%v", err)

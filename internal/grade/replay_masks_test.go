@@ -52,7 +52,9 @@ func TestReplayMaskControls(t *testing.T) {
 			if row.live != "" {
 				set.Outcomes[ch.ID] = strictjson.Object{"outcome": row.live}
 			}
-			replayMaskControls(checks, plan.Plan{Checks: []plan.Check{ch}}, set, snapshot{Binary: Executable{Digest: "binary"}})
+			if err := replayMaskControls(checks, plan.Plan{Checks: []plan.Check{ch}}, set, snapshot{Binary: Executable{Digest: "binary"}}); err != nil {
+				t.Fatal(err)
+			}
 			got := checks[0].Result
 			if row.marked {
 				expected := result
@@ -142,5 +144,89 @@ func TestReplayMaskGradeWiring(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("guarded result did not reach report causes")
+	}
+}
+
+func TestReplayServedAvailability(t *testing.T) {
+	for _, row := range []struct {
+		name           string
+		served         func() []decide.ReplayInvocation
+		ran, wantError bool
+	}{
+		{"missing_hook", nil, true, true},
+		{"source_unavailable", func() []decide.ReplayInvocation { return nil }, true, true},
+		{"none_served", func() []decide.ReplayInvocation { return []decide.ReplayInvocation{} }, true, false},
+		{"no_invocation", nil, false, false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			o, d, r, set := wiringReplay(t)
+			source := d.LiveSource
+			d.LiveSource = func(p Planned, w *throwaway.Workspace, m *record.Masker) (observe.LiveSource, func() error, error) {
+				s, c, e := source(p, w, m)
+				set.Served = row.served
+				return s, c, e
+			}
+			if !row.ran {
+				set.Unusable = "missing COMPLETE"
+			}
+			wrote := false
+			d.Write = func(store.Record) error { wrote = true; return nil }
+			code, err := Run(o, d, io.Discard)
+			if row.wantError {
+				if code != 70 || err == nil || wrote || subjectObject(r.Live["summary"])["complete"] == true {
+					t.Fatalf("code=%d err=%v wrote=%v live=%v", code, err, wrote, r.Live)
+				}
+			} else if err != nil || code == 70 {
+				t.Fatalf("code=%d err=%v", code, err)
+			}
+		})
+	}
+}
+
+func TestReplayGuardFirstBrokenResponse(t *testing.T) {
+	key := plan.ProbeKey("byte_bound", nil, plan.Array{"list"}, 1)
+	ch := plan.Check{ID: "check", Mode: plan.ReplayMode, Keys: []plan.Object{key}}
+	checks := []collect.Check{{Plan: ch, Result: decide.Result{Outcome: "held"}}}
+	set := &ReplaySet{Facts: strictjson.Object{"recording_version": "1"}, Served: func() []decide.ReplayInvocation {
+		return []decide.ReplayInvocation{{Key: observe.Key(key), Exchanges: []decide.ReplayExchange{{Name: "first", Masked: true}, {Name: "second", Masked: true, Broken: true}}}}
+	}}
+	if err := replayMaskControls(checks, plan.Plan{}, set, snapshot{}); err != nil {
+		t.Fatal(err)
+	}
+	got := checks[0].Result
+	if got.Outcome != decide.NotObserved || got.Cause != "recorded_body_broken" || got.CauseExchange != "second" || got.ReplayMask == nil || got.ReplayMask.Guarded != "second" {
+		t.Fatalf("guard=%+v", got)
+	}
+}
+
+func TestReplayGuardKeyLeakChangedBinary(t *testing.T) {
+	key := plan.ProbeKey("key_leak", nil, nil, 1)
+	ch := plan.Check{ID: "check", Mode: plan.ReplayMode, Keys: []plan.Object{key}, Preimage: plan.Object{"family": "key_leak"}}
+	want := decide.Result{Outcome: "not_held"}
+	checks := []collect.Check{{Plan: ch, Result: want}}
+	set := &ReplaySet{Facts: strictjson.Object{"recording_version": "1", "binary_digest": "recorded"}, Outcomes: map[string]strictjson.Object{"check": {"outcome": "not_held"}}, Served: func() []decide.ReplayInvocation {
+		return []decide.ReplayInvocation{{Key: observe.Key(key), Exchanges: []decide.ReplayExchange{{Name: "broken", Masked: true, Broken: true}}}}
+	}}
+	if err := replayMaskControls(checks, plan.Plan{}, set, snapshot{Binary: Executable{Digest: "changed"}}); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(checks[0].Result, want) {
+		t.Fatalf("key leak changed: %+v", checks[0].Result)
+	}
+}
+
+func TestReplayGuardVersionTwoBrokenFlag(t *testing.T) {
+	key := plan.ProbeKey("byte_bound", nil, nil, 1)
+	ch := plan.Check{ID: "check", Mode: plan.ReplayMode, Keys: []plan.Object{key}}
+	want := decide.Result{Outcome: "held"}
+	checks := []collect.Check{{Plan: ch, Result: want}}
+	set := &ReplaySet{Facts: strictjson.Object{"recording_version": "2"}, Served: func() []decide.ReplayInvocation {
+		return []decide.ReplayInvocation{{Key: observe.Key(key), Exchanges: []decide.ReplayExchange{{Name: "broken", Masked: true, Broken: true}}}}
+	}}
+	if err := replayMaskControls(checks, plan.Plan{}, set, snapshot{}); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(checks[0].Result, want) {
+		t.Fatalf("version two guarded: %+v", checks[0].Result)
 	}
 }

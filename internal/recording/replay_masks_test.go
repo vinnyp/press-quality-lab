@@ -85,3 +85,11 @@ func TestReplayBodyMaskForms(t *testing.T) {
 		})
 	}
 }
+
+func TestReplayBodyMasksStoredBase64(t *testing.T) {
+	row := strictjson.Object{"response": strictjson.Object{"body": "eyJuIjpwcWxtYXNrZWQwMDAwMDBhZn0=", "body_encoding": "base64", "headers": strictjson.Array{strictjson.Array{"Content-Type", "application/json"}}}}
+	masked, broken := ReplayBodyMasks("1", row)
+	if !masked || !broken {
+		t.Fatalf("stored base64: masked=%v broken=%v", masked, broken)
+	}
+}

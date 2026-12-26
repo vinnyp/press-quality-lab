@@ -152,6 +152,7 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 			return nil, err
 		}
 		replaySet = set
+		replayServed = nil
 		return &grade.ReplaySet{Digest: set.Digest, Unusable: set.Unusable, Facts: set.Facts, Outcomes: set.Outcomes, Served: func() []decide.ReplayInvocation {
 			if replayServed == nil {
 				return nil

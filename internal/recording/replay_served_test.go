@@ -17,7 +17,7 @@ func TestReplayServedResponses(t *testing.T) {
 	r.set.Facts = strictjson.Object{"recording_version": "1"}
 	response := askReplay(t, r, "run", "GET", "items", "", nil)
 	request := json.RawMessage(`{"method":"GET","target":"items","body":null}`)
-	event := &relaywire.Exchange{Invocation: "run", Position: 3, Class: "answered", Request: request, Response: response.Response, Timing: json.RawMessage(`{"start":19,"end":20}`), Attribution: json.RawMessage(`{"ordinal":2}`)}
+	event := &relaywire.Exchange{Invocation: "run", Position: 3, Class: "answered", Request: request, Response: response.Response, Timing: json.RawMessage(`{"start":19,"end":20}`), Attribution: json.RawMessage(`{"ordinal":2,"replay_match":"match"}`)}
 	if err := r.ObserveServed(event); err != nil {
 		t.Fatal(err)
 	}
@@ -95,10 +95,12 @@ func TestReplayIdenticalBodiesKeepTheirProvenance(t *testing.T) {
 func TestReplayServedChainPositions(t *testing.T) {
 	r := matcherFixture(t, `{"method":"GET","target":"items","body":null}`, `[]`, nil, ReplayInvocation{})
 	response := askReplay(t, r, "run", "GET", "items", "", nil)
-	if err := r.ObserveServed(&relaywire.Exchange{Invocation: "run", Position: 3, Class: "answered", Request: []byte(`{"method":"GET","target":"items","body":null}`), Response: response.Response, Timing: []byte(`{"start":1}`), Attribution: []byte(`{}`)}); err != nil {
+	if err := r.ObserveServed(&relaywire.Exchange{Invocation: "run", Position: 3, Class: "answered", Request: []byte(`{"method":"GET","target":"items","body":null}`), Response: response.Response, Timing: []byte(`{"start":1}`), Attribution: []byte(`{"replay_match":"match"}`)}); err != nil {
 		t.Fatal(err)
 	}
-	r.PositionServed(matchObject(t, matchKey), [][2]int{{1, 2}})
+	if err := r.PositionServed(matchObject(t, matchKey), [][2]int{{1, 2}}); err != nil {
+		t.Fatal(err)
+	}
 	x := r.Served()[0].Exchanges[0]
 	if x.Position != 1 || x.Ordinal != 2 {
 		t.Fatalf("arrival ordinal used as chain position: %+v", x)

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/judge"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
@@ -45,6 +46,7 @@ func wiringReplay(t *testing.T) (Options, Dependencies, *Result, *ReplaySet) {
 	set := &ReplaySet{Digest: strings.Repeat("a", 64), Facts: strictjson.Object{}, Outcomes: map[string]strictjson.Object{}}
 	d.ReadReplay = func(string, string, string) (*ReplaySet, error) { return set, nil }
 	d.LiveSource = func(p Planned, _ *throwaway.Workspace, _ *record.Masker) (observe.LiveSource, func() error, error) {
+		set.Served = func() []decide.ReplayInvocation { return []decide.ReplayInvocation{} }
 		set.Facts["binary_digest"] = p.Binary.Digest
 		set.Facts["mcp_executable_digest"] = nil
 		for _, ch := range p.Plan.Checks {

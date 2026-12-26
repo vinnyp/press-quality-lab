@@ -670,16 +670,7 @@ func (s *liveCommandSource) Match(f *relaywire.Match) (*relaywire.Playback, erro
 
 func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observe.LiveInput) (result observe.Run, invokeErr error) {
 	defer func() {
-		if s.replay == nil || result.Live == nil {
-			return
-		}
-		var positions [][2]int
-		for _, x := range result.Live.Exchanges {
-			if x.Refusal == "" {
-				positions = append(positions, [2]int{x.Position, x.Ordinal})
-			}
-		}
-		s.replay.PositionServed(strictjson.Object(key), positions)
+		invokeErr = errors.Join(invokeErr, s.positionReplayServed(key, result))
 	}()
 
 	if s.replay != nil && key["computation"] == nil {

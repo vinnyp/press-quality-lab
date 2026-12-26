@@ -8,13 +8,20 @@ import (
 
 // replayMaskControls runs after collection's QS5 override, before divergence,
 // then marks only checks that remain red. No live or offline caller reaches it.
-func replayMaskControls(checks []collect.Check, p plan.Plan, set *ReplaySet, in snapshot) {
+func replayMaskControls(checks []collect.Check, p plan.Plan, set *ReplaySet, in snapshot) error {
 	if set == nil {
-		return
+		return nil
 	}
 	var served []decide.ReplayInvocation
 	if set.Served != nil {
 		served = set.Served()
+	}
+	if served == nil {
+		for _, ch := range checks {
+			if len(ch.Invocations) > 0 {
+				return failure(70, "QE16", "replay served responses unavailable")
+			}
+		}
 	}
 	same := replayRecordedBinaries(set, in)
 	for i := range checks {
@@ -62,6 +69,7 @@ func replayMaskControls(checks []collect.Check, p plan.Plan, set *ReplaySet, in 
 			break
 		}
 	}
+	return nil
 }
 
 func replayDependencyCheck(ch collect.Check) plan.Check {

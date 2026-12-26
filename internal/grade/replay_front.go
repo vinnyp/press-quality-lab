@@ -17,6 +17,8 @@ import (
 
 // ReplaySet contains only validated facts; cmd owns recording reads and transport.
 type ReplaySet struct {
+	// Served returns nil when collection is unavailable, and a non-nil empty
+	// slice when collection is available but no invocation served a response.
 	Served           func() []decide.ReplayInvocation
 	Digest, Unusable string
 	Facts            strictjson.Object
