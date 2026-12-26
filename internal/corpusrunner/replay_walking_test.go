@@ -65,6 +65,17 @@ func assertWalkingRecordingParity(t *testing.T, recorded string) {
 				strictjson.Array{"content-type", "application/json"},
 				strictjson.Array{"date", "pqlheader"},
 			}
+			// QL55: only the supplied key is masked in these exchanges.
+			// Header 2 is X-Api-Key; pqlheader is not a mask span.
+			want["masks"] = strictjson.Object{
+				"target": strictjson.Array{}, "request_body": strictjson.Array{},
+				"request_headers": strictjson.Array{strictjson.Object{
+					"header": strictjson.Number("2"), "at": strictjson.Number("0"),
+					"length": strictjson.Number("17"), "value": nil,
+				}},
+				"response_headers": strictjson.Array{}, "response_body": strictjson.Array{},
+				"location": strictjson.Array{},
+			}
 			delete(got, "interval")
 			delete(want, "interval")
 			if !reflect.DeepEqual(got, want) {
@@ -88,11 +99,12 @@ func assertWalkingRecordingParity(t *testing.T, recorded string) {
 	}
 	facts := walkingDocument(t, filepath.Join(recorded, "facts.json"))
 	wantFacts := walkingDocument(t, filepath.Join(kit, "recordings/known-good-get/facts.json"))
-	// QL54: newly recorded facts use 1.4; the sealed fixture keeps its version.
-	if facts["spec_version"] != "1.4" {
+	// QL54, QL55: new sets use specification 1.5 and recording version 2.
+	if facts["spec_version"] != "1.5" {
 		t.Fatalf("new recording spec_version: %v", facts["spec_version"])
 	}
-	wantFacts["spec_version"] = "1.4"
+	wantFacts["spec_version"] = "1.5"
+	wantFacts["recording_version"] = "2"
 	// These four fields identify this newly built grade, rather than fixture data.
 	// The traffic comparison above ignores only relay-clock intervals.
 	for _, field := range []string{"date", "grade_id", "subject_file_digest", "binary_digest"} {

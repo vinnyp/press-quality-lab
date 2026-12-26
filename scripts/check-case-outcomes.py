@@ -836,6 +836,11 @@ def twin_problems(cases, specs):
             continue
         twin_dir = cases / twin_id
         twin = load(twin_dir / 'case.json')
+        for case, mode in ((live, 'live'), (twin, 'replay')):
+            listed = case['expect']['report'].get('listed')
+            if listed is not None and ((mode == 'live' and listed.get('masks') is not None) or
+                                       (mode == 'replay' and not isinstance(listed.get('masks'), dict))):
+                problems.append(case['id'] + ': listed.masks disagrees with mode')
         records = [load(path.parent / 'input.json'), load(twin_dir / 'input.json')]
         mixed_scope = 'steering' in live['input']['scope']
         sets = [{r['id'] for r in record['required']} for record in records]
@@ -874,6 +879,8 @@ def twin_problems(cases, specs):
                     if route in (('record', 'live', 'approval'),
                                  ('expect', 'report', 'live', 'approval')):
                         omitted.add('steering_cap')
+                if route == ('expect', 'report', 'listed'):
+                    omitted.add('masks')
                 if route == ('expect', 'report'):
                     omitted.add('mode')
                 if route in (('expect', 'report', 'live'), ('record', 'live')):

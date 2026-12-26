@@ -1895,5 +1895,72 @@ class Migration15Tests(unittest.TestCase):
                         self.assertEqual(check["kind"], "refusal")
 
 
+class SteeringMigration12Tests(unittest.TestCase):
+    """LS0, QE23 and QE25: only complete collection reports change."""
+
+    def test_every_case_matches_sealed_source(self):
+        source = ROOT / 'docs/specs/steering-collection-1.1/cases'
+        target = ROOT / 'docs/specs/steering-collection-1.2/cases'
+        self.assertEqual({p.relative_to(source) for p in source.rglob('*')},
+                         {p.relative_to(target) for p in target.rglob('*')})
+        changed = 0
+        for old in sorted(source.rglob('*')):
+            if not old.is_file():
+                continue
+            new = target / old.relative_to(source)
+            if old.name != 'case.json':
+                self.assertEqual(new.read_bytes(), old.read_bytes(), str(new))
+                continue
+            expected = json.loads(old.read_bytes())
+            for step in expected['steps']:
+                report = step['expect']['report']
+                if report is not None and report.get('report_version') == '4':
+                    report['report_version'] = '5'
+                    self.assertIsNone(report['listed'])
+                    changed += 1
+            self.assertEqual(json.loads(new.read_bytes()), expected, str(new))
+            self.assertEqual(new.read_bytes(), old.read_bytes().replace(
+                b'"report_version":"4"', b'"report_version":"5"'), str(new))
+        self.assertEqual(changed, 23)
+
+    def test_non_null_listing(self):
+        spec = importlib.util.spec_from_file_location(
+            'steering_migration', ROOT / 'scripts/migrate-steering-1.2.py')
+        migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migration)
+        with tempfile.TemporaryDirectory(prefix='steering-listed-') as temporary:
+            source = Path(temporary) / 'source'
+            case_dir = source / 'cases/synthetic'
+            case_dir.mkdir(parents=True)
+            report = {'report_version': '4', 'mode': 'live', 'listed': {
+                'probes': None, 'refusals': None, 'rows': None,
+                'hints': None, 'exclusions': None}}
+            case = {'steps': [{'subject_file': 'subject.json',
+                               'expect': {'report': report}}]}
+            (case_dir / 'case.json').write_text(json.dumps(case))
+            (case_dir / 'subject.json').write_text('{"commands":[],"offline":[]}')
+            target = Path(temporary) / 'target'
+            migration.migrate(source, target)
+            actual = json.loads((target / 'cases/synthetic/case.json').read_bytes())
+            self.assertEqual(actual, {'steps': [{'subject_file': 'subject.json',
+                'expect': {'report': {'report_version': '5', 'mode': 'live', 'listed': {
+                    'probes': None, 'refusals': None, 'rows': None, 'hints': None,
+                    'exclusions': None, 'masks': None, 'stdin': None}}}}]})
+
+    def test_script_reproduces_every_byte(self):
+        with tempfile.TemporaryDirectory(prefix='steering-migration-') as temporary:
+            target = Path(temporary) / 'kit'
+            subprocess.run([sys.executable, '-I', '-B',
+                            str(ROOT / 'scripts/migrate-steering-1.2.py'),
+                            '--kit-1-1', str(ROOT / 'docs/specs/steering-collection-1.1'),
+                            '--kit-1-2', str(target)], check=True, capture_output=True)
+            actual = {p.relative_to(target / 'cases'): p.read_bytes()
+                      for p in (target / 'cases').rglob('*') if p.is_file()}
+            kit = ROOT / 'docs/specs/steering-collection-1.2/cases'
+            expected = {p.relative_to(kit): p.read_bytes()
+                        for p in kit.rglob('*') if p.is_file()}
+            self.assertEqual(actual, expected)
+
+
 if __name__ == "__main__":
     unittest.main()
