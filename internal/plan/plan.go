@@ -217,7 +217,11 @@ func SubjectKey(s subject.File, words Array, home string, runbook, step any) Obj
 		args = Array{}
 		names = Array{}
 	}
-	return Object{"words": words, "offline_args": args, "env": names, "home": home, "runbook": runbook, "step": step, "computation": nil}
+	key := Object{"words": words, "offline_args": args, "env": names, "home": home, "runbook": runbook, "step": step, "computation": nil}
+	if home != "empty" {
+		addStdinParameter(s, words, key)
+	}
+	return key
 }
 
 // Build returns no partial plan on malformed digest input.
@@ -247,6 +251,9 @@ func Build(in Input) (Plan, error) {
 		env := Object{}
 		if words != nil {
 			args, env, _ = offline(s, arr(words))
+			if probe != "refusal" {
+				addStdinParameter(s, arr(words), parameters)
+			}
 		}
 		return Object{"scheme": "pql-check-id-1", "probe": probe, "runbook": nil, "step": nil, "index": nil, "earlier": Array{}, "dimension": dimension, "predicate": nil, "path": nil, "words": words, "offline_args": args, "env": env, "budget_seconds": budget, "seed": seed, "store": s["store"], "bookkeeping": book, "parameters": parameters, "expected": nil}
 	}
@@ -347,7 +354,9 @@ func Build(in Input) (Plan, error) {
 							b = cmd["budget_seconds"]
 						}
 						a, e, _ := offline(s, arr(w))
-						cs = append(cs, Object{"words": w, "budget_seconds": b, "offline_args": a, "env": e})
+						command := Object{"words": w, "budget_seconds": b, "offline_args": a, "env": e}
+						addStdinParameter(s, arr(w), command)
+						cs = append(cs, command)
 						keys = append(keys, SubjectKey(s, arr(w), "planted", nil, nil))
 					}
 					params = Object{"commands": cs, "path": sec["path"], "kind": sec["kind"], "text_sha256": hash([]byte(text(sec["token"])))}

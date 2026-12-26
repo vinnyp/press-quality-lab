@@ -1,6 +1,10 @@
 package plan
 
-import "github.com/vinnyp/press-quality-lab/internal/subject"
+import (
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/subject"
+	"strconv"
+)
 
 // RowPolicy is the mode-specific declaration fixed before collection.
 type RowPolicy struct {
@@ -39,16 +43,33 @@ func placeRows(s Object, mode Mode, pre Object, credit, empty bool) (*RowPolicy,
 		declaration = DeclaredCommand(s, words)
 	}
 	rows := obj(declaration["rows"])
+	if mode.IsLive() && family == "source_label" && pre["probe"] == "store" && rows["store"] != nil {
+		modeName = "store"
+	}
 	location := obj(rows[modeName])
 	if location == nil {
 		return nil, credit, empty
 	}
-	policy := &RowPolicy{Location: subject.RowLocation{Format: text(location["format"]), Pointer: text(location["pointer"]), Source: text(location["source"])}, MayBeEmpty: rows["may_be_empty"] != nil}
+	policy := &RowPolicy{Location: subject.RowLocation{Format: text(location["format"]), Pointer: text(location["pointer"]), Source: text(location["source"])}, MayBeEmpty: rows["may_be_empty"] != nil || location["may_be_empty"] != nil}
+	if reason, ok := location["may_be_empty"].(string); ok {
+		policy.Location.MayBeEmpty = &reason
+	}
+	policy.Location.SingleRecord = location["single_record"] == true
+	if item, ok := location["item"].(strictjson.Number); ok {
+		index, _ := strconv.Atoi(string(item))
+		policy.Location.Item = &index
+	}
 	parameters := Object{}
 	for k, v := range obj(pre["parameters"]) {
 		parameters[k] = v
 	}
-	parameters["rows"] = Object{"location": location, "may_be_empty": policy.MayBeEmpty}
+	identityLocation := Object{}
+	for name, value := range location {
+		if name != "may_be_empty" {
+			identityLocation[name] = value
+		}
+	}
+	parameters["rows"] = Object{"location": identityLocation, "may_be_empty": policy.MayBeEmpty}
 	pre["parameters"] = parameters
 	if policy.MayBeEmpty {
 		credit = false

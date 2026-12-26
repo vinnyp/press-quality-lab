@@ -11,6 +11,10 @@ func refusalPlan(s Object, command Object, r *subject.Refusal) (Object, []Object
 	digests := refusalEnvDigests(env)
 	args := refusalWords(r.Args)
 	params := Object{"args": args, "confirm": Object{"args": refusalWords(r.Confirm.Args), "position": r.Confirm.Position}, "text": r.Text, "env": digests, "read_back": nil, "exit_codes": command["exit_codes"]}
+	if r.Preview != "" {
+		delete(params, "text")
+		params["preview"] = r.Preview
+	}
 	words := arr(command["words"])
 	call := func(parts ...Array) Array {
 		out := Array{}

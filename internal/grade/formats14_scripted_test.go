@@ -28,7 +28,7 @@ func TestPreviousBaselineComparison(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if baseline["baseline_version"] != "1.4" || baseline["spec_version"] != "1.4" {
+	if baseline["baseline_version"] != "1.5" || baseline["spec_version"] != "1.5" {
 		t.Fatal("written baseline version", baseline["baseline_version"], baseline["spec_version"])
 	}
 	earlierProbeBaseline(baseline)
