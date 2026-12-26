@@ -308,9 +308,18 @@ func referenceNormalized(s string, mode int) (string, []Span) {
 	}
 	return b.String(), positions
 }
+
+// Without a backslash no escape resolves, so modes 3 to 8 repeat modes 0 to 2.
+func referenceModes(s string) int {
+	if strings.Contains(s, `\`) {
+		return 9
+	}
+	return 3
+}
+
 func (m *referenceMasker) candidates(s string) []referenceCandidate {
 	var out []referenceCandidate
-	for mode := 0; mode < 9; mode++ {
+	for mode := 0; mode < referenceModes(s); mode++ {
 		text := s
 		var pos []Span
 		if mode != 0 {
@@ -366,7 +375,7 @@ func (m *referenceMasker) candidates(s string) []referenceCandidate {
 	}
 	for _, pair := range m.pairs {
 		raw := pair.user.text + ":" + pair.secret.text
-		for mode := 0; mode < 9; mode++ {
+		for mode := 0; mode < referenceModes(s); mode++ {
 			text := s
 			var pos []Span
 			if mode != 0 {

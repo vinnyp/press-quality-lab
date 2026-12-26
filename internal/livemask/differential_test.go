@@ -12,6 +12,27 @@ import (
 // The expected side enumerates the closed list independently, as the engine
 // did before the trie optimization. No matcher or production encoder is used
 // to produce expectations or randomized spellings.
+// partlyEscaped writes about a third of the characters as escapes, then escapes
+// the backslashes again for each further depth.
+func partlyEscaped(rng *rand.Rand, value string, depth int) string {
+	var b strings.Builder
+	for _, c := range []byte(value) {
+		switch {
+		case rng.Intn(3) != 0:
+			b.WriteByte(c)
+		case c == '/':
+			b.WriteString(`\/`)
+		default:
+			fmt.Fprintf(&b, `\u%04x`, c)
+		}
+	}
+	s := b.String()
+	for ; depth > 1; depth-- {
+		s = strings.ReplaceAll(s, `\`, `\\`)
+	}
+	return s
+}
+
 func TestMatcherDifferential(t *testing.T) {
 	rng := rand.New(rand.NewSource(120423))
 	word := func(n int) string {
@@ -145,6 +166,16 @@ func TestMatcherDifferential(t *testing.T) {
 				split := rng.Intn(len(f) + 1)
 				separators := []string{"", "\t", "\x1b[31m", "\r\n", " \v\f"}
 				texts = append(texts, "!"+f[:split]+separators[rng.Intn(len(separators))]+f[split:]+"!")
+			}
+		}
+		// QL23: some characters of a value written as JSON escapes, one or two
+		// deep, and a line end or an ANSI sequence written as one.
+		if row%3 == 0 {
+			for depth := 1; depth <= 3; depth++ {
+				value := values[rng.Intn(len(values))]
+				cut := rng.Intn(len(value))
+				texts = append(texts, "!"+partlyEscaped(rng, value, depth)+"!",
+					"!"+value[:cut]+strings.Repeat(`\`, 1<<(depth-1))+[]string{"n", "u001b[31m"}[rng.Intn(2)]+value[cut:]+"!")
 			}
 		}
 		check(fmt.Sprint(row), credentials, env, texts)
