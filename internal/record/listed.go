@@ -2,23 +2,22 @@ package record
 
 import (
 	"sort"
-	"strconv"
 
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
-	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
 // Listed builds the display facts of QE25 outside the judge input.
 func Listed(p plan.Plan, mode plan.Mode, sub Object, results map[string]Resolution, runs []observe.Invocation) Object {
-	listed := Object{"probes": nil, "refusals": nil, "rows": nil, "hints": nil, "exclusions": nil}
+	listed := Object{"probes": nil, "refusals": nil, "rows": nil, "hints": nil, "exclusions": nil, "masks": nil, "stdin": nil}
 	if mode.IsLive() {
 		// Supply context even when the conformance required set is empty.
 		context := p
 		context.Checks = append([]plan.Check{{Mode: mode, Subject: sub}}, p.Checks...)
 		listed = LiveListed(context, runs)
 	} else {
+		listed["stdin"] = ListedStdin(sub)
 		listed["probes"] = listedProbes(p, sub, results)
 		if listedScope(p, "destructive") {
 			listed["refusals"] = listedRefusals(p, sub, results)
@@ -26,6 +25,9 @@ func Listed(p plan.Plan, mode plan.Mode, sub Object, results map[string]Resoluti
 	}
 	if listedScope(p, "conformance") || listedScope(p, "destructive") {
 		listed["rows"] = listedRows(p, mode, sub, results)
+	}
+	if mode == plan.ReplayMode {
+		listed["masks"] = listedMasks(results)
 	}
 	return listed
 }
@@ -95,7 +97,7 @@ func listedBool(v *bool) any {
 }
 
 func listedRefusals(p plan.Plan, sub Object, results map[string]Resolution) Object {
-	destructive := 0
+	destructive, previews := 0, 0
 	without, checks := Array{}, Array{}
 	for _, v := range array(sub["commands"]) {
 		command := object(v)
@@ -142,9 +144,14 @@ func listedRefusals(p plan.Plan, sub Object, results map[string]Resolution) Obje
 			}
 			row["changed_paths"] = paths
 		}
+		row["kind"] = "refusal"
+		if preview, ok := declaration["preview"].(string); ok {
+			row["kind"], row["text"] = "preview", preview
+			previews++
+		}
 		checks = append(checks, row)
 	}
-	return Object{"destructive_commands": listedNumber(destructive), "without": without, "checks": checks}
+	return Object{"destructive_commands": listedNumber(destructive), "without": without, "checks": checks, "previews": listedNumber(previews)}
 }
 
 func listedRowCheck(ch plan.Check, mode plan.Mode) bool {
@@ -161,77 +168,6 @@ func listedRowCheck(ch plan.Check, mode plan.Mode) bool {
 		return mode.IsLive() && (ch.Preimage["probe"] == "call" || ch.Preimage["probe"] == "bounding")
 	}
 	return false
-}
-
-func listedRows(p plan.Plan, mode plan.Mode, sub Object, results map[string]Resolution) Object {
-	read := 0
-	unproven, none, empty, locations := Array{}, Array{}, Array{}, Array{}
-	declarations := append(Array{}, array(sub["commands"])...)
-	if mode.IsLive() {
-		declarations = append(declarations, array(object(object(sub["live"])["mcp"])["tools"])...)
-	}
-	for _, v := range declarations {
-		declaration := object(v)
-		entry := Object{"words": declaration["words"]}
-		if name, ok := declaration["name"].(string); ok {
-			entry = Object{"tool": name}
-		}
-		matches := []plan.Check{}
-		for _, ch := range p.Checks {
-			if !listedRowCheck(ch, mode) {
-				continue
-			}
-			invocation := Object{"words": ch.Preimage["words"]}
-			if mode.IsLive() {
-				invocation = object(ch.Preimage["invocation"])
-			}
-			matched := false
-			if tool, ok := entry["tool"].(string); ok {
-				matched = invocation["tool"] == tool
-			} else if words, ok := invocation["words"].(Array); ok {
-				matched = strictjson.EqualJSON(plan.DeclaredCommand(sub, words)["words"], entry["words"])
-			}
-			if matched {
-				matches = append(matches, ch)
-			}
-		}
-		if len(matches) == 0 {
-			continue
-		}
-		read++
-		if declaration["rows"] == "none" {
-			none = append(none, entry)
-			continue
-		}
-		rows := object(declaration["rows"])
-		modeName := "offline"
-		if mode.IsLive() {
-			modeName = "live"
-		}
-		location := object(rows[modeName])
-		if location == nil {
-			unproven = append(unproven, entry)
-			continue
-		}
-		if reason := rows["may_be_empty"]; reason != nil {
-			empty = append(empty, Object{"entry": entry, "reason": reason})
-		}
-		sort.Slice(matches, func(i, j int) bool { return matches[i].ID < matches[j].ID })
-		counts := Array{}
-		for _, ch := range matches {
-			if counted := results[ch.ID].Result.Rows; counted != nil {
-				for _, run := range counted.Runs {
-					var n any = strictjson.Number(strconv.FormatInt(run.Count, 10))
-					if run.Status != "" {
-						n = string(run.Status)
-					}
-					counts = append(counts, Object{"check_id": ch.ID, "run": listedNumber(run.Run), "rows": n})
-				}
-			}
-		}
-		locations = append(locations, Object{"entry": entry, "location": location, "counts": counts})
-	}
-	return Object{"read": listedNumber(read), "unproven": unproven, "none": none, "may_be_empty": empty, "locations": locations}
 }
 
 // The plan retains the seed already read, even when the gate prevented a run.
@@ -262,4 +198,26 @@ func listedSeedHasContent(ch plan.Check) bool {
 		}
 	}
 	return observe.RefusalSeedFile(seed, store, books) != ""
+}
+
+func listedMasks(results map[string]Resolution) Object {
+	guarded, marked := Array{}, Array{}
+	ids := make([]string, 0, len(results))
+	for id := range results {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		detail := results[id].Result.ReplayMask
+		if detail == nil {
+			continue
+		}
+		if detail.Guarded != "" {
+			guarded = append(guarded, Object{"check_id": id, "exchange": detail.Guarded, "live_outcome": detail.LiveOutcome})
+		}
+		if detail.Marked != "" {
+			marked = append(marked, Object{"check_id": id, "exchange": detail.Marked, "live_outcome": detail.LiveOutcome, "next_action": detail.NextAction})
+		}
+	}
+	return Object{"guarded": guarded, "marked": marked}
 }

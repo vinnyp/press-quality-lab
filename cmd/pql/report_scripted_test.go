@@ -234,7 +234,8 @@ func TestStandingScorecardCases(t *testing.T) {
 	t.Setenv("PQL_SCRIPTED_TRACE", "")
 	for _, row := range []struct{ id, sentence string }{
 		{"case-181", "no baseline for this scope"},
-		{"case-001", "This macOS release (A-test.1, TEST1, arm64) is not on pql's named list."},
+		{"case-001", "This macOS release (A-test.1, TEST1, arm64) is not named: pql's named list holds no active promotion of it made for this version of the specification and its confinement."},
+		{"case-964", "This macOS release (C-test.1, TEST1, arm64) is not named: pql's named list holds no active promotion of it made for this version of the specification and its confinement."},
 		{"case-169", "Confinement could not be verified on this machine."},
 		{"case-158", "Tested at 9821cda855403d3b5d895acf62e25bd39260f9a6, edaf6fa6f4192ef27c1fd79494ff445fda831266 against this binary's 89b46ff877963f8636b54275536de8129578a87e."},
 		{"case-174", "The named standing stored with the baseline rests on promotions since withdrawn: 3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f."},
@@ -252,6 +253,9 @@ func TestStandingScorecardCases(t *testing.T) {
 			code := run(args, strings.NewReader(""), &out, &diagnostic)
 			if code == 70 || !strings.Contains(out.String(), row.sentence) {
 				t.Fatal(code, out.String(), diagnostic.String())
+			}
+			if row.id == "case-964" && strings.Contains(out.String(), "is not on pql's named list") {
+				t.Fatal("earlier promotion described as absent from list", out.String())
 			}
 			if row.id == "case-181" && strings.Contains(out.String(), "Baseline:") {
 				t.Fatal("empty baseline standing displayed", out.String())

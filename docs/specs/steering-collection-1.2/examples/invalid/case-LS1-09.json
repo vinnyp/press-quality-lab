@@ -1,0 +1,90 @@
+{
+  "id": "case-001",
+  "rules": [
+    "LS1"
+  ],
+  "summary": "Case layout control",
+  "covers": [],
+  "twin": null,
+  "phase": 6,
+  "fixture": {
+    "fake_api": "default",
+    "switches": [],
+    "form_config": {}
+  },
+  "seed": {
+    "frozen": "current",
+    "pools": [
+      {
+        "prompt": "find",
+        "condition": {
+          "edit": {
+            "script": "script-2.json"
+          }
+        },
+        "trials": [
+          {
+            "repeat": 15,
+            "outcome": "held",
+            "end": "result",
+            "cost": "0.01",
+            "tier": "scripted"
+          }
+        ]
+      }
+    ],
+    "crash": [
+      {
+        "after": "sent",
+        "prompt": "find"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "run": "grade",
+      "request": "grade",
+      "scope": [
+        "steering"
+      ],
+      "subject_file": "subject.json",
+      "script": "script.json",
+      "steering_cap": "1",
+      "approval": "digest",
+      "seams": [],
+      "edits": [
+        {
+          "subject_file": "subject-2.json"
+        },
+        {
+          "script": "script-2.json"
+        },
+        {
+          "form_config": {}
+        },
+        {
+          "store": "seed"
+        },
+        {
+          "store": "delete_transcript",
+          "launch": 1
+        }
+      ],
+      "trigger": {
+        "signal": "KILL",
+        "when": {
+          "file": "launches/1/sent.json"
+        },
+        "then_kill_group": true
+      },
+      "expect": {}
+    }
+  ],
+  "claims": [
+    {
+      "step": 1,
+      "path": "exit_code",
+      "value": 0
+    }
+  ]
+}

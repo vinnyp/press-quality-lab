@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/spf13/cobra"
+	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
@@ -144,13 +145,20 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 		return runSteering(o, p, w, command, trials, path, recovery, func() (grade.LiveHomeGuard, error) { return d.LiveGuard(p.Subject) }, &liveAgent)
 	}
 	var replaySet *recording.ReplaySet
+	var replayServed func() []decide.ReplayInvocation
 	d.ReadReplay = func(path, origin, base string) (*grade.ReplaySet, error) {
 		set, err := recording.ReadReplay(path, origin, base)
 		if err != nil {
 			return nil, err
 		}
 		replaySet = set
-		return &grade.ReplaySet{Digest: set.Digest, Unusable: set.Unusable, Facts: set.Facts, Outcomes: set.Outcomes}, nil
+		replayServed = nil
+		return &grade.ReplaySet{Digest: set.Digest, Unusable: set.Unusable, Facts: set.Facts, Outcomes: set.Outcomes, Served: func() []decide.ReplayInvocation {
+			if replayServed == nil {
+				return nil
+			}
+			return replayServed()
+		}}, nil
 	}
 	d.ReplaySetRemoved = replaySetRemoved
 	var checkedRelay *unconfined.CheckedRelay
@@ -158,6 +166,9 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 		o.RecordTo = p.RecordTo
 		if o.Mode == "replay" {
 			source, close, err := newReplaySource(o, p, w, masker, checkedRelay, replaySet)
+			if command, ok := source.(*liveCommandSource); ok {
+				replayServed = command.replayServedResponses
+			}
 			return source, close, classifyRelayRefusal(err)
 		}
 		source, close, err := newLiveSource(o, p, w, masker, checkedRelay)

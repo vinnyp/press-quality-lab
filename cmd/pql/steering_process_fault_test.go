@@ -105,6 +105,7 @@ func TestSteeringClaudeInterruptWaitBound(t *testing.T) {
 			t.Error("waiter cleanup was not requested")
 		}
 		f.agent.cleanup = originalCleanup
+		f.agent.stopBound = 30 * time.Second
 		if err := f.agent.Stop(); err != nil {
 			t.Fatal(err)
 		}

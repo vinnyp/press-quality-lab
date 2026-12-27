@@ -109,9 +109,9 @@ func TestOffline12Corpus(t *testing.T) {
 			liveDiff(t, "required", required, want)
 		})
 	}
-	// The active 1.4 kit includes the bad-input, refusal and row-count cases.
-	if checked != 210 {
-		t.Fatalf("offline corpus: %d cases, want 210", checked)
+	// The active kit adds 51 offline cases of collection 1.5 to the 210 of 1.4.
+	if checked != 261 {
+		t.Fatalf("offline corpus: %d cases, want 261", checked)
 	}
 	t.Logf("compared %d migrated offline id and required sets", ran)
 }

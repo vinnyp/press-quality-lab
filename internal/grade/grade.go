@@ -600,6 +600,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			}
 		}
 		for _, setting := range subjectArray(s["offline"]) {
+			d.Masker.AddStdin(stringValue(subjectObject(setting)["stdin"]))
 			for _, v := range subjectObject(subjectObject(setting)["env"]) {
 				if value, ok := v.(string); ok {
 					d.Masker.AddDeclared(value)
@@ -842,7 +843,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var finishRecording func(strictjson.Object, strictjson.Object, bool)
 	finish := func(checks []collect.Check, controls observe.Controls) (int, error) {
 		if o.Mode == plan.ReplayMode {
-			replayDivergence(checks, replaySet, in)
+			if err := replayMaskControls(checks, p, replaySet, in); err != nil {
+				subjectObject(result.Live["summary"])["complete"] = false
+				return 70, err
+			}
 		}
 		if o.Mode.IsLive() {
 			result.Live["causes"] = liveCheckCauses(checks)

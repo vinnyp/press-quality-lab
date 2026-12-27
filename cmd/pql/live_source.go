@@ -562,6 +562,11 @@ func (s *liveCommandSource) Observe(frame relaywire.Frame) error {
 	if err != nil {
 		return err
 	}
+	if s.replay != nil {
+		if err := s.replay.ObserveServed(f); err != nil {
+			return err
+		}
+	}
 	query := recording.QueryPairs(u.RawQuery)
 	var timing struct {
 		Start int64
@@ -663,7 +668,17 @@ func (s *liveCommandSource) Match(f *relaywire.Match) (*relaywire.Playback, erro
 	return s.store.Match(f)
 }
 
-func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observe.LiveInput) (observe.Run, error) {
+func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observe.LiveInput) (result observe.Run, invokeErr error) {
+	defer func() {
+		invokeErr = errors.Join(invokeErr, s.positionReplayServed(key, result))
+	}()
+
+	if s.replay != nil && key["computation"] == nil {
+		if key["kind"] == "tool_call" {
+			s.replay.RegisterInvocation(liveObject(key["start"]), spec.HomePath)
+		}
+		s.replay.RegisterInvocation(strictjson.Object(key), spec.HomePath)
+	}
 	if err := validateLiveCredentialValues(s.config, in); err != nil {
 		return observe.Run{}, err
 	}

@@ -113,7 +113,7 @@ for mutation, message in (
     ("extra file", "unlisted file: synthetic-extra"),
     ("missing file", "CASES.md"),
     ("pipe", "unlisted file: schema/pipe"),
-    ("empty directory", "unlisted file: cases/case-999"),
+    ("empty directory", "unlisted file: cases/empty-control"),
     ("listed symlink", "not regular: CASES.md"),
     ("incomplete corpus", "missing Corpus: complete"),
 ):
@@ -130,7 +130,7 @@ for mutation, message in (
         if mutation == "pipe":
             os.mkfifo(root / "schema/pipe")
         elif mutation == "empty directory":
-            (root / "cases/case-999").mkdir()
+            (root / "cases/empty-control").mkdir()
         elif mutation == "listed symlink":
             target = Path(temporary) / "content"
             target.write_bytes(corpus.read_bytes())
@@ -179,14 +179,14 @@ for mutation, message in (
 # Exercise the judge kit's own shell block as well as the collection block.
 judge_checks = check_script[check_script.index("check_sealed_kit() {"):]
 judge_checks = judge_checks[:judge_checks.index("\n}\n") + 3] + "check_sealed_kit .\n"
-for mutation, message in (("unchanged", ""), ("pipe", "unlisted file: schema/pipe"), ("empty directory", "unlisted file: cases/case-999"), ("listed symlink", "not regular: CASES.md")):
+for mutation, message in (("unchanged", ""), ("pipe", "unlisted file: schema/pipe"), ("empty directory", "unlisted file: cases/empty-control"), ("listed symlink", "not regular: CASES.md")):
     with tempfile.TemporaryDirectory(prefix="pql-judge-sealed-controls-") as temporary:
         root = Path(temporary) / "kit"
         shutil.copytree(source.parent / "judge-1.0", root, symlinks=True)
         if mutation == "pipe":
             os.mkfifo(root / "schema/pipe")
         elif mutation == "empty directory":
-            (root / "cases/case-999").mkdir()
+            (root / "cases/empty-control").mkdir()
         elif mutation == "listed symlink":
             target = Path(temporary) / "content"
             target.write_bytes((root / "CASES.md").read_bytes())

@@ -76,6 +76,8 @@ func (s *shape) valid(v any) bool {
 		return false
 	}
 	switch s.kind {
+	case "true":
+		return v == true
 	case "boolean":
 		_, ok := v.(bool)
 		return ok
@@ -216,6 +218,7 @@ var baselineShape = newBaselineShape()
 var baseline11Shape = newBaseline11Shape()
 var baseline12Shape = newBaseline12Shape()
 var baseline14Shape = newBaseline14Shape()
+var baseline15Shape = newBaseline15Shape()
 
 func newBaseline11Shape() *shape {
 	s := newBaselineShape()
@@ -268,6 +271,9 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 	if o["baseline_version"] == "1.4" {
 		schema = baseline14Shape
 	}
+	if o["baseline_version"] == "1.5" {
+		schema = baseline15Shape
+	}
 	if !schema.valid(o) || o["baseline_version"] != o["spec_version"] {
 		if schema.invalidPlaceholder(o) {
 			return nil, "QS5"
@@ -277,6 +283,9 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 			if o["baseline_version"] == "1.4" {
 				preimages = dictionary(preimage14Shape())
 			}
+			if o["baseline_version"] == "1.5" {
+				preimages = dictionary(preimage15Shape())
+			}
 			preimages.pattern = hashPattern
 			if !preimages.valid(o["preimages"]) {
 				return nil, "QE2"
@@ -284,16 +293,19 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 		}
 		return nil, "QE4"
 	}
-	if (o["baseline_version"] == "1.1" || o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3" || o["baseline_version"] == "1.4") && !validStandings(o) {
+	if (o["baseline_version"] == "1.1" || o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3" || o["baseline_version"] == "1.4" || o["baseline_version"] == "1.5") && !validStandings(o) {
 		return nil, "QE4"
 	}
-	if (o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3" || o["baseline_version"] == "1.4") && !validLane(o) {
+	if (o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3" || o["baseline_version"] == "1.4" || o["baseline_version"] == "1.5") && !validLane(o) {
 		return nil, "QE4"
 	}
 	for _, v := range obj(o["preimages"]) {
 		valid := validParameters(obj(v))
 		if o["baseline_version"] == "1.4" {
 			valid = validParameters14(obj(v))
+		}
+		if o["baseline_version"] == "1.5" {
+			valid = validParameters15(obj(v))
 		}
 		if !valid {
 			if preimageShape().invalidPlaceholder(v) {

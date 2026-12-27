@@ -39,16 +39,25 @@ func placeRows(s Object, mode Mode, pre Object, credit, empty bool) (*RowPolicy,
 		declaration = DeclaredCommand(s, words)
 	}
 	rows := obj(declaration["rows"])
+	if mode.IsLive() && family == "source_label" && pre["probe"] == "store" && rows["store"] != nil {
+		modeName = "store"
+	}
 	location := obj(rows[modeName])
 	if location == nil {
 		return nil, credit, empty
 	}
-	policy := &RowPolicy{Location: subject.RowLocation{Format: text(location["format"]), Pointer: text(location["pointer"]), Source: text(location["source"])}, MayBeEmpty: rows["may_be_empty"] != nil}
+	policy := &RowPolicy{Location: *subject.DeclarationRowLocation(location), MayBeEmpty: rows["may_be_empty"] != nil || location["may_be_empty"] != nil}
 	parameters := Object{}
 	for k, v := range obj(pre["parameters"]) {
 		parameters[k] = v
 	}
-	parameters["rows"] = Object{"location": location, "may_be_empty": policy.MayBeEmpty}
+	identityLocation := Object{}
+	for name, value := range location {
+		if name != "may_be_empty" {
+			identityLocation[name] = value
+		}
+	}
+	parameters["rows"] = Object{"location": identityLocation, "may_be_empty": policy.MayBeEmpty}
 	pre["parameters"] = parameters
 	if policy.MayBeEmpty {
 		credit = false

@@ -307,6 +307,11 @@ func (g corpusGenerated) rows(id string, pre, evidence, in map[string]any) map[s
 			if conditions[strconv.Itoa(n)] {
 				row := strconv.Itoa(n)
 				expectedCause := map[int]string{2: "change_not_detectable", 5: "home_not_inspected", 8: "read_back_missing", 9: "read_back_unusable", 10: "refusal_not_shown", 11: "flag_control_inconclusive", 12: "confirmation_not_shown", 13: "stream_cut"}[n]
+				if _, preview := corpusMap(pre["parameters"])["preview"]; preview && n == 10 {
+					expectedCause = "preview_not_shown"
+				} else if preview && n == 12 {
+					expectedCause = "removal_not_shown"
+				}
 				valid := expectedCause != "" && cause == expectedCause && outcome == "not_observed" || n == 14 && outcome == "held" || (n == 3 || n == 4) && outcome == "not_held" && failure == "predicate" || n == 7 && outcome == "not_held" && failure == "crashed" || (n == 1 || n == 6) && outcome != "held"
 				if valid {
 					rows["QP21."+row] = true
@@ -449,7 +454,13 @@ func (g corpusGenerated) rowProblem(pre, evidence map[string]any) string {
 		if !present {
 			return "rows_unreadable"
 		}
-		if selected != nil {
+		if location["single_record"] == true && selected != nil {
+			record, ok := selected.(strictjson.Object)
+			if !ok {
+				return "rows_unreadable"
+			}
+			count = min(len(record), 1)
+		} else if selected != nil {
 			items, ok := selected.(strictjson.Array)
 			if !ok {
 				return "rows_unreadable"
@@ -541,18 +552,23 @@ func (g corpusGenerated) refusalConditions(pre, in map[string]any) map[string]bo
 	conditions["7"] = corpusCrash(unconfirmed)
 	conditions["8"] = seed && dataChange && parameters["read_back"] == nil
 	conditions["9"] = seed && dataChange && (!stable || !usable(roles["read_refused"]))
+	_, preview := parameters["preview"]
 	text := corpusString(parameters["text"])
+	if preview {
+		text = corpusString(parameters["preview"])
+	}
 	shows := func(run map[string]any) bool {
 		return text != "" && strings.Contains(corpusStream(run, "stdout")+corpusStream(run, "stderr"), text)
 	}
-	conditions["10"] = corpusSuccess(pre, unconfirmed) || !shows(unconfirmed)
+	conditions["10"] = corpusSuccess(pre, unconfirmed) != preview || !shows(unconfirmed)
 	conditions["11"] = !usable(flag) || corpusSuccess(pre, flag) || corpusCrash(flag) || corpusCut(flag, "stderr") || shows(flag)
-	confirmedSign := corpusMap(confirmed["end"])["by"] == "confinement"
+	// A kill is no sign for a preview, and after a data-file change only the read-back is.
+	confirmedSign := !preview && corpusMap(confirmed["end"])["by"] == "confinement"
 	if seed {
 		changes := corpusList(corpusMap(confirmed["home_changes"])["changes"])
 		for _, value := range changes {
 			change := corpusMap(value)
-			if corpusMap(confirmed["home_changes"])["control_detected"] == true && host["store_control"] != "not_detected" && (change["change"] == "removed" || change["kind"] != "file") {
+			if !(preview && dataChange) && corpusMap(confirmed["home_changes"])["control_detected"] == true && host["store_control"] != "not_detected" && (change["change"] == "removed" || change["kind"] != "file") {
 				confirmedSign = true
 			}
 		}

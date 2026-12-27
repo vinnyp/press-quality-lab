@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,7 +36,7 @@ func additionalRun14(t *testing.T, binary string, args []string, empty bool) add
 			t.Fatal(err)
 		}
 	} else {
-		subjectCopy(t, "../../docs/specs/conformance-collection-1.4/subjects/known-good/seed", home)
+		subjectCopy(t, "../../"+kitpath.Active+"/subjects/known-good/seed", home)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()

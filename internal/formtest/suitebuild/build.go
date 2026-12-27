@@ -205,6 +205,12 @@ func buildAt(root, pkgDir, tags, out string, env []string) error {
 	return os.WriteFile(filepath.Join(dir, fmt.Sprintf("%x.json", sha256.Sum256(binary))), data, 0600)
 }
 
+// RecordingEnv selects the sources of the build a behaviour recording was made
+// from. Recordings are made on macOS, and a form may have a source file for it.
+func RecordingEnv() []string {
+	return append(os.Environ(), "GOOS=darwin", "GOARCH=arm64")
+}
+
 // List runs metadata queries through the same Go command boundary. env, when
 // non-nil, is used only by dependency guards inspecting other target platforms.
 func List(t testing.TB, root string, env []string, args ...string) []byte {

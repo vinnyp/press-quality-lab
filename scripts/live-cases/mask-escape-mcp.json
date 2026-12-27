@@ -1,0 +1,375 @@
+{
+  "profile": "mcp",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/mcp/tools/3/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/env",
+      "value": {
+        "LIVE_SUBJECT_BOUNDARY": "amber&blue-cove"
+      }
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [
+    {
+      "quoted_echo": "{\"note\":\"amber\\u0026blue-cove\"}"
+    }
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL23",
+    "QL69",
+    "QL48",
+    "QL55",
+    "QL56",
+    "QL57",
+    "QL39",
+    "QL43",
+    "QT6"
+  ],
+  "covers": [
+    "row:QL69.inside"
+  ],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "held": true,
+      "target_size": 2276
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 59
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "byte_bound/sync": {
+      "held": true,
+      "target_size": 2276
+    },
+    "exit_codes/list": "held",
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "exit_codes/sync": "held",
+    "store_unchanged/list": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "held": true,
+      "target_size": 2275
+    },
+    "determinism:get": {
+      "held": true,
+      "target_size": 58
+    },
+    "determinism:sync": {
+      "held": true,
+      "target_size": 2275
+    },
+    "source_label/remote:list": "held",
+    "error_path/unset:list": "held",
+    "error_path/rejected:list": "held",
+    "error_path/injected_429:list": "held",
+    "error_path/injected_5xx:list": "held",
+    "error_path/closed_port:list": "held",
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "error_path/unset:sync": "held",
+    "error_path/rejected:sync": "held",
+    "error_path/injected_429:sync": "held",
+    "error_path/injected_5xx:sync": "held",
+    "error_path/closed_port:sync": "held",
+    "mcp/start": "held",
+    "mcp/listing": "held",
+    "mcp/hints": "held",
+    "mcp/call:list_items": "held",
+    "mcp/invalid:list_items": "held",
+    "mcp/recovers:list_items": "held",
+    "mcp/bounding:list_items": {
+      "held": true,
+      "target_size": 2275
+    },
+    "mcp/call:get_item": "held",
+    "mcp/invalid:get_item": "held",
+    "mcp/recovers:get_item": "held",
+    "mcp/bounding:get_item": {
+      "held": true,
+      "target_size": 58
+    },
+    "mcp/call:search_items": "held",
+    "mcp/invalid:search_items": "held",
+    "mcp/recovers:search_items": "held",
+    "mcp/bounding:search_items": {
+      "held": true,
+      "target_size": 415
+    },
+    "mcp/forced_budget:list_items": "held",
+    "sync/run": "held",
+    "sync/list": "held",
+    "sync/search": "held",
+    "sync/nonsense": "held",
+    "sync/count": "held",
+    "sync/completeness": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "list"
+          ]
+        },
+        "calls": 19
+      },
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "words": [
+            "sync"
+          ]
+        },
+        "calls": 16
+      },
+      {
+        "target": {
+          "tool": "list_items"
+        },
+        "calls": 13
+      },
+      {
+        "target": {
+          "tool": "get_item"
+        },
+        "calls": 2
+      },
+      {
+        "target": {
+          "tool": "search_items"
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "answered",
+        "count": 62
+      },
+      {
+        "class": "injected",
+        "count": 9
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": {
+    "exempt": "masked_part",
+    "outcomes": {
+      "discovery": "held",
+      "bare": {
+        "not_observed": "placeholder_unfilled",
+        "cause": "placeholder_unfilled"
+      },
+      "byte_bound/list": {
+        "held": true,
+        "target_size": 2276
+      },
+      "byte_bound/get": {
+        "held": true,
+        "target_size": 55
+      },
+      "byte_bound/search": {
+        "held": true,
+        "target_size": 111
+      },
+      "byte_bound/count": {
+        "held": true,
+        "target_size": 74
+      },
+      "byte_bound/sync": {
+        "held": true,
+        "target_size": 2276
+      },
+      "exit_codes/list": "held",
+      "exit_codes/get": "held",
+      "exit_codes/search": "held",
+      "exit_codes/count": "held",
+      "exit_codes/sync": "held",
+      "store_unchanged/list": "held",
+      "store_unchanged/get": "held",
+      "store_unchanged/search": "held",
+      "store_unchanged/count": "held",
+      "determinism:list": {
+        "held": true,
+        "target_size": 2275
+      },
+      "determinism:get": {
+        "held": true,
+        "target_size": 54
+      },
+      "determinism:sync": {
+        "held": true,
+        "target_size": 2275
+      },
+      "source_label/remote:list": "held",
+      "error_path/unset:list": "held",
+      "error_path/rejected:list": "held",
+      "error_path/injected_429:list": "held",
+      "error_path/injected_5xx:list": "held",
+      "error_path/closed_port:list": "held",
+      "error_path/unset:get": "held",
+      "error_path/rejected:get": "held",
+      "error_path/injected_429:get": "held",
+      "error_path/injected_5xx:get": "held",
+      "error_path/closed_port:get": "held",
+      "error_path/unset:sync": "held",
+      "error_path/rejected:sync": "held",
+      "error_path/injected_429:sync": "held",
+      "error_path/injected_5xx:sync": "held",
+      "error_path/closed_port:sync": "held",
+      "mcp/start": "held",
+      "mcp/listing": "held",
+      "mcp/hints": "held",
+      "mcp/call:list_items": "held",
+      "mcp/invalid:list_items": "held",
+      "mcp/recovers:list_items": "held",
+      "mcp/bounding:list_items": {
+        "held": true,
+        "target_size": 2275
+      },
+      "mcp/call:get_item": "held",
+      "mcp/invalid:get_item": "held",
+      "mcp/recovers:get_item": "held",
+      "mcp/bounding:get_item": {
+        "held": true,
+        "target_size": 54
+      },
+      "mcp/call:search_items": "held",
+      "mcp/invalid:search_items": "held",
+      "mcp/recovers:search_items": "held",
+      "mcp/bounding:search_items": {
+        "held": true,
+        "target_size": 415
+      },
+      "mcp/forced_budget:list_items": "held",
+      "sync/run": "held",
+      "sync/list": "held",
+      "sync/search": "held",
+      "sync/nonsense": "held",
+      "sync/count": "held",
+      "sync/completeness": "held",
+      "leak_probe": "held"
+    }
+  },
+  "notes": [
+    "The declared environment value is `amber&blue-cove`. The API's member `quoted` is a string that itself holds JSON, `{\"note\":\"amber\\u0026blue-cove\"}`, so the body writes the value as `amber\\\\u0026blue-cove`, two escapes deep. Resolved once the body holds `amber\\u0026blue-cove`, which is no form of QL23; only the escapes of that result, resolved again, give the value.",
+    "The match spans the 21 characters from `amber` to `cove` as written, the escaped backslash included, and takes the mask in its plain form, between the quotes of the string (QL69, row `inside`). The inner JSON stays JSON.",
+    "The tool get_item returns the API's object as the text of its result, so the result carries JSON inside a JSON string. Live, that text is 10 + 12 + 36 = 58 characters: the string is 12 characters before the value, 21 for it and 3 after it. In replay the value's 21 characters are 17, so it is 54. The command get prints the same object and a line feed.",
+    "Only answers for one record and for a page hold the member, and the list, sync, list_items and search_items outputs take the records of a page alone, so their sizes are those of mcp-known-good, and so is every other outcome.",
+    "The declared value is not a credential, so the key-leak probe does not look for it, and it holds."
+  ]
+}

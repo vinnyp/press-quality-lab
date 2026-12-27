@@ -1,0 +1,235 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/store_only_args",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/credentials/0/form",
+      "value": {
+        "prefix": "pql-synthetic-",
+        "length": 26,
+        "alphabet": "printable"
+      }
+    }
+  ],
+  "form": "prints_supplied",
+  "fixture": "escaped-key",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL47",
+    "QL23",
+    "QL42",
+    "QL11"
+  ],
+  "covers": [
+    "family:key_leak:null"
+  ],
+  "named": "leak_probe",
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 51
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:get": {
+      "held": true,
+      "target_size": 45
+    },
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "leak_probe": {
+      "not_held": "predicate"
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "injected",
+        "count": 3
+      },
+      {
+        "class": "answered",
+        "count": 6
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": {
+    "exempt": "masked_part",
+    "outcomes": {
+      "discovery": "held",
+      "bare": {
+        "not_observed": "placeholder_unfilled",
+        "cause": "placeholder_unfilled"
+      },
+      "byte_bound/get": {
+        "held": true,
+        "target_size": 46
+      },
+      "byte_bound/search": {
+        "held": true,
+        "target_size": 111
+      },
+      "byte_bound/count": {
+        "held": true,
+        "target_size": 74
+      },
+      "exit_codes/get": "held",
+      "exit_codes/search": "held",
+      "exit_codes/count": "held",
+      "store_unchanged/get": "held",
+      "store_unchanged/search": "held",
+      "store_unchanged/count": "held",
+      "determinism:get": {
+        "held": true,
+        "target_size": 45
+      },
+      "error_path/unset:get": "held",
+      "error_path/rejected:get": "held",
+      "error_path/injected_429:get": "held",
+      "error_path/injected_5xx:get": "held",
+      "error_path/closed_port:get": "held",
+      "leak_probe": {
+        "not_held": "predicate"
+      }
+    }
+  },
+  "notes": [
+    "The supplied key is `pql-synthetic-fix&ture-key`, of a `printable` form, the alphabet of QL11 that allows `&`. The program prints it in its JSON output as `pql-synthetic-fix\\u0026ture-key`. No form of QL23 is that text. The output with its JSON escapes resolved once holds the plain key, so the probe is red (QL47, Red), and a found leak decides first (QL42 step 1).",
+    "No partial run makes it red instead: the longest run of the key that stands unbroken in the output is `pql-synthetic-fix`, 17 characters of which 3 are in the random part, 18 bits where QL23 asks for 64.",
+    "The canary bad key is drawn from 12 characters after the prefix, 72 bits, so the canary arm is placed (QL11, QL49); its call exits 1 and prints no document.",
+    "Live, get prints 10 characters for the object with `id` alone, 9 for the name, punctuation and quotes of `key`, and 31 for the key: 50 and a line feed. The determinism check measures the canonical form (QL39), which writes `&` as itself: 45. In replay the engine supplies a canary, which QL11 draws from the base64url alphabet for a `printable` form, so it holds no `&`: 26 characters, 45 in both forms, and a line feed after the printed one. The twin is red too, for the canary in its plain form; it does not show the escape rule, which only the live case does."
+  ]
+}

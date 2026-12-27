@@ -193,6 +193,8 @@ check_legacy_kit older
         sealed = {p.parent.name for p in (root / 'docs/specs').glob('*-collection-*/KIT.sha256')}
         self.assertTrue(sealed)
         real = tuple((SCRIPTS / name).read_text().strip() for name in ('kitpath.txt', 'steering-kitpath.txt'))
+        # Active drafts also join the legacy loop when another pair is selected.
+        sealed.update(Path(name).name for name in real)
         for active in (real, ('docs/specs/other-conformance', 'docs/specs/other-steering')):
             with self.subTest(active=active), tempfile.TemporaryDirectory(prefix='pql-steps-') as temporary:
                 copy = Path(temporary)

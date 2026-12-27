@@ -1,0 +1,17 @@
+{
+  "part": "outcomes",
+  "outcomes": [
+    {
+      "check_id": "abababababababababababababababababababababababababababababababab",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null
+    },
+    {
+      "check_id": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "outcome": "not_observed",
+      "reason": "precondition_unmet",
+      "failure_kind": null
+    }
+  ]
+}

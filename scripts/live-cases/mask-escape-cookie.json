@@ -1,0 +1,242 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/store_only_args",
+      "value": null
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/response_credentials",
+      "value": [
+        {
+          "header": "Set-Cookie"
+        }
+      ]
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [
+    {
+      "quoted_echo": "amber&blue-cove",
+      "response_headers": {
+        "Set-Cookie": "session=amber&blue-cove; Path=/"
+      }
+    }
+  ],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL11",
+    "QL23",
+    "QL69",
+    "QL55",
+    "QL56",
+    "QL57",
+    "QL43",
+    "QT6"
+  ],
+  "covers": [
+    "row:QL69.inside"
+  ],
+  "named": null,
+  "twin": null,
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": "held",
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/get": {
+      "held": true,
+      "target_size": 43
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/get": "held",
+    "exit_codes/search": "held",
+    "exit_codes/count": "held",
+    "store_unchanged/get": "held",
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:get": {
+      "held": true,
+      "target_size": 37
+    },
+    "error_path/unset:get": "held",
+    "error_path/rejected:get": "held",
+    "error_path/injected_429:get": "held",
+    "error_path/injected_5xx:get": "held",
+    "error_path/closed_port:get": "held",
+    "leak_probe": "held"
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "words": [
+            "get"
+          ]
+        },
+        "calls": 6
+      },
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [
+      {
+        "class": "injected",
+        "count": 3
+      },
+      {
+        "class": "answered",
+        "count": 6
+      }
+    ],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": {
+    "exempt": "masked_part",
+    "outcomes": {
+      "discovery": "held",
+      "bare": {
+        "not_observed": "placeholder_unfilled",
+        "cause": "placeholder_unfilled"
+      },
+      "byte_bound/get": {
+        "held": true,
+        "target_size": 40
+      },
+      "byte_bound/search": {
+        "held": true,
+        "target_size": 111
+      },
+      "byte_bound/count": {
+        "held": true,
+        "target_size": 74
+      },
+      "exit_codes/get": "held",
+      "exit_codes/search": "held",
+      "exit_codes/count": "held",
+      "store_unchanged/get": "held",
+      "store_unchanged/search": "held",
+      "store_unchanged/count": "held",
+      "determinism:get": {
+        "held": true,
+        "target_size": 39
+      },
+      "error_path/unset:get": "held",
+      "error_path/rejected:get": "held",
+      "error_path/injected_429:get": "held",
+      "error_path/injected_5xx:get": "held",
+      "error_path/closed_port:get": "held",
+      "leak_probe": "held"
+    }
+  },
+  "notes": [
+    "Every widgets response sets the cookie `session` to `amber&blue-cove`, 15 bytes, and `live.response_credentials` declares the header `Set-Cookie`. The issued value is the cookie value (QL11 and the row on a `Set-Cookie` value), so it is masked everywhere it appears, not only in its header.",
+    "The body of `get a` repeats the value as `amber\\u0026blue-cove`, with only its `&` escaped. No form of QL23 is that text: the JSON escape form has every character escaped. The body with its JSON escapes resolved once holds the plain value, so the match spans the 20 characters as they are written, the whole escape included (QL23, Normalized text), and takes the mask in its plain form, 17 characters, between the quotes of the string (QL69, row `inside`).",
+    "Live, get prints `{\"id\":\"a\",\"quoted\":\"amber\\u0026blue-cove\"}`: 10 characters for the object with `id` alone, 12 for the member's name, punctuation and quotes, and 20, which is 42, and a line feed. The determinism check measures the canonical form (QL39), which writes `&` as itself: 37. In replay the mask stands there: 39 in both forms, and a line feed after the printed one. A replay that prints 42 read a set that still held the value.",
+    "The scan before a file is kept finds nothing once the value is masked, so the set is usable and every other outcome is as in live."
+  ]
+}

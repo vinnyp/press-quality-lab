@@ -1212,5 +1212,147 @@
   },
   "rejected-rows-empty-reason": {
     "case": "case-890"
+  },
+  "mask-number": {
+    "case": "case-970",
+    "replay": "case-971"
+  },
+  "mask-inside": {
+    "case": "case-972",
+    "replay": "case-973"
+  },
+  "mask-quotes": {
+    "case": "case-974",
+    "replay": "case-975"
+  },
+  "mask-word": {
+    "case": "case-976",
+    "replay": "case-977"
+  },
+  "mask-container": {
+    "case": "case-978",
+    "replay": "case-979"
+  },
+  "mask-lines-number": {
+    "case": "case-980",
+    "replay": "case-981"
+  },
+  "mask-suffix-json": {
+    "case": "case-982",
+    "replay": "case-983"
+  },
+  "mask-pages-higher-exact": {
+    "case": "case-984",
+    "replay": "case-985"
+  },
+  "mask-pages-lower-exact": {
+    "case": "case-986",
+    "replay": "case-987"
+  },
+  "mask-pages-higher-changed": {
+    "case": "case-988",
+    "replay": "case-989"
+  },
+  "rows-description-reason": {
+    "case": "case-990",
+    "replay": "case-991"
+  },
+  "mask-lines": {
+    "case": "case-992",
+    "replay": "case-993"
+  },
+  "rows-single-record-unreadable": {
+    "case": "case-994",
+    "replay": "case-995"
+  },
+  "rows-store-unused": {
+    "case": "case-996",
+    "replay": "case-997"
+  },
+  "rows-store-governs": {
+    "case": "case-998",
+    "replay": "case-999"
+  },
+  "replay-guard-red": {
+    "case": "case-1000"
+  },
+  "replay-judged-1-4": {
+    "case": "case-1001"
+  },
+  "replay-guard-hold": {
+    "case": "case-1002"
+  },
+  "replay-broken-before": {
+    "case": "case-1003"
+  },
+  "replay-marked": {
+    "case": "case-1004"
+  },
+  "replay-guard-earlier": {
+    "case": "case-1005"
+  },
+  "replay-guard-compared": {
+    "case": "case-1006"
+  },
+  "replay-guard-computation": {
+    "case": "case-1007"
+  },
+  "mask-computation-number": {
+    "case": "case-1008",
+    "replay": "case-1009"
+  },
+  "mask-numeric-part": {
+    "case": "case-1010",
+    "replay": "case-1011"
+  },
+  "rows-unused-placeholder": {
+    "case": "case-1012",
+    "replay": "case-1013"
+  },
+  "rows-unused-excluded": {
+    "case": "case-1014",
+    "replay": "case-1015"
+  },
+  "rows-unused-no-sync": {
+    "case": "case-1016",
+    "replay": "case-1017"
+  },
+  "mcp-rows-item-missing": {
+    "case": "case-1018",
+    "replay": "case-1019"
+  },
+  "rejected-rows-single-record-tool": {
+    "case": "case-1020"
+  },
+  "rows-single-record-zero": {
+    "case": "case-1021",
+    "replay": "case-1022"
+  },
+  "rows-unused-out-of-scope": {
+    "case": "case-1024",
+    "replay": "case-1025"
+  },
+  "replay-guard-tool-exception": {
+    "case": "case-1023"
+  },
+  "mask-escape-cookie": {
+    "case": "case-1026",
+    "replay": "case-1027"
+  },
+  "mask-escape-quote": {
+    "case": "case-1028",
+    "replay": "case-1029"
+  },
+  "mask-escape-mcp": {
+    "case": "case-1030",
+    "replay": "case-1031"
+  },
+  "leak-escaped-key": {
+    "case": "case-1032",
+    "replay": "case-1033"
+  },
+  "mask-escape-deep-part": {
+    "case": "case-1034",
+    "replay": "case-1035"
   }
 }

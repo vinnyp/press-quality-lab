@@ -1,0 +1,27 @@
+{
+  "prompt": "find-listing",
+  "launch": "ok",
+  "session": null,
+  "served_models": [
+    "claude-sonnet-5-5"
+  ],
+  "messages": [
+    {
+      "model": null,
+      "calls": [
+        {
+          "name": "list",
+          "arguments": {},
+          "unexpected": null
+        }
+      ],
+      "rejected": [],
+      "unsent": [],
+      "omitted": [],
+      "refuses": false
+    }
+  ],
+  "end": "result",
+  "cost": "0.1",
+  "evidence": null
+}

@@ -243,9 +243,42 @@ type referenceCandidate struct {
 	user                         *referenceValue
 }
 
-func referenceNormalized(s string, mode int) (string, []int) {
+func referenceNormalized(s string, mode int) (string, []Span) {
+	if mode >= 3 {
+		base, removal := mode, 0
+		if mode >= 5 {
+			base = 3
+			if mode >= 7 {
+				base = 4
+			}
+			removal = 1 + (mode-5)%2
+		}
+		text, spans := referenceResolveJSON(s)
+		if base == 4 {
+			next, second := referenceResolveJSON(text)
+			if second != nil {
+				if spans != nil {
+					for i, span := range second {
+						second[i] = Span{Start: spans[span.Start].Start, End: spans[span.End-1].End}
+					}
+				}
+				text, spans = next, second
+			}
+		}
+		if removal > 0 {
+			next, removed := referenceNormalized(text, removal)
+			if spans != nil {
+				for i, span := range removed {
+					removed[i] = Span{Start: spans[span.Start].Start, End: spans[span.End-1].End}
+				}
+			}
+			text, spans = next, removed
+		}
+		return text, spans
+	}
+
 	var b strings.Builder
-	var positions []int
+	var positions []Span
 	for i := 0; i < len(s); {
 		c := s[i]
 		if mode == 1 && c == 27 && i+1 < len(s) {
@@ -270,18 +303,34 @@ func referenceNormalized(s string, mode int) (string, []int) {
 			continue
 		}
 		b.WriteByte(c)
-		positions = append(positions, i)
+		positions = append(positions, Span{Start: i, End: i + 1})
 		i++
 	}
 	return b.String(), positions
 }
+
+// Without a backslash no escape resolves, so modes 3 to 8 repeat modes 0 to 2.
+func referenceModes(s string) int {
+	if strings.Contains(s, `\`) {
+		return 9
+	}
+	return 3
+}
+
 func (m *referenceMasker) candidates(s string) []referenceCandidate {
 	var out []referenceCandidate
-	for mode := 0; mode < 3; mode++ {
+	for mode := 0; mode < referenceModes(s); mode++ {
 		text := s
-		var pos []int
+		var pos []Span
 		if mode != 0 {
 			text, pos = referenceNormalized(s, mode)
+		}
+		removal := mode
+		if mode >= 3 {
+			removal = 0
+		}
+		if mode >= 5 {
+			removal = 1 + (mode-5)%2
 		}
 		for _, v := range m.values {
 			values := append([]string{v.text}, v.runs...)
@@ -296,10 +345,10 @@ func (m *referenceMasker) candidates(s string) []referenceCandidate {
 				}
 				for _, f := range forms {
 					originalForm := f.referenceText
-					if mode == 1 {
-						f.referenceText, _ = referenceNormalized(f.referenceText, 1)
+					if removal != 0 {
+						f.referenceText, _ = referenceNormalized(f.referenceText, removal)
 					}
-					if f.referenceText == "" || mode == 2 && !(f.kind >= 1 && f.kind <= 4) {
+					if f.referenceText == "" || removal == 2 && !(f.kind >= 1 && f.kind <= 4) {
 						continue
 					}
 					for at := 0; at <= len(text)-len(f.referenceText); {
@@ -312,10 +361,10 @@ func (m *referenceMasker) candidates(s string) []referenceCandidate {
 						start := i
 						stop := end
 						norm := false
-						if mode != 0 {
-							start = pos[i]
-							stop = pos[end-1] + 1
-							norm = stop-start != len(f.referenceText) || f.referenceText != originalForm
+						if pos != nil {
+							start = pos[i].Start
+							stop = pos[end-1].End
+							norm = s[start:stop] != originalForm
 						}
 						out = append(out, referenceCandidate{start: start, end: stop, v: v, f: f, partial: ri != 0, referenceNormalized: norm, matched: raw})
 						at = i + 1
@@ -326,13 +375,23 @@ func (m *referenceMasker) candidates(s string) []referenceCandidate {
 	}
 	for _, pair := range m.pairs {
 		raw := pair.user.text + ":" + pair.secret.text
-		for mode := 0; mode < 3; mode++ {
+		for mode := 0; mode < referenceModes(s); mode++ {
 			text := s
-			var pos []int
+			var pos []Span
 			if mode != 0 {
 				text, pos = referenceNormalized(s, mode)
 			}
+			removal := 0
+			if mode < 3 {
+				removal = mode
+			} else if mode >= 5 {
+				removal = 1 + (mode-5)%2
+			}
 			for _, f := range referenceEncodeForms(raw) {
+				originalForm := f.referenceText
+				if removal != 0 {
+					f.referenceText, _ = referenceNormalized(f.referenceText, removal)
+				}
 				if f.kind < 1 || f.kind > 4 {
 					continue
 				}
@@ -345,10 +404,10 @@ func (m *referenceMasker) candidates(s string) []referenceCandidate {
 					e := n + len(f.referenceText)
 					start, end := n, e
 					norm := false
-					if mode != 0 {
-						start = pos[n]
-						end = pos[e-1] + 1
-						norm = end-start != len(f.referenceText)
+					if pos != nil {
+						start = pos[n].Start
+						end = pos[e-1].End
+						norm = s[start:end] != originalForm
 					}
 					out = append(out, referenceCandidate{start: start, end: end, v: pair.secret, user: pair.user, f: f, matched: raw, referenceNormalized: norm})
 					at = n + 1
@@ -368,6 +427,9 @@ func referenceBetter(a, b referenceCandidate) bool {
 	}
 	if a.forced != b.forced {
 		return a.forced
+	}
+	if a.referenceNormalized != b.referenceNormalized {
+		return !a.referenceNormalized
 	}
 	if a.partial != b.partial {
 		return !a.partial
@@ -575,18 +637,33 @@ func (m *referenceMasker) transformLocations(s string, stars bool, locations []r
 						}
 						m.number(d.v)
 						decoded.Write(data[p:off])
-						maskStart := decoded.Len()
 						if d.user != nil {
 							m.number(d.user)
+							from := decoded.Len()
 							decoded.WriteString(referenceToken(d.user))
+							// Byte k contributes bits to sextet floor(8*k/6).
+							inner = append(inner, referenceSpan{from * 8 / 6, (decoded.Len()*8 + 5) / 6})
 							decoded.WriteByte(':')
 						}
+						from := decoded.Len()
 						decoded.WriteString(referenceToken(d.v))
-						inner = append(inner, referenceSpan{(maskStart*8 + 5) / 6, decoded.Len() * 8 / 6})
+						inner = append(inner, referenceSpan{from * 8 / 6, (decoded.Len()*8 + 5) / 6})
 						p = off + len(d.matched)
 					}
 					decoded.Write(data[p:])
 					replacement = referenceB64(kind).EncodeToString([]byte(decoded.String()))
+					// A shared sextet is owned by the earlier mask. Padding
+					// immediately following a mask is owned by that mask too.
+					covered := 0
+					for i, p := range inner {
+						if p.Start < covered {
+							p.Start = covered
+						}
+						for p.End < len(replacement) && replacement[p.End] == '=' {
+							p.End++
+						}
+						inner[i], covered = p, p.End
+					}
 					start, end = rs, re
 				} else {
 					replacement = referenceToken(c.v)

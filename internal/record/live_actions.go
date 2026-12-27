@@ -8,8 +8,9 @@ type LiveAction struct{ Reason, Action string }
 // LiveActions returns QL40's literal cells, without scorecard-only detail.
 func LiveActions() map[string]LiveAction {
 	return map[string]LiveAction{
+		"recorded_body_broken":       {Reason: "input_missing", Action: "A mask broke the JSON of a recorded response this check depends on. Record again with this version, or grade live."},
 		"rows_cut":                   {Reason: "harness_fault", Action: "The output passed the bytes the engine keeps. Declare arguments that return less."},
-		"rows_unreadable":            {Reason: "precondition_unmet", Action: "Check the declared format and pointer against the output."},
+		"rows_unreadable":            {Reason: "precondition_unmet", Action: "Check the declared format and pointer against the output, and for a tool that the declared text item exists."},
 		"zero_rows":                  {Reason: "empty_target", Action: "Grade against an account whose data the command returns, or declare why its rows may be empty."},
 		"listing_incomplete":         {Reason: "precondition_unmet", Action: "Fix the server's tool listing."},
 		"no_credit_left":             {Reason: "input_missing", Action: "Every crediting check on this dimension needed a command or tool that must not run live. Add a crediting check that runs another one."},

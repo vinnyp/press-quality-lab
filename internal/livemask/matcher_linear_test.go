@@ -61,7 +61,7 @@ func TestMatcherLinearWork(t *testing.T) {
 				// A declared location must not restore the intermediate-match
 				// explosion, including in normalized texts.
 				work, reports = 0, 0
-				p.filteredCandidates(text, []Span{{0, len(text) / 2}, {len(text)/2 + 1, len(text)}})
+				p.filteredCandidates(text, []Span{{Start: 0, End: len(text) / 2}, {Start: len(text)/2 + 1, End: len(text)}})
 			} else if len(got) != 0 {
 				t.Fatal("nonmatching prefix accepted")
 			}

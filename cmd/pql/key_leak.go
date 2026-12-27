@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/vinnyp/press-quality-lab/internal/credentialtext"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
@@ -83,8 +84,17 @@ func (c *keyLeakCollector) value(place string, b []byte) {
 func (c *keyLeakCollector) response(text string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for _, v := range livemask.ShapeValues(text) {
-		c.supplied[sha256.Sum256([]byte(v))] = true
+	// QL47 reads supplied shapes in every QL23 normalized text. Readings
+	// stops when escape resolution changes nothing; equal texts scan once.
+	seen := map[string]bool{}
+	for reading := range credentialtext.Readings(text) {
+		if seen[reading.Text] {
+			continue
+		}
+		seen[reading.Text] = true
+		for _, v := range livemask.ShapeValues(reading.Text) {
+			c.supplied[sha256.Sum256([]byte(v))] = true
+		}
 	}
 }
 

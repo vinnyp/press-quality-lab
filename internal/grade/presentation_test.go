@@ -141,7 +141,7 @@ func TestStandingNotesMaskedAndEscaped(t *testing.T) {
 		t.Fatal(code, err)
 	}
 	text := out.String()
-	if !strings.Contains(text, `This macOS release (***************\u{001b}, TEST, arm64) is not on pql's named list.`) {
+	if !strings.Contains(text, `This macOS release (***************\u{001b}, TEST, arm64) is not named: pql's named list holds no active promotion of it made for this version of the specification and its confinement.`) {
 		t.Fatal("standing note not masked and escaped", text)
 	}
 	if strings.Contains(text, "synthetic_value") || strings.Contains(text, "\x1b") {

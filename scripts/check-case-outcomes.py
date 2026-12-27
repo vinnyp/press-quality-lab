@@ -288,6 +288,11 @@ def count_rows(run, location):
     raw = kept(stream)
     if location['format'] == 'json':
         value = pointer(strict_json(raw), location['pointer'])
+        if location.get('single_record'):
+            # QP22: one record is one row, `{}` or `null` is none, anything else cannot be read.
+            if isinstance(value, dict):
+                return 1 if value else 0
+            return 0 if value is None else 'unreadable'
         if isinstance(value, list):
             return len(value)
         return 0 if value is None else 'unreadable'
@@ -376,7 +381,8 @@ def refusal_probe(pre, subject, recording, host, seed_path):
     p = pre['parameters']
     read_back = p['read_back']
     codes = p['exit_codes'] or [0]
-    text = p['text'].encode('utf-8')
+    preview = 'preview' in p
+    text = p['preview' if preview else 'text'].encode('utf-8')
     keys = case_ids.refusal_keys(pre)
     selected = case_ids.implied_keys(pre, host, recording)
     runs = {role: find(recording, k) for role, k in keys.items() if k in selected}
@@ -435,8 +441,9 @@ def refusal_probe(pre, subject, recording, host, seed_path):
         streams = [kept(run[name]) for name in ('stdout', 'stderr')]
         return any(text in stream for stream in streams)
     # Row 10.
-    if unconfirmed['end']['code'] in codes or not shows(unconfirmed):
-        return ('not_observed', 'precondition_unmet', None), 'refusal_not_shown'
+    # QP21 row 10: a refusal ends with a code that is not a success, a preview with one that is.
+    if (unconfirmed['end']['code'] not in codes if preview else unconfirmed['end']['code'] in codes) or not shows(unconfirmed):
+        return ('not_observed', 'precondition_unmet', None), 'preview_not_shown' if preview else 'refusal_not_shown'
     # Row 11.
     flag = runs['flag']
     if not (started(flag) and flag['end']['code'] not in codes and not crash_report(flag) and
@@ -460,9 +467,11 @@ def refusal_probe(pre, subject, recording, host, seed_path):
                                    if c['path'] not in side_files)
         differs = (has_content and stable and read_back is not None and usable(runs['read_confirmed']) and
                    result_of(runs['read_confirmed']) != result_of(runs['read_first']))
-        passes = killed or (has_content and (removed or differs))
+        # QP21: a kill is no sign for a preview, and after a data-file change of the unconfirmed
+        # call only the read-back shows the removal.
+        passes = (killed and not preview) or (has_content and ((removed and not (preview and data)) or differs))
     if not passes:
-        return ('not_observed', 'precondition_unmet', None), 'confirmation_not_shown'
+        return ('not_observed', 'precondition_unmet', None), 'removal_not_shown' if preview else 'confirmation_not_shown'
     # Row 13.
     if unconfirmed['end']['code'] != 0 and unconfirmed['stderr']['cut']:
         return ('not_observed', 'harness_fault', None), 'stream_cut'
@@ -593,10 +602,15 @@ def load(path):
 
 
 def key(pre, command=None, home=None):
+    stdin = pre.get('parameters', {}).get('stdin') if command is None or command is pre else command.get('stdin')
     command = pre if command is None else command
-    return dict(words=command['words'], offline_args=command['offline_args'],
-                env=sorted(command['env']), runbook=pre['runbook'], step=pre['step'],
-                computation=None, home=home or ('runbook' if pre['runbook'] is not None else 'seed'))
+    result = dict(words=command['words'], offline_args=command['offline_args'],
+                  env=sorted(command['env']), runbook=pre['runbook'], step=pre['step'],
+                  computation=None, home=home or ('runbook' if pre['runbook'] is not None else 'seed'))
+    if stdin is not None:
+        # QT5: an invocation that gets a declared standard input has its digest in its key.
+        result['stdin'] = stdin
+    return result
 
 
 def find(recording, invocation):
@@ -836,6 +850,11 @@ def twin_problems(cases, specs):
             continue
         twin_dir = cases / twin_id
         twin = load(twin_dir / 'case.json')
+        for case, mode in ((live, 'live'), (twin, 'replay')):
+            listed = case['expect']['report'].get('listed')
+            if listed is not None and ((mode == 'live' and listed.get('masks') is not None) or
+                                       (mode == 'replay' and not isinstance(listed.get('masks'), dict))):
+                problems.append(case['id'] + ': listed.masks disagrees with mode')
         records = [load(path.parent / 'input.json'), load(twin_dir / 'input.json')]
         mixed_scope = 'steering' in live['input']['scope']
         sets = [{r['id'] for r in record['required']} for record in records]
@@ -874,6 +893,8 @@ def twin_problems(cases, specs):
                     if route in (('record', 'live', 'approval'),
                                  ('expect', 'report', 'live', 'approval')):
                         omitted.add('steering_cap')
+                if route == ('expect', 'report', 'listed'):
+                    omitted.add('masks')
                 if route == ('expect', 'report'):
                     omitted.add('mode')
                 if route in (('expect', 'report', 'live'), ('record', 'live')):
@@ -928,6 +949,7 @@ def main():
     bad = len(problems)
     checked = compared = 0
     underived = {}
+    missing = set()
     for directory in sorted(args.cases.iterdir()):
         case = load(directory / 'case.json')
         if case['kind'] != 'judge-checked' or case['input'].get('mode', 'offline') in ('live', 'replay'):
@@ -942,7 +964,12 @@ def main():
             print(f"{case['id']}: {exc}")
             bad += 1
             continue
-        recording = load(args.kit / 'behaviour' / (case['input']['form'] + '.json'))
+        path = args.kit / 'behaviour' / (case['input']['form'] + '.json')
+        if not path.exists():
+            # A form no one has recorded yet: every case on it waits, and the form is named once below.
+            missing.add(case['input']['form'])
+            continue
+        recording = load(path)
         host = case['input']['host'] or {}
         CAUSE.clear()
         causes = {entry['check_id']: entry['cause'] for entry in case['expect'].get('causes', [])}
@@ -999,6 +1026,9 @@ def main():
                 reason = str(exc)
                 underived[reason] = underived.get(reason, 0) + 1
                 print(f"{case['id']} check {evidence['check_id']}: cannot derive: {reason}")
+    for form in sorted(missing):
+        print(f'missing behaviour recording: {form}')
+    bad += len(missing)
     if not checked:
         print('no judge-checked cases checked')
         bad += 1

@@ -237,17 +237,28 @@ class PromotionTests(unittest.TestCase):
             (source / 'KIT.sha256').write_text('stale\n')
             # The target starts with copied predecessor paths, as a draft does.
             shutil.copytree(source, target / 'promotions' / folder / predecessor.name)
+        for folder, real in ((predecessor, '1.4'), (target, '1.5')):
+            for name in ('confinement.md', 'release-gate.md'):
+                shutil.copyfile(ROOT / ('docs/specs/conformance-collection-' + real) / name, folder / name)
+        old_subject = '97a462b627e3a5828bda8cfccb7efd1757af673e84925a49f2993f545cac6e67'
+        new_subject = 'd385a96b8e917357de155c56c2ed28290090d20a1ae95e565a0bb55955eb0079'
         entry = predecessor / 'promotions/entry.json'
-        entry.write_text(json.dumps({'spec_version': '1.3', 'manifest_sha256': old_digest}))
+        entry.write_text(json.dumps({'spec_version': '1.3', 'manifest_sha256': old_digest, 'subject_profile_sha256': old_subject}))
+        (predecessor / 'promotions/wrong.json').write_text('{"subject_profile_sha256":"0' + old_subject[1:] + '"}\n')
         migration.migrate(predecessor, target)
+        self.assertEqual(json.loads((target / 'promotions/wrong.json').read_bytes()),
+                         {'subject_profile_sha256': '0' + new_subject[1:]})
         self.assertEqual(json.loads((target / 'promotions/entry.json').read_text()),
-                         {'spec_version': '1.4', 'manifest_sha256': expected_digest})
+                         {'spec_version': '1.4', 'manifest_sha256': expected_digest, 'subject_profile_sha256': new_subject})
         self.assertFalse((target / 'KIT.sha256').exists())
         self.assertFalse(list((target / 'promotions').rglob(predecessor.name)))
         for tree in ('trees/base', 'provenance-tag-order/base'):
             folder = target / 'promotions' / tree / 'docs/specs' / target.name
             self.assertEqual((folder / 'suite/manifest.json').read_bytes(), expected_manifest)
             self.assertEqual((folder / 'schema/synthetic.schema.json').read_text(), '{}\n')
+            self.assertEqual((folder / 'release-gate.md').read_text(),
+                             '  | subject | 6,907 | 114 | `' + new_subject + '` |\n'
+                             '  | computation | 7,349 | 121 | `587f0f0484b769dd00be6538f9b7143158f2e57e58d879bbcf7ebd89315d9396` |\n')
             expected_seal = ''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.relative_to(folder).as_posix() + '\n'
                                     for p in sorted(folder.rglob('*')) if p.is_file() and p.name != 'KIT.sha256')
             self.assertEqual((folder / 'KIT.sha256').read_text(), expected_seal)
@@ -257,6 +268,29 @@ class PromotionTests(unittest.TestCase):
         first = snapshot()
         migration.migrate(predecessor, target)
         self.assertEqual(snapshot(), first)
+        # Earlier migrations have identical profiles and must retain valid entries.
+        shutil.copyfile(predecessor / 'confinement.md', target / 'confinement.md')
+        shutil.copyfile(predecessor / 'release-gate.md', target / 'release-gate.md')
+        migration.migrate(predecessor, target)
+        self.assertEqual(json.loads((target / 'promotions/entry.json').read_bytes())['subject_profile_sha256'], old_subject)
+
+    def test_profile_digests_from_confinement(self):
+        spec = importlib.util.spec_from_file_location('promotion_profiles', ROOT / 'scripts/migrate-promotion-fixtures.py')
+        migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migration)
+        folder = self.repo()
+        text = (KIT / 'confinement.md').read_text()
+        (folder / 'confinement.md').write_text(text)
+        # There is no release-gate table to read in this isolated input.
+        self.assertEqual(migration.profile_digests(folder), {
+            'subject': 'd385a96b8e917357de155c56c2ed28290090d20a1ae95e565a0bb55955eb0079',
+            'computation': '587f0f0484b769dd00be6538f9b7143158f2e57e58d879bbcf7ebd89315d9396'})
+        text = text.replace('(allow fs-info (subpath (param "HOME")))\n', '').replace(
+            '(allow fs-info (require-all (path-ancestors (param "HOME")) (require-not (literal (param "ROOT")))))\n', '')
+        (folder / 'confinement.md').write_text(text)
+        self.assertEqual(migration.profile_digests(folder), {
+            'subject': '97a462b627e3a5828bda8cfccb7efd1757af673e84925a49f2993f545cac6e67',
+            'computation': '587f0f0484b769dd00be6538f9b7143158f2e57e58d879bbcf7ebd89315d9396'})
 
     def test_shared_schema_bytes(self):
         for tree in (FIXTURES / 'trees/base', FIXTURES / 'provenance-tag-order/base'):

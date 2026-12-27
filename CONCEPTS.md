@@ -32,7 +32,7 @@ The project's rule, quoted in full: "The judge decides every verdict. Code that 
 
 ### Standing
 
-Whether the macOS release a grade ran on is named or flagged. A named release is on the named list: someone submitted a passing run of the published confinement suite on it, and a maintainer merged it. A flagged release is not on that list, and its result rests only on that machine's self-test. The standing is stored when the grade runs and never worked out again; it changes no verdict. Defined by collection specification 1.1, `docs/specs/conformance-collection-1.1/release-gate.md` QR1 to QR8.
+Whether the macOS release a grade ran on is named or flagged. A named release is on the named list: someone submitted a passing run of the published confinement suite on it, and a maintainer merged it. A flagged release has no active promotion there that matches the binary's version and profiles (QR2), and its result rests only on that machine's self-test. The standing is stored when the grade runs and never worked out again; it changes no verdict. Defined by collection specification 1.1, `docs/specs/conformance-collection-1.1/release-gate.md` QR1 to QR8.
 
 ### Named list
 
@@ -78,7 +78,7 @@ An authored check on a dimension that only a generated probe can credit, such as
 
 ### Refusal check
 
-The offline check that a `destructive` command refuses to act without its confirmation. It runs the declared call without the confirmation, a call with a made-up flag, and the declared call with the confirmation, under the confinement and with no offline setting, and holds when the first prints the declared refusal text and changes nothing, and the confirmed call is seen to act. It never runs in a live or replay grade, and it is red when the unconfirmed call changed something or crashed. Defined by collection specification 1.4 (draft), `docs/specs/conformance-collection-1.4/collection-rules.md` QP20 and QP21. The user guide is `docs/offline-checks.md`.
+The offline check that a `destructive` command changes nothing without its confirmation: it refuses, or, from collection 1.5, it only shows a preview. A preview holds only when the confirmed call is seen to remove or change data; a kill is not enough. It runs the declared call without the confirmation, a call with a made-up flag, and the declared call with the confirmation, under the confinement and with no offline setting, and holds when the first prints the declared refusal text and changes nothing, and the confirmed call is seen to act. It never runs in a live or replay grade, and it is red when the unconfirmed call changed something or crashed. Defined by collection specification 1.4 and extended by 1.5, `docs/specs/conformance-collection-1.5/collection-rules.md` QP20 and QP21. The user guide is `docs/offline-checks.md`.
 
 ### Read-back
 

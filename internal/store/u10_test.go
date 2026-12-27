@@ -399,7 +399,7 @@ func TestU10RecordEnvelope(t *testing.T) {
 		standing := object{"standing": "flagged"}
 		r := Record{Mode: mode, Live: live, Standing: standing}
 		doc := r.Document()
-		if doc["record_version"] != kitpath.Version || doc["spec_version"] != kitpath.Version || doc["mode"] != mode || !(mode == "offline" && doc["live"] == nil || mode != "offline" && strictjson.EqualJSON(doc["live"], live)) {
+		if doc["record_version"] != "1.5" || doc["spec_version"] != "1.5" || doc["mode"] != mode || !(mode == "offline" && doc["live"] == nil || mode != "offline" && strictjson.EqualJSON(doc["live"], live)) {
 			t.Fatal(doc)
 		}
 		if mode == "offline" {

@@ -227,7 +227,47 @@ func retryPoll(poll func() error) error {
 	}
 }
 
+type inputWriter struct {
+	done   chan struct{}
+	writer *os.File
+}
+
+// startInput owns the only writer. EPIPE is an ordinary subject choice, never
+// an engine fault. This descriptor is not stdout or stderr, so Go does not
+// deliver SIGPIPE to the engine when its reader closes.
+func startInput(writer *os.File, input string) *inputWriter {
+	w := &inputWriter{writer: writer, done: make(chan struct{})}
+	go func() {
+		defer close(w.done)
+		defer closeInputWriter(writer)
+		if _, err := writer.WriteString(input); err != nil {
+			// QH13 judges a subject that stops reading as any other.
+			return
+		}
+	}()
+	return w
+}
+
+// closeInputWriter closes a best-effort stdin pipe. Its errors do not change
+// the invocation result, including when stop races the writer's deferred close.
+func closeInputWriter(writer *os.File) {
+	if err := writer.Close(); err != nil {
+		return
+	}
+}
+
+func (w *inputWriter) stop() {
+	if w == nil {
+		return
+	}
+	// os.Pipe's writer stays pollable: do not call Fd on it. Close interrupts
+	// a blocked write even if another process retained a copy of descriptor 0.
+	closeInputWriter(w.writer)
+	<-w.done
+}
+
 type process struct {
+	input        *inputWriter
 	endGroup     func(int) error
 	wait4        func(int, *syscall.WaitStatus, int, *syscall.Rusage) (int, error)
 	kevent       func(int, []unix.Kevent_t, []unix.Kevent_t, *unix.Timespec) (int, error)
@@ -290,7 +330,13 @@ func (c *Copies) Start(inv Invocation) (Process, error) {
 	if err := permitInvocation(inv); err != nil {
 		return nil, err
 	}
-	return c.startWith(inv, spawn)
+	return c.startWith(inv, func(path string, args []string, directory string, env []string, marker string) (Process, error) {
+		input := inv.Stdin
+		if inv.Computation {
+			input = ""
+		}
+		return spawnWithInput(path, args, directory, env, marker, input)
+	})
 }
 
 func (c *Copies) startWith(inv Invocation, launch func(string, []string, string, []string, string) (Process, error)) (Process, error) {
@@ -399,6 +445,10 @@ func (c *Copies) startWith(inv Invocation, launch func(string, []string, string,
 }
 
 func spawn(path string, args []string, directory string, env []string, marker string) (Process, error) {
+	return spawnWithInput(path, args, directory, env, marker, "")
+}
+
+func spawnWithInput(path string, args []string, directory string, env []string, marker, input string) (Process, error) {
 	stdout, outWrite, err := os.Pipe()
 	if err != nil {
 		return nil, err
@@ -408,12 +458,20 @@ func spawn(path string, args []string, directory string, env []string, marker st
 		return nil, errors.Join(err, stdout.Close(), outWrite.Close())
 	}
 	plan := planLaunch(directory, env)
-	null, err := os.Open(plan.stdin)
+	var null, inputWrite *os.File
+	if input == "" {
+		null, err = os.Open(plan.stdin)
+	} else {
+		null, inputWrite, err = os.Pipe()
+	}
 	if err != nil {
 		return nil, errors.Join(err, stdout.Close(), outWrite.Close(), stderr.Close(), errWrite.Close())
 	}
 	queue, err := unix.Kqueue()
 	if err != nil {
+		if inputWrite != nil {
+			closeInputWriter(inputWrite)
+		}
 		return nil, errors.Join(err, null.Close(), stdout.Close(), outWrite.Close(), stderr.Close(), errWrite.Close())
 	}
 	unix.CloseOnExec(queue)
@@ -431,7 +489,13 @@ func spawn(path string, args []string, directory string, env []string, marker st
 	}
 	closeErr := errors.Join(null.Close(), outWrite.Close(), errWrite.Close())
 	if spawnErr != nil {
+		if inputWrite != nil {
+			closeInputWriter(inputWrite)
+		}
 		return nil, errors.Join(spawnErr, closeErr, unix.Close(queue), stdout.Close(), stderr.Close())
+	}
+	if inputWrite != nil {
+		p.input = startInput(inputWrite, input)
 	}
 	p.stdout = drain(stdout)
 	// Reserve space for both protocol lines before applying the subject cap.
@@ -615,6 +679,7 @@ func (p *process) wait() (observe.Run, error) {
 		p.reaped = true
 	}
 	p.mu.Unlock()
+	p.input.stop()
 	run := observe.Run{End: observe.End{Code: status.ExitStatus(), ExitDetail: detail, EngineKilled: killed, BudgetExpired: budgetExpired, RunningAtBudget: runningAtBudget}}
 	run.End.MemoryKilled, run.End.CodeSigningKilled = observe.DecodeExitDetail(detail)
 	if status.Signaled() {

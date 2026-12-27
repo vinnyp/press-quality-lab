@@ -12,7 +12,7 @@ import (
 
 func fences(t *testing.T) []string {
 	t.Helper()
-	b, err := os.ReadFile("../../" + kitpath.Collection10 + "/confinement.md")
+	b, err := os.ReadFile("../../" + kitpath.Active + "/confinement.md")
 	if err != nil {
 		t.Fatal(err)
 	}

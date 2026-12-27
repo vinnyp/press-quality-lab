@@ -207,6 +207,7 @@ func ReadReplay(path, origin, basePath string) (set *ReplaySet, err error) {
 	if set.Facts["origin"] != origin || set.Facts["base_path"] != basePath {
 		return reject("recording upstream differs")
 	}
+	ordinals := map[string]string{}
 	namesList := make([]string, 0, len(files))
 	for name := range files {
 		namesList = append(namesList, name)
@@ -288,6 +289,13 @@ func ReadReplay(path, origin, basePath string) (set *ReplaySet, err error) {
 					return reject("duplicate credential state")
 				}
 				credentials[env] = true
+			}
+			_, hasMasks := row["masks"]
+			if (set.Facts["recording_version"] == "2") != hasMasks {
+				return reject("recording masks version differs")
+			}
+			if hasMasks && !validateMasks(row, ordinals) {
+				return reject("recording masks invalid")
 			}
 			if !replayExchangeConsistent(row) {
 				return reject("exchange class or body contradicts itself")

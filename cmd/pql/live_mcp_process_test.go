@@ -49,7 +49,7 @@ func TestLiveMCPScenario(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if os.Getenv("PQL_MCP_FORM") == "CoveredStart" {
+	if os.Getenv("PQL_MCP_FORM") == "CoveredStart" || os.Getenv("PQL_MCP_FORM") == "ReplayMaskedStart" {
 		binary, err = os.Executable()
 		if err != nil {
 			t.Fatal(err)
@@ -97,11 +97,18 @@ func TestLiveMCPScenario(t *testing.T) {
 	if os.Getenv("PQL_MCP_FORM") == "CoveredStart" {
 		liveObject(live["mcp"])["args"] = strictjson.Array{"-test.run=^TestU16aFix4StartServer$"}
 	}
+	if os.Getenv("PQL_MCP_FORM") == "ReplayMaskedStart" {
+		liveObject(live["mcp"])["args"] = strictjson.Array{"-test.run=^TestReplayMaskStartServer$"}
+	}
 	p := grade.Planned{Plan: plan.Plan{Scopes: []rulebook.Scope{rulebook.ConformanceScope}}, SubjectFileDigest: strings.Repeat("a", 64), LiveBinary: copy, LiveBindings: map[string]string{"LIVE_SUBJECT_API_KEY": os.Getenv("PQL_MCP_VALUE")}, Subject: subject.File{"live": live}}
 	p.Binary.Digest = fmt.Sprintf("%x", copy.Sum)
 	checked, err := unconfined.CheckRelay(w)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if os.Getenv("PQL_MCP_FORM") == "ReplayMaskedStart" {
+		replayMaskedStartScenario(t, p, w, checked, home)
+		return
 	}
 	recordPath := filepath.Join(t.TempDir(), "set")
 	source, close, err := newLiveCommandSource(commandOptions{RecordTo: recordPath, Mode: "live", Seams: []string{"origin-map=http://127.0.0.1:1=" + strings.TrimPrefix(os.Getenv("PQL_MCP_API"), "http://")}}, p, w, record.NewMasker(nil, nil), checked)

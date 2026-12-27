@@ -1,0 +1,232 @@
+{
+  "profile": "cli",
+  "patch": [
+    {
+      "op": "replace",
+      "path": "/subject_file_version",
+      "value": "1.4"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/2/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/3/live_args",
+      "value": [
+        "--help"
+      ]
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/4/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/1/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_effect",
+      "value": "writes"
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/5/remote_safe",
+      "value": false
+    },
+    {
+      "op": "replace",
+      "path": "/live/commands/0/network_down",
+      "value": {
+        "placeholder": "what the list command does when the network is down"
+      }
+    },
+    {
+      "op": "add",
+      "path": "/commands/0/rows",
+      "value": {
+        "live": {
+          "format": "json",
+          "pointer": "/records"
+        },
+        "store": {
+          "format": "json",
+          "pointer": "/records"
+        },
+        "may_be_empty": null
+      }
+    }
+  ],
+  "form": "known_good",
+  "fixture": "default",
+  "switches": [],
+  "seams": [],
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "mode": "live",
+  "approval": "digest",
+  "baseline": null,
+  "rules": [
+    "QL12",
+    "QL40",
+    "QL42",
+    "QL47",
+    "QS5",
+    "QE25",
+    "QS13",
+    "QL43",
+    "QS1"
+  ],
+  "covers": [
+    "cause:placeholder_unfilled",
+    "cause:no_read_proof"
+  ],
+  "named": null,
+  "twin": "err-list-green",
+  "observations": {
+    "help_walk": [
+      [
+        "--help"
+      ],
+      [
+        "list",
+        "--help"
+      ],
+      [
+        "get",
+        "--help"
+      ],
+      [
+        "search",
+        "--help"
+      ],
+      [
+        "count",
+        "--help"
+      ],
+      [
+        "create",
+        "--help"
+      ],
+      [
+        "sync",
+        "--help"
+      ]
+    ],
+    "search_samples": [
+      "d",
+      "a",
+      "f",
+      "b",
+      "e"
+    ]
+  },
+  "outcomes": {
+    "discovery": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "bare": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "byte_bound/search": {
+      "held": true,
+      "target_size": 111
+    },
+    "byte_bound/count": {
+      "held": true,
+      "target_size": 74
+    },
+    "exit_codes/list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "exit_codes/search": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "exit_codes/count": {
+      "not_observed": "placeholder_unfilled",
+      "cause": null
+    },
+    "store_unchanged/list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "store_unchanged/search": "held",
+    "store_unchanged/count": "held",
+    "determinism:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "source_label/remote:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "error_path/unset:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "error_path/rejected:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "error_path/injected_429:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "error_path/injected_5xx:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "error_path/closed_port:list": {
+      "not_observed": "placeholder_unfilled",
+      "cause": "placeholder_unfilled"
+    },
+    "leak_probe": {
+      "not_observed": "input_missing",
+      "cause": "no_read_proof"
+    }
+  },
+  "observed": {
+    "calls": [
+      {
+        "target": {
+          "engine": "identity_check"
+        },
+        "calls": 1
+      }
+    ],
+    "exchanges": [],
+    "refusals": [],
+    "refusals_not_kept": 0,
+    "complete": true,
+    "behaviours": {},
+    "rows": {}
+  },
+  "refusal": null,
+  "ends_early": false,
+  "replay": "same",
+  "notes": [
+    "The same file as err-placeholder-unfilled, in version 1.4, and list also declares `rows` with a `live` and a `store` description. A placeholder stands where list says what it does with the network down, so no check of list is observed with a result of its own: they are `placeholder_unfilled`, as in that case, and no row is counted.",
+    "The `store` description governs only the store run of list's source-label check (QS13), which no check of the required set reads here. Three reasons of QE25's table hold for it: the placeholder keeps the check out, list does not declare `network_down` of `store`, and so no store check was placed (`no_store_label`); the table is read in the order written and the first that holds is `placeholder`, so the report lists the `store` description as `unused` with the reason `placeholder`."
+  ]
+}

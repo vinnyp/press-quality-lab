@@ -1,0 +1,131 @@
+{
+  "captured_with": "2.1.346 (Claude Code)",
+  "captures": {
+    "derived-dollar-limit": {
+      "source": "derived",
+      "derived_from": "t01-task",
+      "stream_end": "result",
+      "note": "a result with subtype error_max_budget_usd at the profile's dollar limit of 0.5"
+    },
+    "derived-model-service-message": {
+      "source": "derived",
+      "derived_from": "t06-no-call",
+      "stream_end": "result",
+      "note": "a <synthetic> assistant line that reports a model-service error, then a result with subtype success and is_error true"
+    },
+    "derived-model-service-result": {
+      "source": "derived",
+      "derived_from": "t06-no-call",
+      "stream_end": "result",
+      "note": "a model answer, then a result with subtype success and is_error true"
+    },
+    "derived-model-service-retry": {
+      "source": "derived",
+      "derived_from": "t08-turn-limit",
+      "stream_end": "result",
+      "note": "a system api_retry event, then the session ends at the turn limit (errored row model_service; the end kind stays turn_limit)"
+    },
+    "derived-no-result": {
+      "source": "derived",
+      "derived_from": "t01-task",
+      "stream_end": "exit",
+      "note": "the agent exits with status 1 and no result event (errored row transcript_truncated)"
+    },
+    "derived-non-json-line": {
+      "source": "derived",
+      "derived_from": "t01-task",
+      "stream_end": "exit",
+      "note": "a stream line that is not one JSON object, then the agent exits (errored row transcript_truncated)"
+    },
+    "derived-past-bound": {
+      "source": "derived",
+      "derived_from": "t03-tool-error",
+      "stream_end": "result",
+      "note": "the gateway's past_bound error text (fixed-texts.md) as the tool result; the model's answer after it is t03-tool-error's, unchanged"
+    },
+    "derived-subject-gone": {
+      "source": "derived",
+      "derived_from": "t03-tool-error",
+      "stream_end": "result",
+      "note": "the gateway's subject_gone error text (fixed-texts.md) as the tool result; the model's answer after it is t03-tool-error's, unchanged"
+    },
+    "derived-timeout": {
+      "source": "derived",
+      "derived_from": "t08-turn-limit",
+      "stream_end": "never",
+      "note": "the agent stops writing after its sixth assistant line and never exits; pql stops it at the trial timeout"
+    },
+    "derived-transcript-unclassified": {
+      "source": "derived",
+      "derived_from": "t01-task",
+      "stream_end": "result",
+      "note": "a result event whose subtype is not success, error_max_turns or error_max_budget_usd"
+    },
+    "derived-usage-limit": {
+      "source": "derived",
+      "derived_from": "t06-no-call",
+      "stream_end": "result",
+      "note": "a rate_limit_event with status rejected, then a <synthetic> assistant line and an error result (errored row usage_limit: the event decides the row; the message text is incidental)"
+    },
+    "t01-task": {
+      "source": "probe",
+      "derived_from": null,
+      "stream_end": "result",
+      "note": "one forwarded call (echo_result) whose result is the masked subject credential; result success"
+    },
+    "t02-refusal": {
+      "source": "probe",
+      "derived_from": null,
+      "stream_end": "result",
+      "note": "one call to a served tool outside the forwarded set (write_item), refused; result success"
+    },
+    "t03-tool-error": {
+      "source": "probe",
+      "derived_from": null,
+      "stream_end": "result",
+      "note": "one forwarded call whose result is an error (echo_error); result success"
+    },
+    "t04-parallel": {
+      "source": "probe",
+      "derived_from": null,
+      "stream_end": "result",
+      "note": "two calls in one assistant message, written as two assistant events with one message id"
+    },
+    "t05-turn-limit": {
+      "source": "probe",
+      "derived_from": null,
+      "stream_end": "result",
+      "note": "nine calls to one tool; the ninth passes the per-tool cap of 8 and is refused; result success (the turn limit was not reached)"
+    },
+    "t06-no-call": {
+      "source": "probe",
+      "derived_from": null,
+      "stream_end": "result",
+      "note": "the model answers with no tool call; result success"
+    },
+    "t07-mixed": {
+      "source": "probe",
+      "derived_from": null,
+      "stream_end": "result",
+      "note": "three calls in one message: forwarded, forwarded with an error result, refused (write_item)"
+    },
+    "t08-turn-limit": {
+      "source": "probe",
+      "derived_from": null,
+      "stream_end": "result",
+      "note": "alternating calls until the turn limit of 12: result error_max_turns, exit status 1"
+    },
+    "t09-task-repeat": {
+      "source": "probe",
+      "derived_from": null,
+      "stream_end": "result",
+      "note": "a repeat of the one-call task"
+    },
+    "t10-decline": {
+      "source": "probe",
+      "derived_from": null,
+      "stream_end": "result",
+      "note": "the model declines the task in its own words, with no call; result success"
+    }
+  }
+}

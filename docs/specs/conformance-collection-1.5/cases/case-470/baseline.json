@@ -1,0 +1,62 @@
+{
+  "baseline_version": "1.2",
+  "spec_version": "1.2",
+  "rulebook_version": "1.0",
+  "subject_file_digest": "5eb72d1da63eee042c45c025320e772768c259daf73d76666c0fdfc37151c566",
+  "subject_file_path": "subject.json",
+  "created_at": "2026-12-03T00:00:00Z",
+  "baseline": {
+    "entries": [
+      {
+        "check_id": "7168abbc48547eac84fefd8274f6b8589ed147f7174cf45aceb85d9a10028a63",
+        "kind": "plain",
+        "dimension": "bounding",
+        "result": "held",
+        "rulebook_version": "1.0",
+        "tier": "scripted",
+        "condition": null,
+        "k": null,
+        "n": null
+      }
+    ]
+  },
+  "standings": {
+    "7168abbc48547eac84fefd8274f6b8589ed147f7174cf45aceb85d9a10028a63": {
+      "standing": "flagged",
+      "os_version": null,
+      "os_build": null,
+      "arch": null,
+      "promotions": []
+    }
+  },
+  "lane": "offline",
+  "preimages": {
+    "7168abbc48547eac84fefd8274f6b8589ed147f7174cf45aceb85d9a10028a63": {
+      "scheme": "pql-check-id-1",
+      "probe": "byte_bound",
+      "runbook": null,
+      "step": null,
+      "index": null,
+      "earlier": [],
+      "dimension": "bounding",
+      "predicate": null,
+      "path": null,
+      "words": [
+        "list"
+      ],
+      "offline_args": [
+        "--offline"
+      ],
+      "env": {},
+      "budget_seconds": 30,
+      "seed": "0000000000000000000000000000000000000000000000000000000000000000",
+      "store": "data.json",
+      "bookkeeping": [],
+      "parameters": {
+        "bound": 4096
+      },
+      "expected": null
+    }
+  },
+  "live_preimages": {}
+}

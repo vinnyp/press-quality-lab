@@ -5,11 +5,9 @@ package livemask
 func ShapeValues(text string) []string {
 	var out []string
 	seen := map[string]bool{}
-	for mode := 0; mode < 2; mode++ {
-		raw := text
-		if mode == 1 {
-			raw, _ = normalized(text, 1)
-		}
+	for reading := range plainReadings(text) {
+		mode := reading.Mode
+		raw := reading.Text
 		for _, p := range shapes() {
 			re := p.re
 			if mode == 1 {

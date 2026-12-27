@@ -112,7 +112,7 @@ func TestProbeActionVariants(t *testing.T) {
 				if !ok {
 					t.Fatal(entry)
 				}
-				if entry["cause"] != cause || !strings.Contains(action, "opt") || strings.Contains(action, "version 1.3") != (version != "1.3") || (cause == "confined_kill" && !strings.Contains(action, "release is not named")) {
+				if entry["cause"] != cause || !strings.Contains(action, "opt") || strings.Contains(action, "version 1.4") != (version != "1.3") || (cause == "confined_kill" && !strings.Contains(action, "release is not named")) {
 					t.Fatalf("%#v", entry)
 				}
 			})

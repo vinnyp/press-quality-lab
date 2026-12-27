@@ -1,0 +1,15 @@
+{
+  "sequence": 1,
+  "trials": 1,
+  "counted": null,
+  "held": 1,
+  "errored": {},
+  "ends": {
+    "result": 1
+  },
+  "cap_refused": 0,
+  "builds": [
+    "0000000000000000000000000000000000000000000000000000000000000000"
+  ],
+  "versions": []
+}

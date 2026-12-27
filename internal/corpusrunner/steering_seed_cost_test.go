@@ -116,3 +116,69 @@ func TestSteeringSeedCosts(t *testing.T) {
 		}
 	})
 }
+
+// LS41, LS42: synthetic seeds charge the new models' exact worst-case dollars.
+func TestSteeringNewModelSeedCosts(t *testing.T) {
+	for _, row := range []struct{ name, model, worst string }{
+		{"sonnet_5_6", "claude-sonnet-5-6", "5.78"},
+		{"opus_5_6", "claude-opus-5-6", "11.06"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			source := t.TempDir()
+			fixture := filepath.Join(steeringKit, "cases", "case-018")
+			for _, name := range []string{"listing.json", "script.json", "subject.json"} {
+				data, err := os.ReadFile(filepath.Join(fixture, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(source, name), data, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			file := u19Read(t, filepath.Join(source, "subject.json"))
+			object(file["steering"])["model"] = row.model
+			data, err := json.Marshal(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(source, "subject.json"), data, 0600); err != nil {
+				t.Fatal(err)
+			}
+			for _, crash := range []bool{false, true} {
+				c := u19Read(t, filepath.Join(fixture, "case.json"))
+				seed := map[string]any{"frozen": "current"}
+				if crash {
+					seed["crash"] = []any{map[string]any{"after": "sent", "prompt": "find-listing"}}
+				} else {
+					seed["pools"] = []any{map[string]any{"prompt": "find-listing", "condition": "current", "trials": []any{map[string]any{"repeat": 1, "outcome": "held", "end": "timeout", "cost": nil}}}}
+				}
+				c["seed"] = seed
+				root := filepath.Join(t.TempDir(), "trials")
+				steeringSeed(t, source, filepath.Join(source, "subject.json"), root, c, strings.Repeat("a", 64))
+				launches, observations := 0, 0
+				for name, value := range steeringStore(t, root) {
+					doc := object(value)
+					if strings.HasSuffix(name, "/launch.json") {
+						launches++
+						if doc["model"] != row.model || doc["worst_case"] != row.worst {
+							t.Fatalf("crash=%t launch: %v", crash, doc)
+						}
+					}
+					if strings.HasSuffix(name, "/observation.json") {
+						observations++
+						if doc["plan_model"] != row.model || doc["cost_reported"] != nil || doc["cost_charged"] != row.worst {
+							t.Fatalf("observation: %v", doc)
+						}
+					}
+				}
+				wantObservations := 1
+				if crash {
+					wantObservations = 0
+				}
+				if launches != 1 || observations != wantObservations {
+					t.Fatalf("crash=%t got %d launches, %d observations", crash, launches, observations)
+				}
+			}
+		})
+	}
+}

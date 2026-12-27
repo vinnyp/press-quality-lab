@@ -294,3 +294,19 @@ or more serves one more tool, `late_tool`, after the configured tools, with
 a 48-byte description.
 
 Tests must use a synthetic key and loopback fake API.
+
+JSON masking forms (build each with `-tags netform_<name>`):
+
+- pages_integer follows numeric paging cursors exactly, with no defect.
+- changes_integer adds one to each received cursor, skipping or misrequesting a page.
+- drops_unreadable_row silently omits a response row that is not an object.
+- skips_unparseable_page prints an empty successful listing on an unparseable response.
+- returns_masked_number sends the received `number` unchanged in a path segment,
+  a query value and a JSON body, with no defect.
+
+The new helper is compiled only by these tags, leaving earlier forms' source
+sets unchanged. Invoke `get a` to capture QL69 table fixtures without paging.
+`assets/masking-inputs.json` supplies the declared environment and response parts;
+the table in `testdata/fake-api/README.md` maps each row to a fixture and program.
+These forms are not yet in the kit's form manifest; that file is outside this
+change's declared scope.

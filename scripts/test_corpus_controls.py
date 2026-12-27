@@ -272,6 +272,35 @@ class TwinTests(unittest.TestCase):
     def test_equal_and_allowed_fields(self):
         self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
 
+    def test_other_listed_members_are_compared(self):
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+        path = self.cases / 'renamed-replay/case.json'
+        original = path.read_bytes()
+        listed = json.loads(original)['expect']['report']['listed']
+        for member in listed:
+            if member == 'masks':
+                continue
+            with self.subTest(member=member):
+                path.write_bytes(original)
+                self.change('case.json', lambda d: d['expect']['report']['listed'].update(
+                    {member: {'synthetic_difference': True}}))
+                self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                                 ['renamed-live / renamed-replay: expect differs'])
+
+    def test_masks_must_match_mode(self):
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+        for name, masks in [('renamed-replay', None),
+                            ('renamed-live', {'guarded': [], 'marked': []})]:
+            with self.subTest(case=name):
+                path = self.cases / name / 'case.json'
+                original = path.read_bytes()
+                data = json.loads(original)
+                data['expect']['report']['listed']['masks'] = masks
+                path.write_text(json.dumps(data))
+                self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                                 [name + ': listed.masks disagrees with mode'])
+                path.write_bytes(original)
+
     def mixed_scope_fixture(self):
         kit = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip() + '/cases')
         for old, new in [('case-719', 'renamed-live'), ('case-729', 'renamed-replay')]:

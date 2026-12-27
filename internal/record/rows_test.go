@@ -12,7 +12,7 @@ func TestRowsActions(t *testing.T) {
 	for _, live := range []bool{false, true} {
 		for _, r := range []struct{ cause, reason, action string }{
 			{"rows_cut", "harness_fault", "The output passed the bytes the engine keeps. Declare arguments that return less."},
-			{"rows_unreadable", "precondition_unmet", "Check the declared format and pointer against the output."},
+			{"rows_unreadable", "precondition_unmet", "Check the declared format and pointer against the output, and for a tool that the declared text item exists."},
 			{"zero_rows", "empty_target", "Seed data the command returns, or declare why its rows may be empty."},
 		} {
 			name := "offline_"

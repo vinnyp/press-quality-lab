@@ -186,7 +186,7 @@ func TestInvalidExamples(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(paths) != 11 {
+	if len(paths) != 16 {
 		t.Fatalf("invalid behaviour count %d", len(paths))
 	}
 	for _, path := range paths {

@@ -131,7 +131,7 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 			if i < len(keys) {
 				args := array(keys[i]["offline_args"])
 				env := array(keys[i]["env"])
-				if len(args) > 0 || len(env) > 0 {
+				if len(args) > 0 || len(env) > 0 || keys[i]["stdin"] != nil {
 					t = "offline"
 				}
 			}

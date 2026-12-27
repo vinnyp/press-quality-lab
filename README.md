@@ -28,7 +28,7 @@ Never install with `-tags scripted`. That build is for continuous integration on
 On any macOS release, a grade first proves on your machine that the confinement works: it starts its launcher under both confinement profiles and runs its self-test. When that proof fails, every check is reported as not observed, with the cause and what to do next. When it passes, the grade measures. Either way, its record carries a standing:
 
 - **named**: the release is on the named list, `named/list.jsonl`, because someone ran the published confinement suite on it and the run was merged;
-- **flagged**: the release is not on the list. The grade still measures, but it rests on this machine's self-test alone.
+- **flagged**: the list holds no promotion of the release made for this version of the specification and its confinement. The grade still measures, but it rests on this machine's self-test alone.
 
 The named list is built into `pql`, so a newly named release reaches you when you rebuild `pql` from `main`. To get a release named, see `docs/promotion-guide.md`.
 
@@ -38,9 +38,9 @@ By default, pql grade and pql anchor print a text scorecard on standard output; 
 The text output is not a stable interface; scripts and agents use --json.
 With --json, the last line of standard error is a JSON report of the grade's standing, written on every exit, a rejected command line included.
 An anchor's exit 0 is not a green run.
-The report's `report_version` is 4 in every mode, offline included. Any anchor, offline included, writes a baseline of version 1.4, which an older binary refuses. Subject files are version 1.3, which `pql create` writes; older files are still read.
+The report's `report_version` is 5 in every mode, offline included. Any anchor, offline included, writes a baseline of version 1.5, which an older binary refuses. Subject files are version 1.4, which `pql create` writes; older files are still read.
 
-`pql` grades under collection specification 1.4 and steering specification 1.1, both sealed. An offline grade under 1.4 places every check that 1.3 placed, with the same id and outcome, except where a command declares `rows`. It also places new checks on bad input, delete refusals and empty results. A tool that graded green under 1.3 can now end PROVISIONAL with exit 4. See [`docs/offline-checks.md`](docs/offline-checks.md) for what each check does and what to declare.
+`pql` grades under collection specification 1.5 and steering specification 1.2, both sealed. Collection 1.4 added checks on bad input, delete refusals and empty results, so a tool that graded green under 1.3 can end PROVISIONAL with exit 4. Collection 1.5 adds no check. A subject file of an earlier version places the same checks, with the same ids, as under 1.4. A version 1.4 file can declare more: a delete that previews, a standard input for a command, and finer places for rows. Masks in a recording now keep a JSON response valid, and a replay of an older recording reports a check that rests on a response a mask broke as not measured. See [`docs/offline-checks.md`](docs/offline-checks.md) for what each check does and what to declare, and [`docs/live-grading.md`](docs/live-grading.md) for live and replay.
 
 The minimum is 16 trials and the default is 40; for a prompt with a true success rate of 95%, the chance of green is 44% at 16 trials and 86% at 40.
 
@@ -51,7 +51,7 @@ Undeclared commands beyond 4,096 names or 1 MiB of names are counted but not all
 
 ## Offline checks
 
-[`docs/offline-checks.md`](docs/offline-checks.md) is the guide for grading your own tool offline: the made-up-flag, flag-named and long-argument checks and their opt-outs, the delete-refusal check, and `rows` for empty results.
+[`docs/offline-checks.md`](docs/offline-checks.md) is the guide for grading your own tool offline: the made-up-flag, flag-named and long-argument checks and their opt-outs, the delete-refusal check and the delete that previews, a declared standard input, `rows` for empty results, and what a command that starts another program shows.
 
 ## Live and replay grades
 

@@ -12,6 +12,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QL40: every live cause has the reason and the next action of the clause's table.
 func TestU17LiveActionCells(t *testing.T) {
 	b, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/live-and-replay.md")
 	if err != nil {
@@ -27,7 +28,7 @@ func TestU17LiveActionCells(t *testing.T) {
 		}
 		want[strings.Trim(strings.TrimSpace(cols[1]), "`")] = LiveAction{Reason: strings.Trim(strings.TrimSpace(cols[2]), "`"), Action: strings.TrimSpace(cols[4])}
 	}
-	if len(want) != 50 {
+	if len(want) != 51 {
 		t.Fatalf("table rows %d", len(want))
 	}
 	if got := LiveActions(); !reflect.DeepEqual(got, want) {

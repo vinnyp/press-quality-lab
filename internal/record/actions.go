@@ -5,7 +5,6 @@ import "github.com/vinnyp/press-quality-lab/internal/plan"
 // NextActions returns QE12's literal table; U18 attaches actions to judge results.
 func NextActions() map[string]string {
 	return map[string]string{
-		"network_unverifiable": "The confinement ended the subject. Possible causes: a network request, a child process, another refused operation, or an external kill. Check that the command has an offline setting that keeps it off the network, and that it starts no child process.",
 		"could_not_start":      "Check that the binary the subject file names is an executable for this machine.",
 		"input_missing":        "For the planted secret: name the file the subject reads its secret from, its token, and a command that reads it, and check that the command reads it. For another check: supply what the check needs.",
 		"precondition_unmet":   "For a generated check: discovery did not find every declared command, or could not read the help; fix the declared list or the binary. Otherwise: seed the data the check needs to exist.",
@@ -64,6 +63,6 @@ func InvocationActions() map[string]string {
 		"invocation_rejected": "Report it with the stored record: this release accepted pql's profile at the gate but not this invocation's rendering.",
 		"nested_sandbox":      gate["nested_sandbox"],
 		"not_applied":         gate["not_applied"],
-		"confined_kill":       NextActions()["network_unverifiable"],
+		"confined_kill":       "The confinement ended the subject. Possible causes: a network request, another program it started, another refused operation, or an external kill. Check that the command has an offline setting that keeps it off the network, and that it starts no other program: a command that does cannot be measured here. The macOS log may name the refused operation: `log show --last 5m --predicate 'subsystem == \"com.apple.sandbox.reporting\"'`.",
 	}
 }

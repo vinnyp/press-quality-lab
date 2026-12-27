@@ -1,6 +1,7 @@
 package livemask
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/credentialtext"
 	"regexp"
 	"sort"
 	"strings"
@@ -30,18 +31,14 @@ func ArtifactSpans(raw string, maskers ...*Masker) ([]Span, int) {
 		}
 	}
 
-	for mode := 0; mode < 2; mode++ {
-		text := raw
-		var positions []int
-		if mode != 0 {
-			text, positions = normalized(raw, mode)
-		}
+	for reading := range plainReadings(raw) {
+		text, positions := reading.Text, reading.Positions
 		for _, match := range claudeShape.FindAllStringIndex(text, -1) {
 			start, end := match[0], match[1]
 			if positions != nil {
-				start, end = positions[start], positions[end-1]+1
+				start, end = positions[start].Start, positions[end-1].End
 			}
-			spans = append(spans, Span{start, end})
+			spans = append(spans, Span{Start: start, End: end})
 			if end == len(raw) {
 				longest = max(longest, len(raw)-start)
 			}
@@ -71,7 +68,7 @@ func MaskArtifact(raw string, maskers ...*Masker) (string, []Span) {
 		out.WriteString(raw[cursor:span.Start])
 		start := out.Len()
 		out.WriteString(strings.Repeat("*", utf8.RuneCountInString(raw[span.Start:span.End])))
-		written = append(written, Span{start, out.Len()})
+		written = append(written, Span{Start: start, End: out.Len()})
 		cursor = span.End
 	}
 	out.WriteString(raw[cursor:])
@@ -138,19 +135,17 @@ func (m *Masker) CredentialTail(raw string) int {
 		return len(raw)
 	}
 	end := len(raw)
-	for mode := 0; mode < 3; mode++ {
-		text := raw
-		var positions []int
-		if mode != 0 {
-			text, positions = normalized(raw, mode)
-		}
+	for reading := range readings(raw) {
+		text, positions := reading.Text, reading.Positions
+		mode := credentialtext.RemovalMode(reading.Mode)
+
 		for _, v := range m.values {
 			for _, form := range EncodeForms(v.text) {
 				if mode == 2 && (form.kind < 1 || form.kind > 4) {
 					continue
 				}
 				pattern := form.Text
-				if mode != 0 {
+				if mode == 1 || mode == 2 {
 					pattern, _ = normalized(pattern, mode)
 				}
 				if pattern == "" {
@@ -181,7 +176,7 @@ func (m *Masker) CredentialTail(raw string) int {
 				if matched > 0 {
 					start := len(text) - matched
 					if positions != nil {
-						start = positions[start]
+						start = positions[start].Start
 					}
 					end = min(end, start)
 				}

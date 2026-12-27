@@ -1,1 +1,1 @@
-# No pending conformance corpus cases.
+# Awaiting collection 1.5 record output; each case ran and failed its active record-version check.

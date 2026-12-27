@@ -13,7 +13,11 @@ func PositiveRunForTest(s *Source, inv Invocation) (observe.Run, error) {
 	p, err := s.copies.startWith(inv, func(_ string, args []string, directory string, env []string, marker string) (Process, error) {
 		for i, arg := range args {
 			if arg == s.copies.launcher.path {
-				return spawn(arg, args[i:], directory, env, marker)
+				input := inv.Stdin
+				if inv.Computation {
+					input = ""
+				}
+				return spawnWithInput(arg, args[i:], directory, env, marker, input)
 			}
 		}
 		return nil, fmt.Errorf("positive launcher absent")

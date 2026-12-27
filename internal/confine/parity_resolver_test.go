@@ -117,6 +117,15 @@ func (g parityResolver) resolve(key observe.Key, spec observe.Spec) (confine.Inv
 		return inv, err
 	}
 	inv.Words = append(words, offline...)
+	inv.Stdin = ""
+	if digest, present := key["stdin"]; present {
+		// A key states the input's digest, so a run without that input records another invocation.
+		input := plan.StandardInput(g.plan.Checks[0].Subject, plan.Array(toParityAny(words)))
+		if input == "" || digest != fmt.Sprintf("%x", sha256.Sum256([]byte(input))) {
+			return inv, fmt.Errorf("standard input digest mismatch")
+		}
+		inv.Stdin = input
+	}
 	names, err := parityStrings(key["env"])
 	if err != nil {
 		return inv, err

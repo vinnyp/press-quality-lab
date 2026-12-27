@@ -14,8 +14,13 @@ FLAG = "--pql-no-such-flag-7b3e"
 
 
 def key(preimage, invocation=None):
+    stdin = preimage.get("parameters", {}).get("stdin") if invocation is None or invocation is preimage else invocation.get("stdin")
     invocation = preimage if invocation is None else invocation
-    return dict(words=invocation["words"], offline_args=invocation["offline_args"], env=sorted(invocation["env"], key=lambda name: name.encode("utf-8")), runbook=preimage["runbook"], step=preimage["step"], computation=None, home="runbook" if preimage["runbook"] is not None else "planted" if preimage["probe"] == "planted_secret" else "seed")
+    result = dict(words=invocation["words"], offline_args=invocation["offline_args"], env=sorted(invocation["env"], key=lambda name: name.encode("utf-8")), runbook=preimage["runbook"], step=preimage["step"], computation=None, home="runbook" if preimage["runbook"] is not None else "planted" if preimage["probe"] == "planted_secret" else "seed")
+    if stdin is not None:
+        # QT5: the key of an invocation that gets a declared standard input holds its digest.
+        result["stdin"] = stdin
+    return result
 
 
 def discovery_keys(recording, first_only=False, status=None):
@@ -249,6 +254,7 @@ def check(cases):
     if not cases.exists() and not cases.is_symlink():
         raise ValueError("no judge-checked cases checked")
     checked = 0
+    missing = set()
     for directory in sorted(cases.iterdir()):
         case = ids.load(directory / "case.json")
         check_listed(case)
@@ -280,12 +286,17 @@ def check(cases):
             expected_seed = subject_seed
         else:
             expected_seed = ids.seed(seed_path) if seed_path.exists() or seed_path.is_symlink() else None
-        recording = ids.load(root / "behaviour" / (case["input"]["form"] + ".json"))
         for digest, preimage in preimages.items():
             if ids.check_id(preimage) != digest:
                 raise ValueError(case["id"] + ": preimage id mismatch: " + digest)
             if preimage["seed"] != expected_seed:
                 raise ValueError(case["id"] + ": seed digest mismatch: " + digest)
+        if not (root / "behaviour" / (case["input"]["form"] + ".json")).exists():
+            # A form no one has recorded yet: its ids were checked above, the rest waits for the recording,
+            # and the form is named once below.
+            missing.add(case["input"]["form"])
+            continue
+        recording = ids.load(root / "behaviour" / (case["input"]["form"] + ".json"))
         for evidence in record["evidence"]:
             try:
                 targets = target_keys(preimages[evidence["check_id"]], evidence, recording,
@@ -338,6 +349,8 @@ def check(cases):
     if not checked:
         raise ValueError("no judge-checked cases checked")
     print(f"{checked} judge-checked cases cross-checked")
+    if missing:
+        raise ValueError("missing behaviour recording: " + ", ".join(sorted(missing)))
 
 
 def main():

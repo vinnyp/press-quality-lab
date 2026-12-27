@@ -1,0 +1,5 @@
+# Sealed integrity checks and version constants.
+check.sh
+internal/docrefs/parts_test.go
+internal/kitpath/kitpath.go
+scripts/test_migrate_collection.py

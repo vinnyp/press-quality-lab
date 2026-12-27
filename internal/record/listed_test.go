@@ -23,10 +23,10 @@ func TestListedOfflineDeclarations(t *testing.T) {
 	if string(strictBytes(got["probes"])) != want {
 		t.Fatalf("%s", strictBytes(got))
 	}
-	if string(strictBytes(got["refusals"])) != `{"checks":[],"destructive_commands":2,"without":[["erase"],["purge"]]}` {
+	if string(strictBytes(got["refusals"])) != `{"checks":[],"destructive_commands":2,"previews":0,"without":[["erase"],["purge"]]}` {
 		t.Fatal(got)
 	}
-	if string(strictBytes(got["rows"])) != `{"locations":[],"may_be_empty":[],"none":[],"read":0,"unproven":[]}` || got["hints"] != nil || got["exclusions"] != nil {
+	if string(strictBytes(got["rows"])) != `{"locations":[],"may_be_empty":[],"none":[],"read":0,"unproven":[],"unused":[]}` || got["hints"] != nil || got["exclusions"] != nil {
 		t.Fatal(got)
 	}
 	sub["subject_file_version"] = "1.2"
@@ -96,7 +96,7 @@ func TestListedRows(t *testing.T) {
 		}
 	}
 	got := object(Listed(p, plan.OfflineMode, sub, results, nil)["rows"])
-	if got["read"] != strictjson.Number("3") || string(strictBytes(got["unproven"])) != `[{"words":["first"]}]` || string(strictBytes(got["none"])) != `[{"words":["second"]}]` || string(strictBytes(got["may_be_empty"])) != `[{"entry":{"words":["third"]},"reason":"optional data"}]` {
+	if got["read"] != strictjson.Number("3") || string(strictBytes(got["unproven"])) != `[{"words":["first"]}]` || string(strictBytes(got["none"])) != `[{"words":["second"]}]` || string(strictBytes(got["may_be_empty"])) != `[{"description":"offline","entry":{"words":["third"]},"inherited":true,"reason":"optional data"}]` {
 		t.Fatal(got)
 	}
 	locations := array(got["locations"])

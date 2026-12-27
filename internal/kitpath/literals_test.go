@@ -40,7 +40,7 @@ func legacyLiterals(fsys fs.FS, allowed map[string]bool, version string) ([]stri
 }
 
 func TestLegacyKitLiterals(t *testing.T) {
-	for _, version := range []string{"1.1", "1.2", "1.3", "steering-1.0"} {
+	for _, version := range []string{"1.1", "1.2", "1.3", "1.4", "steering-1.0", "steering-1.1"} {
 		t.Run(strings.NewReplacer(".", "_", "-", "_").Replace(version), func(t *testing.T) {
 			testLegacyKitLiterals(t, version)
 		})
@@ -48,7 +48,7 @@ func TestLegacyKitLiterals(t *testing.T) {
 }
 
 func testLegacyKitLiterals(t *testing.T, version string) {
-	data, err := os.ReadFile(map[string]string{"1.1": "legacy-literals.txt", "1.2": "legacy-literals-1.2.txt", "1.3": "legacy-literals-1.3.txt", "steering-1.0": "legacy-steering-literals-1.0.txt"}[version])
+	data, err := os.ReadFile(map[string]string{"1.1": "legacy-literals.txt", "1.2": "legacy-literals-1.2.txt", "1.3": "legacy-literals-1.3.txt", "steering-1.0": "legacy-steering-literals-1.0.txt", "1.4": "legacy-literals-1.4.txt", "steering-1.1": "legacy-steering-literals-1.1.txt"}[version])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func testLegacyKitLiterals(t *testing.T, version string) {
 }
 
 func TestLegacyKitLiteralControls(t *testing.T) {
-	for _, version := range []string{"1.1", "1.2", "1.3", "steering-1.0"} {
+	for _, version := range []string{"1.1", "1.2", "1.3", "1.4", "steering-1.0", "steering-1.1"} {
 		t.Run(strings.NewReplacer(".", "_", "-", "_").Replace(version), func(t *testing.T) {
 			testLegacyKitLiteralControls(t, version)
 		})

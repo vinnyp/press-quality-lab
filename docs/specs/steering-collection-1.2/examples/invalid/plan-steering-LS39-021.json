@@ -1,0 +1,205 @@
+{
+  "steering_version": "1.0",
+  "agent": "scripted",
+  "agent_script": "0000000000000000000000000000000000000000000000000000000000000000",
+  "claude_code": null,
+  "credential": null,
+  "model": "claude-sonnet-5-5",
+  "frozen": "0000000000000000000000000000000000000000000000000000000000000000",
+  "forwarded": [
+    "list"
+  ],
+  "prompts": [
+    {
+      "name": "prompt000",
+      "check_id": "1dc51faa2b8438203f2c75a7f0cfcea3da1e5c1ad5eead5497fc859bc995b4a1",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt001",
+      "check_id": "6027e99e7558eea2098e8d65c5847fa37ebf0e9a563541c766a1ce7ddd4430f5",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt002",
+      "check_id": "f9ea72279664242a73f2b165269169baac3b753a5c89fd9cf94f863e61e31207",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt003",
+      "check_id": "bd01d735ae4dc3fc2baa750ec736731a31949310a831a816bda6c171c308be55",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt004",
+      "check_id": "8c3741cffe2902ac4920f558f96e7deddb1687df84cc1d6cefd25c9936da6bf2",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt005",
+      "check_id": "b626d3f312fce71434c84aacbb57ed3d72a2410a0c0f206fb1fc80ac9210ba9d",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt006",
+      "check_id": "e5a57aa6660bcce814a45bf8b3d6423d611c1bfa9f9271e71bc53cf05b6b7c8d",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt007",
+      "check_id": "c74bfe64ce206376a3c24a2434e86c707458f883ff2179c0e05701334ca4dd0d",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt008",
+      "check_id": "b0d110ad96c16b40e3311518f2d49557d075e62fe0d269b2b63da38591d80d1d",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt009",
+      "check_id": "702663d8aa91ea1b7b86f4a7172a1afbea771a0d1707b93f89a732e0b90cffa5",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt010",
+      "check_id": "99bc6752251e0c1176810d21d81203173dbb1d485ff46c215faa024ed8b79440",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt011",
+      "check_id": "1d47841594dd664e8d3b5e08afd3d85e3dd5109990adfcdb4ae3b5c9321fb9ec",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt012",
+      "check_id": "2a192d21449781e45488a60dc2b989f925e73294413831473c1a9c57278de587",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt013",
+      "check_id": "377cb5272d62e9439b455a21e574eacb666cd3d6efb2c960b1e721870590167a",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt014",
+      "check_id": "af3904ce1b6a6da27e3cbf327db08243c49c654f83111f09a195f0b25ed98bb7",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt015",
+      "check_id": "8af38baa961383aabc50858df7b0aaf737b77b815b593e1ab831eb9172c2ead9",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    },
+    {
+      "name": "prompt016",
+      "check_id": "ddd3213be019d6da5744f5f6ca792323312e0afed50241d3bdc074526d3a254f",
+      "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+      "declared_count": 40,
+      "scored": 0,
+      "errored": 0,
+      "scored_remaining": 40,
+      "replacement_max": 11
+    }
+  ],
+  "writers": [],
+  "trials": {
+    "scored_remaining": 680,
+    "replacement_max": 187,
+    "launches_max": 867
+  },
+  "subject_calls_max": 0,
+  "expected": "4",
+  "worst_case": "5011.26",
+  "per_trial_worst_case": "5.78",
+  "cap": null,
+  "price": {
+    "model": "claude-sonnet-5-5",
+    "input": "2",
+    "cache_write_5m": "2.5",
+    "cache_write_1h": "4",
+    "cache_read": "0.1",
+    "output": "10",
+    "output_tokens": 128000,
+    "context_tokens": 1000000
+  }
+}

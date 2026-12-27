@@ -21,7 +21,7 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 		if !ok {
 			continue
 		}
-		if action, ok := table[reason]; ok {
+		if action, ok := table[reason]; ok || reason == "network_unverifiable" {
 			if reason == "network_unverifiable" {
 				cause := context.GateCause
 				if cause != "" {
@@ -40,6 +40,9 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 				}
 			}
 			if context.LiveResults != nil {
+				if reason == "network_unverifiable" {
+					action = ""
+				}
 				id := actionCheckID(ch["id"])
 				if cell, exists := liveTable[context.LiveResults[id].Result.Cause]; exists {
 					action = cell.Action
@@ -54,6 +57,9 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 				if cause, action, ok := rowAction(context, actionCheckID(ch["id"])); ok {
 					entry["cause"], entry["action"] = cause, action
 				}
+			}
+			if reason == "network_unverifiable" && entry["action"] == "" {
+				panic(&Fault{"QE12"})
 			}
 			actions = append(actions, entry)
 		}

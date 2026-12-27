@@ -43,7 +43,7 @@ func (r Result) Report() strictjson.Object {
 	if r.Listed != nil {
 		listed = r.Listed
 	}
-	report := strictjson.Object{"report_version": "4", "listed": listed, "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
+	report := strictjson.Object{"report_version": "5", "listed": listed, "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
 	if r.Mode == "live" && r.SteeringRequested {
 		report["steering"] = nil
 		if steering := r.recoveryReport(); steering != nil {
@@ -111,7 +111,7 @@ func (r Result) standingNotes() []string {
 		}
 		notes = append(notes, "This macOS release ("+value(r.Host.OSVersion)+") is named: a submitted log of a full run of pql's confinement suite on it, which CI checked for form, backs this standing. Tested at "+strings.Join(commits, ", ")+" against this binary's "+commit(r.Standing.BinaryCommit)+". Neither standing shows operations a later release adds or refusals only the profile's text states. This machine's build and architecture "+matched+" among those tested.")
 	} else {
-		notes = append(notes, "This macOS release ("+value(r.Host.OSVersion)+", "+value(r.Host.OSBuild)+", "+value(r.Host.Arch)+") is not on pql's named list.")
+		notes = append(notes, "This macOS release ("+value(r.Host.OSVersion)+", "+value(r.Host.OSBuild)+", "+value(r.Host.Arch)+") is not named: pql's named list holds no active promotion of it made for this version of the specification and its confinement.")
 	}
 	if r.Standing.Cause != nil {
 		if *r.Standing.Cause == "not_run" {
@@ -120,7 +120,7 @@ func (r Result) standingNotes() []string {
 			notes = append(notes, "Confinement could not be verified on this machine.")
 		}
 	} else if r.Standing.Standing == "flagged" {
-		notes = append(notes, "This result rests on this machine's self-test. Neither standing shows operations a later release adds or refusals only the profile's text states. If this release has since been named in named/list.jsonl in the public repository, rebuild pql from main. To name it, see docs/promotion-guide.md.")
+		notes = append(notes, "This result rests on this machine's self-test. Neither standing shows operations a later release adds or refusals only the profile's text states. A promotion made under an earlier version does not count. If named/list.jsonl in the public repository has since gained one made for this version, rebuild pql from main. To name this release, see docs/promotion-guide.md.")
 	}
 	if r.BaselineStanding != "" && r.BaselineStanding != "no_entries" {
 		baseline := r.BaselineStanding

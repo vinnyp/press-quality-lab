@@ -256,8 +256,10 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
 check_recording_tests() {
 step recording-tests 'test synthetic recording generator and checker'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_validate_corpus_records.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_live_coverage.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_make_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_recordings.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_masking_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_behaviour.py
 }
 
@@ -297,6 +299,7 @@ step ids-tests 'test canonical JSON and collection check ids'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_collection_ids.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_live_required.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_build_live_case.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_build_offline_15_cases.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_stated_plan.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_blind_derive.py
 }
@@ -403,7 +406,7 @@ run_step judge-cases check_judge_cases
 run_step collection-legacy-kit-1.0 check_legacy_kit docs/specs/conformance-collection-1.0
 run_step collection-legacy-kit-1.1 check_legacy_kit docs/specs/conformance-collection-1.1
 run_step collection-legacy-kit-1.2 check_legacy_kit docs/specs/conformance-collection-1.2
-for legacy_kit in docs/specs/conformance-collection-1.3 docs/specs/conformance-collection-1.4 docs/specs/steering-collection-1.0 docs/specs/steering-collection-1.1; do
+for legacy_kit in docs/specs/conformance-collection-1.3 docs/specs/conformance-collection-1.4 docs/specs/conformance-collection-1.5 docs/specs/steering-collection-1.0 docs/specs/steering-collection-1.1 docs/specs/steering-collection-1.2; do
  if [[ "$legacy_kit" == "$BASELINE_SCHEMA_KIT" || "$legacy_kit" == "$STEERING_SCHEMA_KIT" ]]; then continue; fi
  run_step collection-legacy-kit-"${legacy_kit##*/}" check_legacy_kit "$legacy_kit"
 done

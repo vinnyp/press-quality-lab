@@ -79,9 +79,9 @@ class CorpusShardTests(unittest.TestCase):
                 module.expected_cases(cases, PENDING, 'live-a')
             path.write_text(json.dumps(original))
             self.assertIn('case-183', module.expected_cases(cases, PENDING, 'live-a'))
-            original['id'] = 'case-999'
-            (cases / 'case-999').mkdir()
-            (cases / 'case-999/case.json').write_text(json.dumps(original))
+            original['id'] = 'case-9999'
+            (cases / 'case-9999').mkdir()
+            (cases / 'case-9999/case.json').write_text(json.dumps(original))
             with self.assertRaisesRegex(ValueError, '^twin must have exactly one live owner: case-183$'):
                 module.expected_cases(cases, PENDING, 'live-a')
 

@@ -1,7 +1,7 @@
 """Independent live required-set mirror for collection 1.4; never evaluates outcomes.
 
 It follows QL43's table, QL66 (the hint check), QL67 and QL68 (what must not run, and the
-gap), and QP23 (the rows a check reads). The subject file may be version 1.1, 1.2 or 1.3."""
+gap), and QP23 (the rows a check reads). The subject file may be version 1.1, 1.2, 1.3 or 1.4."""
 import argparse
 import copy
 import hashlib
@@ -24,8 +24,8 @@ def validate(subject):
     registry = Registry().with_resources((s['$id'], Resource.from_contents(s)) for s in schemas)
     schema = ids.load(KIT / 'schema/subject-file.schema.json')
     jsonschema.Draft202012Validator(schema, registry=registry).validate(subject)
-    if subject['subject_file_version'] not in ('1.1', '1.2', '1.3') or 'live' not in subject:
-        raise ValueError('a 1.1, 1.2 or 1.3 subject with live declarations is required')
+    if subject['subject_file_version'] not in ('1.1', '1.2', '1.3', '1.4') or 'live' not in subject:
+        raise ValueError('a 1.1, 1.2, 1.3 or 1.4 subject with live declarations is required')
 
 
 # credit-and-routes.md section 2, in the order of its table (QL26's `gaps` follow it).
@@ -44,14 +44,21 @@ def key_of(entry):
     return {'tool': entry['name']} if 'name' in entry else {'words': entry['words']}
 
 
-def row_param(owner):
-    """QP23: the `rows` parameter of QL43, from a command's (QS13) or tool's `rows` with a
-    `live` location; `None` for `none`, no `rows`, or no location for this mode. No reason
-    enters an id, only whether there is one."""
+def row_param(owner, store=False):
+    """QP23, QS13: the `rows` parameter of QL43, from the description that governs the run: a
+    command's or tool's `live` description, or for the store run of `source_label` its `store`
+    description when it has one. `None` for `none`, no `rows`, or no description for this run.
+    The location is the description without its reason; a reason, its own or the object's,
+    enters an id only as whether there is one."""
     rows = owner.get('rows') if owner else None
-    if not isinstance(rows, dict) or 'live' not in rows:
+    if not isinstance(rows, dict):
         return None
-    return {'location': rows['live'], 'may_be_empty': rows['may_be_empty'] is not None}
+    name = 'store' if store and 'store' in rows else 'live'
+    if name not in rows:
+        return None
+    description = rows[name]
+    reason = description.get('may_be_empty', rows['may_be_empty'])
+    return {'location': {k: v for k, v in description.items() if k != 'may_be_empty'}, 'may_be_empty': reason is not None}
 
 
 def is_placeholder(value):
@@ -157,7 +164,7 @@ def build_ex(subject, mode='live', *, directory=Path('.'), observations=None, sc
             budget = entry.get('budget_seconds') if entry and 'name' in entry else offline.get(tuple(inv['words']), {}).get('budget_seconds', 10)
         # QP23: a command or tool with a `live` location gives its checks one more parameter,
         # and a reason in `may_be_empty` makes them neither crediting nor empty-satisfiable.
-        rows = row_param(owner) if family in ROW_FAMILIES or (family == 'mcp' and probe in ('call', 'bounding')) else None
+        rows = row_param(owner, store=(family == 'source_label' and probe == 'store')) if family in ROW_FAMILIES or (family == 'mcp' and probe in ('call', 'bounding')) else None
         if rows is not None:
             parameters = dict(parameters, rows=rows)
             if rows['may_be_empty']:

@@ -1,0 +1,20 @@
+{
+  "model": null,
+  "calls": [
+    {
+      "name": "list",
+      "arguments": {}
+    },
+    {
+      "name": "list",
+      "arguments": {}
+    }
+  ],
+  "rejected": [],
+  "unsent": [],
+  "omitted": [
+    1,
+    0
+  ],
+  "refuses": false
+}

@@ -1,17 +1,70 @@
 package standing
 
 import (
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
-
 	"os"
 	"reflect"
 	"strings"
 	"testing"
 )
 
-// QR2: each refused twin varies only the named version or digest predicate.
-// QR2, QR17: assertions below cover the rules named in the proof ledger.
+// QR2, QR17: no earlier promotion carries forward, under either subject profile.
 func TestCarryForward(t *testing.T) {
+	const oldSubject = "97a462b627e3a5828bda8cfccb7efd1757af673e84925a49f2993f545cac6e67"
+	const newSubject = "d385a96b8e917357de155c56c2ed28290090d20a1ae95e565a0bb55955eb0079"
+	const computation = "587f0f0484b769dd00be6538f9b7143158f2e57e58d879bbcf7ebd89315d9396"
+	const manifest = "344c37943ae75931473f927617dcd67030ab943a5bfb1c1651d12e10bc24eeb3"
+	version := "synthetic-release"
+	original := Entry{Kind: "promotion", SpecVersion: "1.5", Release: version, ManifestSHA256: manifest, SubjectProfileSHA256: newSubject, ComputationProfileSHA256: computation, PromotionRef: PromotionRef{EvidenceSHA256: strings.Repeat("a", 64), TestedCommit: strings.Repeat("b", 40), Build: "TEST", Arch: "arm64"}}
+	type testRow struct {
+		name  string
+		entry Entry
+		want  string
+	}
+	rows := []testRow{{"active_control", original, "named"}}
+	for _, earlier := range []struct{ version, manifest string }{
+		{"1.1", "ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1"},
+		{"1.2", "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d"},
+		{"1.3", "8ab3ca4271693d6d2658a9bec142a191b636edefdc95bdf6048ec550930e4c72"},
+		{"1.4", "5857e1dea2fc7a3b2bd70b9cb6989675936f527bdbf068b89c30978e38422aee"},
+	} {
+		for _, profile := range []struct{ name, digest string }{{"old_profile", oldSubject}, {"new_profile", newSubject}} {
+			entry := original
+			entry.SpecVersion, entry.ManifestSHA256, entry.SubjectProfileSHA256 = earlier.version, earlier.manifest, profile.digest
+			rows = append(rows, testRow{strings.ReplaceAll(earlier.version, ".", "_") + "_" + profile.name, entry, "flagged"})
+		}
+		entry := original
+		entry.SpecVersion = earlier.version
+		rows = append(rows, testRow{strings.ReplaceAll(earlier.version, ".", "_") + "_active_digests", entry, "flagged"})
+	}
+	for _, field := range []string{"manifest", "subject", "computation"} {
+		entry := original
+		switch field {
+		case "manifest":
+			entry.ManifestSHA256 = strings.Repeat("0", 64)
+		case "subject":
+			entry.SubjectProfileSHA256 = oldSubject
+		case "computation":
+			entry.ComputationProfileSHA256 = strings.Repeat("0", 64)
+		}
+		rows = append(rows, testRow{"active_wrong_" + field, entry, "flagged"})
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			list := List{entries: []Entry{row.entry}, withdrawn: map[string]bool{}}
+			got, refs := list.Match("macos", &version)
+			wantRefs := []PromotionRef{}
+			if row.want == "named" {
+				wantRefs = append(wantRefs, original.PromotionRef)
+			}
+			if got != row.want || !reflect.DeepEqual(refs, wantRefs) {
+				t.Fatalf("got %s %v, want %s %v", got, refs, row.want, wantRefs)
+			}
+		})
+	}
+}
+
+// QR2: isolate each historical entry so future promotions cannot change this test.
+func TestReleasedOldProfilesFlagged(t *testing.T) {
 	raw, err := os.ReadFile("../../named/list.jsonl")
 	if err != nil {
 		t.Fatal(err)
@@ -20,85 +73,35 @@ func TestCarryForward(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	version := "27.2"
-	status, refs := list.Match("macos", &version)
-	if status != "named" || len(refs) == 0 {
-		t.Fatalf("release control: %s %v", status, refs)
-	}
-	var original Entry
-	for _, entry := range list.entries {
-		if entry.Release == version && entry.Kind == "promotion" {
-			original = entry
-			break
+	count := 0
+	for _, entry := range list.Entries() {
+		if entry.Kind != "promotion" || entry.SubjectProfileSHA256 != "97a462b627e3a5828bda8cfccb7efd1757af673e84925a49f2993f545cac6e67" {
+			continue
+		}
+		count++
+		one := List{entries: []Entry{entry}, withdrawn: map[string]bool{}}
+		if got, refs := one.Match("macos", &entry.Release); got != "flagged" || len(refs) != 0 {
+			t.Fatalf("old-profile promotion accepted: %s %v", got, refs)
 		}
 	}
-	for _, row := range []struct {
-		name                                       string
-		carry                                      bool
-		spec, manifest, subject, computation, want string
-	}{
-		{"carried_13", true, "1.3", "8ab3ca4271693d6d2658a9bec142a191b636edefdc95bdf6048ec550930e4c72", SubjectProfileSHA256, ComputationProfileSHA256, "named"},
-		{"wrong_manifest_13", true, "1.3", strings.Repeat("0", 64), SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
-		{"changed_subject_13", true, "1.3", "8ab3ca4271693d6d2658a9bec142a191b636edefdc95bdf6048ec550930e4c72", strings.Repeat("0", 64), ComputationProfileSHA256, "flagged"},
-		{"changed_computation_13", true, "1.3", "8ab3ca4271693d6d2658a9bec142a191b636edefdc95bdf6048ec550930e4c72", SubjectProfileSHA256, strings.Repeat("0", 64), "flagged"},
-		{"carried_previous", true, "1.2", "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d", SubjectProfileSHA256, ComputationProfileSHA256, "named"},
-		{"previous_current_manifest", true, "1.2", ActiveManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
-		{"previous_disabled", false, "1.2", "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d", SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
-		{"previous_subject", true, "1.2", "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d", strings.Repeat("0", 64), ComputationProfileSHA256, "flagged"},
-		{"previous_computation", true, "1.2", "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d", SubjectProfileSHA256, strings.Repeat("0", 64), "flagged"},
-		{"carried", true, "1.1", CarryForwardManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "named"},
-		{"wrong_manifest", true, "1.1", ActiveManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
-		{"changed_subject", true, "1.1", CarryForwardManifestSHA256, strings.Repeat("0", 64), ComputationProfileSHA256, "flagged"},
-		{"changed_computation", true, "1.1", CarryForwardManifestSHA256, SubjectProfileSHA256, strings.Repeat("0", 64), "flagged"},
-		{"disabled", false, "1.1", CarryForwardManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
-		{"active_disabled", false, kitpath.Version, ActiveManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "named"},
-		{"active", true, kitpath.Version, ActiveManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "named"},
-		{"active_old_manifest", true, kitpath.Version, CarryForwardManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
-		{"older", true, "1.0", CarryForwardManifestSHA256, SubjectProfileSHA256, ComputationProfileSHA256, "flagged"},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			entry := original
-			entry.SpecVersion, entry.ManifestSHA256 = row.spec, row.manifest
-			entry.SubjectProfileSHA256, entry.ComputationProfileSHA256 = row.subject, row.computation
-			one := List{entries: []Entry{entry}, withdrawn: map[string]bool{}}
-			got, promotions := one.match("macos", &version, row.carry)
-			wantRefs := []PromotionRef{}
-			if row.want == "named" {
-				wantRefs = append(wantRefs, original.PromotionRef)
-			}
-			if got != row.want || !reflect.DeepEqual(promotions, wantRefs) {
-				t.Fatalf("got %s %v, want %s %v", got, promotions, row.want, wantRefs)
-			}
-		})
+	if count == 0 {
+		t.Fatal("no old-profile promotions checked")
 	}
 }
 
+// QR15: the historical control is flagged; current promotions remain named.
 func TestCorpusCarryForward(t *testing.T) {
-	raw, err := os.ReadFile("../../internal/scripted/corpus-list.jsonl")
-	if err != nil {
-		t.Fatal(err)
-	}
-	list, err := Parse(raw)
+	list, err := Parse(corpusBytes(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, row := range []struct {
-		release string
-		carry   bool
-		want    string
-		count   int
-	}{
-		{"C-test.1", true, "named", 1},
-		{"C-test.1", false, "flagged", 0},
-		{"W-test.1", true, "flagged", 0},
-		{"X-test.1", true, "named", 2},
-		{"X-test.1", false, "flagged", 0},
-	} {
-		t.Run(row.release+row.want, func(t *testing.T) {
-			got, refs := list.match("macos", &row.release, row.carry)
-			if got != row.want || len(refs) != row.count {
-				t.Fatalf("got %s %v, want %s with %d promotions", got, refs, row.want, row.count)
-			}
-		})
+		release, want string
+		count         int
+	}{{"C-test.1", "flagged", 0}, {"W-test.1", "flagged", 0}, {"X-test.1", "named", 2}} {
+		got, refs := list.Match("macos", &row.release)
+		if got != row.want || len(refs) != row.count {
+			t.Fatalf("%s: got %s %v", row.release, got, refs)
+		}
 	}
 }

@@ -60,6 +60,7 @@ func TestLiveExclusionFacts(t *testing.T) {
 func TestLiveNewCauseActions(t *testing.T) {
 	for _, row := range []struct{ cause, reason, action string }{
 		{"listing_incomplete", "precondition_unmet", "Fix the server's tool listing."},
+		{"recorded_body_broken", "input_missing", "A mask broke the JSON of a recorded response this check depends on. Record again with this version, or grade live."},
 		{"no_credit_left", "input_missing", "Every crediting check on this dimension needed a command or tool that must not run live. Add a crediting check that runs another one."},
 	} {
 		cause := row.cause

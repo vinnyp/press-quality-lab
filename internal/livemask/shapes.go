@@ -62,9 +62,17 @@ func (m *Masker) discover(s string) {
 		}
 		return
 	}
-	m.discoverRaw(s)
-	normalizedText, _ := normalized(s, 1)
-	m.discoverNormalized(normalizedText)
+	m.discoverReadings(s)
+}
+
+func (m *Masker) discoverReadings(s string) {
+	for reading := range plainReadings(s) {
+		if reading.Mode == 1 {
+			m.discoverNormalized(reading.Text)
+		} else {
+			m.discoverRaw(reading.Text)
+		}
+	}
 }
 func (m *Masker) discoverRaw(s string) {
 	for _, p := range shapes() {
@@ -119,18 +127,15 @@ func (m *Masker) shapeCandidates(s string) []candidate {
 	if ephemeral == nil {
 		ephemeral = map[string]*value{}
 	}
-	for mode := 0; mode < 2; mode++ {
-		text := s
-		var positions []int
-		if mode != 0 {
-			text, positions = normalized(s, mode)
-		}
+	for reading := range plainReadings(s) {
+		mode := reading.Mode
+		text, positions := reading.Text, reading.Positions
 		for _, p := range shapes() {
 			if !p.possible(text) {
 				continue
 			}
 			re := p.re
-			if mode != 0 {
+			if mode == 1 {
 				re = p.normalized
 			}
 			for _, loc := range re.FindAllStringIndex(text, -1) {
@@ -148,7 +153,7 @@ func (m *Masker) shapeCandidates(s string) []candidate {
 					}
 				}
 				if positions != nil {
-					a, b = positions[a], positions[b-1]+1
+					a, b = positions[a].Start, positions[b-1].End
 				}
 				out = append(out, candidate{v: v, start: a, end: b, matched: raw, normalized: mode != 0, f: Form{Text: raw}})
 			}
@@ -163,9 +168,7 @@ func (m *Masker) LearnFrameText(text string) {
 	m.requireOwner()
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.discoverRaw(text)
-	normalizedText, _ := normalized(text, 1)
-	m.discoverNormalized(normalizedText)
+	m.discoverReadings(text)
 }
 
 // LearnBody merges declared parts and shapes in their original body order.

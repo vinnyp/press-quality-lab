@@ -41,11 +41,16 @@ type replayInvocation struct {
 // contacts an upstream, judges a check, or mutates the recording set.
 type Replayer struct {
 	mu             sync.Mutex
+	served         []*ServedInvocation
+	servedByID     map[string]*ServedInvocation
+	pending        map[string][]servedMatch
 	set            *ReplaySet
 	credentials    []ReplayCredential
 	masker         *livemask.Masker
 	invocations    map[string]*replayInvocation
 	responsePolicy livemask.HeaderPolicy
+	numberOrdinals map[int]string
+	numberMasks    map[string]bool
 }
 
 func NewReplayer(set *ReplaySet, credentials []ReplayCredential, policy ...livemask.HeaderPolicy) (*Replayer, error) {
@@ -60,6 +65,15 @@ func NewReplayer(set *ReplaySet, credentials []ReplayCredential, policy ...livem
 	r := &Replayer{set: set, credentials: credentials, masker: m, invocations: map[string]*replayInvocation{}}
 	if len(policy) > 0 {
 		r.responsePolicy = policy[0]
+	}
+	if set.Facts["recording_version"] == "2" {
+		r.numberOrdinals = map[int]string{}
+		r.numberMasks = map[string]bool{}
+		for _, rows := range set.Exchanges {
+			for _, row := range rows {
+				r.readNumberMasks(row)
+			}
+		}
 	}
 	return r, nil
 }
@@ -79,6 +93,10 @@ func (r *Replayer) Open(id string, policy ReplayInvocation) error {
 	}
 	rows := r.set.Exchanges[digest]
 	r.invocations[id] = &replayInvocation{policy: policy, rows: rows, used: make([]bool, len(rows))}
+	if r.servedByID == nil {
+		r.servedByID = map[string]*ServedInvocation{}
+	}
+	r.servedByID[id] = r.registerServed(policy.Key, "")
 	return nil
 }
 
@@ -130,6 +148,10 @@ func (r *Replayer) Match(frame *relaywire.Match) (*relaywire.Playback, error) {
 		if err != nil {
 			return nil, err
 		}
+		if r.pending == nil {
+			r.pending = map[string][]servedMatch{}
+		}
+		r.pending[frame.Invocation] = append(r.pending[frame.Invocation], servedMatch{id: frame.ID, row: row})
 		out.Unmatched, out.Response = false, response
 		return out, nil
 	}
@@ -143,6 +165,22 @@ func replayString(v any) string {
 	}
 	return s
 }
+func replayObject(v any) strictjson.Object {
+	object, ok := v.(strictjson.Object)
+	if !ok {
+		return nil
+	}
+	return object
+}
+
+func replayArray(v any) strictjson.Array {
+	array, ok := v.(strictjson.Array)
+	if !ok {
+		return nil
+	}
+	return array
+}
+
 func recordedBody(message strictjson.Object) []byte {
 	text := replayString(message["body"])
 	if message["body_encoding"] == "base64" {
@@ -182,7 +220,13 @@ func (r *Replayer) normalize(request replayRequest, states []replayState, policy
 		}
 		return livemask.ReplacePerGrade(text, policy.PerGrade)
 	}
-	target := replace(request.Target)
+	target := request.Target
+	if canaries && r.numberMasks != nil {
+		target = r.masker.ReplayRecordingText(livemask.Text{Raw: target, Target: true}, r.numberOrdinals, r.numberMasks)
+		target = livemask.ReplacePerGrade(target, policy.PerGrade)
+	} else {
+		target = replace(target)
+	}
 	path, rawQuery, _ := strings.Cut(target, "?")
 	path = strings.TrimPrefix(path, "/")
 	segments := strings.Split(path, "/")
@@ -219,7 +263,13 @@ func (r *Replayer) normalize(request replayRequest, states []replayState, policy
 	sort.Slice(query, func(i, j int) bool {
 		return query[i][0] < query[j][0] || query[i][0] == query[j][0] && query[i][1] < query[j][1]
 	})
-	body := livemask.PrepareMatchingBody(request.Body, replace, pointers)
+	bodyReplace := replace
+	if canaries && r.numberMasks != nil {
+		bodyReplace = func(text string) string {
+			return livemask.ReplacePerGrade(r.masker.ReplayRecordingText(livemask.Text{Raw: text, Body: true}, r.numberOrdinals, r.numberMasks), policy.PerGrade)
+		}
+	}
+	body := livemask.PrepareMatchingBody(request.Body, bodyReplace, pointers)
 	result := replaySignature{Method: request.Method, Path: strings.Join(segments, "/"), Query: query, Body: string(body)}
 	for _, c := range r.credentials {
 		state := "absent"
@@ -327,4 +377,12 @@ func QueryPairs(raw string) [][2]string {
 }
 
 // RequestTextPolicy supplies the placed-canary policy for in-memory request assertions.
-func (r *Replayer) RequestTextPolicy() *livemask.Masker { return r.masker }
+func (r *Replayer) RequestTextPolicy() *Replayer { return r }
+
+// ReplayRequestText uses the same versioned preparation as request matching.
+func (r *Replayer) ReplayRequestText(t livemask.RequestText) string {
+	if r.numberMasks != nil {
+		return r.masker.ReplayRecordingRequestText(t, r.numberOrdinals, r.numberMasks)
+	}
+	return r.masker.ReplayText(t.Raw)
+}

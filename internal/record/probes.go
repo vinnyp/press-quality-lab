@@ -31,8 +31,8 @@ func probeAction(subject Object, context ActionContext, id string) (string, stri
 	default:
 		return "", "", false
 	}
-	if subject["subject_file_version"] != "1.3" && cause != "flag_check_not_held" {
-		action += " Move the subject file to version 1.3, which allows the opt-out."
+	if subject["subject_file_version"] != "1.3" && subject["subject_file_version"] != "1.4" && cause != "flag_check_not_held" {
+		action += " Move the subject file to version 1.4, which allows the opt-out."
 	}
 	return cause, action, true
 }

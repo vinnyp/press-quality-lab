@@ -2,6 +2,7 @@ package subject
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -9,7 +10,17 @@ import (
 
 func TestQL20ExcludedCommandDoesNotCount(t *testing.T) {
 	// QL20: an excluded entry does not consume the 128-command API allowance.
+	for _, version := range []string{"1.3", "1.4"} {
+		t.Run("version_"+strings.ReplaceAll(version, ".", "_"), func(t *testing.T) {
+			testExcludedCommandBound(t, version)
+		})
+	}
+}
+
+func testExcludedCommandBound(t *testing.T, version string) {
+	t.Helper()
 	s := version13Fixture(t)
+	s["subject_file_version"] = version
 	s["commands"] = strictjson.Array{}
 	live := obj(s["live"])
 	live["commands"] = strictjson.Array{}

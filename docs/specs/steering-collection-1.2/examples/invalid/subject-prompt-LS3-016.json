@@ -1,0 +1,9 @@
+{
+  "name": "find-listing",
+  "text": "List synthetic items.",
+  "acceptable": [
+    "!\u0000"
+  ],
+  "forbidden": [],
+  "declared_count": 40
+}

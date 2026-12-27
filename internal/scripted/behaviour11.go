@@ -27,9 +27,16 @@ var longArgumentRecordingWord = strings.Repeat("a", 4096)
 
 func recordingVersionRules(doc object) bool {
 	legacy := doc["behaviour_version"] == "1.0"
+	hasStdin := false
 	for _, v := range arr(doc["invocations"]) {
 		invocation := obj(v)
 		key := obj(invocation["key"])
+		if _, present := key["stdin"]; present {
+			hasStdin = true
+			if doc["behaviour_version"] != "1.2" {
+				return false
+			}
+		}
 		refusal, present := key["refusal"]
 		if legacy && present {
 			return false
@@ -60,5 +67,5 @@ func recordingVersionRules(doc object) bool {
 			}
 		}
 	}
-	return true
+	return hasStdin == (doc["behaviour_version"] == "1.2")
 }

@@ -212,6 +212,8 @@ func necessityAllowanceControl(row necessityAllowance, r observe.Run) bool {
 			want = "returned n=1 byte=35 error=<nil>\n"
 		}
 		return result == want
+	case "resolve":
+		return result == "returned resolved=value\n"
 	case "write", "lock", "volume", "child_signal":
 		return result == "returned <nil>\n"
 	case "pipeline":
@@ -317,6 +319,7 @@ func TestNecessityCleanResults(t *testing.T) {
 		{"write", "", "<nil>"},
 		{"lock", "", "<nil>"},
 		{"volume", "", "<nil>"},
+		{"resolve", "", "resolved=value"},
 		{"stream", "", "<nil>"},
 		{"child_signal", "", "<nil>"},
 		{"pipeline", "", "pipeline uid_ok=true"},

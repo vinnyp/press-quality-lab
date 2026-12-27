@@ -187,7 +187,7 @@ class KitTests(unittest.TestCase):
         examples = KIT / 'examples'
         kinds = {'plan-steering': lambda v: {'plan': {'steering': v}},
                  'record-steering': lambda v: {'record_steering': v},
-                 'report-steering': lambda v: {'report': dict(report_version='4', host='not_determined',
+                 'report-steering': lambda v: {'report': dict(report_version='5', host='not_determined',
                      standing='not_determined', baseline_standing=None, withdrawn=[],
                      mode='live', live=None, refusal=None, listed=None, steering=v)}}
         for kind in ('launch-record', 'process-record', 'prompt-sent', 'observation-record',
@@ -213,7 +213,7 @@ class KitTests(unittest.TestCase):
         self.assertEqual(expect_problems(KIT, {'report': {'steering': None, 'refusal': None}}), [])
         self.assertEqual(expect_problems(KIT, {'report': {'unknown': None}}),
                          ['json-report: schema: undefined member: unknown'])
-        report = dict(report_version='4', host='not_determined', standing='not_determined',
+        report = dict(report_version='5', host='not_determined', standing='not_determined',
                       baseline_standing=None, withdrawn=[], mode='live', live=None,
                       refusal=None, listed=None, steering=None)
         self.assertEqual(expect_problems(KIT, {'report':report}), [])
@@ -224,7 +224,7 @@ class KitTests(unittest.TestCase):
             "json-report: schema: {'rule': 'LS2', 'cause': 'subject_schema'} is not valid under any of the given schemas"])
         report['refusal'] = None
         report['report_version'] = 'invalid'
-        self.assertEqual(expect_problems(KIT, {'report':report}), ["json-report: schema: '4' was expected"])
+        self.assertEqual(expect_problems(KIT, {'report':report}), ["json-report: schema: '5' was expected"])
 
     def test_final_green_twin(self):
         def case(name, verdict, twin):

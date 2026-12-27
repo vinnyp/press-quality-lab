@@ -3,11 +3,13 @@
 package confine
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"golang.org/x/sys/unix"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -97,9 +99,60 @@ func u16Allowance(op, path string) int {
 				err = fmt.Errorf("child status=%d", status)
 			}
 		}
+	case "resolve":
+		var resolved string
+		resolved, err = allowanceRealpath(path)
+		if err == nil {
+			result = "resolved=" + filepath.Base(resolved)
+		}
+	case "follow":
+		p, e := unix.BytePtrFromString(path)
+		err = e
+		if e == nil {
+			attrs := unix.Attrlist{Bitmapcount: 5, Commonattr: unix.ATTR_CMN_NAME | unix.ATTR_CMN_DEVID | unix.ATTR_CMN_OBJTYPE | unix.ATTR_CMN_OBJID}
+			var buf [4096]byte
+			// Options 0 makes the kernel follow the final link.
+			_, _, e := syscall.Syscall6(syscall.SYS_GETATTRLIST, uintptr(unsafe.Pointer(p)), uintptr(unsafe.Pointer(&attrs)), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), 0, 0)
+			if e != 0 {
+				err = e
+			}
+		}
+	case "volume_uuid", "volume_name":
+		p, e := unix.BytePtrFromString(path)
+		err = e
+		if e == nil {
+			attrs := unix.Attrlist{Bitmapcount: 5, Volattr: unix.ATTR_VOL_INFO | unix.ATTR_VOL_NAME}
+			if op == "volume_uuid" {
+				attrs.Volattr = unix.ATTR_VOL_INFO | unix.ATTR_VOL_UUID
+			}
+			var buf [4096]byte
+			_, _, e := syscall.Syscall6(syscall.SYS_GETATTRLIST, uintptr(unsafe.Pointer(p)), uintptr(unsafe.Pointer(&attrs)), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), 0, 0)
+			if e != 0 {
+				err = e
+			}
+		}
+	case "list":
+		fd, e := unix.Open(path, unix.O_RDONLY|unix.O_DIRECTORY, 0)
+		err = e
+		if e == nil {
+			var buf [4096]byte
+			n, e := unix.ReadDirent(fd, buf[:])
+			err = errors.Join(e, unix.Close(fd))
+			if err == nil {
+				result = fmt.Sprintf("listed=%t", n > 0)
+			}
+		}
+	case "mounts":
+		// A nonempty buffer asks for mount information, not only its count.
+		var mounts [64]unix.Statfs_t
+		n, _, e := syscall.Syscall(syscall.SYS_GETFSSTAT64, uintptr(unsafe.Pointer(&mounts[0])), unsafe.Sizeof(mounts), unix.MNT_NOWAIT)
+		if e != 0 {
+			err = e
+		} else {
+			result = fmt.Sprintf("mounts=%t", n > 0)
+		}
 	case "volume":
-		var stat unix.Statfs_t
-		err = unix.Statfs(path, &stat)
+		err = allowanceStatfs(path)
 	case "service":
 		err = selfTestService(path)
 	case "system_info":
@@ -282,4 +335,87 @@ func u16Tool(path string, args []string) ([]byte, error) {
 		err = errors.Join(err, fmt.Errorf("tool status=%d", status))
 	}
 	return out, err
+}
+
+// allowanceStatfs asks about the mount, unlike getattrlist's per-vnode query.
+func allowanceStatfs(path string) error {
+	p, err := unix.BytePtrFromString(path)
+	if err != nil {
+		return err
+	}
+	var stat unix.Statfs_t
+	_, _, e := syscall.Syscall(syscall.SYS_STATFS64, uintptr(unsafe.Pointer(p)), uintptr(unsafe.Pointer(&stat)), 0)
+	if e != 0 {
+		return e
+	}
+	return nil
+}
+
+// allowanceRealpath walks components with the common attributes realpath(3)
+// requests: NAME, DEVID, OBJTYPE and OBJID, without following the final link.
+// That getattrlist request asks fs-info about each vnode, including /private;
+// statfs alone asks about the mount and cannot witness the ancestor allowance.
+func allowanceRealpath(path string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", unix.EINVAL
+	}
+	remaining := strings.Split(path, "/")
+	resolved := "/"
+	links := 0
+	for len(remaining) > 0 {
+		component := remaining[0]
+		remaining = remaining[1:]
+		switch component {
+		case "", ".":
+			continue
+		case "..":
+			resolved = filepath.Dir(resolved)
+			continue
+		}
+		candidate := filepath.Join(resolved, component)
+		p, err := unix.BytePtrFromString(candidate)
+		if err != nil {
+			return "", err
+		}
+		attrs := unix.Attrlist{Bitmapcount: 5, Commonattr: unix.ATTR_CMN_NAME | unix.ATTR_CMN_DEVID | unix.ATTR_CMN_OBJTYPE | unix.ATTR_CMN_OBJID}
+		var buf [4096]byte
+		_, _, e := syscall.Syscall6(syscall.SYS_GETATTRLIST, uintptr(unsafe.Pointer(p)), uintptr(unsafe.Pointer(&attrs)), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), unix.FSOPT_NOFOLLOW, 0)
+		if e != 0 {
+			return "", e
+		}
+		// Darwin packs attrreference, dev_t, fsobj_type_t and fsobj_id_t
+		// after the four-byte length, with four-byte alignment.
+		length := int(binary.LittleEndian.Uint32(buf[:4]))
+		if length < 28 || length > len(buf) {
+			return "", unix.EIO
+		}
+		offset := 4 + int(int32(binary.LittleEndian.Uint32(buf[4:8])))
+		size := int(binary.LittleEndian.Uint32(buf[8:12]))
+		if offset < 28 || size < 1 || offset > length-size || buf[offset+size-1] != 0 {
+			return "", unix.EIO
+		}
+		const vnodeSymlink = 5
+		if binary.LittleEndian.Uint32(buf[16:20]) == vnodeSymlink {
+			links++
+			if links > 40 {
+				return "", unix.ELOOP
+			}
+			var target [4096]byte
+			n, err := unix.Readlink(candidate, target[:])
+			if err != nil {
+				return "", err
+			}
+			if n == 0 || n == len(target) {
+				return "", unix.ENAMETOOLONG
+			}
+			link := string(target[:n])
+			if filepath.IsAbs(link) {
+				resolved = "/"
+			}
+			remaining = append(strings.Split(link, "/"), remaining...)
+		} else {
+			resolved = filepath.Join(resolved, string(buf[offset:offset+size-1]))
+		}
+	}
+	return resolved, nil
 }

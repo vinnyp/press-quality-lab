@@ -111,6 +111,12 @@ func relative(v any) bool {
 func keyShape(v any) bool {
 	fs := map[string]predicate{"words": nullable(list(stringValue)), "offline_args": list(stringValue), "env": list(pattern(`^[A-Za-z_][A-Za-z0-9_]*$`)), "runbook": nullable(stringValue), "step": nullable(stringValue), "computation": nullable(list(stringValue)), "home": stringValue}
 	o := obj(v)
+	if _, present := o["stdin"]; present {
+		fs["stdin"] = pattern(`^[0-9a-f]{64}$`)
+		if o["home"] == "empty" || o["computation"] != nil || o["refusal"] != nil {
+			return false
+		}
+	}
 	if _, present := o["refusal"]; present {
 		fs["refusal"] = refusalKeyShape
 		if o["computation"] != nil || o["runbook"] != nil || o["step"] != nil || o["home"] != "seed" || len(arr(o["offline_args"])) != 0 || len(arr(o["env"])) != 0 {
@@ -193,7 +199,7 @@ func runShape(v any) bool {
 }
 func recordingShape(v any) bool {
 	if !fields(v, map[string]predicate{
-		"behaviour_version":          enum("1.0", "1.1"),
+		"behaviour_version":          enum("1.0", "1.1", "1.2"),
 		"form":                       pattern(`^[a-z0-9][a-z0-9-]*$`),
 		"violating":                  boolean,
 		"form_sha256":                pattern(`^[0-9a-f]{64}$`),

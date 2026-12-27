@@ -1,10 +1,16 @@
 package subject
 
+import (
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"strconv"
+)
+
 // Subject retains the validated file and typed author declarations. Reading it
 // places no check and decides no observation. File remains available to callers
 // that read the older declarations through the JSON representation.
 type Subject struct {
 	File         File
+	Offline      []OfflineDeclaration
 	Commands     []CommandDeclaration
 	LiveCommands []LiveDeclaration
 	Tools        []ToolDeclaration
@@ -27,6 +33,7 @@ type Refusal struct {
 	Args     []string
 	Confirm  Confirmation
 	Text     string
+	Preview  string
 	Env      map[string]string
 	ReadBack *ReadBack
 }
@@ -43,13 +50,26 @@ type ReadBack struct{ Words, Args []string }
 // Rows distinguishes no declaration (a nil pointer) from an explicit "none".
 // MayBeEmpty is nil for the declared null value, otherwise it holds the reason.
 type Rows struct {
-	None          bool
-	Offline, Live *RowLocation
-	MayBeEmpty    *string
+	None                 bool
+	Offline, Live, Store *RowLocation
+	MayBeEmpty           *string
 }
 
 // RowLocation retains the output format, JSON Pointer and, for tools, source.
-type RowLocation struct{ Format, Pointer, Source string }
+type RowLocation struct {
+	Format, Pointer, Source string
+	MayBeEmpty              *string
+	SingleRecord            bool
+	Item                    *int
+}
+
+// OfflineDeclaration retains settings in file order and distinguishes absent input.
+type OfflineDeclaration struct {
+	AppliesTo [][]string
+	Args      []string
+	Env       map[string]string
+	Stdin     *string
+}
 
 // LiveDeclaration retains a command's reason for exclusion from live runs.
 type LiveDeclaration struct {
@@ -78,6 +98,17 @@ func ParseSubject(data []byte) (*Subject, *Error) {
 // Declarations retains typed declarations from a file already validated by Parse.
 func Declarations(file File) *Subject {
 	s := &Subject{File: file}
+	for _, value := range arr(file["offline"]) {
+		setting := obj(value)
+		d := OfflineDeclaration{Args: declarationWords(setting["args"]), Env: map[string]string{}, Stdin: declarationString(setting["stdin"])}
+		for _, words := range arr(setting["applies_to"]) {
+			d.AppliesTo = append(d.AppliesTo, declarationWords(words))
+		}
+		for name, value := range obj(setting["env"]) {
+			d.Env[name] = text(value)
+		}
+		s.Offline = append(s.Offline, d)
+	}
 	for _, v := range arr(file["commands"]) {
 		c := obj(v)
 		d := CommandDeclaration{Words: declarationWords(c["words"]), Rows: declarationRows(c["rows"])}
@@ -86,7 +117,7 @@ func Declarations(file File) *Subject {
 		}
 		if r := obj(c["refusal"]); r != nil {
 			confirm := obj(r["confirm"])
-			d.Refusal = &Refusal{Args: declarationWords(r["args"]), Confirm: Confirmation{Args: declarationWords(confirm["args"]), Position: text(confirm["position"])}, Text: text(r["text"]), Env: map[string]string{}}
+			d.Refusal = &Refusal{Args: declarationWords(r["args"]), Confirm: Confirmation{Args: declarationWords(confirm["args"]), Position: text(confirm["position"])}, Text: text(r["text"]), Preview: text(r["preview"]), Env: map[string]string{}}
 			for name, value := range obj(r["env"]) {
 				d.Refusal.Env[name] = text(value)
 			}
@@ -135,13 +166,24 @@ func declarationRows(v any) *Rows {
 	}
 	o := obj(v)
 	r := &Rows{MayBeEmpty: declarationString(o["may_be_empty"])}
-	location := func(value any) *RowLocation {
-		p := obj(value)
-		if p == nil {
-			return nil
-		}
-		return &RowLocation{Format: text(p["format"]), Pointer: text(p["pointer"]), Source: text(p["source"])}
-	}
-	r.Offline, r.Live = location(o["offline"]), location(o["live"])
+	r.Offline, r.Live, r.Store = DeclarationRowLocation(o["offline"]), DeclarationRowLocation(o["live"]), DeclarationRowLocation(o["store"])
 	return r
+}
+
+// DeclarationRowLocation retains a row location from a validated declaration.
+func DeclarationRowLocation(value any) *RowLocation {
+	p := obj(value)
+	if p == nil {
+		return nil
+	}
+	location := &RowLocation{Format: text(p["format"]), Pointer: text(p["pointer"]), Source: text(p["source"]), MayBeEmpty: declarationString(p["may_be_empty"]), SingleRecord: p["single_record"] == true}
+	if value, ok := p["item"].(strictjson.Number); ok {
+		n, err := strconv.Atoi(string(value))
+		if err != nil {
+			// The schema bounds item to an integer from 0 to 65535.
+			n = 0
+		}
+		location.Item = &n
+	}
+	return location
 }

@@ -269,8 +269,10 @@ func recordingSchema(root, schema strictjson.Object, value any) bool {
 				if child, ok := schema["then"].(strictjson.Object); ok && !recordingSchema(root, child, value) {
 					return false
 				}
+			} else if child, ok := schema["else"].(strictjson.Object); ok && !recordingSchema(root, child, value) {
+				return false
 			}
-		case "then":
+		case "then", "else":
 		default:
 			return false
 		}

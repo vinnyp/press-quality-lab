@@ -17,16 +17,11 @@ import (
 )
 
 const (
-	SubjectProfileSHA256       = "97a462b627e3a5828bda8cfccb7efd1757af673e84925a49f2993f545cac6e67"
-	ComputationProfileSHA256   = "587f0f0484b769dd00be6538f9b7143158f2e57e58d879bbcf7ebd89315d9396"
-	CarryForwardManifestSHA256 = "ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1"
+	SubjectProfileSHA256     = "d385a96b8e917357de155c56c2ed28290090d20a1ae95e565a0bb55955eb0079"
+	ComputationProfileSHA256 = "587f0f0484b769dd00be6538f9b7143158f2e57e58d879bbcf7ebd89315d9396"
 )
 
-const ActiveManifestSHA256 = "5857e1dea2fc7a3b2bd70b9cb6989675936f527bdbf068b89c30978e38422aee"
-
-const Collection13ManifestSHA256 = "8ab3ca4271693d6d2658a9bec142a191b636edefdc95bdf6048ec550930e4c72"
-
-const Collection12ManifestSHA256 = "4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d"
+const ActiveManifestSHA256 = "344c37943ae75931473f927617dcd67030ab943a5bfb1c1651d12e10bc24eeb3"
 
 // Identity identifies exactly the bytes parsed, including their final LF.
 type Identity struct {
@@ -162,16 +157,12 @@ func Parse(data []byte) (List, error) {
 
 // Match applies QR1 and every predicate of QR2; build and arch do not narrow it.
 func (l List) Match(kind string, version *string) (string, []PromotionRef) {
-	return l.match(kind, version, true)
-}
-
-func (l List) match(kind string, version *string, carryForward bool) (string, []PromotionRef) {
 	refs := []PromotionRef{}
 	if kind != "macos" || version == nil {
 		return "flagged", refs
 	}
 	for _, e := range l.entries {
-		if e.Kind == "promotion" && e.Release == *version && !l.withdrawn[e.EvidenceSHA256] && matchesVersion(e, carryForward) && e.SubjectProfileSHA256 == SubjectProfileSHA256 && e.ComputationProfileSHA256 == ComputationProfileSHA256 {
+		if e.Kind == "promotion" && e.Release == *version && !l.withdrawn[e.EvidenceSHA256] && matchesVersion(e) && e.SubjectProfileSHA256 == SubjectProfileSHA256 && e.ComputationProfileSHA256 == ComputationProfileSHA256 {
 			refs = append(refs, e.PromotionRef)
 		}
 	}
@@ -244,12 +235,7 @@ func (l List) WithdrawalNote(entries map[string]BaselineStanding) []string {
 	return note
 }
 
-// matchesVersion applies QR2's version-specific manifest and carry-forward form.
-func matchesVersion(e Entry, carryForward bool) bool {
-	if e.SpecVersion == kitpath.Version {
-		return e.ManifestSHA256 == ActiveManifestSHA256
-	}
-	return carryForward && ((e.SpecVersion == kitpath.Collection11Version && e.ManifestSHA256 == CarryForwardManifestSHA256) ||
-		(e.SpecVersion == kitpath.Collection12Version && e.ManifestSHA256 == Collection12ManifestSHA256) ||
-		(e.SpecVersion == kitpath.Collection13Version && e.ManifestSHA256 == Collection13ManifestSHA256))
+// matchesVersion applies QR2's active version and manifest requirements.
+func matchesVersion(e Entry) bool {
+	return e.SpecVersion == kitpath.Version && e.ManifestSHA256 == ActiveManifestSHA256
 }

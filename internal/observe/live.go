@@ -45,10 +45,15 @@ type Exchange struct {
 	Refusal                   string
 }
 
+// RequestTextPolicy prepares a request component with replay canaries.
+type RequestTextPolicy interface {
+	ReplayRequestText(livemask.RequestText) string
+}
+
 // LiveFacts accompanies a completed invocation; it is never confinement proof.
 type LiveFacts struct {
 	// RequestMasker is replay matching's placed-canary policy; nil in live.
-	RequestMasker *livemask.Masker
+	RequestMasker RequestTextPolicy
 	PerGrade      []string
 	LeakTexts     []LeakText
 	// CanaryFirst is the first forwarded Basic canary exchange of the grade.

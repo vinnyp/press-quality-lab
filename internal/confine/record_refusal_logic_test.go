@@ -40,9 +40,9 @@ func TestBehaviourRecordingVersion(t *testing.T) {
 		version string
 		kept    any
 	}{
-		{"legacy", observe.Key{"words": []any{"list"}}, false, "1.0", "YQ=="},
-		{"legacy_cut", observe.Key{"words": []any{"list"}}, true, "1.0", nil},
-		{"flag_uncut", observe.Key{"words": []any{"list", "--pql-no-such-flag-7b3e"}}, false, "1.0", "YQ=="},
+		{"legacy", observe.Key{"words": []any{"list"}}, false, "1.1", "YQ=="},
+		{"legacy_cut", observe.Key{"words": []any{"list"}}, true, "1.1", nil},
+		{"flag_uncut", observe.Key{"words": []any{"list", "--pql-no-such-flag-7b3e"}}, false, "1.1", "YQ=="},
 		{"refusal_uncut", observe.Key{"refusal": map[string]any{}}, false, "1.1", "YQ=="},
 		{"flag_cut", observe.Key{"words": []any{"list", "--pql-no-such-flag-7b3e"}}, true, "1.1", "YQ=="},
 		{"long_cut", observe.Key{"words": []any{"list", strings.Repeat("a", 4096)}}, true, "1.1", "YQ=="},

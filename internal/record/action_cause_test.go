@@ -22,6 +22,16 @@ func TestActionCause(t *testing.T) {
 		{"live_none", ActionContext{InvocationCauses: kill, LiveResults: map[string]Resolution{"a": {Result: decide.Result{Reason: "network_unverifiable"}}}}, nil},
 	} {
 		t.Run(row.name, func(t *testing.T) {
+			if row.name == "none" || row.name == "live_none" {
+				defer func() {
+					fault, ok := recover().(*Fault)
+					if !ok || fault.Rule != "QE12" {
+						t.Fatalf("causeless network action: got %v, want QE12 fault", fault)
+					}
+				}()
+				Interim(nil, output, NewMasker(nil, nil), row.context)
+				return
+			}
 			actions, _, _ := Interim(nil, output, NewMasker(nil, nil), row.context)
 			if len(actions) != 2 {
 				t.Fatal(actions)
