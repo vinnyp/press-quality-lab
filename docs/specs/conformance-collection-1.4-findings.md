@@ -2,6 +2,8 @@
 
 This note records where version 1.4 of the conformance collection specification gives a wrong or unreachable verdict for a real subject, or leaves a natural subject file without a diagnosis. The re-grades made after the seal, on 2026-12-25, found FR-1 to FR-5, and `docs/plans/2026-12-24-conformance-1.4-close-out.md` gives those grades. The first live baseline, made the same day, found FR-6, FR-7 and the second case of FR-1, and `docs/plans/2026-12-25-first-live-baseline-close-out.md` gives its grades.
 
+Added 2026-12-27: collection 1.5 changes the rules for all seven. `docs/plans/2026-12-26-conformance-1.5-close-out.md` gives the result before and after for each, and what is not yet shown for FR-2 and FR-5.
+
 It changes nothing. The files in `conformance-collection-1.4/` are sealed and are not edited, and no entry here corrects, rules on or adds to a clause. A finding that changes what a conforming engine must do is fixed only by a new specification version, which the owner ratifies.
 
 Each entry describes the subject's trait and never names the subject, its API, its commands or its data. In each, the engine gave the verdict version 1.4 decides. No entry touches judge specification 1.0.
