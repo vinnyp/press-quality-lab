@@ -2,7 +2,7 @@
 
 A live grade runs a subject against its real API and checks what it did. A replay grade runs the same checks against a recording of one live grade, with no call to the real API. This guide covers how to prepare a subject file, how to approve and run a live grade, where its recording goes, how to replay it, and what neither grade can show.
 
-The rules are family QL of collection specification 1.5, `docs/specs/conformance-collection-1.5/live-and-replay.md`. Where this guide and the specification differ, the specification governs. Version 1.5 is a draft. Its sealed predecessor is version 1.4. Version 1.5 changes how a recording masks a response that is JSON, what replay does with a recording made before it, where a command's rows are declared, and what a grade lists. It keeps what grades under 1.2, 1.3 and 1.4 recorded readable (see "Replay" and "Versions").
+The rules are family QL of collection specification 1.5, `docs/specs/conformance-collection-1.5/live-and-replay.md`. Where this guide and the specification differ, the specification governs. Version 1.5 is sealed; its seal note is `docs/specs/conformance-collection-1.5-seal.md`. Its predecessor is version 1.4. Version 1.5 changes how a recording masks a response that is JSON, what replay does with a recording made before it, where a command's rows are declared, and what a grade lists. It keeps what grades under 1.2, 1.3 and 1.4 recorded readable (see "Replay" and "Versions").
 
 ## What a live grade is
 
