@@ -108,7 +108,13 @@ One new rule has no published case: a canary that takes a number mask (QL56, QL5
 | QP22 | A single record is read as an array: an object is unreadable, and an array counts as a record. | `TestSingleRecordRows/empty`, `TestSingleRecordRows/record`, case-927 |
 | QP22 | A named text item is ignored: rows are counted in the first item. | `TestNamedTextItemRows/selected` |
 | QP23 | A description's own reason no longer makes the check unable to credit; only the object's reason does. | `TestSubjectVersionStableID`, case-934 |
-| QR2 | Promotions made under 1.4 no longer carry forward at 1.4's manifest digest. | `TestCarryForward/carried_14`, `TestCarryForward/unknown_manifest_14` |
+| QH15 | A question about a path in the home is refused, or one about a directory above it. | `TestMacOSAllowances`, `TestMacOSSubjectPathResolution/HomeFile` |
+| QH15 | The subject may ask an `fs-info` question about any path. | `TestMacOSSubjectPathResolution/KernelOutsideLink`, `TestMacOSSubjectPathResolutionOtherVolume` |
+| QH15 | The computation may resolve a path in its home. | `TestMacOSSubjectPathResolution/ComputationHomeFile` |
+| QE22 | A release with an earlier promotion is said not to be on the list. | `TestStandingScorecardCases/case_964` |
+| QR2 | A promotion made under 1.4, or under 1.1, carries forward again. | `TestCarryForward/1_4_new_profile`, `TestCarryForward/1_1_new_profile` |
+| QR2 | The version is not checked. | `TestCarryForward`, each `active_digests` row |
+| QR2 | The manifest, the subject profile or the computation profile is not checked. | `TestCarryForward/active_wrong_manifest`, `TestCarryForward/active_wrong_subject`, `TestCarryForward/active_wrong_computation` |
 | QS1 | A `stdin` in a version 1.3 file is no longer an unknown member. | `TestVersion14Availability/1_0_stdin`, `TestVersion14Availability/1_1_stdin`, case-940 |
 | QS6 | A refusal that declares both `text` and `preview` is accepted. | `TestVersion14Validation/both`, case-949 |
 | QS7 | Two settings that give `stdin` to one command are accepted. | `TestVersion14Validation/stdin_duplicate`, case-943 |
@@ -118,6 +124,27 @@ One new rule has no published case: a canary that takes a number mask (QL56, QL5
 | QS13 | A `single_record` description with the format ndjson is accepted. | `TestVersion14Validation/single_record_ndjson`, case-957 |
 | QT5 | The invocation key of an invocation with a declared input holds the digest of the text plus a line feed. | `TestStdinIdentity`, case-910 |
 | QT5 | A recording with a `stdin` key is accepted with behaviour_version 1.1. | `TestBehaviour12Stdin/1_2_stdin` |
+
+## Round 3: letting a tool resolve a path in its home (2026-12-27)
+
+Three reviewers who did not write the change read it before it joined the pull request: one for security, one for code and tests, and one a different model. None found a way out of the confinement. What they found, checked against the text, the code and a macOS probe:
+
+| Finding | Severity | What was done |
+|---|---|---|
+| QH15 said that a question about the volume of any directory above the home is answered. With the home on another volume, macOS judges the question by the mount point and it is refused. | Major | Reproduced on a disk image. QH15, section 8, R135 and the guide corrected; `TestMacOSSubjectPathResolutionOtherVolume` added. |
+| The flagged sentence of QE22 said that a release is not on the list when its promotion only belongs to an earlier version. | Major | QE22's sentences F and R, the scorecard, `README.md` and `CONCEPTS.md` corrected. |
+| No test let the kernel follow a link, and none ran a computation that resolves a path. | Major | Rows added to `TestMacOSSubjectPathResolution`. |
+| A promotion does not show the refusals QH15 states beside the two lines, because their test is not in the suite's manifest. | Major by one reviewer, Minor by another | Not added. QE22 already says that a standing does not show refusals only the text states; section 8 now says it of these. The test runs with the evidence for the seal. |
+| `AncestorStatfs` and `HomeStatfs` passed before the change too. | Major by one reviewer | They are no witness of the two lines, and the test now says so. The witnesses are `HomeFile` and `TestMacOSAllowances`. |
+| The limits left out the volume's name, identifier, mount point and device; two sentences of the text credited the spike with what 1.5 adds; the guide left out that `/` can be listed. | Minor | Corrected. |
+| The imitation of realpath asked one question that the real one does not. | Nit | Removed from the test program and from the form `resolves-home`, whose recording was made again: the behaviour is the same. |
+| A wrong `twin` in case-964, subtest names with a dot, a missing ledger entry, unused constants, stale lines. | Minor and Nit | Corrected. |
+
+The security reviewer read the corrected text again and found one more fault: a `getattrlist` request can be refused where a `statfs` question about the same volume is answered. New test rows showed that this holds for the volume's UUID and not for its name or size, which macOS answers for any path. QH15 and section 8 now state each, and rows of both macOS tests show them.
+
+Not followed: the claim that a question about `/private` shows the root volume. The probe showed the data volume.
+
+Limit: the unit tests of the form `resolves-home` do not show that the form itself resolves its path, only that its parts do. The form was run under both profiles on macOS: the earlier one kills it, and the new one lets it exit 0.
 
 ## Known limits, not fixed
 

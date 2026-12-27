@@ -40,7 +40,7 @@ HOST = {
     'self_test': 'passed', 'known_fast': 'within', 'read_calibration': 'moved', 'store_control': 'detected',
     'read_control': 'killed', 'private_copy': 'unchanged', 'kill_attribution': []}
 STANDING = {'standing': 'flagged', 'list': {'format_version': '1',
-                                            'sha256': 'e051805fc0c3e0c980e55f7bd17187a0f55ed34052235ca23a61baee17b60db4'},
+                                            'sha256': 'eb1f1900e6a1b5801c6536ed08296bed799a98c7438d9c8edfdb50e5b3a41db8'},
             'binary_commit': '89b46ff877963f8636b54275536de8129578a87e', 'promotions': [], 'cause': None}
 SYN = '{"request":"synthetic-list"}\n'
 BASE_RULES = ['QE2', 'QE24', 'QE25', 'QE7', 'QE8', 'QP1', 'QT4', 'QT5', 'QT6']
@@ -497,6 +497,12 @@ def define():
     # 2,049 characters of two bytes: within the schema's 4,096 characters, past QS7's 4,096 bytes.
     rejected(961, with_stdin(base(), '\u00e9' * 2049), ['QS7', 'QE5', 'QE16', 'QL60', 'QT6', 'QE25'], 'QS7')
 
+    # QH15: resolving the store in HOME changes no check or verdict. The
+    # known-good runs supply the stated clean behaviour, as for the other
+    # modelled forms; no recording of resolves-home is manufactured here.
+    judged(963, 'resolves-home', subject_of('resolves-home'), CONF,
+           BASE_RULES + ['QP6', 'QP15', 'QP16', 'QP17', 'QP18'], [], base=lambda: core.load_recording('known-good'))
+
 
 def runbook_of(source):
     """A runbook of two steps: `list`, which gets the declared input, then `count`, which gets none."""
@@ -667,7 +673,27 @@ def model_files(modelled, out):
 
 NEW_FORMS = ('preview-held', 'preview-only', 'preview-then-dials', 'preview-repeats', 'preview-exits-two', 'preview-deletes',
              'preview-ignores-flag', 'preview-touches-store', 'preview-removes-other-file', 'input-needed', 'input-echoed',
-             'input-stored', 'input-ignored', 'input-closed', 'input-part-read', 'input-waits')
+             'input-stored', 'input-ignored', 'input-closed', 'input-part-read', 'input-waits', 'resolves-home')
+
+
+def build_earlier_promotion(out):
+    source = KIT / 'cases' / 'case-158'
+    target = out / 'case-964'
+    target.mkdir(parents=True, exist_ok=True)
+    for path in source.iterdir():
+        if path.is_file():
+            shutil.copyfile(path, target / path.name)
+    case = json.loads((source / 'case.json').read_text(encoding='utf-8'))
+    case['id'] = 'case-964'
+    case['twin'] = None
+    case['rules'] = sorted(set(case['rules'] + ['QR1', 'QR2', 'QR15']))
+    case['input']['host']['system']['os_version'] = 'C-test.1'
+    for facts in (case['expect']['host'], case['expect']['report']['host']):
+        facts['os_version'] = 'C-test.1'
+    for standing in (case['expect']['standing'], case['expect']['report']['standing']):
+        standing['standing'] = 'flagged'
+        standing['promotions'] = []
+    core.write_json(target / 'case.json', case)
 
 
 def main(argv):
@@ -676,6 +702,7 @@ def main(argv):
     parser.add_argument('--judge', type=Path)
     parser.add_argument('--keys', type=Path)
     parser.add_argument('--model', type=Path)
+    parser.add_argument('--only', type=int, nargs='+', help='write only these case numbers')
     args = parser.parse_args(argv)
     work = Path(tempfile.mkdtemp(prefix='offline15-'))
     try:
@@ -687,10 +714,15 @@ def main(argv):
         out = args.out or KIT / 'cases'
         collected, modelled = {}, {}
         for spec in CASES:
+            if args.only and spec['number'] not in args.only:
+                continue
             built = build(spec, judge_path, out)
             if built and spec['form'] in NEW_FORMS:
                 collected.setdefault(spec['form'], []).extend(built[0])
-                modelled.setdefault(spec['form'], []).append(built[1])
+                if spec['form'] != 'resolves-home':
+                    modelled.setdefault(spec['form'], []).append(built[1])
+        if not args.only or 964 in args.only:
+            build_earlier_promotion(out)
         if args.keys:
             keys_files(collected, args.keys)
         if args.model:

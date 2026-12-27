@@ -240,7 +240,7 @@ func TestMacOSAllowances(t *testing.T) {
 		}
 		t.Run(profile, func(t *testing.T) {
 			for _, row := range necessityAllowances {
-				if row.computationOnly && !computation {
+				if row.computationOnly && !computation || row.subjectOnly && computation {
 					continue
 				}
 				t.Run(row.name, func(t *testing.T) {

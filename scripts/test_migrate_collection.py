@@ -1730,6 +1730,32 @@ class Migration15Tests(unittest.TestCase):
                         "--kit-1-4", str(cls.source), "--kit-1-5", str(cls.target)],
                        check=True, capture_output=True)
 
+    def test_corpus_profiles_and_preservation(self):
+        path = self.target / "named/corpus-list.jsonl"
+        self.assertTrue(path.exists(), "migration must produce QR15 corpus list")
+        old = [json.loads(line) for line in (self.source / "named/corpus-list.jsonl").read_bytes().splitlines()]
+        new = [json.loads(line) for line in path.read_bytes().splitlines()]
+        self.assertEqual(len(old), len(new))
+        for before, after in zip(old, new):
+            preserved = {k: v for k, v in before.items() if k not in
+                         {"spec_version", "manifest_sha256", "subject_profile_sha256"}}
+            self.assertEqual(preserved, {k: v for k, v in after.items() if k in preserved})
+            if after.get("kind") != "promotion":
+                self.assertEqual(before, after)
+                continue
+            release = after["release"]
+            self.assertEqual(after["spec_version"], "1.1" if release == "C-test.1" else "1.0" if release == "V-test.1" else "1.5")
+            self.assertEqual(after["manifest_sha256"],
+                "ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1" if release == "C-test.1" else
+                before["manifest_sha256"] if release == "W-test.1" else
+                "344c37943ae75931473f927617dcd67030ab943a5bfb1c1651d12e10bc24eeb3")
+            self.assertEqual(after["subject_profile_sha256"],
+                "97a462b627e3a5828bda8cfccb7efd1757af673e84925a49f2993f545cac6e67" if release == "C-test.1" else
+                before["subject_profile_sha256"] if release == "Z-test.subject" else
+                "d385a96b8e917357de155c56c2ed28290090d20a1ae95e565a0bb55955eb0079")
+        self.assertEqual(path.read_bytes(), (self.kit / "named/corpus-list.jsonl").read_bytes())
+        self.assertEqual(path.read_bytes(), (ROOT / "internal/scripted/corpus-list.jsonl").read_bytes())
+
     def test_reproduces_cases(self):
         actual = {p.relative_to(self.target / "cases"): p.read_bytes()
                   for p in (self.target / "cases").rglob("*") if p.is_file()}
@@ -1765,7 +1791,10 @@ class Migration15Tests(unittest.TestCase):
                 if a.read_bytes() != b.read_bytes():
                     found.append(name)
             else:
-                left, right = json.loads(a.read_bytes()), json.loads(b.read_bytes())
+                old_identity = hashlib.sha256((Migration15Tests.source / "named/corpus-list.jsonl").read_bytes()).hexdigest().encode()
+                new_identity = hashlib.sha256((Migration15Tests.kit / "named/corpus-list.jsonl").read_bytes()).hexdigest().encode()
+                left = json.loads(a.read_bytes().replace(old_identity, new_identity))
+                right = json.loads(b.read_bytes())
                 report = right["expect"]["report"]
                 report["report_version"] = "4"
                 listed = report["listed"]

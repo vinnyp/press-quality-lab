@@ -119,6 +119,8 @@ const computationProcess = `(allow process-fork)
 
 const subjectFiles = `(allow file-read* (subpath (param "HOME")))
 (allow file-write* (subpath (param "HOME")))
+(allow fs-info (subpath (param "HOME")))
+(allow fs-info (require-all (path-ancestors (param "HOME")) (require-not (literal (param "ROOT")))))
 (deny file-write* (literal (param "PLANTED")) (with send-signal SIGKILL))
 (deny file-write-unlink file-write-create (literal (param "HOME")) (with send-signal SIGKILL))
 (deny file-write-unlink file-write-create (literal (param "PLANTED_DIR_n")) (with send-signal SIGKILL))

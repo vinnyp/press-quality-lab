@@ -1,11 +1,13 @@
 """Migrate collection 1.5's cases from sealed 1.4, without running a collector.
 
-Only cases/ is written. Existing cases require --replace-cases. Inputs, recordings,
+Cases and the QR15 corpus list are written. Existing cases require --replace-cases.
+Inputs, recordings,
 baselines and judge inputs retain their original bytes (QE1, QS1, QT5).
 """
 
 import argparse
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -101,9 +103,54 @@ def hints_listed(subject, case, check_held):
     return previous.hints_listed(subject, case, check_held)
 
 
+def refresh_corpus(source, target):
+    """QR15: retain history and references, changing only the three named fields.
+
+    The historical control keeps its old profile and manifest. The version-only
+    control takes current digests; the digest controls retain their single fault.
+    Case identities are replaced in raw bytes, preserving every other byte.
+    """
+    source, target = Path(source), Path(target)
+    kit = target if (target / 'suite/manifest.json').exists() else ROOT / 'docs/specs/conformance-collection-1.5'
+    manifest = hashlib.sha256((kit / 'suite/manifest.json').read_bytes()).hexdigest()
+    helper_spec = importlib.util.spec_from_file_location('promotion_profiles', ROOT / 'scripts/migrate-promotion-fixtures.py')
+    helper = importlib.util.module_from_spec(helper_spec)
+    helper_spec.loader.exec_module(helper)
+    subject = helper.profile_digests(kit)['subject']
+    old_raw = (source / 'named/corpus-list.jsonl').read_bytes()
+    lines = old_raw.splitlines(keepends=True)
+    for index, raw in enumerate(lines[1:], 1):
+        entry = json.loads(raw)
+        if entry['kind'] != 'promotion' or entry['release'] == 'C-test.1':
+            continue
+        replacements = {'spec_version': '1.0' if entry['release'] == 'V-test.1' else '1.5'}
+        if entry['release'] != 'W-test.1':
+            replacements['manifest_sha256'] = manifest
+        if entry['release'] != 'Z-test.subject':
+            replacements['subject_profile_sha256'] = subject
+        for field, value in replacements.items():
+            raw = raw.replace(('"' + field + '":"' + entry[field] + '"').encode(),
+                              ('"' + field + '":"' + value + '"').encode())
+        lines[index] = raw
+    new_raw = b''.join(lines)
+    path = target / 'named/corpus-list.jsonl'
+    previous = path.read_bytes() if path.exists() else old_raw
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(new_raw)
+    identities = {hashlib.sha256(raw).hexdigest().encode() for raw in (previous, old_raw)}
+    new_identity = hashlib.sha256(new_raw).hexdigest().encode()
+    for case in (target / 'cases').glob('*/case.json'):
+        raw = case.read_bytes()
+        for identity in identities:
+            raw = raw.replace(identity, new_identity)
+        case.write_bytes(raw)
+    return new_raw
+
+
 def migrate(source, target, replace=False):
     """QE1, QS1, QT5: older inputs stay valid; copy every unnamed file verbatim."""
-    source, target = Path(source) / 'cases', Path(target) / 'cases'
+    source_kit, target_kit = Path(source), Path(target)
+    source, target = source_kit / 'cases', target_kit / 'cases'
     if source.resolve() == target.resolve():
         raise ValueError('source and destination cases must differ')
     if target.exists() and not replace:
@@ -123,6 +170,7 @@ def migrate(source, target, replace=False):
         (destination / 'case.json').write_text(json.dumps(case, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
         key = (case['input']['mode'], case['kind'])
         counts[key] = counts.get(key, 0) + 1
+    refresh_corpus(source_kit, target_kit)
     return counts
 
 

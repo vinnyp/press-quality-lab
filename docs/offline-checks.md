@@ -507,6 +507,14 @@ A command that returns no rows:
 }
 ```
 
+## A command that resolves a path in its home
+
+Some programs turn a path in their home into its full form before they use it. macOS then asks a question about each directory on the way. Version 1.4's confinement killed a program for that question, so every check that ran such a command was not measured. Version 1.5 answers it for the home, everything in it and each directory above it except `/`.
+
+A command freed this way now runs to its end, so its checks can be red where they were not measured before. The usual cause is a file the command expects and the seed does not supply. Add the file to the seed.
+
+The confinement still kills a command that lists a directory above its home other than `/`, resolves a directory beside it, asks macOS for the details of another volume (`statfs`) or reads the list of mounted volumes. When the home is on an external disk, the startup disk counts as another volume.
+
 ## A command that starts another program
 
 The confinement stops a program from starting another one. It ends such a command with a kill, and a kill is not a verdict on the command. Every check that runs it is then not measured, with the cause `confined_kill`, and the grade cannot pass until it is dealt with. A check that an earlier rule already decided can still be red: a leaked secret found by the planted-secret check, or a changed file in the delete-refusal check. This version does not change that, and no declaration makes such a command measurable here.

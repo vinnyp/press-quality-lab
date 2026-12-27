@@ -9,16 +9,18 @@ import (
 )
 
 type necessityAllowance struct {
-	name, prefix, operation, parameter string
-	expected                           string
-	startup, computationOnly           bool
+	name, prefix, operation, parameter    string
+	expected                              string
+	startup, computationOnly, subjectOnly bool
 }
 
 // One row per QH11 allowance line. Combined path grants get separate witness
 // rows below, so e.g. RANDOM_DEVICE cannot stand in for ZERO_DEVICE.
 var necessityAllowances = []necessityAllowance{
 	{name: "BootstrapPort", prefix: "(allow mach-task-special-port-set ", startup: true},
-	{name: "Volume", prefix: "(allow fs-info ", operation: "volume", parameter: "HOME"},
+	{name: "Volume", prefix: `(allow fs-info (literal (param "VOLUME")))`, operation: "volume", parameter: "HOME"},
+	{name: "HomeFilesystem", prefix: `(allow fs-info (subpath (param "HOME")))`, operation: "resolve", parameter: "HOME_FILE", subjectOnly: true},
+	{name: "AncestorFilesystem", prefix: `(allow fs-info (require-all (path-ancestors (param "HOME"))`, operation: "resolve", parameter: "HOME_FILE", subjectOnly: true},
 	{name: "Lock", prefix: "(allow file-lock ", operation: "lock", parameter: "HOME"},
 	{name: "Exec", prefix: "(allow process-exec* (literal", startup: true},
 	{name: "HostPort", prefix: "(allow mach-priv-host-port)", startup: true},
@@ -86,7 +88,7 @@ func TestNecessityAllowanceCoverage(t *testing.T) {
 		profile := render(computation, false, 0, declared, seed)
 		covered := map[string]bool{}
 		for _, row := range necessityAllowances {
-			if row.computationOnly && !computation {
+			if row.computationOnly && !computation || row.subjectOnly && computation {
 				continue
 			}
 			line, err := necessityAllowanceLine(profile, row.prefix)

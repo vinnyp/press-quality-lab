@@ -28,7 +28,7 @@ Never install with `-tags scripted`. That build is for continuous integration on
 On any macOS release, a grade first proves on your machine that the confinement works: it starts its launcher under both confinement profiles and runs its self-test. When that proof fails, every check is reported as not observed, with the cause and what to do next. When it passes, the grade measures. Either way, its record carries a standing:
 
 - **named**: the release is on the named list, `named/list.jsonl`, because someone ran the published confinement suite on it and the run was merged;
-- **flagged**: the release is not on the list. The grade still measures, but it rests on this machine's self-test alone.
+- **flagged**: the list holds no promotion of the release made for this version of the specification and its confinement. The grade still measures, but it rests on this machine's self-test alone.
 
 The named list is built into `pql`, so a newly named release reaches you when you rebuild `pql` from `main`. To get a release named, see `docs/promotion-guide.md`.
 

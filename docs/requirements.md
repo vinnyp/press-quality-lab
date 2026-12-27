@@ -353,6 +353,11 @@ flowchart TB
 - R129. A destructive command may declare the text its preview prints, in place of a refusal text. The check holds only when the unconfirmed call ends as a success, shows that text and changes nothing, and the confirmed call is seen to change what a read command prints or to remove a seeded file. A kill is not enough. A preview that changes data is red. The scorecard counts previews apart from refusals.
 - R130. A command may be given a fixed made-up text on standard input in offline grades. The runs its offline arguments reach get exactly those bytes, and no help, refusal, live or replay run and no computation does. The engine masks the text, and each of its lines, wherever it writes, and says when a part is too short to mask.
 
+**Collection 1.5: The confinement**
+
+- R135. In an offline grade a confined tool can resolve a path inside its home and is answered, not killed. The permission covers only the question macOS asks for it, for the home, everything in it and the directories above it other than the root. The same permission answers some questions about a volume that is mounted at one of those paths, and the specification says which. An author's computation keeps the confinement it had.
+- R136. A promotion recorded under the earlier confinement does not carry forward. A release is flagged until it is promoted again, which changes no verdict.
+
 **Collection 1.5: Specification and governance**
 
 - R131. The new declarations need subject-file version 1.4. Collection 1.5 reads every subject file, baseline, recording set and recorded behaviour that 1.4 reads. A check keeps its id while its declarations are unchanged, and gets a new one when a declaration changes what it runs or how it is judged. The wording of a reason never enters an id.
@@ -447,6 +452,8 @@ flowchart TB
 - AE82. **Covers R130.** Given a command that stores a value it reads from standard input, when the file supplies a made-up value, then its three bad-input checks are measured, and the value appears in no record, report or scorecard.
 - AE83. **Covers R131.** Given an unchanged file and its 1.4 baseline, when the file is graded under 1.5, then every entry of the baseline is compared and none is missing.
 - AE84. **Covers R133.** Given a trial store written under steering 1.1, when it is read under 1.2, then its trials count.
+- AE85. **Covers R135.** Given a confined program that resolves a path in its home, when it runs, then it is answered, and the same program is killed under the 1.4 profile. When it lists a directory above its home other than the root, resolves a directory beside its home, asks `statfs` about the root or an unrelated volume, or reads the list of mounted volumes, then it is killed.
+- AE86. **Covers R136.** Given a promotion recorded under the earlier profile, when its release is graded under 1.5, then the release is flagged and every verdict is unchanged.
 
 ### Success Criteria
 

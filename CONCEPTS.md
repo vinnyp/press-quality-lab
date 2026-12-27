@@ -32,7 +32,7 @@ The project's rule, quoted in full: "The judge decides every verdict. Code that 
 
 ### Standing
 
-Whether the macOS release a grade ran on is named or flagged. A named release is on the named list: someone submitted a passing run of the published confinement suite on it, and a maintainer merged it. A flagged release is not on that list, and its result rests only on that machine's self-test. The standing is stored when the grade runs and never worked out again; it changes no verdict. Defined by collection specification 1.1, `docs/specs/conformance-collection-1.1/release-gate.md` QR1 to QR8.
+Whether the macOS release a grade ran on is named or flagged. A named release is on the named list: someone submitted a passing run of the published confinement suite on it, and a maintainer merged it. A flagged release has no active promotion there that matches the binary's version and profiles (QR2), and its result rests only on that machine's self-test. The standing is stored when the grade runs and never worked out again; it changes no verdict. Defined by collection specification 1.1, `docs/specs/conformance-collection-1.1/release-gate.md` QR1 to QR8.
 
 ### Named list
 

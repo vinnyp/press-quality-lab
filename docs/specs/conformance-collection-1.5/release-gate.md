@@ -39,9 +39,9 @@ Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade me
   - no withdrawal entry names the entry's `evidence_sha256`;
   - the entry's `subject_profile_sha256` and `computation_profile_sha256` equal the digests QR18 states;
   - the entry's `manifest_sha256` equals the digest of this folder's `suite/manifest.json`, as QR9 states it;
-  - the entry's `spec_version` is `1.5`, or a version this specification states carries forward, together with the manifest and profile digests it accepts for that version.
+  - the entry's `spec_version` is `1.5`, or a version this specification states carries forward, together with the manifest and profile digests it accepts for that version. This version states none.
 
-  **The carry-forward.** Version 1.5 states that promotions recorded under versions 1.4, 1.3, 1.2 and 1.1 carry forward. An entry whose `spec_version` is `1.4` matches when its `manifest_sha256` is `5857e1dea2fc7a3b2bd70b9cb6989675936f527bdbf068b89c30978e38422aee`, the digest of version 1.4's `suite/manifest.json`. An entry whose `spec_version` is `1.3` matches when its `manifest_sha256` is `8ab3ca4271693d6d2658a9bec142a191b636edefdc95bdf6048ec550930e4c72`, the digest of version 1.3's `suite/manifest.json`. An entry whose `spec_version` is `1.2` matches when its `manifest_sha256` is `4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d`, the digest of version 1.2's `suite/manifest.json`, in place of this folder's manifest digest. An entry whose `spec_version` is `1.1` still matches when its `manifest_sha256` is `ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1`, the digest of version 1.1's `suite/manifest.json`, because QL61's launcher evidence passed before version 1.2's seal (R87). In each case its two profile digests must equal QR18's, which version 1.5 keeps unchanged. Re-pointing the manifest at this folder changes its digest, so a carried entry is matched by the digest of its own version; this folder's own manifest digest is recorded at its seal.
+  **The carry-forward.** Version 1.5 carries no earlier promotion forward. Its subject profile differs from that of versions 1.1 to 1.4 (QH15), and their promotions say nothing about the new one. A release those versions named is therefore `flagged` until a run of this version's suite promotes it again. That changes no verdict (QR1).
 
   A release may have several active promotions. The `build` and `arch` an entry records say what was tested; they do not narrow the match.
 - **QR3. What the record keeps.** Every stored record (QE17) keeps the host's version, build and architecture in its `host` object, each `null` when it could not be read, and holds a `standing` object with:
@@ -136,21 +136,21 @@ Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade me
   - A consistently faked log cannot be told from a real run.
   - **Conformance.** A promotion validator conforms when it accepts and refuses exactly as the fixtures under `promotions/` in this folder expect. Each fixture is a directory `promotions/<id>/` holding `fixture.json`, whose schema is `schema/promotion-fixture.schema.json`, and the trees it names. A runner of the fixtures makes each named commit, in `commits` order and with its parent, with a fixed author, committer and date. A commit's files are its parent's files, none for a commit with no parent, with the files of its tree directory laid over them; a file there whose whole content is `@@DELETE@@` removes that path instead, one whose content is `@@SYMLINK@@` followed by one space and a target makes that path a symbolic link to the target, and one whose content is `@@GITLINK@@` followed by one space and a 40-character commit id makes that path a gitlink to it, so the folder itself holds only regular files. A tree name refers to `promotions/<id>/<tree>/` when that directory exists, and otherwise to the shared `promotions/trees/<tree>/`. The markers are applied while the tree is laid over its parent, before the replacements below, which then apply to each entry's bytes (a symbolic link's target included). In the files of every commit made after the one `tested` names, it first replaces every `@@TESTED_COMMIT@@` with that commit's id and every `@@EVIDENCE@@` with the SHA-256 of the log whose path holds `@@EVIDENCE@@` in that commit, after the first replacement, renaming that log to match; a commit with `@@EVIDENCE@@` and no such log is an error in the fixture. These replacements are made before the commit is. It then runs the validator with `base` and `head`. The fixtures hold at least one accepted promotion, one accepted withdrawal, one untouched pull request, and, for every refusal QR12 to QR14 list that QR6's parse failures do not already cover, one fixture that a validator missing only that refusal would accept. A reused log digest and a withdrawal that names no active promotion are QR6 parse failures, so the fixtures for an unparseable appended line cover them. Where every input that breaks one refusal also breaks another, the two share one fixture: a census name the catalog does not hold can only appear among the names answered `unknown`, so the fixture for an `unknown` answer covers it; and a result that disagrees with its runs or its count also fails `schema/promotion-log.schema.json`, so the fixture for that schema failure covers it. A validator conforms when it accepts every fixture whose `expect.result` is `accepted` and refuses every one whose `expect.result` is `refused`; `expect.refusal` names the refusal the fixture guards.
 - **QR15. The corpus list.** A `scripted` build decides every standing against the corpus list, `named/corpus-list.jsonl` in this folder, in the named list's format, and its records carry that list's identity. A `scripted` build holds a byte-identical copy of the file. The corpus list holds:
-  - release `X-test.1` with two active promotions, and a third that a later entry withdraws, each recording `spec_version` `1.2` and version 1.2's manifest digest, `4c45fbdbfb9f79cf86aea99372c163d800e0e2340d2cde907c81ed4c6450ef0d`, named because QR2 carries version 1.2's promotions forward;
-  - release `C-test.1`, whose only promotion records `spec_version` `1.1` and version 1.1's manifest digest, `ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1`, named because QR2 carries version 1.1's promotions forward;
+  - release `X-test.1` with two active promotions, and a third that a later entry withdraws;
+  - release `C-test.1`, whose only promotion records `spec_version` `1.1`, version 1.1's manifest digest, `ccf749cff326aa344a62df4a705694dee8bf8eeb81a95002c8ef08de936b6ff1`, and the subject profile digest of versions 1.1 to 1.4, `97a462b627e3a5828bda8cfccb7efd1757af673e84925a49f2993f545cac6e67`, so it is flagged as every earlier promotion is (QR2);
   - release `V-test.1`, whose only promotion records `spec_version` `1.0`;
   - releases `Z-test.subject` and `Z-test.computation`, whose only promotions record a subject digest and a computation digest, respectively, that differ from this specification's;
-  - release `W-test.1`, whose only promotion records `spec_version` `1.2` and another manifest digest;
+  - release `W-test.1`, whose only promotion records another manifest digest;
   - release `Y-test.1`, whose only promotion is withdrawn.
-  The file is version 1.2's, byte for byte, so no case's standing changes. It names no release a real macOS reports.
+  Except where this list says otherwise, each promotion records `spec_version` `1.5`, the digest of this folder's `suite/manifest.json` and QR18's two profile digests, so each flagged one fails on what the list names alone. It names no release a real macOS reports.
 - **QR16. Reaching graders.** A promotion or a withdrawal reaches graders when it merges to `main` and they rebuild `pql` from it.
 
 ## 5. The seal
 
 - **QR17. Sealed at its merge.** This specification is sealed when its pull request merges: that pull request adds `KIT.sha256`, and the owner ratifies the specification before the merge.
   - The pull request carries, as its macOS evidence, the launcher evidence of QL61: a full suite run and the launcher evidence tests on macOS 27.2, at the last commit that changes a tested path, attached and not committed.
-  - QR2 states that the promotions of versions 1.4, 1.3, 1.2 and 1.1 carry forward.
-  - The named list is not changed by the seal. The 1.1 promotion of macOS 27.2 keeps naming that release.
+  - QR2 states that no promotion of an earlier version carries forward.
+  - The named list is not changed by the seal. The 1.1 promotion of macOS 27.2 stays in the list and no longer names that release (QR2).
   - Version 1.5 reads baselines of versions 1.0 to 1.5 (QE1, QR5) and no stored record. The seal facts of this clause (the macOS evidence and the named list) are written at 1.5's seal.
 
 ## 6. The profile digests
@@ -166,7 +166,7 @@ Version 1.0 graded only on two named macOS versions. Version 1.1 lets a grade me
 
   | Variant | Bytes | Lines | SHA-256 |
   |---|---|---|---|
-  | subject | 6,765 | 112 | `97a462b627e3a5828bda8cfccb7efd1757af673e84925a49f2993f545cac6e67` |
+  | subject | 6,907 | 114 | `d385a96b8e917357de155c56c2ed28290090d20a1ae95e565a0bb55955eb0079` |
   | computation | 7,349 | 121 | `587f0f0484b769dd00be6538f9b7143158f2e57e58d879bbcf7ebd89315d9396` |
 
   These are not the profile digests the corpus's recordings carry (QT5). Those were taken over the confinement spike's own rendering, and a collector reads none of them.

@@ -4481,6 +4481,16 @@
     ],
     "QH15": [
       {
+        "kind": "macos_evidence",
+        "file": "internal/confine/path_resolution_evidence_darwin_test.go",
+        "function": "TestMacOSSubjectPathResolution"
+      },
+      {
+        "kind": "macos_evidence",
+        "file": "internal/confine/path_resolution_evidence_darwin_test.go",
+        "function": "TestMacOSSubjectPathResolutionOtherVolume"
+      },
+      {
         "kind": "test",
         "file": "internal/confine/profile_test.go",
         "function": "TestSealedProfile"

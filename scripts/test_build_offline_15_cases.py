@@ -21,7 +21,7 @@ def module(name, file):
 
 builder = module('build_offline_15_cases', 'build-offline-15-cases.py')
 core = builder.core
-FIRST, LAST = 893, 962
+FIRST, LAST = 893, 964
 
 
 def judge_binary(directory):
@@ -90,10 +90,56 @@ def tag_problems(case, text, preimage_of_named):
 
 
 class Controls(unittest.TestCase):
+    def test_resolves_home_list_checks_all_hold(self):
+        path = core.KIT / 'cases' / 'case-963'
+        case = json.loads((path / 'case.json').read_text())
+        pre = json.loads((path / 'preimages.json').read_text())
+        outcomes = {c['id']: c['result'] for c in case['expect']['judge_output']['checks']}
+        got = {p['probe']: outcomes[key] for key, p in pre.items() if p['words'] == ['list']}
+        self.assertEqual(got, {'byte_bound': 'held_crediting', 'exit_codes': 'held_crediting',
+                               'store_unchanged': 'held_crediting', 'unknown_flag': 'held_crediting',
+                               'flag_named': 'held_crediting', 'long_argument': 'held_non_crediting'})
+
+    def test_resolves_home_case_is_declared(self):
+        builder.define()
+        specs = [s for s in builder.CASES if s['number'] == 963]
+        self.assertEqual(len(specs), 1)
+        self.assertEqual(specs[0]['form'], 'resolves-home')
+        self.assertEqual(specs[0]['subject']['subject_file_version'], '1.4')
+        self.assertEqual(specs[0]['rules'], ['QE2', 'QE24', 'QE25', 'QE7', 'QE8', 'QP1', 'QT4', 'QT5',
+                                            'QT6', 'QP6', 'QP15', 'QP16', 'QP17', 'QP18'])
+
+    def test_earlier_promotion_changes_only_standing(self):
+        with tempfile.TemporaryDirectory(prefix='pql-standing-15-') as tmp:
+            builder.build_earlier_promotion(Path(tmp))
+            source = core.KIT / 'cases' / 'case-158'
+            target = Path(tmp) / 'case-964'
+            for name in ('subject.json', 'input.json', 'preimages.json'):
+                self.assertEqual((target / name).read_bytes(), (source / name).read_bytes())
+            case = json.loads((target / 'case.json').read_text())
+            twin = json.loads((source / 'case.json').read_text())
+            self.assertEqual(case['input']['host']['system']['os_version'], 'C-test.1')
+            self.assertEqual(case['expect']['standing']['standing'], 'flagged')
+            self.assertEqual(case['expect']['standing']['promotions'], [])
+            self.assertEqual(case['expect']['judge_output'], twin['expect']['judge_output'])
+            self.assertEqual(case['expect']['exit_code'], twin['expect']['exit_code'])
+            self.assertIsNone(case['twin'])
+            # Everything else is held constant, including list identity and causes.
+            case['id'] = twin['id']
+            case['twin'] = twin['twin']
+            case['rules'] = twin['rules']
+            case['input']['host']['system']['os_version'] = 'X-test.1'
+            case['expect']['host'] = twin['expect']['host']
+            case['expect']['standing'] = twin['expect']['standing']
+            case['expect']['report']['host'] = twin['expect']['report']['host']
+            case['expect']['report']['standing'] = twin['expect']['report']['standing']
+            self.assertEqual(case, twin)
+
     def test_every_tag_names_a_row_of_the_table(self):
         text = (core.KIT / 'collection-contract.md').read_text(encoding='utf-8')
         for path in sorted((core.KIT / 'cases').iterdir()):
-            if not FIRST <= int(path.name[5:]) <= LAST:
+            # The copied release-gate case is checked against its entire twin above.
+            if not FIRST <= int(path.name[5:]) <= 963:
                 continue
             case = json.loads((path / 'case.json').read_text(encoding='utf-8'))
             preimages = {}

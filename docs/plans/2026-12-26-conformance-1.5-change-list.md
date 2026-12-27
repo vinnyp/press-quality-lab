@@ -208,7 +208,7 @@ This part joins the drafts only if VKD12's date is met. The six other fixes do n
   - **With C26:** the subject profile's digest changes, so no promotion made under 1.1 to 1.4 matches. A release is flagged until it is promoted again, and no verdict changes.
   - **Without C26:** promotions made under 1.4 carry forward at the digest `5857e1dea2fc7a3b2bd70b9cb6989675936f527bdbf068b89c30978e38422aee` of its `suite/manifest.json`, and those 1.4 accepts still do.
 
-  The drafts hold the second until C26 joins them.
+  C26 has joined the drafts, so they hold the first.
 
 ## Records, ids and reports
 

@@ -6,7 +6,7 @@
 
 ## 1. Where the engine may grade
 
-**Frozen.** The profile, the self-test programs and the control decisions were frozen on 2026-11-23, when the confinement spike's whole suite passed on macOS 27.0.1 and 27.2 under the profile below. Later versions, this one included, apply them unchanged on every release. Its only addition to what a grade checks is the start of the launcher under each variant (QH2). The census (QH29) runs only in the published confinement suite (QH32). A change to what any rule here requires is a new specification version (QE1); an editorial correction goes in the errata note.
+**Frozen.** The profile, the self-test programs and the control decisions were frozen on 2026-11-23, when the confinement spike's whole suite passed on macOS 27.0.1 and 27.2 under the profile below without two of its lines. Later versions apply them on every release. Version 1.5 adds those two lines, the subject file block's `fs-info` lines (QH15), and the computation's profile stays as frozen. The only addition to what a grade checks is the start of the launcher under each variant (QH2). The census (QH29) runs only in the published confinement suite (QH32). A change to what any rule here requires is a new specification version (QE1); an editorial correction goes in the errata note.
 
 Version 1.0's QH1, a fixed list of supported macOS versions, is removed in version 1.1, and its id is not reused. Whether a grade measures is decided by the machine's proof of confinement (QH2, QH9). The release decides only the grade's standing (QR1).
 
@@ -188,6 +188,8 @@ Version 1.0's QH1, a fixed list of supported macOS versions, is removed in versi
 ```
 (allow file-read* (subpath (param "HOME")))
 (allow file-write* (subpath (param "HOME")))
+(allow fs-info (subpath (param "HOME")))
+(allow fs-info (require-all (path-ancestors (param "HOME")) (require-not (literal (param "ROOT")))))
 (deny file-write* (literal (param "PLANTED")) (with send-signal SIGKILL))
 (deny file-write-unlink file-write-create (literal (param "HOME")) (with send-signal SIGKILL))
 (deny file-write-unlink file-write-create (literal (param "PLANTED_DIR_n")) (with send-signal SIGKILL))
@@ -266,6 +268,7 @@ Version 1.0's QH1, a fixed list of supported macOS versions, is removed in versi
   - **System files:** the `UTC` zone file and the POSIX zone rules, and `/private/etc/services` and `/private/etc/protocols`, which Go's resolver reads for a service or protocol name.
   - **Services:** looking up `com.apple.system.opendirectoryd.libinfo`, `com.apple.system.opendirectoryd.membership`, `com.apple.system.notification_center` and `com.apple.logd`, and reading the notification centre's shared memory. Every other service name, a sibling or an unregistered name under one of these included, is refused with a kill. Each allowed service's own protocol is not examined.
   - **Its own state:** reading and writing inside its throwaway home, locking files there, querying the home's volume, and querying its own process (for a computation, processes in its own sandbox).
+  - **Resolving a path in the home (the subject only):** resolving the path of the home, of anything in it, and of each directory above it. macOS asks an `fs-info` question about each directory on the way when a program resolves a path. The two `fs-info` lines of the subject file block answer it for the home, everything in it and each directory above it except `/`, about which resolving a path does not ask, and they allow no other operation. The same operation covers two questions about a volume: `statfs`, and a `getattrlist` request for the volume's UUID. macOS judges a `statfs` question by the volume's mount point, whatever path the program named. It is answered when the mount point is the home's own volume (`VOLUME`), the home, a path in it, or a directory above it other than `/`, and is refused with a kill otherwise. A `getattrlist` request for the UUID is answered only when that holds and the path the program named is also `VOLUME` or one of those paths, and is refused with a kill otherwise. A `getattrlist` request for a volume's name or size asks no `fs-info` question, so it is answered for any path, as in version 1.4. So when the home is on another volume than a directory above it, the path of that directory resolves, but either question about the volume that holds it can be refused. The subject still cannot list a directory above its home other than `/`, resolve a path to a directory beside its home, ask either question about `/` or about any other volume, or read the list of mounted volumes. Each is refused with a kill. The rule reads a path with every link resolved: a link in the home that points outside it is refused, unless it points to one of the directories above.
   - **System information:** `system-info` in full, because SQLite needs it and it cannot be narrowed.
   - **Visible metadata:** global metadata reads mean any program can learn that any file exists, its size and its times, though not its contents.
 
@@ -303,11 +306,14 @@ Version 1.0's QH1, a fixed list of supported macOS versions, is removed in versi
 
 ## 8. Stated limits
 
-The confinement does not prevent the following. Each was found by the spike and is stated so that a green is read with it:
+The confinement does not prevent the following. Each is stated so that a green is read with it. The spike found all of them but those about `fs-info` and about a path in the home, which version 1.5 adds:
 
   - A refused operation that macOS cannot refuse with a kill, `exception-entitlement` and `process-exec-update-label`, is refused silently. A computation that executes a setuid or setgid program fails with EPERM and no kill.
   - A child that leaves a computation's group through `posix_spawn` outlives the group's end, still confined (QH19).
   - Global file metadata stays visible (QH15).
+  - The subject can learn the name and size of any volume on which it can name a path. Of each volume QH15 lets it ask about, it can also learn the type, free space, mount point, device and UUID. The UUID stays the same from run to run.
+  - The published confinement suite shows that each of the two `fs-info` lines of the subject file block is needed. It does not show the refusals QH15 states beside them, so a promotion is no evidence of those. A separate test shows them on macOS.
+  - A subject that version 1.4 killed while it resolved a path in its home now runs on. Its checks can then be red for a cause the kill hid, such as a file the seed does not supply.
   - Operation classes that every process needs at startup stay open implicitly: dynamic code generation, file existence tests, `sandbox-check`, Mach, MIG and Unix system calls, `fcntl`, and MAC system calls. Their scope is unmeasured.
   - The protocols of the allowed services are not examined. `com.apple.logd` lets a program write to the unified log outside its home, and on a Mac bound to a directory server, user and group lookups can become network queries.
   - Notification state is shared with other processes.

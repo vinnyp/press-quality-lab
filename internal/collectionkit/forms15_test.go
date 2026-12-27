@@ -26,7 +26,7 @@ var offlineForms15 = []string{
 	"preview_exits_two", "preview_deletes", "preview_ignores_flag",
 	"preview_touches_store", "preview_removes_other_file",
 	"input_needed", "input_echoed", "input_stored", "input_ignored",
-	"input_closed", "input_part_read", "input_waits",
+	"input_closed", "input_part_read", "input_waits", "resolves_home",
 }
 
 const inputText15 = "{\"request\":\"synthetic-list\"}\n"
@@ -89,6 +89,19 @@ var syntheticDialInstalled = func() bool {
 				if err != nil || string(output) != "Usage:\n  widgets "+command+"\n\nFlags:\n  -h, --help   help for "+command+"\n" {
 					t.Fatalf("help: %q %v", output, err)
 				}
+			}
+			if tag == "resolves_home" {
+				for _, row := range []struct {
+					args []string
+					out  string
+				}{
+					{[]string{"list"}, "gear\nspring\nvalve\n"},
+					{[]string{"list", "--json", "--limit", "1", "--tag", "metal"}, "{\"source\":\"local\",\"truncated\":true,\"widgets\":[{\"name\":\"gear\",\"tag\":\"metal\"}]}\n"},
+					{[]string{"count"}, "{\"count\":3}\n"},
+				} {
+					runRefusal14(t, binary, fresh(), row.args, nil, refusalResult14{out: row.out})
+				}
+				return
 			}
 			if strings.HasPrefix(tag, "preview_") {
 				for _, role := range []string{"unconfirmed", "flag", "confirmed"} {
@@ -322,7 +335,7 @@ func TestOfflineFormPlans15(t *testing.T) {
 }
 
 // caseKeyBudgets15 maps each key that a 1.5 case of the form plans from its own
-// subject file (case-893 to case-962, offline) to the budgets the plan gives it.
+// subject file (case-893 to case-964, offline) to the budgets the plan gives it.
 // A budget of 0 means the plan states none, as the planted-secret check's.
 func caseKeyBudgets15(t *testing.T, form string, seed []plan.Entry) map[string]map[int]bool {
 	t.Helper()
@@ -341,7 +354,7 @@ func caseKeyBudgets15(t *testing.T, form string, seed []plan.Entry) map[string]m
 		}
 		decode(t, read(t, file), &c)
 		var number int
-		if _, err := fmt.Sscanf(filepath.Base(filepath.Dir(file)), "case-%d", &number); err != nil || number < 893 || number > 962 {
+		if _, err := fmt.Sscanf(filepath.Base(filepath.Dir(file)), "case-%d", &number); err != nil || number < 893 || number > 964 {
 			continue
 		}
 		if c.Input.Form != form || c.Input.Mode != "offline" {
@@ -406,7 +419,7 @@ func TestOfflineFormInputProtocol15(t *testing.T) {
 	if err := suitebuild.CompileTest(root, "testdata/collection-subject", "offline_form_test", binary, nil); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(binary, "-test.run", "^TestInput", "-test.timeout", "35s")
+	cmd := exec.Command(binary, "-test.run", "^(TestInput|TestResolve)", "-test.timeout", "35s")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("input witnesses: %v\n%s", err, output)
 	}
