@@ -359,9 +359,10 @@ func TestInterruptDuringControls(t *testing.T) {
 	}
 	done := make(chan struct{})
 	go func() { defer close(done); <-entered; signals <- syscall.SIGINT }()
-	// The timer only stops a broken wait from hanging the test. Run must return
-	// while the collector is still blocked, however slow the machine is.
-	timer := time.AfterFunc(30*time.Second, func() { close(release) })
+	// Run must return while the collector is still blocked. The release is far
+	// above the 50 ms bound, for slow machines, and below the 5-second production
+	// bound, so a run that ignores CollectorWait fails too.
+	timer := time.AfterFunc(3*time.Second, func() { close(release) })
 	code, err := Run(o, d, io.Discard)
 	blocked := timer.Stop()
 	if blocked {
