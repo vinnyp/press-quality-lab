@@ -28,6 +28,8 @@ Two facts weaken this score:
 
 The private half is scored again after the merge.
 
+Added 2026-12-27, after the merge: a build of the merge commit `231d2ee5` agreed with all 314 cases and caught all 246 mistakes, and the digest was unchanged.
+
 ## The evidence
 
 Every run is at commit `9f05fafa40f50e6b9fe0f5f7d0a5a749caf9333a` on macOS 27.2 (build 26B123, arm64) with go1.27.4, in a clean detached checkout, one step at a time, on 2026-12-27. The Linux checks were green on that commit. The logs are kept outside the repository. The `go test` commands run with `GOTOOLCHAIN=local GOPROXY=off GOFLAGS=-mod=readonly`, and the suite's build with the environment `docs/promotion-guide.md` gives.

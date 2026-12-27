@@ -31,7 +31,9 @@ Every value of LS41's table was read again from the provider's public pricing an
 
 ## The evidence
 
-The evidence is shared with conformance collection 1.5; see `conformance-collection-1.5-seal.md`. No live steering trial ran for this version.
+The evidence is shared with conformance collection 1.5; see `conformance-collection-1.5-seal.md`. No live steering trial ran for this version before the seal.
+
+Added 2026-12-27, after the merge: one approved run of 16 trials used Claude Sonnet 5.6. The model served was the one asked for, and the reported cost equals the cost worked out by hand from the token counts (`docs/plans/2026-12-26-conformance-1.5-close-out.md`). No run has used Claude Opus 5.6.
 
 ## How it was checked
 
