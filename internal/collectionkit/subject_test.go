@@ -41,7 +41,7 @@ func subjectSourceDigest(t *testing.T, root, tag string) string {
 		return subjectHash(read(t, filepath.Join(root, "testdata/collection-subject/not-executable.txt")))
 	}
 	var info struct{ GoFiles []string }
-	decode(t, subjectGo(t, root, "list", "-tags", tag, "-json", "./testdata/collection-subject"), &info)
+	decode(t, suitebuild.List(t, root, suitebuild.RecordingEnv(), "-tags", tag, "-json", "./testdata/collection-subject"), &info)
 	if len(info.GoFiles) == 0 {
 		t.Fatal("no compiled form source")
 	}
@@ -60,6 +60,24 @@ func subjectSourceDigest(t *testing.T, root, tag string) string {
 		t.Fatal(err)
 	}
 	return subjectHash(b)
+}
+
+// QT5: the digest covers the sources of the recorded macOS build on every host.
+func TestSubjectSourceDigestHost(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recording subjectRecording
+	decode(t, read(t, filepath.Join(root, kitpath.Active, "behaviour/resolves-home.json")), &recording)
+	for _, host := range []string{"darwin", "linux"} {
+		t.Run(host, func(t *testing.T) {
+			t.Setenv("GOOS", host)
+			if err := subjectDigestGuard(subjectSourceDigest(t, root, "form_resolves_home"), recording.FormSHA); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
 }
 
 type subjectRecording struct {

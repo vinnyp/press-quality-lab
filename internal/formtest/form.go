@@ -49,7 +49,7 @@ func Build(t testing.TB, root, form string) (string, []byte) {
 	} else {
 		tag := "form_" + strings.ReplaceAll(form, "-", "_")
 		var info struct{ GoFiles []string }
-		if err := json.Unmarshal(suitebuild.List(t, root, nil, "-tags", tag, "-json", "./testdata/collection-subject"), &info); err != nil {
+		if err := json.Unmarshal(suitebuild.List(t, root, suitebuild.RecordingEnv(), "-tags", tag, "-json", "./testdata/collection-subject"), &info); err != nil {
 			t.Fatal(err)
 		}
 		if len(info.GoFiles) == 0 {
