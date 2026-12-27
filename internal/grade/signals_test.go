@@ -359,10 +359,12 @@ func TestInterruptDuringControls(t *testing.T) {
 	}
 	done := make(chan struct{})
 	go func() { defer close(done); <-entered; signals <- syscall.SIGINT }()
-	timer := time.AfterFunc(300*time.Millisecond, func() { close(release) })
-	start := time.Now()
+	// The timer only stops a broken wait from hanging the test. Run must return
+	// while the collector is still blocked, however slow the machine is.
+	timer := time.AfterFunc(30*time.Second, func() { close(release) })
 	code, err := Run(o, d, io.Discard)
-	if timer.Stop() {
+	blocked := timer.Stop()
+	if blocked {
 		close(release)
 	}
 	<-done
@@ -370,8 +372,8 @@ func TestInterruptDuringControls(t *testing.T) {
 	if _, statErr := os.Stat(workspace.Path()); statErr != nil || !strings.Contains(diagnostic.String(), "cleanup failed; directory left behind:") {
 		t.Fatalf("workspace state %v diagnostic %q", statErr, diagnostic.String())
 	}
-	if code != 70 || err == nil || !strings.Contains(err.Error(), "interrupted by interrupt") || time.Since(start) > 200*time.Millisecond {
-		t.Fatalf("%d %v elapsed %s", code, err, time.Since(start))
+	if code != 70 || err == nil || !strings.Contains(err.Error(), "interrupted by interrupt") || !blocked {
+		t.Fatalf("%d %v collector still blocked: %v", code, err, blocked)
 	}
 }
 
