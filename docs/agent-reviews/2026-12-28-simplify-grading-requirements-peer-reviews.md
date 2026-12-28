@@ -160,3 +160,7 @@ WR11 is the only row that no lens objected to.
 | 71 | Nothing said when the new schemas' version values change, so live and replay records would fail from U9 to U11 | Major | staff | confirmed: the schemas fix the values, and the engine writes them as literals | fixed: U7, U9, U11 |
 
 **Gate result:** every Blocker, Critical, High and Major is resolved in the plan. Nothing in the plan has been built.
+
+## Review of the pull request
+
+One reviewer, new context, checked that the four files are safe to publish and tested about 60 claims of the removal map against the code. Nothing private was found. The list of rules proven only by removed code was wrong: it held QE11 by mistake and missed five others. It was computed again from the ledger and is now 28, not 24. Two line references, the list of removed files and two asides were corrected as well.

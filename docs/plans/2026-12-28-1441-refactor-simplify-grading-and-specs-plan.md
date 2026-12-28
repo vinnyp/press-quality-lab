@@ -214,7 +214,7 @@ Certification is the visible part of this cost, but not the cause. A release tha
 - `check.sh`, `internal/kitpath/kitpath.go` and the `scripts/migrate-*` scripts read earlier version folders. About 38 test files use the paths in `kitpath.go`.
 - `CONCEPTS.md` and the engine plan, `docs/plans/2026-11-21-engine-plan.md`, give the reasons the private half was kept private.
 - `docs/agent-reviews/2026-12-28-simplify-grading-bakeoff.md`: how the approach was chosen, and the ones rejected.
-- `docs/spikes/2026-12-28-confinement-removal-map.md`: what depends on the confinement and certification, file by file, and the 24 rules only they prove.
+- `docs/spikes/2026-12-28-confinement-removal-map.md`: what depends on the confinement and certification, file by file, and the 28 rules only they prove.
 - `docs/solutions/integration-issues/skipped-required-check-counts-as-passed.md`: why the trial job has no `if` and stays out of `needs`.
 - `docs/solutions/best-practices/judge-agreement-does-not-validate-a-case-record.md`: why the private sets are scored with every comparison able to fail.
 - `docs/solutions/best-practices/independent-run-check-must-not-take-its-population-from-the-engine.md`: why counts come from the files on disk.
@@ -594,7 +594,7 @@ Separate from PR2 for the reason given there. Its own units stay together, becau
   - The current-folder setting is split in two. Live, replay and steering cases and their schemas move to the new folders at the start of U9. Offline cases stay on 1.5 until U13. The sealed folders fix the judge's version as 1.0 and cannot be edited, so no case could follow the new judge there.
   - The new schemas keep today's version values, judge 1.0 and formats 1.5, until the engine writes the new ones. U9 changes the judge's, and U11 changes the rest of KTD16's, each in the same commit as the engine. The owner approves the final values with the text.
   - Copy 1.5 and 1.2, then edit. Clauses that go are named in `CHANGES.md` with the reason. The rules WR33 keeps move out of the confinement file and keep their ids.
-  - Twenty-four rules are proven today only by code that U15 removes. `docs/spikes/2026-12-28-confinement-removal-map.md` names them. Each one leaves the text here, or gets a new proof in U12.
+  - Twenty-eight rules are proven today only by code that U15 removes. `docs/spikes/2026-12-28-confinement-removal-map.md` names them. Each one leaves the text here, or gets a new proof in U12.
   - Retire the clause that ties the list of packages in the released binary to a confinement-suite run (QL61). New packages arrive in this pull request, and no suite run is owed.
   - `CHANGES.md` gives every new or changed rule its cases and its seeded mistake, or a reason for having none (WR29).
   - Steering changes only its wording about the condition's rulebook string, and which versions it pairs with.
@@ -778,7 +778,7 @@ Separate because the owner must first take `promotion` out of the required check
   - Remove the two gate parts and the Mac evidence builds that serve the confinement. Change the tests that fix those lists in the same commit.
   - Before deleting, confirm that `internal/throwaway` tests a process group that ends while it is being killed on a Mac. Two of its evidence tests are not about the confinement and stay compiled.
   - Now remove the confinement fields and constants that U10 left, and the flags `--named-list`, `--verifier`, `--host` and `--behaviour`.
-  - Remove the scripted offline path: `cmd/pql/grade_scripted.go`, `internal/caseassembly/` and the offline parts of `internal/scripted/`. Keep that package's scripted agent, which steering uses. The removal map lists each file to keep, move or remove.
+  - Remove the scripted offline path: `cmd/pql/grade_scripted.go`, `internal/caseassembly/` and the offline parts of `internal/scripted/`. Keep that package's scripted agent, which steering uses. The removal map names the files to keep.
   - From here no check runs `main`'s own definition. Widen `REVIEW.md`'s rule on workflow changes to `check.sh`, `gate.sh`, `scan.sh`, `scripts/` and the case runners.
   - Keep the coding rules that still apply: one private copy for each scenario, and seeds copied by content.
 - **Test scenarios:**
