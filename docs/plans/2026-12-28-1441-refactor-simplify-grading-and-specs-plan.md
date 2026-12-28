@@ -778,7 +778,7 @@ Separate because the owner must first take `promotion` out of the required check
   - Remove the two gate parts and the Mac evidence builds that serve the confinement. Change the tests that fix those lists in the same commit.
   - Before deleting, confirm that `internal/throwaway` tests a process group that ends while it is being killed on a Mac. Two of its evidence tests are not about the confinement and stay compiled.
   - Now remove the confinement fields and constants that U10 left, and the flags `--named-list`, `--verifier`, `--host` and `--behaviour`.
-  - Remove the scripted offline path: `cmd/pql/grade_scripted.go`, `internal/caseassembly/` and the offline parts of `internal/scripted/`. Keep that package's scripted agent, which steering uses. The removal map names the files to keep.
+  - Remove the scripted offline path: the offline parts of `cmd/pql/grade_scripted.go` and `internal/scripted/`, and all of `internal/caseassembly/`. Keep the scripted agent and its setup in both, which steering uses. The removal map names the files to keep.
   - From here no check runs `main`'s own definition. Widen `REVIEW.md`'s rule on workflow changes to `check.sh`, `gate.sh`, `scan.sh`, `scripts/` and the case runners.
   - Keep the coding rules that still apply: one private copy for each scenario, and seeds copied by content.
 - **Test scenarios:**
