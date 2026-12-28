@@ -1,11 +1,14 @@
 package throwaway
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func TestSweepRecordedGroupIdentity(t *testing.T) {
@@ -230,5 +233,62 @@ func TestEndGroupsClosesRegistration(t *testing.T) {
 	}
 	if string(data) != "{\"pid\":41,\"start_time\":\"engine\"}\n" {
 		t.Fatalf("shutdown publication %s", data)
+	}
+}
+
+func TestImmediateGroupKill(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := r.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if err := r.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	p, err := os.StartProcess("/bin/sh", []string{"/bin/sh", "-c", `trap 'exit 42' TERM; echo ready; while :; do sleep 1; done`}, &os.ProcAttr{Files: []*os.File{os.Stdin, w, os.Stderr}, Sys: &syscall.SysProcAttr{Setsid: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// EndGroup also runs on failure, before reaping the leader.
+	defer func() {
+		if err := EndGroup(p.Pid); err != nil {
+			t.Error(err)
+		}
+		state, err := p.Wait()
+		if err != nil {
+			t.Error(err)
+		} else if status, ok := state.Sys().(syscall.WaitStatus); !ok || !status.Signaled() || status.Signal() != syscall.SIGKILL {
+			t.Errorf("wanted SIGKILL: %v", state)
+		}
+	}()
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if line, err := bufio.NewReader(r).ReadString('\n'); err != nil || line != "ready\n" {
+		t.Fatalf("ready %q %v", line, err)
+	}
+	start := time.Now()
+	sent, err := EndImmediateGroup(p.Pid)
+	if time.Since(start) > 1500*time.Millisecond {
+		t.Fatal("kill used grace")
+	}
+	if err != nil || !sent {
+		t.Fatalf("kill %v %v", sent, err)
+	}
+	ended, err := GroupEnded(p.Pid)
+	if err != nil || !ended {
+		t.Fatalf("group alive %v %v", ended, err)
+	}
+	ended, err = ProcessExited(p.Pid)
+	if err != nil || !ended {
+		t.Fatalf("leader alive %v %v", ended, err)
+	}
+	sent, err = EndImmediateGroup(p.Pid)
+	if err != nil || sent {
+		t.Fatalf("zombie signalled %v %v", sent, err)
 	}
 }
