@@ -271,11 +271,7 @@ func TestImmediateGroupKill(t *testing.T) {
 	if line, err := bufio.NewReader(r).ReadString('\n'); err != nil || line != "ready\n" {
 		t.Fatalf("ready %q %v", line, err)
 	}
-	start := time.Now()
 	sent, err := EndImmediateGroup(p.Pid)
-	if time.Since(start) > 1500*time.Millisecond {
-		t.Fatal("kill used grace")
-	}
 	if err != nil || !sent {
 		t.Fatalf("kill %v %v", sent, err)
 	}

@@ -28,7 +28,7 @@ func TestDarwinSourceReleaseBoundary(t *testing.T) {
 	if !errors.As(err, &refused) || refused.Code != 70 || refused.Rule != "QO1" || refused.Cause != "real source must never observe without verified confinement" {
 		t.Fatalf("released refusal %v", err)
 	}
-	for _, name := range []string{"example/internal/confine.NewSourceForTest", "example/internal/confine.SourceControlsForTest", "example/internal/collect.Serve", "example/internal/collect.CollectWithOptions", "example/internal/relay.NewHandlerForTest", "example/internal/unconfined.NewSourceForTest"} {
+	for _, name := range []string{"main.newOfflineSource", "main.(*offlineSource).Observe", "main.(*offlineSource).Controls", "example/internal/confine.NewSourceForTest", "example/internal/confine.SourceControlsForTest", "example/internal/collect.Serve", "example/internal/collect.CollectWithOptions", "example/internal/relay.NewHandlerForTest", "example/internal/unconfined.NewSourceForTest"} {
 		if !sourceReleaseSymbol(name) {
 			t.Fatalf("planted source symbol allowed: %s", name)
 		}
@@ -88,7 +88,7 @@ func inspectSourceRelease(t *testing.T, path string) {
 }
 
 func sourceReleaseSymbol(name string) bool {
-	return ((strings.Contains(name, "/relay.") || strings.Contains(name, "/unconfined.")) && strings.Contains(name, "ForTest")) || strings.Contains(name, "confine.NewSourceForTest") || strings.Contains(name, "confine.SourceControlsForTest") || strings.Contains(name, "collect.Serve") || strings.Contains(name, "collect.CollectWithOptions")
+	return strings.Contains(name, "main.newOfflineSource") || strings.Contains(name, "main.(*offlineSource).") || ((strings.Contains(name, "/relay.") || strings.Contains(name, "/unconfined.")) && strings.Contains(name, "ForTest")) || strings.Contains(name, "confine.NewSourceForTest") || strings.Contains(name, "confine.SourceControlsForTest") || strings.Contains(name, "collect.Serve") || strings.Contains(name, "collect.CollectWithOptions")
 }
 
 func TestCollectionTestAPIBoundary(t *testing.T) {

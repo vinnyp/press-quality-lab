@@ -300,8 +300,9 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"internal/throwaway/groups_test.go":                    "2cf6521c8474057b7b23b96adb83b7b3c3ddcb7788eec0c17706fed66c752b6e",
-	"internal/unconfined/offline_test.go":                  "587e0ad0a0cc0d67bb43eb47ae84a83fd6c16ef285975d513a1177e523c549b8",
+	"cmd/pql/offline_source_test.go":                       "741e61a475479b591a818835cd50f7a63b9c9b8a86c13cf2dc00c1fb6ddf67b3",
+	"internal/throwaway/groups_test.go":                    "5b9ab181141a09688567e6acbfa5f3c0243d79be1ab62653aaab654db5771fad",
+	"internal/unconfined/offline_test.go":                  "7465c2f319676eb833fd763d7927d3b3218d13710f2fc2bcd66f8c069e30021a",
 	"cmd/pql/replay_mcp_start_test.go":                     "f2ca60f1353ab7fe6315befc033841c46e02e3565be96b762aca7d024baeef2f",
 	"internal/livesubjecttest/masking_test.go":             "cca06ed254a02757af63a49ebc7a429a2b42e8cf3449d5f1b45493e74841947e",
 	"internal/livesubjecttest/masking_failures_test.go":    "981cc01d1bfa1f993bec8a9cef565b73e954fb6f1a4f52a4d21b4c684f254eb2",
@@ -406,7 +407,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql-suite/review_test.go":                     "2e560401f6be67ce8804a0ad8b9e72b50cecfa461a61f612b2628c147ddd153c",
 	"cmd/pql-suite/checks_test.go":                     "10de10d601b92ea34d74977726febfde424c5eae4de1bf0431fbb4a665a7cb05",
 	"internal/importguard/outcomes_test.go":            "76d61f37e5ad5b849651e8141a48691bcd0568dbdd228946a963e55bfc7196af",
-	"cmd/pql/source_release_test.go":                   "c1bf2d215558afab6dc4b026011198fcece505dbb0ea64f0f75ab398ef532136",
+	"cmd/pql/source_release_test.go":                   "35460cd9b96656fe623fc2b9a74c3a85e36873331c8970ff2e728d88773f8c9e",
 	"cmd/pql/initlist_test.go":                         "6fa137d5a4dde8f3684928f4e8511d3698105330d5be7672ff59600d20a86c8b",
 	"internal/collectionkit/gate_test.go":              "94db9e57fa4cd5e034c7bcd1474e72f1a8f378bb050ecf3e7cfae4579e2a99c9",
 	"cmd/pql/create_test.go":                           "620277d97d8a9d7b9a733aae2262b2b3ec8ed4670f244a91d3591a79d296894c",
@@ -496,7 +497,7 @@ func TestPR16BuiltCommandSafetyInventory(t *testing.T) {
 			return err
 		}
 		name := filepath.ToSlash(strings.TrimPrefix(path, "../../"))
-		if name == "cmd/pql/u18_release_fixture_test.go" || name == "cmd/pql/u18_release_pipeline_test.go" || name == "internal/unconfined/u16a_fix4_test.go" || name == "internal/corpusrunner/u16a_mixed_test.go" || strings.HasPrefix(name, "internal/formtest/suitebuild/") || name == "internal/unconfined/relay_round6_test.go" || name == "cmd/pql/replay_placeholder_process_test.go" {
+		if name == "cmd/pql/offline_source_test.go" || name == "cmd/pql/u18_release_fixture_test.go" || name == "cmd/pql/u18_release_pipeline_test.go" || name == "internal/unconfined/u16a_fix4_test.go" || name == "internal/corpusrunner/u16a_mixed_test.go" || strings.HasPrefix(name, "internal/formtest/suitebuild/") || name == "internal/unconfined/relay_round6_test.go" || name == "cmd/pql/replay_placeholder_process_test.go" {
 			found = true
 		}
 		if found {

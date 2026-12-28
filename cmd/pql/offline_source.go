@@ -1,0 +1,304 @@
+package main
+
+import (
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+	"unicode/utf8"
+
+	"github.com/vinnyp/press-quality-lab/internal/grade"
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
+	"github.com/vinnyp/press-quality-lab/internal/unconfined"
+)
+
+type offlineInvocation struct {
+	Executable, Directory, Stdin string
+	Words, Env                   []string
+	Computation                  bool
+}
+
+// offlineSource is deliberately unconnected to the released command's builder.
+// Controls report unconfined measurements, without claiming a sandbox proof.
+type offlineSource struct {
+	snapshots         map[string]observe.CopySnapshot
+	resolver          offlineResolver
+	workspace         *throwaway.Workspace
+	process           unconfined.Source
+	copies            map[string]throwaway.LiveCopy
+	engine            throwaway.LiveCopy
+	controls          *observe.Controls
+	controlErr        error
+	controlsAttempted bool
+	readCalibration   func() (bool, error)
+}
+
+func newOfflineSource(p grade.Planned, w *throwaway.Workspace) (*offlineSource, error) {
+	if w == nil {
+		return nil, offlineResolverFault("workspace required")
+	}
+	s := &offlineSource{workspace: w, copies: map[string]throwaway.LiveCopy{}, snapshots: map[string]observe.CopySnapshot{}, process: unconfined.Source{Workspace: w}, readCalibration: w.CalibrateRead}
+	s.resolver = offlineResolver{Planned: p, Subject: offlineInvocation{Executable: p.Binary.Path}}
+	stage := func(executable grade.Executable) error {
+		if existing, ok := s.copies[executable.Path]; ok {
+			if fmt.Sprintf("%x", existing.Sum) != executable.Digest {
+				return offlineResolverFault("conflicting planned executable digests")
+			}
+			return nil
+		}
+		c, err := w.StageLive(executable.Path, true, filepath.Dir(executable.Path))
+		if err != nil {
+			return offlineResolverFault(err.Error())
+		}
+		if fmt.Sprintf("%x", c.Sum) != executable.Digest {
+			return offlineResolverFault("private copy digest differs from plan")
+		}
+		snapshot, err := offlineCopySnapshot(c.Path)
+		if err != nil {
+			return offlineResolverFault(err.Error())
+		}
+		s.snapshots[c.Path] = snapshot
+		s.copies[executable.Path] = c
+		return nil
+	}
+	if p.Binary.Path != "" {
+		if err := stage(p.Binary); err != nil {
+			return nil, err
+		}
+	}
+	names := make([]string, 0, len(p.Executables))
+	for name := range p.Executables {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		if err := stage(p.Executables[name]); err != nil {
+			return nil, err
+		}
+	}
+	engine, err := os.Executable()
+	if err != nil {
+		return nil, offlineResolverFault(err.Error())
+	}
+	s.engine, err = w.StageLive(engine, true, filepath.Dir(engine))
+	if err != nil {
+		return nil, offlineResolverFault(err.Error())
+	}
+	snapshot, err := offlineCopySnapshot(s.engine.Path)
+	if err != nil {
+		return nil, offlineResolverFault(err.Error())
+	}
+	s.snapshots[s.engine.Path] = snapshot
+	return s, nil
+}
+
+func (s *offlineSource) copyUnchanged(c throwaway.LiveCopy) bool {
+	snapshot, err := offlineCopySnapshot(c.Path)
+	return err == nil && observe.SameCopy(snapshot, s.snapshots[c.Path])
+}
+
+func (s *offlineSource) unchanged() bool {
+	for _, c := range s.copies {
+		if !s.copyUnchanged(c) {
+			return false
+		}
+	}
+	return s.copyUnchanged(s.engine)
+}
+
+func (s *offlineSource) Controls() (observe.Controls, error) {
+	if s.controlsAttempted {
+		if s.controls != nil {
+			return *s.controls, s.controlErr
+		}
+		return observe.Controls{}, s.controlErr
+	}
+	s.controlsAttempted = true
+	c := observe.Controls{PrivateCopyUnchanged: s.unchanged()}
+	home, err := s.workspace.LiveHome("")
+	if err == nil {
+		c.KnownFastWithin, err = s.process.Calibrate(s.engine, []string{"__pql_live_fast"}, unconfined.Settings{Home: home, Offline: true}, false)
+	}
+	if err == nil {
+		c.ReadCalibrationMoved, err = s.readCalibration()
+	}
+	if err != nil {
+		s.controlErr = offlineResolverFault(err.Error())
+		return c, s.controlErr
+	}
+	s.controls = &c
+	return c, nil
+}
+
+func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe.Run, err error) {
+	defer func() {
+		if err != nil {
+			var fault *grade.Error
+			if !errors.As(err, &fault) {
+				err = offlineResolverFault(err.Error())
+			}
+		}
+	}()
+	if s.controls == nil {
+		return run, offlineResolverFault("offline controls required before observation")
+	}
+	inv, err := s.resolver.Resolve(key, spec)
+	if err != nil {
+		return run, err
+	}
+	if inv.Executable == "" {
+		return run, offlineResolverFault("subject has no private copy")
+	}
+	if spec.BudgetSeconds <= 0 {
+		return run, offlineResolverFault("invocation budget required")
+	}
+	settings := unconfined.Settings{Home: spec.HomePath, Offline: true, Declared: map[string]string{}}
+	for _, pair := range inv.Env {
+		name, value, _ := strings.Cut(pair, "=")
+		settings.Declared[name] = value
+	}
+	call := unconfined.Invocation{Copy: s.copies[inv.Executable], Args: inv.Words, Directory: spec.HomePath, Settings: settings, ImmediateKill: true, Budget: unconfined.Budget{Duration: time.Duration(spec.BudgetSeconds) * time.Second}}
+	if inv.Computation && offlineSystemExecutable(inv.Executable) {
+		call.SystemExecutable, err = offlineResolvedSystemExecutable(inv.Executable)
+		if err != nil {
+			return run, err
+		}
+	}
+	if inv.Stdin != "" {
+		reader, writer, e := os.Pipe()
+		if e != nil {
+			return run, e
+		}
+		call.Input, call.CloseInputAfterStart = reader, true
+		done := make(chan error, 1)
+		go func() {
+			_, e := writer.WriteString(inv.Stdin)
+			closeErr := writer.Close()
+			if errors.Is(e, syscall.EPIPE) || errors.Is(e, os.ErrClosed) {
+				e = nil
+			}
+			if errors.Is(closeErr, os.ErrClosed) {
+				closeErr = nil
+			}
+			done <- errors.Join(e, closeErr)
+		}()
+		defer func() {
+			if e := reader.Close(); !errors.Is(e, os.ErrClosed) {
+				err = errors.Join(err, e)
+			}
+			if e := writer.Close(); !errors.Is(e, os.ErrClosed) {
+				err = errors.Join(err, e)
+			}
+			err = errors.Join(err, <-done)
+		}()
+	}
+	if call.SystemExecutable == "" && !s.copyUnchanged(call.Copy) {
+		return observe.Run{CopyChanged: true}, nil
+	}
+	raw, err := s.process.Observe(call)
+	if err != nil {
+		return run, err
+	}
+	if raw.CopyChanged {
+		return observe.Run{CopyChanged: true}, nil
+	}
+	run = observe.Run{Stdout: raw.Stdout, Stderr: raw.Stderr, StdoutSeen: raw.StdoutSeen, StderrSeen: raw.StderrSeen, StdoutCut: raw.StdoutCut, StderrCut: raw.StderrCut, OutputCutAfterExit: raw.OutputCutAfterExit, Markers: observe.Markers{CouldNotStart: raw.CouldNotStart}, End: observe.End{Code: raw.ExitCode, Signal: int(raw.Signal), SignalName: liveSignalName(int(raw.Signal)), EngineKilled: raw.EngineKilled, BudgetExpired: raw.Timing.OverBudget, RunningAtBudget: raw.EngineKilled && raw.Timing.OverBudget}}
+	relative := ""
+	// Capture metadata before either the snapshot or scan reads the planted file.
+	if spec.PlantedPath != "" {
+		after, e := throwaway.InspectFile(spec.PlantedPath)
+		if e != nil {
+			return run, e
+		}
+		facts := observe.PlantedFacts(spec.PlantedBefore, after)
+		run.Details.Planted = &facts
+		relative, err = filepath.Rel(spec.HomePath, spec.PlantedPath)
+		if err != nil {
+			return run, err
+		}
+	}
+	after, err := throwaway.SnapshotHome(spec.HomePath)
+	if err != nil {
+		return run, err
+	}
+	if key["refusal"] != nil {
+		run.Details.Home, err = offlineRefusalHomeChanges(key, spec, after)
+		if err != nil {
+			return run, err
+		}
+	} else {
+		changes, unreadable := throwaway.CompareHomes(spec.Before, after)
+		run.Details.Home.Unreadable = unreadable
+		run.Details.Home.ControlDetected = spec.StoreControl
+		run.Details.Home.Changes = offlineAppendHomeChanges(nil, changes)
+	}
+	if spec.Canary != "" {
+		var forms []throwaway.ScanForm
+		for _, form := range observe.EncodeForms(spec.Canary) {
+			forms = append(forms, throwaway.ScanForm{Name: form.Name, Text: form.Text})
+		}
+		scan, e := throwaway.ScanHome(spec.HomePath, relative, forms, run.Stdout, run.Stderr, run.StdoutCut || run.StderrCut || run.OutputCutAfterExit)
+		if e != nil {
+			return run, e
+		}
+		run.Details.LeakScan.Unreadable, run.Details.LeakScan.BoundReached = scan.Unreadable, scan.BoundReached
+		for _, leak := range scan.Leaks {
+			run.Details.LeakScan.Leaks = append(run.Details.LeakScan.Leaks, observe.Leak{Place: leak.Place, Encoding: leak.Encoding})
+		}
+	}
+	run.Details.Stdout = offlineStream(run.Stdout, run.StdoutCut)
+	run.Details.Stderr = offlineStream(run.Stderr, run.StderrCut)
+	if inv.Computation {
+		if value, ok := observe.ParseComputed(run.Stdout, run.StdoutCut || run.OutputCutAfterExit, run.StdoutSeen); ok {
+			run.Details.Printed = &observe.PrintedValue{Value: value}
+		}
+	}
+	return run, nil
+}
+
+func offlineStream(raw []byte, cut bool) observe.StreamDetails {
+	head := raw[:min(len(raw), 64<<10)]
+	runes := make([]rune, 0, len(head))
+	for len(head) > 0 {
+		r, n := utf8.DecodeRune(head)
+		runes = append(runes, r)
+		head = head[n:]
+	}
+	return observe.StreamDetails{Digest: fmt.Sprintf("%x", sha256.Sum256(raw)), Head: string(runes), Kept: !cut}
+}
+
+func offlineSystemExecutable(name string) bool {
+	return filepath.IsAbs(name) && filepath.Clean(name) == name && (strings.HasPrefix(name, "/bin/") || strings.HasPrefix(name, "/usr/bin/"))
+}
+func offlineResolvedSystemExecutable(name string) (string, error) {
+	if !offlineSystemExecutable(name) {
+		return "", offlineResolverFault("system executable outside allowed directories")
+	}
+	resolved, err := filepath.EvalSymlinks(name)
+	if errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ENOTDIR) {
+		return name, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if !offlineSystemExecutable(resolved) {
+		return "", offlineResolverFault("system executable outside allowed directories")
+	}
+	info, err := os.Stat(resolved)
+	if errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ENOTDIR) {
+		return name, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() {
+		return "", offlineResolverFault("system executable is not regular")
+	}
+	return resolved, nil
+}

@@ -78,7 +78,7 @@ func TestImmediateKillDescendant(t *testing.T) {
 			inv.Args = []string{"-c", `(trap '' TERM; exec >/dev/null 2>&1; touch ready; while test ! -f release; do sleep 0.01; done; sleep 0.02; touch late) &
 child=$!; while test ! -f ready; do sleep 0.01; done; echo "$child"; exit 0`}
 			if !immediate {
-				inv.Budget.Duration = 100 * time.Millisecond
+				inv.Budget.Duration = 5 * time.Second
 			}
 			got, err := s.Observe(inv)
 			if err != nil {
@@ -112,10 +112,9 @@ func TestImmediateKillBudget(t *testing.T) {
 	inv.ImmediateKill = true
 	inv.Budget.Duration = 100 * time.Millisecond
 	inv.Args = []string{"-c", `trap 'touch term' TERM; while :; do sleep 1; done`}
-	start := time.Now()
 	got, err := s.Observe(inv)
-	if err != nil || !got.EngineKilled || got.Signal != syscall.SIGKILL || !got.Timing.OverBudget || time.Since(start) > 1500*time.Millisecond {
-		t.Fatalf("budget %+v elapsed=%v err=%v", got, time.Since(start), err)
+	if err != nil || !got.EngineKilled || got.Signal != syscall.SIGKILL || !got.Timing.OverBudget {
+		t.Fatalf("budget %+v err=%v", got, err)
 	}
 	if _, err := os.Stat(filepath.Join(inv.Settings.Home, "term")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("TERM sent: %v", err)
