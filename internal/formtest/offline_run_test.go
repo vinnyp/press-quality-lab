@@ -69,7 +69,7 @@ func TestOfflineChangedForms(t *testing.T) {
 				}
 				err := <-done
 				var exit *exec.ExitError
-				if !errors.As(err, &exit) || exit.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
+				if !errors.As(err, &exit) || !offlineEndedBy(exit, syscall.SIGKILL) {
 					t.Fatalf("kill: %v", err)
 				}
 				return
@@ -77,7 +77,7 @@ func TestOfflineChangedForms(t *testing.T) {
 			out, err := cmd.CombinedOutput()
 			if form == "crashes" || form == "long-signal" {
 				var exit *exec.ExitError
-				if !errors.As(err, &exit) || exit.Sys().(syscall.WaitStatus).Signal() != syscall.SIGABRT {
+				if !errors.As(err, &exit) || !offlineEndedBy(exit, syscall.SIGABRT) {
 					t.Fatalf("want SIGABRT, got %v: %s", err, out)
 				}
 				if len(out) != 0 {
@@ -139,4 +139,9 @@ func TestOfflineOwnedPeerPipe(t *testing.T) {
 			}
 		})
 	}
+}
+
+func offlineEndedBy(exit *exec.ExitError, signal syscall.Signal) bool {
+	status, ok := exit.Sys().(syscall.WaitStatus)
+	return ok && status.Signaled() && status.Signal() == signal
 }
