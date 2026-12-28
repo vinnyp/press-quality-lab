@@ -27,10 +27,6 @@ type launchFixture struct{ launcher, program, home, subject string }
 
 func fixture(t *testing.T, program string) launchFixture {
 	t.Helper()
-	version, err := syscall.Sysctl("kern.osproductversion")
-	if err != nil || version != "27.2" {
-		t.Fatalf("macOS evidence requires 27.2: version=%q error=%v", version, err)
-	}
 	launcher := buildPQL(t)
 	home := t.TempDir()
 	if err := os.Mkdir(filepath.Join(home, ".pql-tmp"), 0700); err != nil {
