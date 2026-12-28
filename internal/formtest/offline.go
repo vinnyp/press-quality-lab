@@ -37,6 +37,10 @@ func loopbackHost(host string) bool {
 	return host == "localhost" || ip != nil && ip.IsLoopback()
 }
 
+func forbiddenOSName(name string) bool {
+	return name == "TempDir" || name == "UserHomeDir" || name == "StartProcess" || name == "FindProcess" || name == "UserConfigDir" || name == "UserCacheDir"
+}
+
 func sensitiveImport(name string) bool {
 	return name == "net" || strings.HasPrefix(name, "net/") || name == "os/exec" || name == "os/user" || name == "os/signal" || name == "syscall" || name == "unsafe" || strings.HasPrefix(name, "golang.org/x/") || name == "plugin" || name == "C"
 }
@@ -86,11 +90,11 @@ func CheckOfflineAudit(dir string) error {
 		if hash(data) != entry.SHA256 {
 			return fail(name, "digest differs")
 		}
-		if strings.HasSuffix(name, ".s") || strings.HasSuffix(name, ".S") {
-			return fail(name, "assembly forbidden")
-		}
 		if !strings.HasSuffix(name, ".go") {
-			return nil
+			if strings.HasPrefix(name, "plans/") || strings.HasPrefix(name, "computations/") || name == "not-executable.txt" {
+				return nil
+			}
+			return fail(name, "file kind forbidden")
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), path, data, parser.ParseComments)
 		if err != nil {
@@ -129,11 +133,11 @@ func CheckOfflineAudit(dir string) error {
 				return false
 			}
 			if sel, ok := n.(*ast.SelectorExpr); ok {
-				if id, ok := sel.X.(*ast.Ident); ok && aliases[id.Name] && (sel.Sel.Name == "TempDir" || sel.Sel.Name == "UserHomeDir") {
+				if id, ok := sel.X.(*ast.Ident); ok && aliases[id.Name] && forbiddenOSName(sel.Sel.Name) {
 					found = fail(name, "forbidden os."+sel.Sel.Name)
 				}
 			}
-			if id, ok := n.(*ast.Ident); ok && aliases["."] && (id.Name == "TempDir" || id.Name == "UserHomeDir") {
+			if id, ok := n.(*ast.Ident); ok && aliases["."] && forbiddenOSName(id.Name) {
 				found = fail(name, "forbidden os."+id.Name)
 			}
 			literal, ok := n.(*ast.BasicLit)

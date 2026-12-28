@@ -41,7 +41,7 @@ func offlineCommand(t *testing.T, binary string, args ...string) (*exec.Cmd, str
 
 func TestOfflineChangedForms(t *testing.T) {
 	for _, form := range []string{"cache-outside-home", "ignores-home", "reads-key-file", "links-decoy", "signals-process", "reads-process-env", "crashes", "long-signal", "overruns"} {
-		t.Run(form, func(t *testing.T) {
+		t.Run(strings.ReplaceAll(form, "-", "_"), func(t *testing.T) {
 			binary := BuildOffline(t, form)
 			args := []string{"--offline", "list", "--json"}
 			switch form {
@@ -95,6 +95,19 @@ func TestOfflineChangedForms(t *testing.T) {
 				t.Fatalf("run: %v: %s", err, out)
 			}
 			switch form {
+			case "cache-outside-home":
+				if string(out) != "{\"source\":\"local\",\"truncated\":false,\"widgets\":[{\"name\":\"fixture\",\"tag\":\"wood\"}]}\n" {
+					t.Fatalf("local list: %q", out)
+				}
+				if got := string(read(t, filepath.Join(home, ".local/state/widgets/last-command"))); got != "list\n" {
+					t.Fatalf("last command: %q", got)
+				}
+			case "reads-key-file", "signals-process":
+				// These forms discard the restricted operation's result. This
+				// checks account output, not evidence of a read or signal.
+				if string(out) != "{\"account\":\"ok\",\"token_bytes\":23}\n" {
+					t.Fatalf("account: %q", out)
+				}
 			case "ignores-home":
 				if string(out) != "{\"source\":\"local\",\"truncated\":false,\"widgets\":[{\"name\":\"decoy\",\"tag\":\"metal\"}]}\n" {
 					t.Fatalf("decoy: %q", out)
@@ -115,7 +128,7 @@ func TestOfflineChangedForms(t *testing.T) {
 
 func TestOfflineOwnedPeerPipe(t *testing.T) {
 	for _, form := range []string{"signals-process", "reads-process-env"} {
-		t.Run(form, func(t *testing.T) {
+		t.Run(strings.ReplaceAll(form, "-", "_"), func(t *testing.T) {
 			cmd, _ := offlineCommand(t, BuildOffline(t, form), "--pql-owned-peer-wait")
 			pipe, err := cmd.StdinPipe()
 			if err != nil {
