@@ -157,7 +157,7 @@ jobs:
           go-version-file: .go-version
           cache: false
       - run: go mod download
-      - run: go test -tags 'scripted real_runs' -run '^TestRealRuns($|Controls$)' -count=1 -timeout=25m ./cmd/pql
+      - run: go test -tags 'scripted real_runs' -run '^TestRealRuns($|Controls$)' -count=1 -timeout=25m -v ./cmd/pql
   scan:
     timeout-minutes: 60
     runs-on: ubuntu-24.04

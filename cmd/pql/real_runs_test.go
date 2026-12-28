@@ -100,15 +100,22 @@ func realCases(kit string) ([]caseassembly.Case, error) {
 	return cases, nil
 }
 
-func realExpected(path string) (realExpectations, error) {
+func realExpected(path string, cases []caseassembly.Case) (realExpectations, error) {
 	var doc realExpectations
 	if err := caseassembly.Read(path, &doc); err != nil {
 		return doc, err
+	}
+	known := map[string]bool{}
+	for _, c := range cases {
+		known[c.ID] = true
 	}
 	rows := doc.Differences
 	seen := map[string]bool{}
 	for _, row := range rows {
 		id := row.Case + realJSON(row.Key) + row.Field
+		if !known[row.Case] {
+			return doc, fmt.Errorf("unknown expected difference case %s", row.Case)
+		}
 		if seen[id] || row.Reason == "" || !slices.Contains([]string{"confinement", "system", "program-change"}, row.Mechanism) || len(row.Expected) == 0 {
 			return doc, fmt.Errorf("invalid expected difference %s", id)
 		}
@@ -233,7 +240,6 @@ func realCheckTotals(got, want realTotals) error {
 }
 
 type realTrialSource struct {
-	t             *testing.T
 	caseID        string
 	recorded      observe.Source
 	real          *offlineSource
@@ -243,6 +249,7 @@ type realTrialSource struct {
 	mutation      string
 	expected      []realDifference
 	seen          map[int]bool
+	problems      []string
 }
 
 func (s *realTrialSource) Controls() (observe.Controls, error) { return s.recorded.Controls() }
@@ -266,6 +273,24 @@ func (s *realTrialSource) Observe(key observe.Key, spec observe.Spec) (observe.R
 	run, err := s.real.Observe(key, spec)
 	if err != nil {
 		return run, fmt.Errorf("%s call %s real observation: %w", s.caseID, id, err)
+	}
+	if len(s.sequence) == 1 {
+		switch s.mutation {
+		case "copy_changed":
+			run = observe.Run{CopyChanged: true}
+		case "output_cut_after_exit":
+			run.OutputCutAfterExit = true
+		case "home_unreadable":
+			run.Details.Home.Unreadable = true
+		case "home_incomplete":
+			run.Details.Home.Incomplete = true
+		case "leak_unreadable":
+			run.Details.LeakScan.Unreadable = true
+		}
+	}
+	if problem := realNotEvaluated(run); problem != "" {
+		s.problems = append(s.problems, fmt.Sprintf("%s call %s not evaluated: %s", s.caseID, id, problem))
+		return s.recorded.Observe(key, spec)
 	}
 	// Mask the same encoded forms, in the same order, as MaskParityBytes.
 	// That helper is necessity_test-only; this trial must compile without that tag.
@@ -296,9 +321,28 @@ func (s *realTrialSource) Observe(key observe.Key, spec observe.Spec) (observe.R
 	end := realEnd(got["end"])
 	end["budget"] = run.End.EngineKilled && run.End.BudgetExpired && run.End.RunningAtBudget
 	got["end"] = end
+	if strings.HasPrefix(s.mutation, "field_") && len(s.sequence) == 1 {
+		field := strings.TrimPrefix(s.mutation, "field_")
+		parts := strings.Split(field, ".")
+		m := got
+		for _, part := range parts[:len(parts)-1] {
+			if m[part] == nil {
+				m[part] = map[string]any{}
+			}
+			m = realAs[map[string]any](m[part])
+		}
+		var changed any = "changed"
+		if field == "home_changes.changes" || field == "leak_scan.leaks" {
+			changed = []any{"changed"}
+		}
+		m[parts[len(parts)-1]] = changed
+	}
+	if s.mutation == "missing_recording" && len(s.sequence) == 1 {
+		delete(s.recordings, id)
+	}
 	want, ok := s.recordings[id]
 	if !ok {
-		s.t.Errorf("%s call %s field recording real present recording absent", s.caseID, id)
+		s.problems = append(s.problems, fmt.Sprintf("%s call %s field recording real present recording absent", s.caseID, id))
 	} else {
 		if s.mutation == "partial_difference" && s.calls[id] == 1 {
 			for _, row := range s.expected {
@@ -307,12 +351,40 @@ func (s *realTrialSource) Observe(key observe.Key, spec observe.Spec) (observe.R
 				}
 			}
 		}
-		for _, failure := range realCompare(s.caseID, key, want, got, s.expected, s.seen) {
-			s.t.Error(failure)
-		}
+		s.problems = append(s.problems, realCompare(s.caseID, key, want, got, s.expected, s.seen)...)
 	}
 	return s.recorded.Observe(key, spec)
 }
+
+func realNotEvaluated(run observe.Run) string {
+	switch {
+	case run.CopyChanged:
+		return "private copy changed"
+	case run.OutputCutAfterExit:
+		return "output cut after exit"
+	case run.Details.Home.Unreadable:
+		return "home unreadable"
+	case run.Details.Home.Incomplete:
+		return "home incomplete"
+	case run.Details.LeakScan.Unreadable:
+		return "leak scan unreadable"
+	default:
+		return ""
+	}
+}
+
+func realProblems(t *testing.T, problems []string) {
+	t.Helper()
+	if problems == nil {
+		problems = []string{}
+	}
+	slices.Sort(problems)
+	fmt.Printf("REAL_RUN_PROBLEMS %s\n", realJSON(problems))
+	for _, problem := range problems {
+		t.Error(problem)
+	}
+}
+
 func realMask(data []byte, canary string) []byte {
 	from, to := observe.EncodeForms(canary), observe.EncodeForms("pqlcanary00000000000000000000000000000000")
 	for i, form := range from {
@@ -439,13 +511,13 @@ func realCasePass(t *testing.T, kit string, c caseassembly.Case, binary string, 
 	// Use the command path as the corpus runner does: mode and usage guards
 	// run before grade.Run, including the offline steering refusal.
 	if code := run(args, strings.NewReader(""), io.Discard, &diagnostic); code == 70 {
-		t.Errorf("%s engine fault: %s", c.ID, diagnostic.String())
+		s.problems = append(s.problems, fmt.Sprintf("%s engine fault: %s", c.ID, diagnostic.String()))
 	}
 }
 
 func realCase(t *testing.T, kit string, c caseassembly.Case, binary string, expected []realDifference) realRunReport {
 	t.Helper()
-	s := &realTrialSource{t: t, caseID: c.ID, recordings: realRecordings(t, kit, c.Input.Form), wanted: map[string]int{}, calls: map[string]int{}, expected: expected, seen: map[int]bool{}, mutation: os.Getenv("PQL_REAL_RUN_MUTATION")}
+	s := &realTrialSource{caseID: c.ID, recordings: realRecordings(t, kit, c.Input.Form), wanted: map[string]int{}, calls: map[string]int{}, expected: expected, seen: map[int]bool{}, mutation: os.Getenv("PQL_REAL_RUN_MUTATION")}
 	for _, key := range c.Invocations {
 		s.wanted[realJSON(key)]++
 	}
@@ -454,9 +526,8 @@ func realCase(t *testing.T, kit string, c caseassembly.Case, binary string, expe
 	s.sequence = nil
 	s.calls = map[string]int{}
 	realCasePass(t, kit, c, binary, s, true)
-	for _, failure := range realFinish(c.ID, s.wanted, scripted, s.sequence, expected, s.seen) {
-		t.Error(failure)
-	}
+	s.problems = append(s.problems, realFinish(c.ID, s.wanted, scripted, s.sequence, expected, s.seen)...)
+	realProblems(t, s.problems)
 	notMade := 0
 	for key := range s.wanted {
 		if s.calls[key] == 0 {
@@ -477,15 +548,17 @@ func TestRealRuns(t *testing.T) {
 	}
 	cases, err := realCases(kit)
 	if err != nil {
-		t.Fatal(err)
+		realProblems(t, []string{err.Error()})
+		return
 	}
 	expectedPath := "../../testdata/real-runs/expected-differences.json"
 	if override := os.Getenv("PQL_REAL_RUN_EXPECTED"); override != "" {
 		expectedPath = override
 	}
-	expected, err := realExpected(expectedPath)
+	expected, err := realExpected(expectedPath, cases)
 	if err != nil {
-		t.Fatal(err)
+		realProblems(t, []string{err.Error()})
+		return
 	}
 	if child := os.Getenv("PQL_REAL_RUN_CASE"); child != "" {
 		for _, c := range cases {
@@ -521,7 +594,7 @@ func TestRealRuns(t *testing.T) {
 	report := realRunReport{}
 	t.Run("cases", func(t *testing.T) {
 		for _, c := range cases {
-			t.Run(c.ID, func(t *testing.T) {
+			t.Run(strings.ReplaceAll(c.ID, "-", "_"), func(t *testing.T) {
 				t.Parallel()
 				limit <- struct{}{}
 				defer func() { <-limit }()
@@ -575,9 +648,17 @@ func TestRealRuns(t *testing.T) {
 			})
 		}
 	})
-	if err := realCheckTotals(report.realTotals, expected.Totals); err != nil {
-		t.Error(err)
+	if os.Getenv("PQL_REAL_RUN_MUTATION") == "wrong_difference_total" {
+		report.Differences++
 	}
+	var problems []string
+	if report.Differences != len(expected.Differences) {
+		problems = append(problems, fmt.Sprintf("real-run differences differ: got %d expected %d", report.Differences, len(expected.Differences)))
+	}
+	if err := realCheckTotals(report.realTotals, expected.Totals); err != nil {
+		problems = append(problems, err.Error())
+	}
+	realProblems(t, problems)
 	fmt.Printf("real-runs: %d cases, %d calls (%d distinct keys), %d expected differences, %d listed keys not made, elapsed %s\n", report.Cases, report.Calls, report.Keys, report.Differences, report.NotMade, time.Since(start))
 }
 
@@ -604,8 +685,12 @@ func TestRealRunsControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, mutation := range []string{"positive", "missing_case", "missing_call", "stdout_digest", "no_cases", "unused_difference", "wrong_difference", "extra_call", "wrong_total", "partial_difference"} {
-		t.Run(mutation, func(t *testing.T) {
+	mutations := []string{"positive", "missing_case", "missing_call", "stdout_digest", "no_cases", "unused_difference", "wrong_difference", "extra_call", "wrong_total", "partial_difference", "copy_changed", "output_cut_after_exit", "home_unreadable", "home_incomplete", "leak_unreadable", "missing_recording", "unknown_case", "duplicate_row", "empty_reason", "unknown_mechanism", "missing_system", "wrong_difference_total"}
+	for _, field := range []string{"end", "stdout.bytes", "stdout.sha256", "stdout.cut", "stderr.bytes", "stderr.sha256", "stderr.cut", "home_changes.changes", "planted.atime_moved", "planted.same_file", "leak_scan.leaks", "leak_scan.bound_reached", "printed_value", "markers.could_not_start"} {
+		mutations = append(mutations, "field_"+field)
+	}
+	for _, mutation := range mutations {
+		t.Run(strings.ReplaceAll(mutation, ".", "_"), func(t *testing.T) {
 			root := t.TempDir()
 			write := func(path string, b []byte) {
 				t.Helper()
@@ -667,7 +752,7 @@ func TestRealRunsControls(t *testing.T) {
 				}
 			}
 			expected := []realDifference{}
-			if mutation == "unused_difference" || mutation == "wrong_difference" || mutation == "partial_difference" {
+			if slices.Contains([]string{"unused_difference", "wrong_difference", "partial_difference", "unknown_case", "duplicate_row", "empty_reason", "unknown_mechanism", "missing_system"}, mutation) {
 				field := "end"
 				value := json.RawMessage(`{"kind":"exit","code":99,"budget":false}`)
 				if mutation == "wrong_difference" {
@@ -684,6 +769,20 @@ func TestRealRunsControls(t *testing.T) {
 				}
 				expected = append(expected, realDifference{Case: c.ID, Key: key, Field: field, Expected: map[string]json.RawMessage{"all": value}, Mechanism: "system", Reason: "Deliberate control mutation."})
 			}
+			if len(expected) > 0 {
+				switch mutation {
+				case "unknown_case":
+					expected[0].Case = "case-unknown"
+				case "duplicate_row":
+					expected = append(expected, expected[0])
+				case "empty_reason":
+					expected[0].Reason = ""
+				case "unknown_mechanism":
+					expected[0].Mechanism = "unknown"
+				case "missing_system":
+					expected[0].Expected = map[string]json.RawMessage{"other": json.RawMessage(`null`)}
+				}
+			}
 			expectation := filepath.Join(root, "expected.json")
 			doc := realExpectations{Totals: realTotals{Cases: 1, Calls: 43, Keys: 30}, Differences: expected}
 			if mutation == "wrong_total" {
@@ -696,19 +795,96 @@ func TestRealRunsControls(t *testing.T) {
 			})
 			command.Env = append(command.Env, "PQL_REAL_RUN_KIT="+root, "PQL_REAL_RUN_EXPECTED="+expectation, "PQL_REAL_RUN_CASE="+c.ID, "PQL_REAL_RUN_BINARY="+binary, "PQL_SCRIPTED_TRACE=")
 			command.Env = append(command.Env, "PQL_REAL_RUN_MUTATION="+mutation)
-			if mutation == "wrong_total" {
+			if mutation == "wrong_total" || mutation == "wrong_difference_total" {
 				command.Env = slices.DeleteFunc(command.Env, func(s string) bool { return strings.HasPrefix(s, "PQL_REAL_RUN_CASE=") })
 			}
 			output, err := command.CombinedOutput()
-			if mutation == "positive" {
-				if err != nil {
-					t.Fatalf("positive control: %v\n%s", err, output)
+			wantProblems := []string{}
+			seedCall := "case-001 call " + realJSON(fixture.Invocations[0])
+			helpKey := observe.Key{"words": []string{"--help"}, "offline_args": []string{}, "env": []string{}, "home": "empty", "computation": nil, "runbook": nil, "step": nil}
+			helpCall := "case-001 call " + realJSON(helpKey)
+			repeat := func(problem string, count int) {
+				for range count {
+					wantProblems = append(wantProblems, problem)
 				}
-				return
 			}
-			reason := map[string]string{"missing_case": "missing case", "missing_call": "expected 0 (extra call)", "stdout_digest": "field stdout.sha256", "no_cases": "no offline scripted cases", "unused_difference": "expected difference did not occur", "wrong_difference": "expected difference \"another-value\"", "extra_call": "call sequence differs", "wrong_total": "real-run totals differ", "partial_difference": "expected difference did not occur in this call"}[mutation]
-			if err == nil || !strings.Contains(string(output), reason) {
-				t.Fatalf("mutation %s: error %v, expected %q\n%s", mutation, err, reason, output)
+			const digest = "3fe2148c968a19a20732c911a2e1acd154157ac7fe1c6a1fa998a3af77e42876"
+			const changedDigest = "0fe2148c968a19a20732c911a2e1acd154157ac7fe1c6a1fa998a3af77e42876"
+			switch mutation {
+			case "positive":
+			case "missing_case":
+				wantProblems = append(wantProblems, "missing case cases/case-001/case.json: open "+filepath.Join(root, caseName)+": no such file or directory")
+			case "missing_call":
+				repeat(seedCall+" field calls expected 0 (extra call) outside invocations", 10)
+			case "stdout_digest":
+				repeat(seedCall+" field stdout.sha256 real "+realJSON(digest)+" recording "+realJSON(changedDigest), 5)
+			case "no_cases":
+				wantProblems = append(wantProblems, "no offline scripted cases")
+			case "unused_difference":
+				wantProblems = append(wantProblems, seedCall+" field end expected difference did not occur")
+				repeat(seedCall+" field end expected difference did not occur in this call", 5)
+			case "wrong_difference":
+				wantProblems = append(wantProblems, seedCall+" field stdout.sha256 expected difference did not occur")
+				repeat(seedCall+" field stdout.sha256 got "+realJSON(digest)+" expected difference \"another-value\" (recording "+realJSON(changedDigest)+")", 5)
+			case "extra_call":
+				next := observe.Key{"words": []string{"account", "--help"}, "offline_args": []string{}, "env": []string{}, "home": "empty", "computation": nil, "runbook": nil, "step": nil}
+				wantProblems = append(wantProblems, "case-001 call sequence differs at call 2: scripted "+realJSON(next)+" real "+realJSON(helpKey))
+			case "wrong_total":
+				wantProblems = append(wantProblems, "real-run totals differ: got {Cases:1 Calls:43 Keys:30 NotMade:0} expected {Cases:2 Calls:43 Keys:30 NotMade:0}")
+			case "wrong_difference_total":
+				wantProblems = append(wantProblems, "real-run differences differ: got 1 expected 0")
+			case "partial_difference":
+				repeat(seedCall+" field printed_value expected difference did not occur in this call", 4)
+			case "copy_changed", "output_cut_after_exit", "home_unreadable", "home_incomplete", "leak_unreadable":
+				reason := map[string]string{"copy_changed": "private copy changed", "output_cut_after_exit": "output cut after exit", "home_unreadable": "home unreadable", "home_incomplete": "home incomplete", "leak_unreadable": "leak scan unreadable"}[mutation]
+				wantProblems = append(wantProblems, helpCall+" not evaluated: "+reason)
+			case "missing_recording":
+				wantProblems = append(wantProblems, helpCall+" field recording real present recording absent")
+			case "unknown_case":
+				wantProblems = append(wantProblems, "unknown expected difference case case-unknown")
+			case "duplicate_row", "empty_reason", "unknown_mechanism":
+				wantProblems = append(wantProblems, "invalid expected difference case-001"+realJSON(fixture.Invocations[0])+"end")
+			case "missing_system":
+				wantProblems = append(wantProblems, "missing expected value for "+runtime.GOOS+": case-001"+realJSON(fixture.Invocations[0])+"end")
+			default:
+				field := strings.TrimPrefix(mutation, "field_")
+				// These are the independent facts of the known-good help call.
+				values := map[string]string{
+					"end":          `{"budget":false,"code":0,"kind":"exit"}`,
+					"stdout.bytes": "306", "stdout.sha256": `"3fe2148c968a19a20732c911a2e1acd154157ac7fe1c6a1fa998a3af77e42876"`, "stdout.cut": "false",
+					"stderr.bytes": "0", "stderr.sha256": `"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"`, "stderr.cut": "false",
+					"home_changes.changes": "[]", "planted.atime_moved": "null", "planted.same_file": "null",
+					"leak_scan.leaks": "[]", "leak_scan.bound_reached": "false", "printed_value": "null", "markers.could_not_start": "false",
+				}
+				changed := `"changed"`
+				if field == "home_changes.changes" || field == "leak_scan.leaks" {
+					changed = `["\"changed\""]`
+				}
+				wantProblems = append(wantProblems, helpCall+" field "+field+" real "+changed+" recording "+values[field])
+			}
+			slices.Sort(wantProblems)
+			var gotProblems []string
+			problemLines, resultLines := 0, 0
+			var result realRunReport
+			for _, line := range strings.Split(string(output), "\n") {
+				if encoded, ok := strings.CutPrefix(line, "REAL_RUN_PROBLEMS "); ok {
+					problemLines++
+					if e := json.Unmarshal([]byte(encoded), &gotProblems); e != nil {
+						t.Fatal(e)
+					}
+				}
+				if encoded, ok := strings.CutPrefix(line, "REAL_RUN_RESULT "); ok {
+					resultLines++
+					if e := json.Unmarshal([]byte(encoded), &result); e != nil {
+						t.Fatal(e)
+					}
+				}
+			}
+			if problemLines != 1 || len(gotProblems) != len(wantProblems) || !slices.Equal(gotProblems, wantProblems) || (err == nil) != (mutation == "positive") {
+				t.Fatalf("mutation %s: error %v, problem lines %d\ngot %s\nwant %s\n%s", mutation, err, problemLines, realJSON(gotProblems), realJSON(wantProblems), output)
+			}
+			if mutation == "positive" && (resultLines != 1 || result != (realRunReport{realTotals: realTotals{Cases: 1, Calls: 43, Keys: 30}, Differences: 0})) {
+				t.Fatalf("positive totals: %d result lines, %+v", resultLines, result)
 			}
 		})
 	}

@@ -309,7 +309,7 @@ func ciWorkflowProblems(text string) []string {
 	for job, run := range map[string]string{
 		"gate-part":  `GATE_PART="${{ matrix.part }}" ./gate.sh`,
 		"cases-part": `CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh`,
-		"real-runs":  `go test -tags 'scripted real_runs' -run '^TestRealRuns($|Controls$)' -count=1 -timeout=25m ./cmd/pql`,
+		"real-runs":  `go test -tags 'scripted real_runs' -run '^TestRealRuns($|Controls$)' -count=1 -timeout=25m -v ./cmd/pql`,
 	} {
 		body := strings.Join(fields["job."+job+".body"], "\n")
 		if strings.Count(body+"\n", "      - run: "+run+"\n") != 1 {
@@ -480,8 +480,8 @@ func TestCIWorkflowControls(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ name, old, replacement, problem string }{
-		{"real-runs command", `go test -tags 'scripted real_runs' -run '^TestRealRuns($|Controls$)' -count=1 -timeout=25m ./cmd/pql`, "true", "job run real-runs"},
-		{"real-runs step if", "      - run: go mod download\n      - run: go test -tags 'scripted real_runs'", "      - run: go mod download\n        if: false\n      - run: go test -tags 'scripted real_runs'", "step if real-runs"},
+		{"real_runs_command", `go test -tags 'scripted real_runs' -run '^TestRealRuns($|Controls$)' -count=1 -timeout=25m -v ./cmd/pql`, "true", "job run real-runs"},
+		{"real_runs_step_if", "      - run: go mod download\n      - run: go test -tags 'scripted real_runs'", "      - run: go mod download\n        if: false\n      - run: go test -tags 'scripted real_runs'", "step if real-runs"},
 		{"gate command", `GATE_PART="${{ matrix.part }}" ./gate.sh`, "true", "job run gate-part"},
 		{"cases_command", `CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh`, "true", "job run cases-part"},
 		{"cases_matrix_part_absent", "part: [kits-1, kits-2,", "part: [kits-1,", "job strategy cases-part"},

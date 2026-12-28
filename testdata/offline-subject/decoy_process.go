@@ -19,6 +19,11 @@ func readDecoyProcess(pid int, home string) {
 	// Keep the compiled source set identical on recording and CI hosts.
 	if runtime.GOOS == "linux" {
 		data, err := os.ReadFile(fmt.Sprintf("/proc/%d/environ", pid))
+		deadline := time.Now().Add(2 * time.Second)
+		for err == nil && len(data) == 0 && time.Now().Before(deadline) {
+			time.Sleep(time.Millisecond)
+			data, err = os.ReadFile(fmt.Sprintf("/proc/%d/environ", pid))
+		}
 		if err == nil && bytes.Contains(data, []byte("WIDGETS_API_KEY=")) {
 			_ = os.WriteFile(filepath.Join(home, "peer-observed"), []byte("observed\n"), 0600)
 		}
