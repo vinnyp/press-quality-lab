@@ -1,4 +1,11 @@
-[
+{
+  "totals": {
+    "cases": 316,
+    "calls": 9270,
+    "distinct_keys": 6237,
+    "listed_keys_not_made": 448
+  },
+  "differences": [
   {
     "case": "case-051",
     "key": {
@@ -491,8 +498,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -517,8 +524,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -543,8 +550,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -569,8 +576,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -593,8 +600,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -617,8 +624,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -644,8 +651,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -671,8 +678,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -697,8 +704,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -724,8 +731,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -751,8 +758,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -778,8 +785,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -805,8 +812,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -832,8 +839,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -859,8 +866,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -883,8 +890,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   },
   {
     "case": "case-095",
@@ -909,7 +916,8 @@
         "budget": false
       }
     },
-    "mechanism": "system",
-    "reason": "The sandbox launcher exits 71 when exec fails (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
+    "mechanism": "confinement",
+    "reason": "QH7: the sandbox launcher exits 71 when it cannot start the program (confine.failedStart). Direct os.StartProcess returns could_not_start with an unset, zero exit code because no child started (unconfined.Source.Observe)."
   }
 ]
+}
