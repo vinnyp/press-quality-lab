@@ -24,7 +24,7 @@ import (
 const module = "github.com/vinnyp/press-quality-lab"
 
 // necessity_test is KTD7's test-only renderer tag. Evidence is compiled, never run.
-var tagSets = []string{"", "scripted", "necessity_test", "scripted,necessity_test", "macos_evidence", "scripted,macos_evidence", "necessity_test,macos_evidence", "scripted,necessity_test,macos_evidence"}
+var tagSets = []string{"", "scripted", "scripted,real_runs", "necessity_test", "scripted,necessity_test", "macos_evidence", "scripted,macos_evidence", "necessity_test,macos_evidence", "scripted,necessity_test,macos_evidence"}
 
 type listedPackage struct {
 	ImportPath string
