@@ -10,12 +10,13 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 )
 
-// Resolver consumes only planning's resolved paths, never subject-file links.
+// offlineResolver consumes only planning's resolved paths, never subject-file links.
 type offlineResolver struct {
-	Planned              grade.Planned
-	Subject, Computation offlineInvocation
+	Planned grade.Planned
+	Subject offlineInvocation
 }
 
 func offlineResolverFault(cause string) error {
@@ -75,13 +76,13 @@ func (r offlineResolver) Resolve(key observe.Key, spec observe.Spec) (result off
 		}
 		inv.Words = append(words, args...)
 		if digest, present := key["stdin"]; present {
-			input := plan.StandardInput(r.Planned.Subject, plan.Array(offlineToAny(words)))
+			input := plan.StandardInput(r.Planned.Subject, offlinePlanArray(words))
 			if input == "" || digest != fmt.Sprintf("%x", sha256.Sum256([]byte(input))) {
 				return inv, offlineResolverFault("standard input digest mismatch")
 			}
 			inv.Stdin = input
 		}
-		_, values, _ := plan.Offline(r.Planned.Subject, plan.Array(offlineToAny(words)))
+		_, values, _ := plan.Offline(r.Planned.Subject, offlinePlanArray(words))
 		slices.Sort(names)
 		for _, name := range names {
 			value, ok := values[name].(string)
@@ -92,11 +93,7 @@ func (r offlineResolver) Resolve(key observe.Key, spec observe.Spec) (result off
 		}
 		return inv, nil
 	}
-	inv = r.Computation
-	inv.Stdin = ""
-	inv.Computation = true
-	inv.Directory = spec.HomePath
-	inv.Env = nil
+	inv = offlineInvocation{Computation: true, Directory: spec.HomePath}
 	argv, err := offlineKeyStrings(key["computation"])
 	if err != nil {
 		return inv, err
@@ -111,7 +108,7 @@ func (r offlineResolver) Resolve(key observe.Key, spec observe.Spec) (result off
 			return inv, offlineResolverFault("missing planned executable")
 		}
 		inv.Executable = executable.Path
-	} else if inv.Executable = filepath.Clean(inv.Executable); !offlineSystemExecutable(inv.Executable) {
+	} else if inv.Executable = filepath.Clean(inv.Executable); !unconfined.SystemExecutable(inv.Executable) {
 		return inv, offlineResolverFault("system executable outside allowed directories")
 	}
 	argv = decide.Substitute(argv, r.Planned.SeedDirectory, r.Planned.Plan.SubjectDirectory, spec.CapturePaths)
@@ -143,8 +140,8 @@ func (r offlineResolver) Resolve(key observe.Key, spec observe.Spec) (result off
 	}
 	return inv, nil
 }
-func offlineToAny(s []string) []any {
-	out := make([]any, len(s))
+func offlinePlanArray(s []string) plan.Array {
+	out := make(plan.Array, len(s))
 	for i, v := range s {
 		out[i] = v
 	}
@@ -167,7 +164,7 @@ func (r offlineResolver) resolveRefusal(key observe.Key, inv offlineInvocation) 
 	if err != nil {
 		return inv, err
 	}
-	declaration := plan.DeclaredCommand(r.Planned.Subject, plan.Array(offlineToAny(command)))
+	declaration := plan.DeclaredCommand(r.Planned.Subject, offlinePlanArray(command))
 	if declaration == nil || !offlinePlanEqual(declaration["words"], refusal["command"]) {
 		return inv, offlineResolverFault("missing refusal command")
 	}

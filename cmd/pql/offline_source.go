@@ -27,16 +27,15 @@ type offlineInvocation struct {
 // offlineSource is deliberately unconnected to the released command's builder.
 // Controls report unconfined measurements, without claiming a sandbox proof.
 type offlineSource struct {
-	snapshots         map[string]observe.CopySnapshot
-	resolver          offlineResolver
-	workspace         *throwaway.Workspace
-	process           unconfined.Source
-	copies            map[string]throwaway.LiveCopy
-	engine            throwaway.LiveCopy
-	controls          *observe.Controls
-	controlErr        error
-	controlsAttempted bool
-	readCalibration   func() (bool, error)
+	snapshots       map[string]observe.CopySnapshot
+	resolver        offlineResolver
+	workspace       *throwaway.Workspace
+	process         unconfined.Source
+	copies          map[string]throwaway.LiveCopy
+	engine          throwaway.LiveCopy
+	controls        *observe.Controls
+	controlErr      error
+	readCalibration func() (bool, error)
 }
 
 func newOfflineSource(p grade.Planned, w *throwaway.Workspace) (*offlineSource, error) {
@@ -113,13 +112,12 @@ func (s *offlineSource) unchanged() bool {
 }
 
 func (s *offlineSource) Controls() (observe.Controls, error) {
-	if s.controlsAttempted {
-		if s.controls != nil {
-			return *s.controls, s.controlErr
-		}
+	if s.controls != nil {
+		return *s.controls, nil
+	}
+	if s.controlErr != nil {
 		return observe.Controls{}, s.controlErr
 	}
-	s.controlsAttempted = true
 	c := observe.Controls{PrivateCopyUnchanged: s.unchanged()}
 	home, err := s.workspace.LiveHome("")
 	if err == nil {
@@ -164,7 +162,7 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 		settings.Declared[name] = value
 	}
 	call := unconfined.Invocation{Copy: s.copies[inv.Executable], Args: inv.Words, Directory: spec.HomePath, Settings: settings, ImmediateKill: true, Budget: unconfined.Budget{Duration: time.Duration(spec.BudgetSeconds) * time.Second}}
-	if inv.Computation && offlineSystemExecutable(inv.Executable) {
+	if inv.Computation && unconfined.SystemExecutable(inv.Executable) {
 		call.SystemExecutable, err = offlineResolvedSystemExecutable(inv.Executable)
 		if err != nil {
 			return run, err
@@ -273,11 +271,8 @@ func offlineStream(raw []byte, cut bool) observe.StreamDetails {
 	return observe.StreamDetails{Digest: fmt.Sprintf("%x", sha256.Sum256(raw)), Head: string(runes), Kept: !cut}
 }
 
-func offlineSystemExecutable(name string) bool {
-	return filepath.IsAbs(name) && filepath.Clean(name) == name && (strings.HasPrefix(name, "/bin/") || strings.HasPrefix(name, "/usr/bin/"))
-}
 func offlineResolvedSystemExecutable(name string) (string, error) {
-	if !offlineSystemExecutable(name) {
+	if !unconfined.SystemExecutable(name) {
 		return "", offlineResolverFault("system executable outside allowed directories")
 	}
 	resolved, err := filepath.EvalSymlinks(name)
@@ -287,7 +282,7 @@ func offlineResolvedSystemExecutable(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !offlineSystemExecutable(resolved) {
+	if !unconfined.SystemExecutable(resolved) {
 		return "", offlineResolverFault("system executable outside allowed directories")
 	}
 	info, err := os.Stat(resolved)

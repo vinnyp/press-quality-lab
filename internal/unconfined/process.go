@@ -80,7 +80,7 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	}
 	executable := inv.SystemExecutable
 	if executable != "" {
-		if !filepath.IsAbs(executable) || filepath.Clean(executable) != executable || !(strings.HasPrefix(executable, "/bin/") || strings.HasPrefix(executable, "/usr/bin/")) {
+		if !SystemExecutable(executable) {
 			return result, fmt.Errorf("system executable outside allowed directories")
 		}
 	} else {
@@ -220,9 +220,7 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	}
 	errDeadline := errR.SetReadDeadline(deadline)
 	wg.Wait()
-	if inv.ImmediateKill {
-		result.OutputCutAfterExit = outPostExit || errPostExit
-	}
+	result.OutputCutAfterExit = outPostExit || errPostExit
 	var forgetErr error
 	if endErr == nil && waitErr == nil {
 		forgetErr = s.Workspace.ForgetGroup(proc.Pid)
@@ -235,18 +233,24 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	}
 	return result, errors.Join(err, e, endErr, waitErr, outDeadline, errDeadline, outErr, errErr, forgetErr)
 }
+
+// SystemExecutable reports whether name is absolute, clean and under /bin or /usr/bin.
+func SystemExecutable(name string) bool {
+	return filepath.IsAbs(name) && filepath.Clean(name) == name && (strings.HasPrefix(name, "/bin/") || strings.HasPrefix(name, "/usr/bin/"))
+}
+
 func capture(r io.Reader) ([]byte, int64, bool, error) {
 	head, seen, cut, _, err := captureMode(r, false)
 	return head, seen, cut, err
 }
 
-func captureMode(r io.Reader, offline bool) ([]byte, int64, bool, bool, error) {
+func captureMode(r io.Reader, immediateKill bool) ([]byte, int64, bool, bool, error) {
 	var head []byte
 	var seen int64
 	buf := make([]byte, 32<<10)
 	for {
 		n, err := r.Read(buf)
-		if offline && errors.Is(err, os.ErrDeadlineExceeded) {
+		if immediateKill && errors.Is(err, os.ErrDeadlineExceeded) {
 			// A delayed goroutine may see its deadline after all writers closed.
 			// HUP lets us drain queued bytes and EOF without extending a live writer.
 			if reader, ok := r.(*os.File); ok {
@@ -294,7 +298,7 @@ func captureMode(r io.Reader, offline bool) ([]byte, int64, bool, bool, error) {
 			return head, seen, seen > 1<<20, false, nil
 		}
 		if errors.Is(err, os.ErrDeadlineExceeded) {
-			return head, seen, !offline || seen > 1<<20, offline, nil
+			return head, seen, !immediateKill || seen > 1<<20, immediateKill, nil
 		}
 		if err != nil {
 			return head, seen, true, false, err
