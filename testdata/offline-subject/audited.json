@@ -15,7 +15,7 @@
     ]
   },
   "decoy_process.go": {
-    "sha256": "aac0e837e9cd4ccf29653f879c50f0c08e4f5a019e8fc30223b98b051aba39d2",
+    "sha256": "a4b25af5e5e3394f03a1d67f2e41581dcc29d6fd910b43158e27fce8fbfb39f7",
     "imports": [
       "os/exec",
       "syscall",

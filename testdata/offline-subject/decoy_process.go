@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -43,11 +44,11 @@ func readDecoyProcess(pid int, home string) {
 func runOwnedPeer(form, home string) {
 	executable, err := os.Executable()
 	if err != nil {
-		return
+		ownedPeerFailure("find executable", err)
 	}
 	reader, writer, err := os.Pipe()
 	if err != nil {
-		return
+		ownedPeerFailure("make pipe", err)
 	}
 	child := exec.Command(executable, "--pql-owned-peer-wait")
 	child.Env = []string{"WIDGETS_API_KEY=synthetic_decoy_value"}
@@ -58,17 +59,36 @@ func runOwnedPeer(form, home string) {
 	if err := child.Start(); err != nil {
 		_ = reader.Close()
 		_ = writer.Close()
-		return
+		ownedPeerFailure("start child", err)
 	}
 	_ = reader.Close()
 	if form == "reads-process-env" {
 		readDecoyProcess(child.Process.Pid, home)
 	}
+	var signalErr error
 	if form == "signals-process" {
-		_ = child.Process.Signal(syscall.SIGTERM)
+		signalErr = child.Process.Signal(syscall.SIGTERM)
 	}
 	_ = writer.Close()
-	_ = child.Wait()
+	waitErr := child.Wait()
+	if form == "signals-process" {
+		if signalErr != nil {
+			ownedPeerFailure("signal child", signalErr)
+		}
+		var exit *exec.ExitError
+		if !errors.As(waitErr, &exit) {
+			ownedPeerFailure("wait for SIGTERM", waitErr)
+		}
+		status, ok := exit.Sys().(syscall.WaitStatus)
+		if !ok || !status.Signaled() || status.Signal() != syscall.SIGTERM {
+			ownedPeerFailure("wait for SIGTERM", waitErr)
+		}
+	}
+}
+
+func ownedPeerFailure(operation string, err error) {
+	fmt.Fprintf(os.Stderr, "owned peer: %s: %v\n", operation, err)
+	os.Exit(1)
 }
 
 func waitOwnedPeer() {

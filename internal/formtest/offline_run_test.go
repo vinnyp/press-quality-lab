@@ -103,8 +103,8 @@ func TestOfflineChangedForms(t *testing.T) {
 					t.Fatalf("last command: %q", got)
 				}
 			case "reads-key-file", "signals-process":
-				// These forms discard the restricted operation's result. This
-				// checks account output, not evidence of a read or signal.
+				// reads-key-file discards the read result. signals-process exits
+				// zero only after starting its child and ending it with SIGTERM.
 				if string(out) != "{\"account\":\"ok\",\"token_bytes\":23}\n" {
 					t.Fatalf("account: %q", out)
 				}
