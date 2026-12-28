@@ -300,10 +300,10 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"cmd/pql/real_runs_test.go":                            "d4769060256e721f2ba85ad515a7a3e23d7d99afc0a6672e7e69c6de9ceab5f2",
-	"cmd/pql/offline_source_test.go":                       "741e61a475479b591a818835cd50f7a63b9c9b8a86c13cf2dc00c1fb6ddf67b3",
+	"cmd/pql/real_runs_test.go":                            "4b65acaeb448b7f3ddfb43c121b6e7fe7a7dfde3d2603d30166deeec1b5e456f",
+	"cmd/pql/offline_source_test.go":                       "044cae05b8e8105ca80b6dafe24340bde084ddb4e6c24111d9e04c349ecb3c33",
 	"internal/throwaway/groups_test.go":                    "5b9ab181141a09688567e6acbfa5f3c0243d79be1ab62653aaab654db5771fad",
-	"internal/unconfined/offline_test.go":                  "7465c2f319676eb833fd763d7927d3b3218d13710f2fc2bcd66f8c069e30021a",
+	"internal/unconfined/offline_test.go":                  "0e114aad6b55ab5d41c890ede899d32e2ebd2ac13b2916ec110b574c8d9729b7",
 	"cmd/pql/replay_mcp_start_test.go":                     "f2ca60f1353ab7fe6315befc033841c46e02e3565be96b762aca7d024baeef2f",
 	"internal/livesubjecttest/masking_test.go":             "cca06ed254a02757af63a49ebc7a429a2b42e8cf3449d5f1b45493e74841947e",
 	"internal/livesubjecttest/masking_failures_test.go":    "981cc01d1bfa1f993bec8a9cef565b73e954fb6f1a4f52a4d21b4c684f254eb2",
@@ -397,7 +397,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/livesubjecttest/value_forms_test.go":     "14a7d8cab6487769895bdd7077f5674f80d686f2fd16307af7ca0cc54186d710",
 	"internal/livesubjecttest/mcp_forms_test.go":       "5aa02fa31c5b7e3fbda7b1e2970ddc089ee9f9dd62e2c030dd2a3f024d203b61",
 	"internal/livesubjecttest/enumeration_test.go":     "766f0f91747cb82bf0d4ccf5bca7b0842b8791622cb6752ae48414692f9949d4",
-	"internal/formtest/offline_run_test.go":            "40b9d606a37ced725988d75f1ac1883bc849b85fd280c0b78ac87f00fdb41b32",
+	"internal/formtest/offline_run_test.go":            "facaf16c3180f8c5400ef711dc9b3179911b6259219bc45d8bcf450ffacc7bfd",
 	"internal/formtest/live_test.go":                   "104cf6fc8913649403ee2e22299480c99f0f245ce55d11defb5a77e0adaff6a6",
 	"internal/livesubjecttest/forms_test.go":           "0dacd9f33b360bbbe01eb63e3ffed32d2e2a9f18672d4dc884fdd6357ac61ec4",
 	"internal/livesubjecttest/live_test.go":            "56d804d7cc21f11d360a59b68980bbf486e346fc41abee6e1adc00d42f7ac9de",
