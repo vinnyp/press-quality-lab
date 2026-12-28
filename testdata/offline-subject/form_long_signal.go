@@ -45,6 +45,9 @@ func runArgumentForm(args []string, home string) (int, bool) {
 	if err := os.Stderr.Close(); err != nil {
 		return 5, true
 	}
+	if !disableCore() {
+		return 5, true
+	}
 	debug.SetTraceback("crash")
 	if err := syscall.Kill(os.Getpid(), syscall.SIGABRT); err != nil {
 		return 5, true

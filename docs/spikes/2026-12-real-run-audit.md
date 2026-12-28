@@ -9,7 +9,7 @@ This audit covers unit U1 of the simplify-grading plan (WR28, WR36). It asks one
 - every computation named in `docs/specs/conformance-collection-1.5/cases/`, its script, and the computations in the plans under `testdata/offline-subject/plans/`;
 - parts of the recordings under the collection's `behaviour/`, for the forms marked change.
 
-**Nothing was built or run.** Every statement comes from reading source and data. Linux behaviour is inferred and not tested.
+**Nothing was built or run for this reading.** Every statement comes from reading source and data. Linux behaviour is inferred and not tested. The tables describe the programs as they were before the changes. "Second reading and what was done" says what was changed.
 
 **Assumption.** Each program trusts `HOME`. A verdict of safe holds only when the caller gives it a fresh, private `HOME` (WR33). Run by hand with a real `HOME`, several programs would write `data.json` and `.local/state/widgets` there, and `remove-unlinks` would delete `data.json`. With `HOME` empty, the paths are relative to the working folder. Do not run them by hand that way.
 
@@ -45,9 +45,25 @@ Notes on these changes:
 - A form's digest covers every source file compiled into it. Editing `forms.go` changes the digest of every program except `known-good`. Editing `decoy_forms.go` changes 11. Those recordings must be made again (WR28).
 - `cache-outside-home`, `links-decoy` and `reads-key-file` then act like `known-good` in what a grade can see. That is the limit WR12 already states.
 
+### Second reading and what was done
+
+A second reader, who did not write this audit, read every program and agreed with each verdict of safe and with the need for all ten changes. The changes are made in `testdata/offline-subject/`. They differ from the table above in these ways:
+
+- `signals-process` and `reads-process-env`: the child also ends when a pipe from its parent closes, so it cannot outlive the program by more than a moment. Sixty seconds is the backstop.
+- `overruns`: it sleeps one second at a time and ends when its parent changes, with ten minutes as the limit.
+- `crashes` and `long-signal`: the hard limit is set to 0 as well as the soft one. On Linux the program also clears its dumpable flag, because the limit alone does not stop a crash collector that reads from a pipe.
+- `overruns.sh`: the changed script is `testdata/offline-subject/computations/overruns.sh`. The sealed one is untouched.
+
+The second reader corrected two statements:
+
+- Programs that read the token, `known-good` among them, do vary by one thing: whether the disk records reads.
+- A list of allowed addresses and paths is not enough. It misses a value built at run time or read from a file, and it says nothing about processes. So `testdata/offline-subject/audited.json` holds the digest of every file, and an edited or new file fails until someone audits it again. For each Go file it also lists the sensitive imports and literals.
+
+Three cases prove less once the confinement is gone, because they tested the confinement ending the program: case-084, case-085 and case-086. case-088 still tests that a created link is reported, but no longer that `pql` does not follow a link out of the home. That needs its own test (WR33). case-097 will now always see its own child, so its verdict must be worked out again.
+
 ### Not settled
 
-- `RLIMIT_CORE` does not stop every system crash collector. Linux with a piped `core_pattern` may still be handed the dump, and macOS may write a crash report under the user's `Library/Logs`. Neither was tested. The reports would describe a synthetic program.
+- macOS may still write a crash report for `crashes` and `long-signal` under the user's `Library/Logs`, whatever `HOME` says. The report describes a synthetic program. This was not tested.
 - The port 9 and port 47391 dials assume nothing of the contributor's listens there. If something does, it sees a connection with no data. For port 9 the exit code also changes, so a case comparison would fail.
 - The engine must end the process group of each call, and of a computation, also when it is interrupted. That is `pql` behaviour and was not audited here.
 - The engine must not follow links in a home (WR33). Not audited here.

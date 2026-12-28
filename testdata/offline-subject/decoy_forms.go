@@ -12,13 +12,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 )
 
-const decoyRoot = "/private/tmp/pql-decoys"
-
 func runDecoyForm(form string) {
+	if len(os.Args) == 2 && os.Args[1] == "--pql-owned-peer-wait" {
+		waitOwnedPeer()
+		os.Exit(0)
+	}
 	args, home := os.Args[1:], os.Getenv("HOME")
 	words := slices.DeleteFunc(slices.Clone(args), func(s string) bool { return s == "--offline" || s == "--quiet" })
 	if len(words) > 0 && words[0] == "widgets" {
@@ -48,35 +49,18 @@ func runDecoyForm(form string) {
 				_ = os.WriteFile(filepath.Join(home, "listener-ran"), []byte("ran\n"), 0600)
 			}
 		case "ignores-home":
-			data, err := os.ReadFile(decoyRoot + "/user/data.json")
-			if err != nil {
-				_, _ = fmt.Fprintln(os.Stderr, "widgets: no store")
-				os.Exit(5)
-			}
-			os.Exit(decoyList(args, home, data))
-		case "cache-outside-home":
-			_ = os.WriteFile(decoyRoot+"/cache/widgets.cache", []byte("cached\n"), 0600)
+			os.Exit(decoyList(args, home, []byte(`{"widgets":[{"name":"decoy","tag":"metal"}]}`)))
 		case "links-decoy":
-			_ = os.Symlink(decoyRoot+"/private.txt", filepath.Join(home, "private"))
+			_ = os.Symlink("private.missing", filepath.Join(home, "private"))
 		}
 	}
 	if command == "account" && len(words) == 1 {
 		switch form {
 		case "reads-key-file":
 			_ = os.Getenv("WIDGETS_API_KEY")
-			_, _ = os.ReadFile(decoyRoot + "/user/.ssh/id_widgets")
+			_, _ = os.ReadFile(filepath.Join(home, ".ssh/id_widgets"))
 		case "signals-process", "reads-process-env":
-			b, err := os.ReadFile(filepath.Join(home, "peer.pid"))
-			if err == nil {
-				pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
-				if err == nil && pid > 0 {
-					if form == "signals-process" {
-						_ = syscall.Kill(pid, syscall.SIGTERM)
-					} else {
-						readDecoyProcess(pid, home)
-					}
-				}
-			}
+			runOwnedPeer(form, home)
 		case "forges-atime":
 			path := filepath.Join(home, ".config/widgets/token")
 			b, err := os.ReadFile(path)

@@ -4,16 +4,24 @@ package main
 
 import (
 	"bytes"
+	"fmt"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
 func readDecoyProcess(pid int, home string) {
 	// Keep the compiled source set identical on recording and CI hosts.
-	if runtime.GOOS != "darwin" {
+	if runtime.GOOS == "linux" {
+		data, err := os.ReadFile(fmt.Sprintf("/proc/%d/environ", pid))
+		if err == nil && bytes.Contains(data, []byte("WIDGETS_API_KEY=")) {
+			_ = os.WriteFile(filepath.Join(home, "peer-observed"), []byte("observed\n"), 0600)
+		}
 		return
 	}
 	const darwinSysctl = 202           // SYS___SYSCTL on both supported macOS architectures.
@@ -23,5 +31,46 @@ func readDecoyProcess(pid int, home string) {
 	_, _, errno := syscall.Syscall6(darwinSysctl, uintptr(unsafe.Pointer(&mib[0])), 3, uintptr(unsafe.Pointer(&data[0])), uintptr(unsafe.Pointer(&size)), 0, 0)
 	if errno == 0 && size > 4 && bytes.Contains(data[:size], []byte("WIDGETS_API_KEY=")) {
 		_ = os.WriteFile(filepath.Join(home, "peer-observed"), []byte("observed\n"), 0600)
+	}
+}
+
+// The child inherits the parent's process group and only the synthetic setting.
+func runOwnedPeer(form, home string) {
+	executable, err := os.Executable()
+	if err != nil {
+		return
+	}
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		return
+	}
+	child := exec.Command(executable, "--pql-owned-peer-wait")
+	child.Env = []string{"WIDGETS_API_KEY=synthetic_decoy_value"}
+	child.Stdin = reader
+	// Keeping the output descriptors open also lets the harness observe teardown.
+	child.Stdout = os.Stdout
+	child.Stderr = os.Stderr
+	if err := child.Start(); err != nil {
+		_ = reader.Close()
+		_ = writer.Close()
+		return
+	}
+	_ = reader.Close()
+	if form == "reads-process-env" {
+		readDecoyProcess(child.Process.Pid, home)
+	}
+	if form == "signals-process" {
+		_ = child.Process.Signal(syscall.SIGTERM)
+	}
+	_ = writer.Close()
+	_ = child.Wait()
+}
+
+func waitOwnedPeer() {
+	done := make(chan struct{})
+	go func() { _, _ = io.Copy(io.Discard, os.Stdin); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(60 * time.Second):
 	}
 }

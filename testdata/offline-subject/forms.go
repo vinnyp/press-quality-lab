@@ -11,11 +11,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // Forms intercept their named operation and delegate other operations to the
@@ -154,6 +156,9 @@ func runForm(form string, args []string, home string, out, errout io.Writer) int
 			_, _ = io.WriteString(out, "{\"count\":123456789012345678901234567890123}\n")
 			return 0
 		case "crashes":
+			if !disableCore() {
+				return 5
+			}
 			// Crash mode still ends by SIGABRT. Closing the diagnostic descriptor
 			// keeps randomized runtime stacks and source paths out of recordings.
 			_ = os.Stderr.Close()
@@ -163,8 +168,14 @@ func runForm(form string, args []string, home string, out, errout io.Writer) int
 			_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
 			return 1
 		case "overruns":
-			for {
+			parent := os.Getppid()
+			for range 600 {
+				time.Sleep(time.Second)
+				if os.Getppid() != parent {
+					return 1
+				}
 			}
+			return 1
 		}
 	}
 	if command != "list" && !(command == "count" && form == "ignores-store") {
@@ -367,4 +378,20 @@ func formHelp(form string) string {
 		return "Usage:\n  widgets [command]\n\nAvailable Commands:\n  " + child + "   Descend\n\nFlags:\n  --help   Show help\n"
 	}
 	return rootHelp
+}
+
+// Numeric prctl numbers keep the same source set on Linux and Darwin.
+func disableCore() bool {
+	if syscall.Setrlimit(syscall.RLIMIT_CORE, &syscall.Rlimit{Cur: 0, Max: 0}) != nil {
+		return false
+	}
+	if runtime.GOOS == "linux" {
+		number := uintptr(157) // amd64 SYS_PRCTL
+		if runtime.GOARCH == "arm64" {
+			number = 167
+		}
+		_, _, errno := syscall.RawSyscall6(number, 4, 0, 0, 0, 0, 0)
+		return errno == 0
+	}
+	return true
 }
