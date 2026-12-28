@@ -36,6 +36,9 @@ type Invocation struct {
 	// RelayAt binds relay offsets to the same monotonic origin as Elapsed.
 	// A caller cannot know the launch clock before Observe has prepared pipes.
 	RelayAt func(time.Time) Intervals
+
+	// endImmediateGroup lets package tests order exit between the sample and kill.
+	endImmediateGroup func(int) (bool, error)
 }
 
 // Result is raw evidence; U11a applies the live decision table.
@@ -194,20 +197,25 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 		}
 	}
 	var sent bool
+	var leaderExited bool
 	var endErr error
 	if inv.ImmediateKill {
 		// Sample before signalling, while the unreaped leader pins the group.
 		exited, lookupErr := throwaway.ProcessExited(proc.Pid)
-		sent, endErr = throwaway.EndImmediateGroup(proc.Pid)
+		end := inv.endImmediateGroup
+		if end == nil {
+			end = throwaway.EndImmediateGroup
+		}
+		_, endErr = end(proc.Pid)
 		endErr = errors.Join(lookupErr, endErr)
-		result.EngineKilled = sent && !exited
+		leaderExited = exited
 	} else {
 		sent, endErr = throwaway.EndLiveGroup(proc.Pid)
 		result.EngineKilled = sent
 	}
 	// The group may exit naturally between the last sample and termination.
 	// QL42 reads stop flags only when the engine actually ended the run.
-	if !result.EngineKilled && endErr == nil {
+	if !inv.ImmediateKill && !result.EngineKilled && endErr == nil {
 		result.Timing.OverBudget = false
 		result.Timing.AtCeiling = false
 	}
@@ -229,6 +237,13 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 		result.ExitCode = state.ExitCode()
 		if status, ok := state.Sys().(syscall.WaitStatus); ok && status.Signaled() {
 			result.Signal = status.Signal()
+		}
+	}
+	if inv.ImmediateKill {
+		result.EngineKilled = !leaderExited && result.Signal == syscall.SIGKILL
+		if !result.EngineKilled && endErr == nil {
+			result.Timing.OverBudget = false
+			result.Timing.AtCeiling = false
 		}
 	}
 	return result, errors.Join(err, e, endErr, waitErr, outDeadline, errDeadline, outErr, errErr, forgetErr)

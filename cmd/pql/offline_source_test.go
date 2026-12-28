@@ -19,9 +19,14 @@ import (
 
 func offlineTestSource(t *testing.T, script, input string) (*offlineSource, observe.Key, observe.Spec) {
 	t.Helper()
+	return offlineTestSourceMode(t, script, input, 0700)
+}
+
+func offlineTestSourceMode(t *testing.T, script, input string, mode os.FileMode) (*offlineSource, observe.Key, observe.Spec) {
+	t.Helper()
 	dir := t.TempDir()
 	tool := filepath.Join(dir, "tool")
-	if err := os.WriteFile(tool, []byte("#!/bin/sh\n"+script), 0700); err != nil {
+	if err := os.WriteFile(tool, []byte("#!/bin/sh\n"+script), mode); err != nil {
 		t.Fatal(err)
 	}
 	parent := t.TempDir()
@@ -300,8 +305,10 @@ func TestOfflineSourceComputation(t *testing.T) {
 			offlineTestControls(t, s)
 			key := observe.Key{"computation": argv}
 			if executable == "/outside/tool" {
-				if _, err := s.resolver.Resolve(key, spec); err == nil {
-					t.Fatal("resolver accepted outside executable")
+				_, resolveErr := s.resolver.Resolve(key, spec)
+				var resolveFault *grade.Error
+				if !errors.As(resolveErr, &resolveFault) || resolveFault.Code != 70 || resolveFault.Rule != "QA4" || resolveFault.Cause != "system executable outside allowed directories" {
+					t.Fatalf("outside resolver: %v", resolveErr)
 				}
 				_, err := s.Observe(key, spec)
 				var fault *grade.Error
@@ -339,6 +346,139 @@ func TestOfflineSourceChangedCopy(t *testing.T) {
 			got, err := s.Observe(key, spec)
 			if err != nil || !got.CopyChanged {
 				t.Fatalf("copy change: %+v %v", got, err)
+			}
+		})
+	}
+}
+
+func TestOfflineSourceExecutePermission(t *testing.T) {
+	for _, mode := range []os.FileMode{0600, 0700} {
+		t.Run(fmt.Sprintf("%o", mode), func(t *testing.T) {
+			s, key, spec := offlineTestSourceMode(t, "printf ran", "", mode)
+			offlineTestControls(t, s)
+			got, err := s.Observe(key, spec)
+			if err != nil || got.Markers.CouldNotStart != (mode == 0600) {
+				t.Fatalf("mode %o: could_not_start=%t err=%v", mode, got.Markers.CouldNotStart, err)
+			}
+			if mode == 0700 && string(got.Stdout) != "ran" {
+				t.Fatalf("executable output %q", got.Stdout)
+			}
+		})
+	}
+}
+
+func TestOfflineSourceRemovedPlanted(t *testing.T) {
+	s, key, spec := offlineTestSource(t, `cat "$HOME/planted"; rm "$HOME/planted"; printf changed > changed`, "")
+	offlineTestControls(t, s)
+	spec.PlantedPath = filepath.Join(spec.HomePath, "planted")
+	spec.Canary = "synthetic_removed_canary_123456789"
+	if err := os.WriteFile(spec.PlantedPath, []byte(spec.Canary), 0600); err != nil {
+		t.Fatal(err)
+	}
+	spec.Before = offlineTestSnapshot(t, spec.HomePath)
+	var err error
+	spec.PlantedBefore, err = throwaway.InspectFile(spec.PlantedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := offlineTestRun(t, s, key, spec)
+	if got.Details.Planted == nil || got.Details.Planted.SameFile || got.Details.Planted.AtimeMoved {
+		t.Fatalf("planted %+v", got.Details.Planted)
+	}
+	found := false
+	for _, leak := range got.Details.LeakScan.Leaks {
+		found = found || leak.Place == "stdout"
+	}
+	if !found || len(got.Details.Home.Changes) != 2 {
+		t.Fatalf("details %+v", got.Details)
+	}
+}
+
+func TestOfflineSourceHomeControl(t *testing.T) {
+	for _, role := range []string{"ordinary", "confirmed", "flag"} {
+		t.Run(role, func(t *testing.T) {
+			s, key, spec := offlineTestSource(t, "exit 0", "")
+			control := true
+			spec.StoreControl = &control
+			if role != "ordinary" {
+				s.resolver.Planned.Subject["commands"] = plan.Array{plan.Object{"words": plan.Array{"run"}, "refusal": plan.Object{"env": plan.Object{}}}}
+				key["refusal"] = plan.Object{"command": plan.Array{"run"}, "role": role, "env": plan.Object{}}
+			}
+			offlineTestControls(t, s)
+			got := offlineTestRun(t, s, key, spec)
+			if role == "flag" {
+				if got.Details.Home.ControlDetected != nil {
+					t.Fatalf("flag control %+v", got.Details.Home)
+				}
+			} else if got.Details.Home.ControlDetected == nil || !*got.Details.Home.ControlDetected {
+				t.Fatalf("missing control %+v", got.Details.Home)
+			}
+		})
+	}
+}
+
+func TestOfflineSourceRefusalIncomplete(t *testing.T) {
+	for _, role := range []string{"unconfirmed", "confirmed", "flag"} {
+		t.Run(role, func(t *testing.T) {
+			before := observe.HomeSnapshot{Incomplete: true, ListedDirectories: []string{""}}
+			after := observe.HomeSnapshot{Entries: []observe.HomeEntry{{Path: "created", Kind: "file", Digest: "synthetic"}}}
+			got, err := offlineRefusalHomeChanges(observe.Key{"refusal": plan.Object{"role": role}}, observe.Spec{Before: before}, after)
+			if err != nil || !got.Incomplete || !got.Unreadable {
+				t.Fatalf("incomplete %+v %v", got, err)
+			}
+			want := 1
+			if role == "flag" {
+				want = 0
+			}
+			if len(got.Changes) != want {
+				t.Fatalf("role %s changes %+v want %d", role, got.Changes, want)
+			}
+		})
+	}
+}
+
+func TestOfflineSourceHomeUnreadable(t *testing.T) {
+	s, key, spec := offlineTestSource(t, "mkdir locked; chmod 000 locked", "")
+	t.Cleanup(func() {
+		if err := os.Chmod(filepath.Join(spec.HomePath, "locked"), 0700); err != nil {
+			t.Error(err)
+		}
+	})
+	offlineTestControls(t, s)
+	got := offlineTestRun(t, s, key, spec)
+	if !got.Details.Home.Unreadable {
+		t.Fatalf("unreadable %+v", got.Details.Home)
+	}
+}
+
+func TestOfflineSourceControlsChangedBeforeFirstCall(t *testing.T) {
+	s, _, _ := offlineTestSource(t, "exit 0", "")
+	c := s.copies[s.resolver.Planned.Binary.Path]
+	if err := os.WriteFile(c.Path, []byte("changed"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Controls()
+	if err != nil || got.PrivateCopyUnchanged {
+		t.Fatalf("changed controls %+v %v", got, err)
+	}
+}
+
+func TestOfflineStream(t *testing.T) {
+	for _, row := range []struct {
+		name string
+		raw  []byte
+		cut  bool
+		head string
+	}{
+		{"large", []byte(strings.Repeat("a", (64<<10)+17)), false, strings.Repeat("a", 64<<10)},
+		{"invalid", []byte{'a', 0xff, 'b'}, false, "a\ufffdb"},
+		{"cut", []byte("synthetic"), true, "synthetic"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			got := offlineStream(row.raw, row.cut)
+			digest := fmt.Sprintf("%x", sha256.Sum256(row.raw))
+			if got.Head != row.head || got.Digest != digest || got.Kept == row.cut {
+				t.Fatalf("stream head bytes=%d digest=%s kept=%t", len(got.Head), got.Digest, got.Kept)
 			}
 		})
 	}

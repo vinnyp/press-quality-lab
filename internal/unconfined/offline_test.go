@@ -243,3 +243,59 @@ func TestImmediateCaptureExpiredDeadline(t *testing.T) {
 		})
 	}
 }
+
+func TestImmediateKillSampleRace(t *testing.T) {
+	for _, natural := range []bool{true, false} {
+		t.Run(fmt.Sprint(natural), func(t *testing.T) {
+			s, inv := offlineInvocation(t)
+			inv.ImmediateKill = true
+			inv.Budget.Duration = 20 * time.Millisecond
+			inv.Args = []string{"-c", `while test ! -f release; do sleep 0.001; done; exit 7`}
+			inv.endImmediateGroup = func(pid int) (bool, error) {
+				if natural {
+					if err := os.WriteFile(filepath.Join(inv.Settings.Home, "release"), nil, 0600); err != nil {
+						return false, err
+					}
+					deadline := time.Now().Add(5 * time.Second)
+					for {
+						exited, err := throwaway.ProcessExited(pid)
+						if err != nil {
+							return false, err
+						}
+						if exited {
+							break
+						}
+						if time.Now().After(deadline) {
+							return false, fmt.Errorf("leader did not exit")
+						}
+						time.Sleep(time.Millisecond)
+					}
+				}
+				_, err := throwaway.EndImmediateGroup(pid)
+				// A repeat may finish the kill after the first attempt reported no signal.
+				return natural, err
+			}
+			got, err := s.Observe(inv)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if natural {
+				if got.ExitCode != 7 || got.EngineKilled || got.Timing.OverBudget || got.Timing.AtCeiling {
+					t.Fatalf("natural race %+v", got)
+				}
+			} else if !got.EngineKilled || got.Signal != syscall.SIGKILL || !got.Timing.OverBudget {
+				t.Fatalf("repeat kill %+v", got)
+			}
+		})
+	}
+}
+
+func TestImmediateKillNaturalSignal(t *testing.T) {
+	s, inv := offlineInvocation(t)
+	inv.ImmediateKill = true
+	inv.Args = []string{"-c", "kill -KILL $$"}
+	got, err := s.Observe(inv)
+	if err != nil || got.Signal != syscall.SIGKILL || got.EngineKilled || got.Timing.OverBudget || got.Timing.AtCeiling {
+		t.Fatalf("natural signal %+v %v", got, err)
+	}
+}

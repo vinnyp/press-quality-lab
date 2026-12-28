@@ -51,7 +51,11 @@ func newOfflineSource(p grade.Planned, w *throwaway.Workspace) (*offlineSource, 
 			}
 			return nil
 		}
-		c, err := w.StageLive(executable.Path, true, filepath.Dir(executable.Path))
+		info, err := os.Stat(executable.Path)
+		if err != nil {
+			return offlineResolverFault(err.Error())
+		}
+		c, err := w.StageLive(executable.Path, info.Mode().Perm()&0111 != 0, filepath.Dir(executable.Path))
 		if err != nil {
 			return offlineResolverFault(err.Error())
 		}
@@ -211,10 +215,13 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 	// Capture metadata before either the snapshot or scan reads the planted file.
 	if spec.PlantedPath != "" {
 		after, e := throwaway.InspectFile(spec.PlantedPath)
-		if e != nil {
+		if e != nil && !errors.Is(e, os.ErrNotExist) && !errors.Is(e, syscall.ENOTDIR) && !errors.Is(e, os.ErrPermission) {
 			return run, e
 		}
-		facts := observe.PlantedFacts(spec.PlantedBefore, after)
+		facts := observe.Planted{}
+		if e == nil {
+			facts = observe.PlantedFacts(spec.PlantedBefore, after)
+		}
 		run.Details.Planted = &facts
 		relative, err = filepath.Rel(spec.HomePath, spec.PlantedPath)
 		if err != nil {

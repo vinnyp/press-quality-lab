@@ -3,10 +3,12 @@ package main
 // This temporary parity test intentionally imports confine. Delete this file
 // with that package once the unconfined offline trial replaces confinement.
 import (
+	"errors"
 	"reflect"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/confine"
+	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 )
@@ -62,7 +64,9 @@ func TestOfflineSourceComputationResolverParity(t *testing.T) {
 		t.Fatalf("computation resolution differs: %+v %+v", a, b)
 	}
 	spec.CapturePaths = nil
-	if _, err := s.resolver.Resolve(key, spec); err == nil {
-		t.Fatal("missing capture accepted")
+	_, err = s.resolver.Resolve(key, spec)
+	var fault *grade.Error
+	if !errors.As(err, &fault) || fault.Code != 70 || fault.Rule != "QA4" || fault.Cause != "QA4: missing capture path" {
+		t.Fatalf("missing capture: %v", err)
 	}
 }
