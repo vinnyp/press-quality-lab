@@ -86,6 +86,8 @@ func ApplicationSupportRoot() (string, error) {
 // Host must contain the actual host facts supplied by the caller (KTD8).
 // SubjectFilePath must be the canonical absolute subject-file path.
 type Record struct {
+	Rules           strictjson.Object
+	Offline         strictjson.Object
 	Steering        strictjson.Object
 	Listed          strictjson.Object
 	Mode            string
@@ -124,6 +126,7 @@ func (r Record) Document() strictjson.Object {
 		path = *r.DisplaySubjectFilePath
 	}
 	doc := strictjson.Object{
+		"rules":                r.Rules,
 		"record_version":       "1.5",
 		"spec_version":         "1.5",
 		"mode":                 r.mode(),
@@ -144,6 +147,9 @@ func (r Record) Document() strictjson.Object {
 		"next_actions":         nonnil(r.NextActions),
 		"offline_settings":     nonnil(r.OfflineSettings),
 		"bookkeeping_excluded": nonnil(r.BookkeepingExcluded),
+	}
+	if r.mode() == "offline" && r.Offline != nil {
+		doc["statements"] = r.Offline["statements"]
 	}
 	if r.Steering != nil {
 		doc["steering"] = r.Steering

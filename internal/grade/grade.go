@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"reflect"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,6 +26,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/ruleset"
 	"github.com/vinnyp/press-quality-lab/internal/scorecard"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
 	"github.com/vinnyp/press-quality-lab/internal/store"
@@ -79,6 +81,8 @@ type LiveHomeGuard interface {
 // Source is constructed inside the funnel. Its trace closes only after groups
 // end and the collector stops; otherwise a stuck collector may still hold it.
 type Dependencies struct {
+	// Rules describes the embedded rules before subject access.
+	Rules func() (ruleset.Result, error)
 	// OfflineApproval runs after the pre-check, before source construction or controls.
 	OfflineApproval func(Planned) error
 	// approvalNonce is retained across store opens until the approval row reads it.
@@ -144,6 +148,15 @@ type Dependencies struct {
 func UserIDs() (int, int) { return os.Getuid(), os.Geteuid() }
 
 func defaults(d Dependencies) Dependencies {
+	if d.Rules == nil {
+		d.Rules = func() (ruleset.Result, error) {
+			info, _ := debug.ReadBuildInfo()
+			if info == nil {
+				info = &debug.BuildInfo{}
+			}
+			return ruleset.Describe(*info)
+		}
+	}
 	if d.Now == nil {
 		d.Now = time.Now
 	}
@@ -220,9 +233,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var postJudgeFaults []string
 	var baselineInUse bool
 	var notes []string
-	var result = Result{Mode: "offline"}
+	var result = Result{Mode: "offline", Offline: strictjson.Object{"statements": strictjson.Array{}}}
 	if o.Mode.IsLive() {
 		result.Mode = gradeMode(o.Mode)
+		result.Offline = nil
 	}
 	var refreshLiveSummary func() error
 	var refreshGate func()
@@ -485,6 +499,11 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if effective == 0 {
 		return 70, failure(70, "QH3", "effective user is root")
 	}
+	rules, rulesErr := d.Rules()
+	if rulesErr != nil {
+		return 70, failure(70, "QR20", rulesErr.Error())
+	}
+	result.Rules = &rules
 	if d.Prepare != nil {
 		closeSource, err = d.Prepare()
 		if err != nil {
@@ -692,7 +711,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		hostValue.BinaryCommit = d.BinaryCommit()
 	}
 	host := hostValue.recordFields()
-	result = Result{Listed: result.Listed, Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
+	result = Result{Rules: result.Rules, Offline: result.Offline, Listed: result.Listed, Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
 	if o.Mode.IsLive() {
 		result.Mode = gradeMode(o.Mode)
 		result.Standing = Standing{Standing: "none"}
@@ -869,7 +888,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 		live := result.Live
 		recovery := result.recovery
-		result = Result{Listed: listedFacts(p, o.Mode, s, checks, d.Masker), Steering: result.Steering, recovery: recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		result = Result{Rules: result.Rules, Offline: result.Offline, Listed: listedFacts(p, o.Mode, s, checks, d.Masker), Steering: result.Steering, recovery: recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
 		if o.Mode.IsLive() {
 			result.Standing.Standing = "none"
 		}
@@ -885,7 +904,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if !markersOK {
 			return 70, failure(70, "QE16", "parsed subject shape lost")
 		}
-		_ = offlineHomeFacts // QE27 inputs retained at the record boundary for U11.
+		if !o.Mode.IsLive() {
+			statements := offlineStatements(offlineHomeFacts, checks)
+			for i, v := range statements {
+				statements[i] = d.Masker.Mask(v.(string))
+			}
+			result.Offline = strictjson.Object{"statements": statements}
+		}
 		input, names, err := record.Build(record.Input{Mode: o.Mode, Plan: p, Results: results, Request: request, Scope: scopes, SubjectFacts: facts, Markers: markers, Scripted: o.Scripted, Masker: d.Masker})
 		if err != nil {
 			return 70, err
@@ -913,7 +938,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if err != nil {
 			return 70, err
 		}
-		result = Result{Listed: result.Listed, Steering: result.Steering, recovery: result.recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		result = Result{Rules: result.Rules, Offline: result.Offline, Listed: result.Listed, Steering: result.Steering, recovery: result.recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
 		if o.Mode.IsLive() {
 			result.Standing.Standing = "none"
 		}
@@ -941,7 +966,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			code = 70
 		}
 
-		r := store.Record{Listed: result.Listed, Steering: steeringMember, Mode: result.Mode, Live: result.Live, Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
+		r := store.Record{Rules: result.Rules.Document(), Offline: result.Offline, Listed: result.Listed, Steering: steeringMember, Mode: result.Mode, Live: result.Live, Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
 		if s["seed"] != nil {
 			digest, digestErr := plan.SeedDigest(in.Seed)
 			if digestErr != nil {

@@ -81,6 +81,21 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		rowNote = "; rows unproven: " + text(len(arr(rows["unproven"]))) + " of " + text(rows["read"])
 	}
 	p.line("pql " + text(doc["request"]) + ": " + text(word) + " (exit " + exit + ")" + label(verdict) + rowNote)
+	for _, statement := range arr(doc["statements"]) {
+		p.line(text(statement))
+	}
+	if rules := obj(doc["rules"]); rules != nil {
+		line := "These rules are not approved: the build's commit is unknown."
+		if rules["approved"] != nil {
+			line = fmt.Sprintf("Rules: approved as %s (judge %s, conformance %s, steering %s). Built from commit %s.", text(rules["approved"]), text(obj(rules["judge"])["version"]), text(obj(rules["conformance"])["version"]), text(obj(rules["steering"])["version"]), text(rules["commit"]))
+		} else if rules["reason"] == "no_match" {
+			line = "These rules are not approved: they match no approved version. Built from commit " + text(rules["commit"]) + "."
+		}
+		p.line(line)
+		for _, spec := range []struct{ key, label string }{{"judge", "Judge"}, {"conformance", "Conformance"}, {"steering", "Steering"}} {
+			p.line(spec.label + " rules digest: " + text(obj(rules[spec.key])["digest"]))
+		}
+	}
 	if doc["mode"] == "live" || doc["mode"] == "replay" {
 		live := obj(doc["live"])
 		p.line("mode: " + text(doc["mode"]) + "; standing: none")

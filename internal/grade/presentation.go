@@ -43,7 +43,15 @@ func (r Result) Report() strictjson.Object {
 	if r.Listed != nil {
 		listed = r.Listed
 	}
-	report := strictjson.Object{"report_version": "5", "listed": listed, "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
+	var offline any
+	if r.Offline != nil {
+		offline = r.Offline
+	}
+	var rules any
+	if r.Rules != nil {
+		rules = r.Rules.Document()
+	}
+	report := strictjson.Object{"rules": rules, "offline": offline, "report_version": "5", "listed": listed, "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
 	if r.Mode == "live" && r.SteeringRequested {
 		report["steering"] = nil
 		if steering := r.recoveryReport(); steering != nil {
