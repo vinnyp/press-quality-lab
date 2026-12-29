@@ -72,7 +72,7 @@ func TestOfflineSourceRealHomeChanges(t *testing.T) {
 	}
 }
 
-func TestOfflineSourceUnreadableBeforeStillRuns(t *testing.T) {
+func TestOfflineSourceAbsentHomeStillRuns(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	s, key, spec := offlineTestSource(t, "printf ran", "")
@@ -84,7 +84,7 @@ func TestOfflineSourceUnreadableBeforeStillRuns(t *testing.T) {
 		t.Fatal("first metadata failure prevented subject run")
 	}
 	paths, _, err := s.OfflineHomeChanges()
-	if err != nil || !reflect.DeepEqual(paths, []string{"."}) {
+	if err != nil || len(paths) != 0 {
 		t.Fatalf("unreadable: %v %v", paths, err)
 	}
 }

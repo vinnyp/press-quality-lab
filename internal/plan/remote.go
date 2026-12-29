@@ -83,7 +83,6 @@ func markOffline(p *Plan, help subject.HelpStatements, fileOnly bool) {
 		for _, mark := range marks[stop:] {
 			suffix.Unstated = suffix.Unstated || mark.Unstated
 			suffix.LeftOut = suffix.LeftOut || mark.LeftOut
-			suffix.Reasons = append(suffix.Reasons, mark.Reasons...)
 		}
 		suffix.LeftOut = suffix.LeftOut && !suffix.Unstated
 		for i := range book.Steps {
@@ -91,6 +90,11 @@ func markOffline(p *Plan, help subject.HelpStatements, fileOnly bool) {
 			mark := marks[i]
 			if i >= stop {
 				mark = suffix
+				// Status follows the stopped suffix, but QE28 lists only calls
+				// this check needs, plus the call that stopped its runbook.
+				for _, needed := range marks[:i+1] {
+					mark.Reasons = append(mark.Reasons, needed.Reasons...)
+				}
 			}
 			if fileOnly || !step.Remote.LeftOut {
 				step.Remote = mark

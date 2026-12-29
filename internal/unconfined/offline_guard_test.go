@@ -46,14 +46,14 @@ func TestOfflineGuardBothHomes(t *testing.T) {
 	}
 }
 
-func TestOfflineGuardUnreadableBeforeStillConstructed(t *testing.T) {
+func TestOfflineGuardAbsentBeforeRemainsAbsent(t *testing.T) {
 	home := t.TempDir()
 	g := offlineGuardAt([]string{filepath.Join(home, "missing")}, "store", nil)
 	if err := os.Mkdir(filepath.Join(home, "missing"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	got, err := g.Changes()
-	if err != nil || !reflect.DeepEqual(got, []string{".", "store", "store-journal", "store-wal"}) {
+	if err != nil || len(got) != 0 {
 		t.Fatalf("before failure lost: %v %v", got, err)
 	}
 }

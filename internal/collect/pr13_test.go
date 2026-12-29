@@ -139,7 +139,11 @@ func TestDestructivePreflight(t *testing.T) {
 		p.Checks = append(p.Checks, discoveryCheck())
 		source := loopSourceWith(func(observe.Key) observe.Run { return cleanLoopRun() })
 		positive, err := Collect(p, source, Options{RunDirectory: t.TempDir()})
-		if err != nil || len(source.keys) != 3 {
+		wantCalls := 3
+		if outside {
+			wantCalls = 2 // QO8: no required later check needs remove.
+		}
+		if err != nil || len(source.keys) != wantCalls {
 			t.Fatal(positive, err, source.keys)
 		}
 		for _, ch := range positive {

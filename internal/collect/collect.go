@@ -355,7 +355,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				break
 			}
 		}
-		for _, step := range book.Steps {
+		for stepIndex, step := range book.Steps {
 			stopped := decide.Stopped(previous, earlier, membership)
 			facts := decide.Evidence{Discovery: discovery, Membership: membership, Earlier: earlier, Captures: captures}
 			eligible := map[int]bool{}
@@ -369,7 +369,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 			}
 			var stepRun *observe.Invocation
 			var serverStart *observe.Invocation
-			if len(step.Required) == 0 && !step.Remote.LeftOut && !step.Remote.Unstated {
+			if len(step.Required) == 0 && !step.Remote.LeftOut && !step.Remote.Unstated && (context.Mode.IsLive() || laterOfflineCheckNeeds(book, stepIndex, p.Checks)) {
 				bookName, bookOK := step.Key["runbook"].(string)
 				stepName, stepOK := step.Key["step"].(string)
 				if context.Mode.IsLive() && step.Key["kind"] == "tool_call" {
@@ -557,4 +557,16 @@ func Build(in plan.Input, source observe.Source) ([]Check, error) {
 		return nil, err
 	}
 	return Collect(p, source)
+}
+
+// QO8 permits a shared earlier call only for a check whose calls may run.
+func laterOfflineCheckNeeds(book plan.Runbook, index int, checks []plan.Check) bool {
+	for _, step := range book.Steps[index+1:] {
+		for _, i := range step.Required {
+			if !checks[i].Remote.LeftOut && !checks[i].Remote.Unstated {
+				return true
+			}
+		}
+	}
+	return false
 }

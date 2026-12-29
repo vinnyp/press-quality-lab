@@ -69,8 +69,11 @@ func realHomeMetadata(home, store string, configs []string, offline bool, hooks 
 	out = LiveMetadataSet{}
 	var root *os.Root
 	if offline {
-		info, e := os.Stat(home)
-		if e != nil || !info.IsDir() {
+		// No listed place means no metadata can be unreadable (QH34).
+		if store == "" && len(configs) == 0 {
+			return out, nil
+		}
+		if home == "" {
 			out["."] = LiveMetadata{Unreadable: true}
 			return out, nil
 		}

@@ -27,7 +27,13 @@ func applyOfflineHomeGuard(checks []collect.Check, paths []string) string {
 		if ch.Plan.Remote.LeftOut {
 			continue
 		}
-		ch.Result = decide.Result{Outcome: decide.NotObserved, Reason: "precondition_unmet", Cause: "real_home_changed", Level: 1}
+		ch.Result.Outcome = decide.NotObserved
+		ch.Result.Reason = "precondition_unmet"
+		ch.Result.Cause = "real_home_changed"
+		ch.Result.Level = 1
+		ch.Result.FailureKind = ""
+		ch.Result.CauseExchange = ""
+		ch.Result.ComparisonDetail = ""
 	}
 	return "Cause: real_home_changed. Path relative to home: " + paths[0] + ". Stop every other program that uses the tool's own data, check that the subject reads its data only under HOME, and grade again."
 }

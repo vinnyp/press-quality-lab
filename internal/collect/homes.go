@@ -346,6 +346,11 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 		return observe.Run{}, err
 	}
 	run, err := s.source.Observe(key, prepared)
+	if !ch.Mode.IsLive() && key["computation"] != nil {
+		if seedErr := s.checkComputationSeed(ch); seedErr != nil {
+			return observe.Run{}, seedErr
+		}
+	}
 	if err != nil {
 		return observe.Run{}, err
 	}
