@@ -118,6 +118,95 @@ class OutcomesTest(unittest.TestCase):
         self.assertEqual((value.get('outcome'), value.get('reason'), value.get('failure_kind'), value.get('cause')),
                          (outcome, reason, failure, cause))
 
+    def test_runner_uses_uv(self):
+        text = (PATH.parent.parent / 'check.sh').read_text()
+        line = next(line for line in text.splitlines() if 'scripts/test_expected_outcomes.py' in line)
+        self.assertEqual(line, 'PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_expected_outcomes.py')
+
+    def test_runner_mutation_is_caught(self):
+        mutant = 'PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_expected_outcomes.py'
+        outcome = unittest.TestResult()
+        with patch.object(Path, 'read_text', return_value=mutant):
+            OutcomesTest('test_runner_uses_uv').run(outcome)
+        self.assertEqual(len(outcome.failures), 1)
+        self.assertEqual(outcome.errors, [])
+
+    def test_null_members_are_present(self):
+        o = self.oracle()
+        row = o.finish({'probe':'bare', 'words':None}, E['result'](), [], 'availability')
+        expected = {'outcome':'held', 'reason':None, 'failure_kind':None,
+                    'cause':None, 'target_size':None, 'precondition_observed':None}
+        self.assertEqual({key:row[key] for key in expected}, expected)
+        self.assertEqual({key:row['evidence'][key] for key in expected if key != 'cause'},
+                         {key:value for key,value in expected.items() if key != 'cause'})
+        self.assertNotIn('expected', row)
+        left = o.finish({'probe':'bare'}, {'left_out':True, 'not_run':'remote'}, [], 'availability')
+        self.assertNotIn('evidence', left)
+
+    def test_request_scopes_and_unknown_members(self):
+        recording = self.oracle().recording
+        legal = [['conformance'], ['conformance','destructive'], ['steering'], ['steering','compare'],
+                 ['conformance','steering'], ['conformance','destructive','steering'],
+                 ['conformance','steering','compare'], ['conformance','destructive','steering','compare']]
+        for scope in legal:
+            self.assertEqual(E['Oracle'](subject(), {'scope':scope}, recording).scope, scope)
+        for scope in ([], ['compare'], ['destructive'], ['conformance','compare'],
+                      ['steering','steering'], ['unknown']):
+            with self.assertRaisesRegex(ValueError, 'invalid scope'):
+                E['Oracle'](subject(), {'scope':scope}, recording)
+        for member in ('dimensions', 'other'):
+            with self.assertRaisesRegex(ValueError, 'unknown request member'):
+                E['Oracle'](subject(), {'scope':['conformance'], member:[]}, recording)
+
+    def test_forbidden_placeholder_positions(self):
+        o = self.oracle(subject([command(['one'])]))
+        self.book(o, [['one']])
+        E['Oracle'](o.subject, {}, o.recording)
+        for location in ('env', 'literal'):
+            s = copy.deepcopy(o.subject)
+            if location == 'env':
+                s['offline'] = [dict(applies_to=[['one']], args=[], env={'placeholder':'Supply environment.'})]
+            else:
+                s['runbooks'][0]['steps'][0]['checks'][0]['expected'] = {'literal':{'placeholder':'Supply expected output.'}}
+            # Both are ordinary JSON shapes accepted by their enclosing schema;
+            # QS5 independently forbids their placeholder position.
+            SUBJECT_VALIDATOR.validate(s)
+            with self.assertRaisesRegex(ValueError, 'placeholder not allowed at'):
+                E['Oracle'](s, {}, o.recording)
+        s = copy.deepcopy(o.subject)
+        s['binary'] = {'placeholder':'Supply the executable.'}
+        E['Oracle'](s, {}, o.recording)
+
+    def test_crash_trailing_carriage_return(self):
+        prefix = b'    at example\nNode.js v1.2.3'
+        self.assertTrue(E['crashed'](run(err=prefix + b'\r\n', code=1)))
+        self.assertTrue(E['crashed'](run(err=prefix, code=1)))
+        self.assertFalse(E['crashed'](run(err=prefix + b'\r', code=1)))
+
+    def test_help_word_boundaries_and_duplicates(self):
+        for separator in (b'\r', b'\v', b'\f', b'\xc2\xa0'):
+            self.assertEqual(E['help_names'](run(b'Commands:\n  ' + separator + b'\n'))[0], [separator.decode()])
+            name = (b'one' + separator + b'two').decode()
+            names, known, _, _ = E['help_names'](run(b'Commands:\n  ' + name.encode() + b', alias' + separator + b'name  description\n'))
+            self.assertEqual(names, [name])
+            self.assertEqual(known, [name, 'alias' + separator.decode() + 'name'])
+        o = self.oracle(subject([command(['one'])]))
+        self.help(o, [], b'Commands:\n  one first\n  one second\n')
+        self.help(o, ['one'])
+        o.discover()
+        self.check_result(o.results[0])
+        self.assertEqual(o.found, [['one']])
+        self.assertEqual(len(o.calls), 2)
+
+    def test_placeholder_keeps_earlier_step_call(self):
+        o = self.oracle(subject([command(['one']), command(['two'], writes={'placeholder':'Supply write behavior.'})]))
+        book = self.book(o, [['one'], ['two']])
+        book['steps'][0]['checks'][0]['dimension'] = 'destructive-guard'
+        o.scope = ['conformance']
+        o.runbooks()
+        self.assertEqual(o.calls, [o.key(['one'], 'runbook', 'book', '0')])
+        self.check_result(o.results[0], 'not_observed', 'placeholder_unfilled')
+
     def test_end_order_and_exit_codes(self):
         for end, expected in [
                 ({'kind': 'could_not_start'}, ('not_observed', 'could_not_start', None)),
@@ -634,6 +723,19 @@ class OutcomesTest(unittest.TestCase):
             ("if earlier:", 'if False:', 'test_runbook_remote_missing_and_earlier_failure'),
             ("if count == 0 and not description.get('may_be_empty', declaration.get('may_be_empty')):", 'if False:', 'test_rows_formats_reasons_and_red_precedence'),
         ]
+        rows += [
+            (r"not line.strip(' \t'):", 'not line.strip():', 'test_help_word_boundaries_and_duplicates'),
+            ("row = dict(coordinate, **value, left_out=False)", "row = dict(coordinate, **{k:v for k,v in value.items() if v is not None}, left_out=False)", 'test_null_members_are_present'),
+            ("row['evidence']['targets'] = target_rows", "row['evidence']['targets'] = target_rows\n            row['evidence'] = {k:v for k,v in row['evidence'].items() if v is not None}", 'test_null_members_are_present'),
+            ("or len(set(self.scope)) != len(self.scope)", '', 'test_request_scopes_and_unknown_members'),
+            ("if set(request) - {'scope'}:", 'if False:', 'test_request_scopes_and_unknown_members'),
+            ("or ('compare' in self.scope and 'steering' not in self.scope)", '', 'test_request_scopes_and_unknown_members'),
+            ("        validate_placeholders(subject)", '        pass', 'test_forbidden_placeholder_positions'),
+            ("raw(run, 'stderr').replace(b'\\r\\n', b'\\n').split(b'\\n')", "[line.rstrip(b'\\r') for line in raw(run, 'stderr').split(b'\\n')]", 'test_crash_trailing_carriage_return'),
+            (r"words = re.split('[ \t]+', line.lstrip(' '))", 'words = line.split()', 'test_help_word_boundaries_and_duplicates'),
+            ("if name not in names:", 'if True:', 'test_help_word_boundaries_and_duplicates'),
+            ("if i <= last_needed and not any(in_scope(c) for c in step['checks']):", "if i <= last_needed and not self.depends_placeholder(keys, None) and not any(in_scope(c) for c in step['checks']):", 'test_placeholder_keeps_earlier_step_call'),
+        ]
         for old, new, witness in rows:
             self.assertIn(old, source)
             namespace = {'__file__': str(PATH), '__name__':'expected_mutant'}
@@ -880,7 +982,7 @@ class OutcomesTest(unittest.TestCase):
         o.results.clear(); o.runbooks()
         self.check_result(o.results[-1], 'not_held', failure='wrong_exit')
         self.assertIs(o.results[-1]['precondition_observed'], True)
-        self.assertNotIn('target_size', o.results[-1]['evidence'])
+        self.assertIsNone(o.results[-1]['evidence']['target_size'])
         o.recording['invocations'][0]['run']['end']['code'] = 3
         o.results.clear(); o.runbooks(); self.check_result(o.results[-1])
 
@@ -922,7 +1024,11 @@ class OutcomesTest(unittest.TestCase):
         for row in value['checks']:
             self.check_result(row)
             self.assertNotIn('expected', row['evidence']); self.assertNotIn('observed', row['evidence'])
-            self.assertFalse(any(v is None for v in row.values()))
+            self.assertIsNone(row['reason'])
+            self.assertIsNone(row['failure_kind'])
+            self.assertIsNone(row['cause'])
+            self.assertIn('target_size', row)
+            self.assertIn('precondition_observed', row)
         discovery = next(r for r in value['checks'] if r.get('probe')=='discovery')
         self.assertEqual(discovery['evidence']['targets'], [
             {'kind':'invocation', 'id':'$check#1', 'tier':'live'},
@@ -983,7 +1089,7 @@ class OutcomesTest(unittest.TestCase):
             (".decode('utf-8', 'replace').split('\\n')", ".decode('utf-8', 'replace').splitlines()", 'test_help_line_feeds_single_comma_and_group_heading'),
             ("words[0][:-1] if words[0].endswith(',') else words[0]", "words[0].rstrip(',')", 'test_help_line_feeds_single_comma_and_group_heading'),
             ("re.search(rb\"'(?: \\([0-9]+\\))? panicked at \", line)", "re.match(rb\"^thread '[^']*'(?: \\([0-9]+\\))? panicked at \", line)", 'test_help_line_feeds_single_comma_and_group_heading'),
-            ("any(s not in ('conformance', 'destructive', 'steering') for s in self.scope)", 'False', 'test_invalid_scope_predicate_and_streams_fail_loudly'),
+            ("any(s not in ('conformance', 'destructive', 'steering', 'compare') for s in self.scope)", 'False', 'test_invalid_scope_predicate_and_streams_fail_loudly'),
             ("('destructive' in self.scope and 'conformance' not in self.scope)", 'False', 'test_invalid_scope_predicate_and_streams_fail_loudly'),
             ("if any(c['predicate'] not in PREDICATES for c in step['checks']):", 'if False:', 'test_invalid_scope_predicate_and_streams_fail_loudly'),
             ("len(data) != min(stream['bytes'], 1 << 20)", 'False', 'test_invalid_scope_predicate_and_streams_fail_loudly'),
@@ -1028,7 +1134,7 @@ class OutcomesTest(unittest.TestCase):
             ("targets = keys[1:]", 'targets = keys', 'test_cli_every_probe_authored_and_targets'),
             ("if key['refusal']['role'] == 'unconfirmed'", 'if True', 'test_cli_every_probe_authored_and_targets'),
             ("if isinstance(artifact, str):", 'if False:', 'test_cli_every_probe_authored_and_targets'),
-            ("row = {k: v for k, v in row.items() if v is not None}", 'pass', 'test_cli_every_probe_authored_and_targets'),
+            ("coordinate = {k: v for k, v in coordinate.items() if v is not None}", 'pass', 'test_cli_every_probe_authored_and_targets'),
         ]
         for old, new, witness in mutations:
             with self.subTest(rule=old):

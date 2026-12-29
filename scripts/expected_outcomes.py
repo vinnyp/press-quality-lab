@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Independent offline outcomes from collection-rules.md, not collector output.
 
-Input: a validated subject, request (scope, optionally dimensions), QT5 recording,
+Input: a validated subject, request (optional scope only), QT5 recording,
 plus the subject directory for pristine seed contents. Output check coordinates
 are semantic (probe/words or runbook/step/index), not engine-assigned ids. Evidence
 is a semantic projection of QE8. Expected and observed values, crediting,
@@ -78,6 +78,40 @@ def any_placeholder(subject):
             return any(map(visit, value))
         return False
     return visit({k: v for k, v in subject.items() if k != 'steering'})
+
+
+def validate_placeholders(subject):
+    """QS5 and QL9 allow placeholders only at schema-declared positions.
+
+    Walk literal JSON too: an unrestricted literal's schema does not make a
+    placeholder inside it legal.
+    """
+    schema = json.loads((Path(__file__).resolve().parent.parent /
+                         'docs/specs/conformance/schema/subject-file.schema.json').read_text())
+    def expand(shape):
+        if not isinstance(shape, dict):
+            return []
+        if '$ref' in shape:
+            if shape['$ref'] == '#/$defs/placeholder':
+                return [shape]
+            return expand(pointer(schema, shape['$ref'][1:]))
+        return [shape] + [part for branch in ('oneOf', 'anyOf', 'allOf')
+                          for child in shape.get(branch, []) for part in expand(child)]
+    def visit(value, shapes, path):
+        choices = [part for shape in shapes for part in expand(shape)]
+        if placeholder(value):
+            if not any(part.get('$ref') == '#/$defs/placeholder' for part in choices):
+                raise ValueError('placeholder not allowed at ' + path)
+            return
+        if isinstance(value, dict):
+            for name, child in value.items():
+                children = [part.get('properties', {}).get(name, part.get('additionalProperties', {}))
+                            for part in choices]
+                visit(child, children, path + '/' + name)
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                visit(child, [part.get('items', {}) for part in choices], path + '/' + str(index))
+    visit(subject, [schema], '')
 
 
 def number(text):
@@ -186,8 +220,7 @@ def crashed(run):
         return end.get('by') != 'budget'
     if end['kind'] != 'exit' or end['code'] == 0:
         return False
-    lines = raw(run, 'stderr').split(b'\n')
-    lines = [line[:-1] if line.endswith(b'\r') else line for line in lines]
+    lines = raw(run, 'stderr').replace(b'\r\n', b'\n').split(b'\n')
     go = (any(line.startswith((b'panic: ', b'fatal error: ')) for line in lines)
           and any(re.match(rb'^goroutine [0-9]+ .*\]:$', line) for line in lines))
     rust = any(line.startswith(b"thread '") and re.search(rb"'(?: \([0-9]+\))? panicked at ", line) for line in lines)
@@ -213,9 +246,9 @@ def help_names(run):
             continue
         if not line or not line.startswith(' '):
             section = False
-        if not section or not line.strip():
+        if not section or not line.strip(' \t'):
             continue
-        words = line.split()
+        words = re.split('[ \t]+', line.lstrip(' '))
         aliases, index = [], 0
         for word in words:
             aliases.extend(part for part in word.split(',') if part)
@@ -226,7 +259,8 @@ def help_names(run):
         name = words[0][:-1] if words[0].endswith(',') else words[0]
         description = ' '.join(words[index:])
         if name not in ('help', 'completion') and not description.startswith(('(hidden)', '[hidden]', 'HIDDEN')):
-            names.append(name)
+            if name not in names:
+                names.append(name)
     full = (run['end'] == {'kind': 'exit', 'code': 0} and bool(run['stdout']['bytes'] or run['stderr']['bytes'])
             and not run['stdout']['cut'] and not run['stderr']['cut'])
     return names, known, heading, full
@@ -237,9 +271,14 @@ class Oracle:
         if recording['behaviour_version'] != '2.0':
             raise ValueError('QT5 version 2.0 required')
         self.subject, self.request, self.directory = subject, request, Path(directory)
+        if set(request) - {'scope'}:
+            raise ValueError('unknown request member')
+        validate_placeholders(subject)
         self.scope = request.get('scope', ['conformance'])
         if (not isinstance(self.scope, list) or not self.scope
-                or any(s not in ('conformance', 'destructive', 'steering') for s in self.scope)
+                or any(s not in ('conformance', 'destructive', 'steering', 'compare') for s in self.scope)
+                or len(set(self.scope)) != len(self.scope)
+                or ('compare' in self.scope and 'steering' not in self.scope)
                 or ('destructive' in self.scope and 'conformance' not in self.scope)):
             raise ValueError('invalid scope')
         for book in subject.get('runbooks', []):
@@ -357,6 +396,7 @@ class Oracle:
         return None
 
     def finish(self, coordinate, value, keys, dimension, override=True):
+        coordinate = {k: v for k, v in coordinate.items() if v is not None}
         if value.get('left_out'):
             row = dict(coordinate, **value)
         else:
@@ -391,8 +431,6 @@ class Oracle:
             if isinstance(artifact, str):
                 target_rows.append(dict(kind='artifact', id=artifact, tier=row['evidence']['tier']))
             row['evidence']['targets'] = target_rows
-            row['evidence'] = {k: v for k, v in row['evidence'].items() if v is not None}
-        row = {k: v for k, v in row.items() if v is not None}
         self.results.append(row)
         return row
 
