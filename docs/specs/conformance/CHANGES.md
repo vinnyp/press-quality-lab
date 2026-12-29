@@ -28,8 +28,8 @@ Version 1.5 is the sealed folder `docs/specs/conformance-collection-1.5/`. This 
 
 | Rule | What changed | Why | Cases | Seeded mistake |
 |---|---|---|---|---|
-| QS1, QS5, QS6, QS7 | Subject-file version 1.5, with `live` optional; no new member may be a placeholder; settings that turn one declared command into another reject the file | The new declarations | A 1.5 file with no `live`; the rejected settings; each new member in an older file | The settings are accepted |
-| QS2 to QS13, QP7, QP10, QA4, QA9 | Wording only: "version 1.3 or later", and what the confinement did is dropped | | 1.5's | 1.5's |
+| QS1, QS5, QS6, QS7 | Subject-file version 1.5, with `live` optional; no new member may be a placeholder; settings that change an invocation's command reject the file | The new declarations | A 1.5 file with no `live`; the rejected settings; each new member in an older file | The settings are accepted |
+| The rest of QS2 to QS13 | Wording only, in those that changed: "version 1.3 or later", and what the confinement did is dropped | | 1.5's | 1.5's |
 | QP1, QP15, QA1, QA7, QE5, QE20 | A left-out check is placed like any other; what a control reads no longer names the confinement; the pre-check starts nothing | They follow QO8 and the removed rules | 1.5's | 1.5's |
 | §2's order, QO2, QO4 to QO7 | No confinement step. The order starts with left out, the real home, a placeholder, then a missing statement. A computation ended by any signal is `computation_failed` | | The `order:` tags | A missing statement decides before a placeholder |
 | QO5 | A `SIGKILL` the engine did not send is a crash | Nothing else sends one by design; live already reads it so | A form that kills itself | It is not observed |
@@ -39,7 +39,7 @@ Version 1.5 is the sealed folder `docs/specs/conformance-collection-1.5/`. This 
 | QP14 | Its limits now name any leak outside the streams and the home | | none: a stated limit | none |
 | QP20, QP21 | A kill is no longer a sign that the confirmed call acts; the delete check runs only when every call is local; a check whose seed has no content is never held | A kill came from the confinement | A guarded local delete, the same without its guard, a confirmed call that changes nothing | A confirmed call that changed nothing passes the control |
 | QA4, QA5, QA6 | A computation is meant to read only what it is given, and nothing enforces it; the seed is checked after each one | It runs with the user's privileges | Test: a computation that changes the seed | The changed seed is used |
-| QH8, QH12, QH14, QH23 to QH27 | The rules stay with the confinement's part removed. They moved from `confinement.md` to `isolation.md` | WR33 of the plan keeps them | Test, one for each rule, with a program that breaks it | Each rule removed |
+| QH8, QH12, QH14, QH23 to QH27 | The rules stay with the confinement's part removed. QH27 also compares the planted file's bytes. They moved from `confinement.md` to `isolation.md` | WR33 of the plan keeps them | Test, one for each rule, with a program that breaks it | Each rule removed |
 | QH3 | None | | Test | The check is removed |
 | QH13 | None in what a program gets | | Test: an extra open file, a terminal; and the 1.5 cases for standard input | A descriptor is left open |
 | QE1 | The version string, the formats, and that the text changes in place until it is approved | | Every case | none: a wrong string fails every case |
@@ -52,7 +52,7 @@ Version 1.5 is the sealed folder `docs/specs/conformance-collection-1.5/`. This 
 | QE25 | Two signs of the confirmed control, not three | QP21 | The refusal cases | The sign is reported when it was not seen |
 | QR1, QR4, QR5 | They stay for the host facts, the commit and live baselines' standing. Their macOS certification parts are gone | | The live cases. Test for the commit | A build with changes reports its commit |
 | QT5, QT6 | Recordings are what a run is checked against, on either system, with one run each and no confinement members; `verifier` and `host` are gone from a case, and `approve` and `calls` are new | | Test: `scripts/check-recordings.py` | An altered recording passes |
-| QL1, QL2, QL4 to QL9, QL12, QL19, QL20, QL45, QL54, QL55, QL58 to QL60 | Version numbers, and the wording that named the confinement. A 1.5 file with no `live` is refused live. The report is version 6 | | 1.5's live and replay cases, whose verdicts, checks, causes and exit codes do not change; the refused file | The refused file starts the relay |
+| QL2, QL4 to QL9, QL12, QL19, QL20, QL38, QL45, QL54, QL55, QL58 to QL60 | Version numbers, and the wording that named the confinement. A 1.5 file with no `live` is refused live. The report is version 6 | | 1.5's live and replay cases, whose verdicts, checks, causes and exit codes do not change; the refused file | The refused file starts the relay |
 | `credit-and-routes.md` §1, §3 | The routes that the confinement closed are listed as open, watched or stated limits | | none: they restate other rules | none |
 
 ## Rules that are gone

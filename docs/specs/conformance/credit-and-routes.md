@@ -79,7 +79,7 @@ A green speaks only for the invocations and offline settings the subject file de
 | A missing or empty store answers a read with success and no rows | false pass of an emptiness check, or of a check that any rows match | A check that an empty target would satisfy states its target size, and an empty target is not observed; a check that asserts emptiness first proves the data exists | QA9, QE7, QE8, the judge's C3 |
 | A command that can change remote data is declared local | false pass, and possible harm | None: a stated limit | QS14 |
 | The bare binary is not declared, and running it changes remote data | possible harm | None: a stated limit | QS14 |
-| A command runs a subcommand that its help never mentions, or names only in a form §5 does not read | false pass, and possible harm | None when its help lists no subcommand, or when the file wrongly says `takes_arguments`; otherwise QS15 leaves the call without a statement | QS15 |
+| A command runs a subcommand that its help never mentions, or names only in a form §5 does not read | false pass, and possible harm | None when its help lists no subcommand, or when the file wrongly says `takes_arguments` and its help lists none or was never asked for; otherwise QS15 leaves the call without a statement | QS15 |
 | Only help requests or an undeclared bare run pass, and every other check is left out | false pass of the run | The surface mark, and judge V2 | QE7 |
 | A command is declared remote to lose a check that fails | false pass | The check keeps its id and is missing against a baseline; an anchor must name it as retired | QE2, QE4, judge E1, N5 |
 | A gap is hidden by adding a check on a remote command | a weaker green | None beyond saying so: the verdict line names the dimensions not checked | QE28 |

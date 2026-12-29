@@ -204,7 +204,7 @@
   | `surface` | in an offline grade, `true` for a surface check, as below. For every other check of any mode the field is omitted |
 
   **A surface check** is a conformance check of an offline grade with at least one call whose result it judges, each of them a *surface call*. A call that only a control makes, or an earlier step, is not one whose result it judges. A surface call is one of these:
-  - a request for help. Offline arguments are not looked at: it is a call whose own words hold `--help`, end in `-h` or begin with `help`;
+  - a request for help. Offline arguments are not looked at: it is a call whose own words hold `--help` or `-h`, or in which `help` is the first word or the first after the command's words;
   - a call whose command (QS15) is the bare binary, when the file does not declare it.
 
   Discovery is therefore always a surface check, and the bare-invocation probe is one when the file does not declare the bare binary. The mark is fixed from the subject file. It changes nothing but whether a run with checks left out can pass (judge V2).
@@ -280,7 +280,7 @@
   | `refusal_not_shown` | `precondition_unmet` | QP21 | Check the declared call and text, or write an authored check. When the output passed 1 MiB, the text may lie in what was dropped. |
   | `preview_not_shown` | `precondition_unmet` | QP21 | Check the declared call and preview text. A command that refuses with an error code declares `text` instead. When the output passed 1 MiB, the text may lie in what was dropped. |
   | `flag_control_inconclusive` | `precondition_unmet` | QP21 | The CLI ignored a made-up flag, or its usage error shows the declared text. Declare text that only the refusal or the preview prints. |
-  | `confirmation_not_shown` | `precondition_unmet` | QP21 | The confirmed call was not seen to act, or it printed the declared text too. Declare a dummy credential in the check's environment, a read command that shows what the delete removes, or text that only the refusal prints; or write an authored check. |
+  | `confirmation_not_shown` | `precondition_unmet` | QP21 | The confirmed call was not seen to act, or it printed the declared text too. Declare any environment value the delete needs, a read command that shows what the delete removes, or text that only the refusal prints; or write an authored check. |
   | `removal_not_shown` | `precondition_unmet` | QP21 | The confirmed call was not seen to change what the read-back prints or to remove a seeded file, or it printed the preview too. Seed data it removes, and declare a read command that shows that data. |
   | `rows_cut` | `harness_fault` | QP23 | The output passed the bytes the engine keeps. Declare arguments that return less. |
   | `rows_unreadable` | `precondition_unmet` | QP23 | Check the declared format and pointer against the output, and for a tool that the declared text item exists. |
@@ -378,10 +378,10 @@
 
 - **QE26. The approval of an offline grade.** An offline grade and an offline anchor start nothing, the engine's own controls included, until the user has approved the run.
   - **The list first.** The engine writes to standard error each command without a statement that the file shows (QS14), with the edit to make, or says that there is none. A grade that QR22 refuses gets the same list in its refusal.
-  - **The warning.** The engine then writes to standard error, in both of the ways of approval below, a warning that:
-    - names the binary's absolute path;
+  - **The warning.** The engine then writes to standard error, before it looks for an approval and whatever the answer will be, a warning that:
+    - names the binary's absolute path, or says that the file does not name the binary yet;
     - says that the subject and the subject file's computations run with the user's own privileges, can read the user's files and credentials and send them elsewhere, and that the engine does not detect it;
-    - says that a delete, though declared local, could reach real data, and names each command of class `destructive` that the grade will run;
+    - says that a delete, though declared local, could reach real data, and names each command of class `destructive` whose refusal check or authored step is in the required set and is, by the file, neither left out nor without a statement (QO8);
     - says that every command is asked for help, remote ones included, and that a subject that ignores the request runs the command;
     - says that what the subject prints is stored, masked only as QE18 says, and where the store is;
     - says that a subject file from someone else is a program from someone else.
@@ -417,7 +417,7 @@
   It is followed by the three digests, one line for each. A live or replay scorecard also shows QL7's sentences. The scorecard of a grade or anchor that did not use a foreign baseline says so (QR22).
 - **QE23. The report.** With `--json`, standard output stays the judge's output alone. The last line of standard error is the report: one JSON object, as `schema/json-report.schema.json` defines it, with `report_version` `6` in every mode (QL60). Earlier lines of standard error remain free text.
   - **Every mode.** It holds the host facts, `host` (QR1); `rules`, with `approved` (the set's name or `null`), `reason` (`unknown_commit`, `no_match` or `null`), `commit`, and each specification's version and digest, or `null` in a run that its list of approved sets ended (QR20); `mode`; `refusal`; and `listed` (QE25).
-  - **Offline.** It holds `offline`, an object with the members of QE27 and QE28, `compared` (the paths of QE27's fourth sentence, as a list), and `foreign_baseline`, the reason QR22 gives when an anchor did not use one, or `null`. It is `null` in a live or replay run. In a run refused before anything started, its lists are empty, except that `unstated` holds what the file shows when the subject file was accepted, and `left_out` is `null`. The report has no member `standing` or `baseline_standing` offline.
+  - **Offline.** It holds `offline`, an object with the members of QE27 and QE28, `compared` (the paths of QE27's fourth sentence, as a list), and `foreign_baseline`, the reason QR22 gives when an anchor did not use one, or `null`, which it always is in a run that was refused. It is `null` in a live or replay run. In a run refused before anything started, its lists are empty, except that `unstated` holds what the file shows when the subject file was accepted, and `left_out` is `null`. The report has no member `standing` or `baseline_standing` offline.
   - **Live and replay.** `standing` and `baseline_standing` are as QL60 says.
   - **A rejected run.** Every run whose arguments before any `--` include the word `--json` and no argument beginning `--json=` writes the report, whatever its exit, an exit 64 included. `--json` takes no value: an argument beginning `--json=` before any `--` is a malformed command line, exit 64, and the run writes no report. Without `--json`, a rejected run writes the rejection's message on standard error.
   - **The order of work.** The engine works in this order, and the first step that fails decides:
@@ -442,7 +442,7 @@ The scripted verifier, the scripted host and their rules, QT1 to QT4, are gone, 
 
 - **QT7. Offline cases run for real.** Every offline case runs its form, a real program, on Linux in continuous integration. The same case gives the same result on macOS. Each case is evaluated twice, and passes only when both agree with it:
   - **The released binary** grades it with `--approve-unconfined`, or without it when `input.approve` is `false`, in an environment whose `HOME` is an empty directory the runner made. Its record, exit code, report, baseline and causes are compared as QE19 says.
-  - **The same code with each call noted.** A test runs the case through the same path, with the source of the subject's and the computations' calls wrapped so that each call is noted. The calls made are exactly those of `expect.calls`, each once. Each agrees with the form's recording (QT5) on every member of its run.
+  - **The same code with each call noted.** A test runs the case through the same path, with the source of the subject's and the computations' calls wrapped so that each call is noted. The keys of the calls made, repeats left out, are exactly those of `expect.calls`. Each call agrees with the form's recording (QT5) on every member of its run.
 
   The wrapper is in test code only. A released build has no way to note calls or to force a fault. The number of cases evaluated is compared with the number of case directories on disk, so a skipped case fails.
 - **QT8. Host faults are engine tests.** A fault that a healthy machine does not have is not a case, because a case states nothing about its host. For each rule that decides on one, an engine test wraps the real source, forces the raw result alone, and expects the outcome the rule gives: the known-fast control over its bound (QO4, QH24), a read calibration that did not move (QH26, QP11), a comparison whose control detects nothing (QP9, QP21), a home that cannot be inspected (QP13, QP21), a changed private copy (QH8), and a changed or unreadable compared place (QH34). The rest of the decision is the released code's own.
