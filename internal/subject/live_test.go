@@ -11,7 +11,7 @@ import (
 )
 
 func TestLiveKitSubjects(t *testing.T) {
-	root := filepath.Join("../..", kitpath.Active)
+	root := filepath.Join("../..", kitpath.Current)
 	patterns := []string{"examples/subject-file*.json", "examples/invalid/subject-file-*.json", "cases/case-*/subject.json"}
 	for _, pattern := range patterns {
 		paths, err := filepath.Glob(filepath.Join(root, pattern))
@@ -62,7 +62,7 @@ func TestLiveKitSubjects(t *testing.T) {
 }
 func liveFixture(t *testing.T) File {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "cases/case-190/subject.json"))
+	data, err := os.ReadFile(filepath.Join("../..", kitpath.Current, "cases/case-190/subject.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestLivePersonalTools(t *testing.T) {
 	l := obj(s["live"])
 	// Reuse a complete tool declaration from the specification, with only the
 	// argument payload changed. The expected refusal is independent of its shape.
-	data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "examples/subject-file-06.json"))
+	data, err := os.ReadFile(filepath.Join("../..", kitpath.Current, "examples/subject-file-06.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

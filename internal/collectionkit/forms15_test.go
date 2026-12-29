@@ -64,7 +64,7 @@ var syntheticDialInstalled = func() bool {
 			form := strings.ReplaceAll(tag, "_", "-")
 			fresh := func() string {
 				home := t.TempDir()
-				subjectCopy(t, "../../"+kitpath.Active+"/subjects/"+form+"/seed", home)
+				subjectCopy(t, "../../"+kitpath.Offline+"/subjects/"+form+"/seed", home)
 				return home
 			}
 			// A help request must finish with its input pipe still open and empty.
@@ -216,7 +216,7 @@ func TestOfflineFormPlans15(t *testing.T) {
 	for _, tag := range offlineForms15 {
 		t.Run(tag, func(t *testing.T) {
 			form := strings.ReplaceAll(tag, "_", "-")
-			root := "../../" + kitpath.Active + "/subjects/" + form
+			root := "../../" + kitpath.Offline + "/subjects/" + form
 			s, err := subject.Parse(read(t, filepath.Join(root, "subject.json")))
 			if err != nil {
 				t.Fatal(err)
@@ -339,7 +339,7 @@ func TestOfflineFormPlans15(t *testing.T) {
 // A budget of 0 means the plan states none, as the planted-secret check's.
 func caseKeyBudgets15(t *testing.T, form string, seed []plan.Entry) map[string]map[int]bool {
 	t.Helper()
-	files, err := filepath.Glob("../../" + kitpath.Active + "/cases/case-*/case.json")
+	files, err := filepath.Glob("../../" + kitpath.Offline + "/cases/case-*/case.json")
 	if err != nil {
 		t.Fatal(err)
 	}

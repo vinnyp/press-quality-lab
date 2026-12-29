@@ -250,13 +250,15 @@ def check_anchor_standings(case):
                          + ", ".join(sorted(written - standings)) + "; extra " + ", ".join(sorted(standings - written)))
 
 
-def check(cases):
+def check(cases, offline_only=False):
     if not cases.exists() and not cases.is_symlink():
         raise ValueError("no judge-checked cases checked")
     checked = 0
     missing = set()
     for directory in sorted(cases.iterdir()):
         case = ids.load(directory / "case.json")
+        if offline_only and case["input"].get("mode") in ("live", "replay"):
+            continue
         check_listed(case)
         if case["kind"] != "judge-checked":
             continue
@@ -355,10 +357,11 @@ def check(cases):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cases", type=Path, nargs="?", default=Path(__file__).resolve().parents[1] / Path(__file__).with_name("kitpath.txt").read_text().strip() / "cases")
+    parser.add_argument("cases", type=Path, nargs="?", default=Path(__file__).resolve().parents[1] / Path(__file__).with_name("offline-kitpath.txt").read_text().strip() / "cases")
+    parser.add_argument("--offline-only", action="store_true")
     args = parser.parse_args()
     try:
-        check(args.cases)
+        check(args.cases, args.offline_only)
         return 0
     except (ValueError, OSError, KeyError, TypeError) as exc:
         print(str(exc), file=sys.stderr)

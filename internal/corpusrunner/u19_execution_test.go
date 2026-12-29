@@ -24,8 +24,11 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	enginestore "github.com/vinnyp/press-quality-lab/internal/store"
 )
+
+const liveKit = "../../" + kitpath.Current
 
 // The full real-process corpus runs once in check.sh (KTD14).
 func TestLiveReplayCorpus(t *testing.T) {
@@ -33,12 +36,15 @@ func TestLiveReplayCorpus(t *testing.T) {
 		t.Skip("full corpus runs in check.sh")
 	}
 	engine := corpusLiveBinary(t)
-	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
+	entries, err := os.ReadDir(filepath.Join(liveKit, "cases"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(entries) == 0 {
+		t.Fatal("empty live/replay corpus")
+	}
 	for _, entry := range entries {
-		source := filepath.Join(kit, "cases", entry.Name())
+		source := filepath.Join(liveKit, "cases", entry.Name())
 		c := u19Read(t, filepath.Join(source, "case.json"))
 		input := object(c["input"])
 		mode := input["mode"]
@@ -276,7 +282,7 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 	}
 	if mode == "replay" {
 		if live["recording"] != "twin" {
-			set = filepath.Join(kit, "recordings", stringField(live["recording"]))
+			set = filepath.Join("../../"+kitpath.Offline, "recordings", stringField(live["recording"]))
 		}
 		args = append(args, "--replay-from", set)
 	}
@@ -383,7 +389,7 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 	}
 	if mode == "live" && live["replay_twin"] != nil {
 		received := append(inherited, api.API.ReceivedValues()...)
-		twinSource := filepath.Join(kit, "cases", stringField(live["replay_twin"]))
+		twinSource := filepath.Join(liveKit, "cases", stringField(live["replay_twin"]))
 		twin := u19Read(t, filepath.Join(twinSource, "case.json"))
 		wantSeams := twinSeams(seams)
 		if !reflect.DeepEqual(list(object(object(twin["input"])["live"])["seams"]), wantSeams) {
@@ -730,7 +736,7 @@ func TestU19Causes(t *testing.T) {
 }
 
 func TestU19ReplayCauseOrder(t *testing.T) {
-	input := u19Read(t, filepath.Join(kit, "cases", "case-183", "input.json"))
+	input := u19Read(t, filepath.Join(liveKit, "cases", "case-183", "input.json"))
 	a := map[string]any{"check_id": "a", "cause": "bypass"}
 	b := map[string]any{"check_id": "b", "cause": "remote_failed"}
 	first := map[string]any{"judge_input": input, "live": map[string]any{"causes": []any{a, b}}}

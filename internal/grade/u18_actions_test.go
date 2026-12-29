@@ -14,7 +14,7 @@ import (
 )
 
 func TestU18LiveActionContext(t *testing.T) {
-	data, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/live-and-replay.md")
+	data, err := os.ReadFile(kitpath.Resolve(".", kitpath.Current) + "/live-and-replay.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +22,7 @@ func TestU18LiveActionContext(t *testing.T) {
 	if start < 0 {
 		t.Fatal("missing QL40 table")
 	}
-	end := strings.Index(string(data)[start:], "  1.1's next actions")
+	end := strings.Index(string(data)[start:], "\n- **QL41.")
 	if end < 0 {
 		t.Fatal("missing QL40 end")
 	}

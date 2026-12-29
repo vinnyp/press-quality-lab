@@ -27,7 +27,7 @@ func TestReplayPlaceholderProcess(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "subject"), []byte(fmt.Sprintf("#!/bin/sh\nprintf control > %q\nprintf 'control\\n'\n", filepath.Join(dir, "witness"))), 0700); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-190/subject.json")
+	data, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestReplayPlaceholderProcess(t *testing.T) {
 	if err = os.WriteFile(subjectPath, strictjson.Write(sub), 0600); err != nil {
 		t.Fatal(err)
 	}
-	set, err := filepath.Abs(kitpath.Resolve(".", kitpath.Active) + "/recordings/known-good-get")
+	set, err := filepath.Abs(kitpath.Resolve(".", kitpath.Offline) + "/recordings/known-good-get")
 	if err != nil {
 		t.Fatal(err)
 	}

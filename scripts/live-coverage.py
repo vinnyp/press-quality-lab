@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 # U5 approach steps 3, 5 and 7, plan lines 911, 913-918 and 920-925:
 # docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md
 PLAN_ITEMS = (
@@ -85,14 +85,21 @@ def entries(text):
 
 
 def uncovered(kit=KIT, specs=ROOT / 'scripts/live-cases'):
+    offline = ROOT / Path(__file__).with_name('offline-kitpath.txt').read_text().strip() if kit == KIT else None
     schema = json.loads((kit / 'schema/case.schema.json').read_text())
     pattern = schema['properties']['covers']['items']['pattern']
     tokens = {re.sub(r'\\(.)', r'\1', s) for s in pattern.removeprefix('^(?:').removesuffix(')$').split('|')}
     cases = [json.loads(p.read_text()) for p in (kit / 'cases').glob('*/case.json')]
+    if offline is not None:
+        historical = [json.loads(p.read_text()) for p in (offline / 'cases').glob('*/case.json')]
+        remaining = [c for c in historical if c['input'].get('mode') == 'offline']
+        if not cases or not remaining:
+            raise ValueError('empty case collection')
+        cases += remaining
     covered = {t for c in cases for t in c['covers']}
     live = (kit / 'live-and-replay.md').read_text()
     rules = set(re.findall(r'\*\*(QL[0-9]+)\.', live))
-    case_text = (kit / 'CASES.md').read_text()
+    case_text = (offline / 'CASES.md').read_text() if offline is not None else (kit / 'CASES.md').read_text()
     exemptions = list(entries(case_text))
     untested = [entry.split(':', 1)[0] + ': no test named'
                 for entry in exemption_entries(case_text) if not names_evidence(entry)]
@@ -100,7 +107,7 @@ def uncovered(kit=KIT, specs=ROOT / 'scripts/live-cases'):
     covered.update(t for _, listed in exemptions for t in listed if t in tokens)
     cited = {r for c in cases for r in c['rules']}
     # QT6 includes every specification file, not only the live extension.
-    for path in kit.glob('*.md'):
+    for path in (offline if offline is not None else kit).glob('*.md'):
         if path.name != 'CASES.md':
             rules.update(re.findall(r'\*\*(Q[A-Z][0-9]+)\.', path.read_text()))
     tags = set()

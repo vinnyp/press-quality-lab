@@ -46,7 +46,7 @@ func TestU16aMixedRunbook(t *testing.T) {
 		}
 		return walkingObject(v)
 	}
-	doc := read(filepath.Join("../../", kitpath.Active, "cases/case-306/subject.json"))
+	doc := read(filepath.Join("../../", kitpath.Current, "cases/case-306/subject.json"))
 	doc["binary"] = "live-subject"
 	check := func(dimension, predicate string, expected any) strictjson.Object {
 		return strictjson.Object{"dimension": dimension, "predicate": predicate, "path": nil, "expected": expected, "precondition": nil, "exit_codes": nil, "expects_truncation": false, "compares": nil}

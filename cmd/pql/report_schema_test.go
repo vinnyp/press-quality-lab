@@ -27,7 +27,7 @@ func reportSchemaError(t *testing.T, value any) error {
 	if t != nil {
 		t.Helper()
 	}
-	dir := "../../" + kitpath.Active + "/schema"
+	dir := "../../" + kitpath.Current + "/schema"
 	roots := map[string]map[string]any{}
 	for _, name := range []string{"json-report.schema.json", "record.schema.json", "subject-file.schema.json"} {
 		b, err := os.ReadFile(filepath.Join(dir, name))

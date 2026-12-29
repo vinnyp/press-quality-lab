@@ -13,7 +13,7 @@ import (
 func TestReplaySchemaExamples(t *testing.T) {
 	root := matchObject(t, replaySchemaText)
 	for _, invalid := range []bool{false, true} {
-		base := kitpath.Resolve(".", kitpath.Active) + "/examples"
+		base := kitpath.Resolve(".", kitpath.Current) + "/examples"
 		if invalid {
 			base += "/invalid"
 		}

@@ -3,6 +3,7 @@ package collectionkit
 import (
 	"encoding/base64"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -583,7 +584,7 @@ func (g corpusGenerated) refusalConditions(pre, in map[string]any) map[string]bo
 func TestGeneratedCorpusControls(t *testing.T) {
 	texts := map[string]string{}
 	for _, name := range []string{"collection-rules.md", "collection-contract.md", "live-and-replay.md"} {
-		texts[name] = string(read(t, filepath.Join(kit, name)))
+		texts[name] = string(read(t, filepath.Join(offlineKit, name)))
 	}
 	tags := corpusGeneratedTags(texts["collection-rules.md"], texts["collection-contract.md"], texts["live-and-replay.md"])
 
@@ -641,7 +642,7 @@ func TestGeneratedCorpusControls(t *testing.T) {
 
 	// Published rows are positive controls; the unrelated scratch case below is
 	// their negative control. Renaming the copied case preserves its treatment.
-	paths, err := filepath.Glob(filepath.Join(kit, "cases", "*", "case.json"))
+	paths, err := formtest.CaseFiles(".")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -662,7 +663,7 @@ func TestGeneratedCorpusControls(t *testing.T) {
 			t.Run("shown_"+tag, func(t *testing.T) {
 				c.ID = "case-999"
 				c.Covers = []string{tag}
-				if failures := corpusGeneratedCoverage(kit, filepath.Dir(path), &c, tags); len(failures) != 0 {
+				if failures := corpusGeneratedCoverage(offlineKit, filepath.Dir(path), &c, tags); len(failures) != 0 {
 					t.Fatal(failures)
 				}
 			})

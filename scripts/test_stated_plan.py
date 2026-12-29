@@ -12,7 +12,7 @@ import jsonschema
 SPEC = importlib.util.spec_from_file_location("stated_plan", Path(__file__).with_name("stated_plan.py"))
 plan = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(plan)
-EXAMPLES = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('kitpath.txt').read_text().strip() + '/examples')
+EXAMPLES = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('current-kitpath.txt').read_text().strip() + '/examples')
 
 
 def oracle(document):

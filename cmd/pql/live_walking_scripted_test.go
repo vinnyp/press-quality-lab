@@ -62,7 +62,7 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 		}
 		return liveObject(v)
 	}
-	caseDir := filepath.Join("../../", kitpath.Active, "cases/case-182")
+	caseDir := filepath.Join("../../", kitpath.Current, "cases/case-182")
 	subject := read(filepath.Join(caseDir, "subject.json"))
 	subject["binary"] = "live-subject"
 	subjectPath := filepath.Join(dir, "subject.json")
@@ -400,7 +400,7 @@ func TestLiveWalkingRelayStop(t *testing.T) {
 	if err = os.WriteFile(filepath.Join(dir, "live-subject"), b, 0700); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join("../../", kitpath.Active, "cases/case-182/subject.json"))
+	raw, err := os.ReadFile(filepath.Join("../../", kitpath.Current, "cases/case-182/subject.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

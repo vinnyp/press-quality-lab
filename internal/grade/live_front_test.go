@@ -24,7 +24,7 @@ import (
 func frontFixture(t *testing.T) (Options, Dependencies, *Result) {
 	t.Helper()
 	o, d, _ := fixture(t)
-	b, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-190/subject.json")
+	b, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}

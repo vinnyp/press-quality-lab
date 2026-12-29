@@ -31,7 +31,7 @@ func passingKnownGood(t *testing.T, path string) []byte {
 			t.Fatal("known-good add command absent")
 		}
 	})
-	recording, err := os.ReadFile("../../" + kitpath.Active + "/behaviour/known-good.json")
+	recording, err := os.ReadFile("../../" + kitpath.Offline + "/behaviour/known-good.json")
 	if err != nil {
 		t.Fatal(err)
 	}

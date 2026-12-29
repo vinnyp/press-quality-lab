@@ -2,7 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$PWD"
-BASELINE_SCHEMA_KIT=$(cat scripts/kitpath.txt)
+CURRENT_KIT_PATH=$(cat scripts/current-kitpath.txt)
+OFFLINE_KIT_PATH=$(cat scripts/offline-kitpath.txt)
+BASELINE_SCHEMA_KIT="$CURRENT_KIT_PATH"
 STEERING_SCHEMA_KIT=$(cat scripts/steering-kitpath.txt)
 STEP=preflight
 # Never call fail() inside a subshell.
@@ -20,7 +22,7 @@ run_step() {
    gate) [[ "$PART" == all && "${CHECK_SKIP_GATE:-0}" != 1 ]] || return 0 ;;
    build|collection-state|uv-deps) ;; # Shared prerequisites for kits and corpus.
    corpus-records) [[ "$PART" == all || "$PART" == corpus* ]] || return 0 ;;
-   kit|judge-cases|current-judge-controls|current-judge-kit|current-judge-cases|current-steering-kit|collection-legacy-kit-*|collection-validation|approved-tests) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
+   kit|judge-cases|current-judge-controls|current-judge-kit|current-judge-cases|current-conformance-kit|current-steering-kit|collection-legacy-kit-*|collection-validation|approved-tests) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
    *) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-2 ]] || return 0 ;;
  esac
  if [[ "$LIST_STEPS" == 1 && "$name" == collection-validation ]]; then
@@ -130,6 +132,13 @@ GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go build -tags judge_1_1 -o 
 )
 }
 
+check_current_conformance_kit() {
+step current-conformance-kit 'verify current conformance tracked files'
+need git
+need python3
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-current-judge.py "$ROOT/$CURRENT_KIT_PATH"
+}
+
 check_current_steering_kit() {
 step current-steering-kit 'verify current steering tracked files'
 need git
@@ -215,11 +224,13 @@ if 'Corpus: complete' not in Path('CASES.md').read_text().splitlines():
 PYCODE
  fi
 )
+offline_schema_args=()
+if [[ "$family" == conformance ]]; then offline_schema_args=(--offline-root "$ROOT/$OFFLINE_KIT_PATH"); fi
 step collection-schemas "validate $family schemas and examples"
 if [[ "$COLLECTION_DRAFT" == 1 ]]; then
  (
  cd "$ROOT/$kit_path"
- PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B runner.py --draft
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B runner.py --draft ${offline_schema_args[@]+"${offline_schema_args[@]}"}
  )
 else
  (
@@ -253,9 +264,11 @@ elif [[ -d "$COLLECTION_KIT/cases" ]]; then
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B runner.py --cases cases --judge "'$JUDGE/bin/pql' judge"
  )
 else
- echo 'no cases yet'
+ fail "$family cases directory missing"
 fi
 done
+step cases 'run sealed offline judge-checked cases'
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B "$ROOT/$CURRENT_KIT_PATH/runner.py" --schema-root "$ROOT/$OFFLINE_KIT_PATH" --cases "$ROOT/$OFFLINE_KIT_PATH/cases" --mode offline --judge "'$ROOT/bin/pql' judge"
 COLLECTION_KIT="$CONFORMANCE_KIT"
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py docs/specs/conformance-collection-1.1
 }
@@ -265,7 +278,7 @@ step collection-draft 'check active conformance draft'
 if [[ "${kit_drafts[0]}" == 1 ]]; then
  (
  cd "$ROOT/${kit_paths[0]}"
- PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B runner.py --draft
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B runner.py --draft --offline-root "$ROOT/$OFFLINE_KIT_PATH"
  )
 fi
 }
@@ -368,18 +381,18 @@ step ratchet-prediction-file 'verify committed ratchet prediction'
 
 check_behaviour() {
 step behaviour 'validate behaviour schemas and agreement'
-PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/check-behaviour.py "$COLLECTION_KIT"
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/check-behaviour.py "$ROOT/$OFFLINE_KIT_PATH"
 }
 
 check_ids_cross_check() {
 step ids-cross-check 'cross-check collection case ids and recordings'
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py "$COLLECTION_KIT/cases"
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py --offline-only "$ROOT/$OFFLINE_KIT_PATH/cases"
 }
 
 check_outcomes() {
 step outcomes 'cross-check collection case outcomes against recordings'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_offline_probes.py
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-outcomes.py "$COLLECTION_KIT" "$COLLECTION_KIT/cases"
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-outcomes.py "$ROOT/$OFFLINE_KIT_PATH" "$ROOT/$OFFLINE_KIT_PATH/cases"
 }
 
 check_engine_baselines() {
@@ -420,7 +433,7 @@ done
   corpus-3) selection=(-skip '^TestLiveReplayCorpus$'); shard=(--shard rest) ;;
  esac
  PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES="$corpus_copies/conformance" PQL_STEERING_CORPUS_COPIES="$corpus_copies/steering" GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m ${selection[@]+"${selection[@]}"}
- PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies/conformance" ${shard[@]+"${shard[@]}"}
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --offline-kit "$ROOT/$OFFLINE_KIT_PATH" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies/conformance" ${shard[@]+"${shard[@]}"}
  if [[ "$PART" == all || "$PART" == corpus || "$PART" == corpus-3 ]]; then
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B -m unittest discover -s scripts -p test_validate_steering_records.py
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-steering-records.py --kit "$STEERING_SCHEMA_KIT" --pending internal/corpusrunner/steering-pending.txt --copies "$corpus_copies/steering"
@@ -434,8 +447,8 @@ step export 'export blind collection inputs and check for leaks'
  export_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pql-export.XXXXXX")
  trap 'rm -rf "$export_tmp"' EXIT
  kit="$COLLECTION_KIT"
- PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --kit "$kit" --cases "$kit/cases" --out "$export_tmp/out" --map "$export_tmp/map.json"
- PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --check "$export_tmp/out" --cases "$kit/cases" --kit "$kit"
+ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --kit "$kit" --offline-kit "$ROOT/$OFFLINE_KIT_PATH" --cases "$kit/cases" --cases "$ROOT/$OFFLINE_KIT_PATH/cases" --out "$export_tmp/out" --map "$export_tmp/map.json"
+ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --check "$export_tmp/out" --cases "$kit/cases" --cases "$ROOT/$OFFLINE_KIT_PATH/cases" --kit "$kit" --offline-kit "$ROOT/$OFFLINE_KIT_PATH"
 )
 }
 
@@ -460,6 +473,7 @@ for legacy_kit in docs/specs/conformance-collection-1.3 docs/specs/conformance-c
  if [[ "$legacy_kit" == "$BASELINE_SCHEMA_KIT" || "$legacy_kit" == "$STEERING_SCHEMA_KIT" ]]; then continue; fi
  run_step collection-legacy-kit-"${legacy_kit##*/}" check_legacy_kit "$legacy_kit"
 done
+run_step current-conformance-kit check_current_conformance_kit
 run_step current-steering-kit check_current_steering_kit
 run_step collection-state check_collection_state
 run_step collection-validation check_collection_validation

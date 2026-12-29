@@ -8,7 +8,8 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+OFFLINE_KIT = ROOT / Path(__file__).with_name("offline-kitpath.txt").read_text().strip()
+KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 STEERING_KIT = ROOT / Path(__file__).with_name('steering-kitpath.txt').read_text().strip()
 MISSING = '<missing>'
 
@@ -53,8 +54,8 @@ def packet(directory):
     if recording == 'twin':
         result['recording_note'] = 'Use the recording set written by the live case.'
     elif recording:
-        source = (KIT / 'recordings' / recording).resolve()
-        if not source.is_relative_to((KIT / 'recordings').resolve()):
+        source = (OFFLINE_KIT / 'recordings' / recording).resolve()
+        if not source.is_relative_to((OFFLINE_KIT / 'recordings').resolve()):
             raise ValueError('recording outside recordings')
         # outcomes.json is part of the set: QL57's divergence control reads it.
         result['recording_files'] = {str(p.relative_to(source)): base64.b64encode(p.read_bytes()).decode('ascii')

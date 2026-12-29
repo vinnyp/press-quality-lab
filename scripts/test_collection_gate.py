@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 SCRIPTS = Path(__file__).resolve().parent
-KIT = SCRIPTS.parent / (SCRIPTS / 'kitpath.txt').read_text().strip()
+KIT = SCRIPTS.parent / (SCRIPTS / 'offline-kitpath.txt').read_text().strip()
 spec = importlib.util.spec_from_file_location('case_ids', SCRIPTS / 'check-case-ids.py')
 checker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checker)
@@ -91,7 +91,7 @@ class GateControls(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='pql-kits-') as temporary:
             root = Path(temporary)
             (root / 'scripts').mkdir()
-            (root / 'scripts/kitpath.txt').write_text('conformance\n')
+            (root / 'scripts/current-kitpath.txt').write_text('conformance\n')
             (root / 'scripts/steering-kitpath.txt').write_text('steering\n')
             command = 'source "$1"; active_kits "$2"'
             def run():
@@ -126,7 +126,7 @@ class GateControls(unittest.TestCase):
             uv = tools / 'uv'
             uv.write_text('#!/bin/sh\nshift 4\nexec python3 "$@"\n')
             uv.chmod(0o700)
-            command = 'source "$1"; ROOT="$2"; kit_path=steering; kit_state "$ROOT/$kit_path" "$3"; ' + block + schema
+            command = 'source "$1"; ROOT="$2"; family=steering; offline_schema_args=(); kit_path=steering; kit_state "$ROOT/$kit_path" "$3"; ' + block + schema
             def run():
                 return subprocess.run(['bash', '-eu', '-o', 'pipefail', '-c', command, 'draft', str(SCRIPTS / 'kit-state.sh'), str(root), str(scratch)], env=dict(os.environ, PATH=str(tools) + ':' + os.environ['PATH']), capture_output=True, text=True, check=False)
             result = run()
@@ -232,7 +232,7 @@ check_legacy_kit older
         with tempfile.TemporaryDirectory(prefix='pql-missing-') as temporary:
             root = Path(temporary)
             shutil.copytree(SCRIPTS, root / 'scripts', ignore=shutil.ignore_patterns('__pycache__'))
-            conformance = (SCRIPTS / 'kitpath.txt').read_text().strip()
+            conformance = (SCRIPTS / 'current-kitpath.txt').read_text().strip()
             (root / conformance).mkdir(parents=True)
             command = 'ROOT="$PWD"; PART=all; STEP=; step() { STEP="$1"; }\n' + prepare + 'check_collection_state\necho prepared\n'
             result = subprocess.run(['bash', '-euo', 'pipefail', '-c', command], cwd=root, capture_output=True, text=True, check=False)
@@ -245,13 +245,13 @@ check_legacy_kit older
         root = SCRIPTS.parent
         sealed = {p.parent.name for p in (root / 'docs/specs').glob('*-collection-*/KIT.sha256')}
         self.assertTrue(sealed)
-        real = tuple((SCRIPTS / name).read_text().strip() for name in ('kitpath.txt', 'steering-kitpath.txt'))
+        real = tuple((SCRIPTS / name).read_text().strip() for name in ('current-kitpath.txt', 'steering-kitpath.txt'))
         for active in (real, ('docs/specs/other-conformance', 'docs/specs/other-steering')):
             with self.subTest(active=active), tempfile.TemporaryDirectory(prefix='pql-steps-') as temporary:
                 copy = Path(temporary)
                 shutil.copyfile(root / 'check.sh', copy / 'check.sh')
                 shutil.copytree(SCRIPTS, copy / 'scripts', ignore=shutil.ignore_patterns('__pycache__'))
-                (copy / 'scripts/kitpath.txt').write_text(active[0] + '\n')
+                (copy / 'scripts/current-kitpath.txt').write_text(active[0] + '\n')
                 (copy / 'scripts/steering-kitpath.txt').write_text(active[1] + '\n')
                 result = subprocess.run(['bash', 'check.sh', '--list-steps'], cwd=copy, env=dict(os.environ, CHECK_PART='kits-1'), capture_output=True, text=True, check=False)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -268,7 +268,7 @@ check_legacy_kit older
                 target = root / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(SCRIPTS.parent / relative, target)
-            active = root / (SCRIPTS / 'kitpath.txt').read_text().strip()
+            active = root / (SCRIPTS / 'offline-kitpath.txt').read_text().strip()
             script = active / 'subjects/fixture/computations/check.sh'
             script.parent.mkdir(parents=True)
             script.write_bytes(b'#!/bin/sh\nexit 0\n')

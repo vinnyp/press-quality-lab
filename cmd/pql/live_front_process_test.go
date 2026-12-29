@@ -99,7 +99,7 @@ func TestLiveFrontProcessCensus(t *testing.T) {
 	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-190/subject.json")
+	raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func frontHookSubject(t *testing.T) (string, string) {
 	if err := os.WriteFile(filepath.Join(dir, "subject"), []byte("#!/bin/sh\nprintf observed\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-190/subject.json")
+	raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -483,7 +483,7 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 func liveFaultGradeEnd(t *testing.T, binary string) {
 	t.Helper()
 	dir := t.TempDir()
-	raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-190/subject.json")
+	raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}

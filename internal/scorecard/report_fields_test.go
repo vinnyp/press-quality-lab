@@ -25,7 +25,7 @@ func reportSchemas(t *testing.T) map[string]object {
 	t.Helper()
 	roots := map[string]object{}
 	for _, name := range []string{"json-report.schema.json", "record.schema.json", "subject-file.schema.json"} {
-		raw, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "schema", name))
+		raw, err := os.ReadFile(filepath.Join("../..", kitpath.Current, "schema", name))
 		if err != nil {
 			t.Fatal(err)
 		}

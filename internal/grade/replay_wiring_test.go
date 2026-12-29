@@ -77,7 +77,7 @@ func TestReplayRunDivergence(t *testing.T) {
 }
 func replayWiringBaseline(t *testing.T, path, lane string) strictjson.Object {
 	t.Helper()
-	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/examples/baseline-01.json")
+	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Current) + "/examples/baseline-01.json")
 	if err != nil {
 		t.Fatal(err)
 	}

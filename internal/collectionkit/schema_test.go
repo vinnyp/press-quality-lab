@@ -16,7 +16,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/judge"
 )
 
-const kit = "../../" + kitpath.Active
+const offlineKit = "../../" + kitpath.Offline
+const currentKit = "../../" + kitpath.Current
 const sealed = "../../docs/specs/judge-1.0"
 
 func read(t *testing.T, name string) []byte {
@@ -88,13 +89,17 @@ func enumSites(t *testing.T, root any, v any, path string, found map[string][]an
 func TestJudgeSchemaCopies(t *testing.T) {
 	for _, name := range []string{"judge-input.schema.json", "judge-output.schema.json"} {
 		t.Run(strings.ReplaceAll(name, ".", "_"), func(t *testing.T) {
-			if !bytes.Equal(read(t, filepath.Join(kit, "schema", name)), read(t, filepath.Join(sealed, "schema", name))) {
+			if !bytes.Equal(read(t, filepath.Join(currentKit, "schema", name)), read(t, filepath.Join(sealed, "schema", name))) {
 				t.Fatal("schema differs from sealed judge")
 			}
 		})
 	}
 }
 func TestSchemaEnums(t *testing.T) {
+	t.Run("offline", func(t *testing.T) { testSchemaEnums(t, offlineKit) })
+	t.Run("current", func(t *testing.T) { testSchemaEnums(t, currentKit) })
+}
+func testSchemaEnums(t *testing.T, schemaKit string) {
 	type policy struct{ oracle, site, owned string }
 	policies := map[string]policy{
 		// Collection 1.4 output formats and recorded behaviour.
@@ -878,7 +883,29 @@ func TestSchemaEnums(t *testing.T) {
 		enumSites(t, v, v, "", sites, nil)
 		oracles[name] = sites
 	}
-	files, err := filepath.Glob(filepath.Join(kit, "schema", "*.schema.json"))
+	if schemaKit == currentKit {
+		// Certification schemas remain checked above against their sealed folder.
+		for key := range policies {
+			for _, name := range []string{"named-list", "promotion-log", "promotion-fixture", "suite-manifest", "census-catalog"} {
+				if strings.HasPrefix(key, name+".schema.json/") {
+					delete(policies, key)
+				}
+			}
+		}
+		for key, value := range map[string]string{
+			"subject-file.schema.json/properties/subject_file_version":                      `["1.0","1.1","1.2","1.3","1.4","1.5"]`,
+			"subject-file.schema.json/allOf/0/if/properties/subject_file_version":           `["1.2","1.3","1.4","1.5"]`,
+			"subject-file.schema.json/allOf/1/if/properties/subject_file_version":           `["1.3","1.4","1.5"]`,
+			"subject-file.schema.json/allOf/2/if/properties/subject_file_version":           `["1.4","1.5"]`,
+			"subject-file.schema.json/else/if/properties/subject_file_version":              `["1.0"]`,
+			"subject-file.schema.json/allOf/3/if/properties/subject_file_version":           `["1.5"]`,
+			"subject-file.schema.json/$defs/command/properties/takes_arguments":             `[true]`,
+			"subject-file.schema.json/properties/commands/items/properties/takes_arguments": `[true]`,
+		} {
+			policies[key] = policy{owned: value}
+		}
+	}
+	files, err := filepath.Glob(filepath.Join(schemaKit, "schema", "*.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -937,12 +964,12 @@ func TestExampleRecords(t *testing.T) {
 			Codes []int    `json:"exit_codes"`
 		} `json:"commands"`
 	}
-	decode(t, read(t, filepath.Join(kit, "examples", "subject-file.json")), &subject)
+	decode(t, read(t, filepath.Join(currentKit, "examples", "subject-file.json")), &subject)
 	if len(subject.Commands) != 1 || !reflect.DeepEqual(subject.Commands[0].Words, []string{"list"}) || subject.Commands[0].Bound == 0 || len(subject.Commands[0].Codes) == 0 {
 		t.Fatal("example must declare both probes on list")
 	}
 
-	files, err := filepath.Glob(filepath.Join(kit, "examples", "record-*.json"))
+	files, err := filepath.Glob(filepath.Join(currentKit, "examples", "record-*.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1042,7 +1069,7 @@ func TestExampleRecords(t *testing.T) {
 }
 
 func TestClockSeamInBothKits(t *testing.T) {
-	for _, path := range []string{"../../" + kitpath.Active + "/schema/case.schema.json", "../../" + kitpath.Steering + "/schema/case.schema.json"} {
+	for _, path := range []string{"../../" + kitpath.Current + "/schema/case.schema.json", "../../" + kitpath.Steering + "/schema/case.schema.json"} {
 		var root any
 		decode(t, read(t, path), &root)
 		count := 0

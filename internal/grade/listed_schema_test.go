@@ -56,7 +56,7 @@ for pair in json.load(sys.stdin):
         name = {'stated-plan.schema.json':'plan-steering.schema.json','record.schema.json':'record-steering.schema.json','json-report.schema.json':'report-steering.schema.json'}[pair['schema']]
         Draft202012Validator(steering_by_id[name], registry=steering_registry).validate(document['steering'])
 `
-		args := append(command[1:], "-c", program, filepath.Join(root, kitpath.Active, "schema"), filepath.Join(root, kitpath.Steering, "schema"))
+		args := append(command[1:], "-c", program, filepath.Join(root, kitpath.Current, "schema"), filepath.Join(root, kitpath.Steering, "schema"))
 		cmd := exec.Command(command[0], args...)
 		cmd.Stdin = bytes.NewReader(strictjson.Write(documents))
 		if out, err := cmd.CombinedOutput(); err != nil {

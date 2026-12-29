@@ -78,7 +78,7 @@ class SchemaRevisionTests(unittest.TestCase):
 
     def test_notice_includes_data_to_model(self):
         import jsonschema
-        root=Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip()
+        root=Path(__file__).resolve().parents[1] / Path(__file__).with_name('current-kitpath.txt').read_text().strip()
         schema=json.loads((root / 'schema/stated-plan.schema.json').read_text())
         notices=schema['properties']['notices']
         jsonschema.Draft202012Validator(notices).validate(['steering_trials_spend','steering_data_to_model'])

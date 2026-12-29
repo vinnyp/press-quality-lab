@@ -17,7 +17,7 @@ import (
 func TestStatedRunbookSetupMatchesCollection(t *testing.T) {
 	for _, kind := range []string{"once", "once_shared", "repeatable", "tool"} {
 		t.Run(kind, func(t *testing.T) {
-			data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-184/subject.json")
+			data, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-184/subject.json")
 			if err != nil {
 				t.Fatal(err)
 			}

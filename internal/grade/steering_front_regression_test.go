@@ -95,7 +95,7 @@ func TestSteeringAgentBeforeCredentials(t *testing.T) {
 	if parseErr != nil {
 		t.Fatal(parseErr)
 	}
-	template, parseErr := subject.Parse(mustReadSteeringPlan(t, "../../"+kitpath.Active+"/cases/case-718/subject.json"))
+	template, parseErr := subject.Parse(mustReadSteeringPlan(t, "../../"+kitpath.Current+"/cases/case-718/subject.json"))
 	if parseErr != nil {
 		t.Fatal(parseErr)
 	}

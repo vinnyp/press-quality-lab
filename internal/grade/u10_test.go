@@ -68,7 +68,7 @@ func TestU10Report(t *testing.T) {
 
 func TestU10LiveAnchorProvenance(t *testing.T) {
 	// QL4: measured live entries carry this grade and set; carried ones retain theirs.
-	raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+	raw, e := os.ReadFile("../../" + kitpath.Current + "/cases/case-468/baseline.json")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -105,7 +105,7 @@ func TestU10LiveAnchorProvenance(t *testing.T) {
 
 func TestU10ReplayAnchorProvenance(t *testing.T) {
 	// QL4: replay anchors carry the set in the lane, with null entry provenance.
-	raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+	raw, e := os.ReadFile("../../" + kitpath.Current + "/cases/case-468/baseline.json")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -147,7 +147,7 @@ func TestU10ReplayAnchorProvenance(t *testing.T) {
 
 func TestU10LiveMissingCause(t *testing.T) {
 	// QL3/QL4, QE4: generated live checks with a null probe are not runbooks.
-	raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+	raw, e := os.ReadFile("../../" + kitpath.Current + "/cases/case-468/baseline.json")
 	if e != nil {
 		t.Fatal(e)
 	}

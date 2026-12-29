@@ -40,7 +40,7 @@ func TestExcludedOptionalLiveDeclarations(t *testing.T) {
 			}
 			for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
 				t.Run(kind+"_"+field+"_"+string(mode), func(t *testing.T) {
-					raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-184/subject.json")
+					raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-184/subject.json")
 					if err != nil {
 						t.Fatal(err)
 					}

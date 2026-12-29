@@ -10,11 +10,14 @@ import (
 const Certified = "docs/specs/conformance-collection-1.5"
 const CertifiedVersion = "1.5"
 
-const Active = "docs/specs/conformance-collection-1.5"
+const Current = "docs/specs/conformance"
+
+// Offline goes away when the offline cases move to the current folder.
+const Offline = "docs/specs/conformance-collection-1.5"
 const Steering = "docs/specs/steering"
 
 // Kits lists active collection paths by family.
-var Kits = []struct{ Family, Path string }{{"conformance", Active}, {"steering", Steering}}
+var Kits = []struct{ Family, Path string }{{"conformance", Current}, {"steering", Steering}}
 
 const Version = "1.5"
 const Collection14Dir = "docs/specs/conformance-collection-1.4"

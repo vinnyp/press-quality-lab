@@ -86,7 +86,7 @@ func deletionBaselines(t *testing.T, root, digest string) (map[string]string, st
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+	raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-468/baseline.json")
 	if err != nil {
 		t.Fatal(err)
 	}

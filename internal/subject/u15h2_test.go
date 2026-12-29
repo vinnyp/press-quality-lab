@@ -12,7 +12,7 @@ func TestMCPBudgetEnvironmentCollision(t *testing.T) {
 		t.Run(target, func(t *testing.T) {
 			s := liveFixture(t)
 			l := obj(s["live"])
-			data, err := os.ReadFile("../../" + kitpath.Active + "/examples/subject-file-06.json")
+			data, err := os.ReadFile("../../" + kitpath.Current + "/examples/subject-file-06.json")
 			if err != nil {
 				t.Fatal(err)
 			}

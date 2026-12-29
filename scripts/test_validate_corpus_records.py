@@ -12,15 +12,16 @@ SPEC = importlib.util.spec_from_file_location(
 module = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(module)
 ROOT = Path(__file__).resolve().parent.parent
-KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 CASES = KIT / 'cases'
+OFFLINE_CASES = ROOT / Path(__file__).with_name('offline-kitpath.txt').read_text().strip() / 'cases'
 PENDING = ROOT / 'internal/corpusrunner/pending.txt'
 
 
 class CorpusShardTests(unittest.TestCase):
     def test_partition(self):
-        whole = module.expected_cases(CASES, PENDING)
-        first, second, rest = [module.expected_cases(CASES, PENDING, shard)
+        whole = module.expected_cases(CASES, PENDING, offline_cases=OFFLINE_CASES)
+        first, second, rest = [module.expected_cases(CASES, PENDING, shard, offline_cases=OFFLINE_CASES)
                                for shard in ('live-a', 'live-b', 'rest')]
         self.assertTrue(first and second and rest)
         self.assertEqual(first & second, set())
@@ -41,8 +42,8 @@ class CorpusShardTests(unittest.TestCase):
             parent, subtest = pattern.split('/')
             self.assertEqual(parent, '^TestLiveReplayCorpus$')
             patterns.append((re.compile(subtest),
-                             module.expected_cases(CASES, PENDING, shard)))
-        expected = module.expected_cases(CASES, PENDING)
+                             module.expected_cases(CASES, PENDING, shard, offline_cases=OFFLINE_CASES)))
+        expected = module.expected_cases(CASES, PENDING, offline_cases=OFFLINE_CASES)
         checked = 0
         for path in sorted(CASES.glob('*/case.json')):
             case = json.loads(path.read_text())
@@ -61,7 +62,7 @@ class CorpusShardTests(unittest.TestCase):
         self.assertGreater(checked, 0)
 
     def test_real_twin_follows_owner(self):
-        first = module.expected_cases(CASES, PENDING, 'live-a')
+        first = module.expected_cases(CASES, PENDING, 'live-a', offline_cases=OFFLINE_CASES)
         self.assertIn('case-182', first)
         self.assertIn('case-183', first)
 

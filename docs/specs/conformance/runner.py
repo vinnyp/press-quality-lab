@@ -19,6 +19,8 @@ def main():
     parser.add_argument("--unsealed", action="store_true")
     parser.add_argument("--schema-root", type=Path, default=Path(__file__).resolve().parent)
     parser.add_argument("--judge")
+    parser.add_argument("--mode", choices=("offline", "live-replay"), default="live-replay")
+    parser.add_argument("--offline-root", type=Path)
     parser.add_argument("--cases", type=Path)
     parser.add_argument("--timeout", type=float, default=10)
     args = parser.parse_args()
@@ -30,7 +32,7 @@ def main():
             return 2
         try:
             from common import draft
-            return draft(root)
+            return draft(root, args.offline_root)
         except Exception as exc:
             print("draft failed: " + str(exc), file=sys.stderr)
             return 1
@@ -46,7 +48,7 @@ def main():
             manifest(root, "KIT.sha256")
         if not math.isfinite(args.timeout) or args.timeout <= 0:
             raise Error("timeout must be positive and finite")
-        return collection_cases(root, args.cases, args.judge, args.timeout)
+        return collection_cases(root, args.cases, args.judge, args.timeout, args.mode)
 
     except (Error, OSError, ValueError, KeyError, TypeError) as exc:
         print("refused: " + str(exc), file=sys.stderr)

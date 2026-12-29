@@ -19,7 +19,7 @@ import (
 
 // LS0, LS11: the path move retains released collection settings and condition bytes.
 func TestSteeringVersionPairing(t *testing.T) {
-	if kitpath.Version != "1.5" || kitpath.Active != "docs/specs/conformance-collection-1.5" || kitpath.Steering != "docs/specs/steering" {
+	if kitpath.Version != "1.5" || kitpath.Current != "docs/specs/conformance" || kitpath.Offline != "docs/specs/conformance-collection-1.5" || kitpath.Steering != "docs/specs/steering" {
 		t.Fatal("steering path move changed released collection settings")
 	}
 	raw, err := os.ReadFile("../../" + kitpath.Steering + "/cases/case-018/subject.json")

@@ -22,7 +22,7 @@ import (
 func TestPR16RealTiers(t *testing.T) {
 	// QE9: a non-scripted grade retains each evidence and target tier.
 	file, _ := gateSubject(t)
-	recording, err := os.ReadFile("../../" + kitpath.Active + "/behaviour/known-good.json")
+	recording, err := os.ReadFile("../../" + kitpath.Offline + "/behaviour/known-good.json")
 	if err != nil {
 		t.Fatal(err)
 	}

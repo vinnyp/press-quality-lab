@@ -44,7 +44,7 @@ func TestGapNeedsNoInvocation(t *testing.T) {
 // QL67: excluded entries never run while help and listings remain.
 func TestExcludedEntriesNeverReachSource(t *testing.T) {
 	for _, mode := range []plan.Mode{plan.LiveMode, plan.ReplayMode} {
-		data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-184/subject.json")
+		data, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-184/subject.json")
 		if err != nil {
 			t.Fatal(err)
 		}

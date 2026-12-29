@@ -50,7 +50,7 @@ func TestTrialKillPointProcess(t *testing.T) {
 			}
 			trialRoot := filepath.Join(liveRoot, "steering")
 			subject := filepath.Join(root, "subject.json")
-			data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "cases", "case-713", "subject.json"))
+			data, err := os.ReadFile(filepath.Join("../..", kitpath.Current, "cases", "case-713", "subject.json"))
 			if err != nil {
 				t.Fatal(err)
 			}

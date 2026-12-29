@@ -30,7 +30,7 @@ outcomes = load('outcomes_control', 'check-case-outcomes.py')
 
 class CorpusControls(unittest.TestCase):
     def testOutcomeModes(self):
-        kit = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+        kit = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('offline-kitpath.txt').read_text().strip())
         with tempfile.TemporaryDirectory(prefix='pql-outcome-modes-') as temporary:
             cases = Path(temporary) / 'cases'
             shutil.copytree(kit / 'cases/case-001', cases / 'synthetic-offline')
@@ -52,7 +52,7 @@ class CorpusControls(unittest.TestCase):
                 self.assertEqual(output.getvalue(), '1 judge-checked cases: 41 pieces compared; 0 could not derive (none); 0 outcome disagreements\n')
 
     def testCaseIdsModes(self):
-        kit = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+        kit = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('offline-kitpath.txt').read_text().strip())
         with tempfile.TemporaryDirectory(prefix='pql-id-modes-') as temporary:
             root = Path(temporary)
             cases = root / 'cases'
@@ -93,7 +93,7 @@ class CorpusControls(unittest.TestCase):
                     case_ids.check_pairing(dict(record, evidence=evidence), preimages)
 
     def testPromptCaseUnderAnotherName(self):
-        kit = ROOT / Path(__file__).with_name('kitpath.txt').read_text().strip()
+        kit = ROOT / Path(__file__).with_name('offline-kitpath.txt').read_text().strip()
         with tempfile.TemporaryDirectory(prefix='pql-prompt-case-') as temporary:
             cases = Path(temporary) / 'cases'
             shutil.copytree(kit / 'cases/case-718', cases / 'synthetic-prompt')
@@ -245,7 +245,7 @@ class TwinTests(unittest.TestCase):
         self.cases = Path(self.tmp.name) / 'cases'
         self.specs = Path(self.tmp.name) / 'specs'
         self.specs.mkdir()
-        kit = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip() + '/cases')
+        kit = ROOT / (Path(__file__).with_name('offline-kitpath.txt').read_text().strip() + '/cases')
         for old, new in [('case-182', 'renamed-live'), ('case-183', 'renamed-replay')]:
             directory = self.cases / new
             directory.mkdir(parents=True)
@@ -302,7 +302,7 @@ class TwinTests(unittest.TestCase):
                 path.write_bytes(original)
 
     def mixed_scope_fixture(self):
-        kit = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip() + '/cases')
+        kit = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip() + '/cases')
         for old, new in [('case-719', 'renamed-live'), ('case-729', 'renamed-replay')]:
             for filename in ('case.json', 'input.json', 'preimages.json', 'subject.json'):
                 data = json.loads((kit / old / filename).read_text())
@@ -424,7 +424,7 @@ class TwinTests(unittest.TestCase):
         self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
 
     def test_main_checks_twins(self):
-        kit = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+        kit = ROOT / (Path(__file__).with_name('offline-kitpath.txt').read_text().strip())
         shutil.copytree(kit / 'cases/case-001', self.cases / 'offline')
         self.change('case.json', lambda d: d['live_expect']['causes'].append(
             {'check_id': 'extra', 'cause': 'bypass'}))
@@ -479,6 +479,31 @@ class TwinTests(unittest.TestCase):
             data = json.loads(p.read_text()); data['input']['baseline'] = 'baseline.json'; p.write_text(json.dumps(data))
             (p.parent / 'baseline.json').write_text(json.dumps({'lane': 'live'}))
         self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+
+
+class SplitExportTests(unittest.TestCase):
+    def test_current_export_keeps_only_offline_cases(self):
+        exporter = load('split_export', 'collection-export.py')
+        current = ROOT / Path(__file__).with_name('current-kitpath.txt').read_text().strip()
+        offline = ROOT / Path(__file__).with_name('offline-kitpath.txt').read_text().strip()
+        expected = {json.loads(p.read_text())['id'] for p in (offline / 'cases').glob('*/case.json')
+                    if json.loads(p.read_text())['input'].get('mode') == 'offline'}
+        self.assertEqual(len(expected), 319)
+        with tempfile.TemporaryDirectory(prefix='pql-split-export-') as temporary:
+            root = Path(temporary)
+            arguments = ['collection-export.py', '--kit', str(current), '--offline-kit', str(offline),
+                         '--cases', str(current / 'cases'), '--cases', str(offline / 'cases')]
+            with patch.object(sys, 'argv', arguments + ['--out', str(root / 'out'), '--map', str(root / 'map.json')]):
+                self.assertEqual(exporter.main(), 0)
+            mapping = json.loads((root / 'map.json').read_text())
+            self.assertEqual({entry['id'] for entry in mapping['cases'].values()}, expected)
+            self.assertEqual(len(list((root / 'out/cases').iterdir())), 319)
+            self.assertTrue((root / 'out/spec/isolation.md').is_file())
+            self.assertFalse((root / 'out/spec/confinement.md').exists())
+            output = io.StringIO()
+            with patch.object(sys, 'argv', arguments + ['--check', str(root / 'out')]), contextlib.redirect_stdout(output):
+                self.assertEqual(exporter.main(), 0)
+            self.assertEqual(output.getvalue(), '')
 
 
 if __name__ == '__main__':

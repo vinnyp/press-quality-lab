@@ -23,7 +23,7 @@ func TestPR18AnchorScope(t *testing.T) {
 	// QE3, GKD8, QT2, X1: anchor scopes select required checks on both judge calls and the baseline.
 	for _, name := range []string{"Default", "Wide", "Unknown", "Exact"} {
 		t.Run(name, func(t *testing.T) {
-			const kit = "../../" + kitpath.Active
+			const kit = "../../" + kitpath.Offline
 			var c caseassembly.Case
 			dir := filepath.Join(kit, "cases", "case-069")
 			if err := caseassembly.Read(filepath.Join(dir, "case.json"), &c); err != nil {

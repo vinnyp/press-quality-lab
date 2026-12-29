@@ -60,7 +60,7 @@ func TestRefusalForms14(t *testing.T) {
 			suitebuild.Build(t, "testdata/collection-subject", "form_"+form.tag, binary)
 			fresh := func() string {
 				home := t.TempDir()
-				subjectCopy(t, "../../"+kitpath.Active+"/subjects/known-good/seed", home)
+				subjectCopy(t, "../../"+kitpath.Offline+"/subjects/known-good/seed", home)
 				if form.tag == "files_per_record" {
 					// Keep the known-good records, represented as this form's seed layout.
 					if err := os.Mkdir(filepath.Join(home, "records"), 0700); err != nil {

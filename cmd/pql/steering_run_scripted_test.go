@@ -906,7 +906,7 @@ func TestSteeringRunMixedCases(t *testing.T) {
 	for _, name := range []string{"case_719", "case_720"} {
 		t.Run(name, func(t *testing.T) {
 			f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
-			caseDir := "../../" + kitpath.Active + "/cases/" + strings.ReplaceAll(name, "_", "-")
+			caseDir := "../../" + kitpath.Current + "/cases/" + strings.ReplaceAll(name, "_", "-")
 			meta := steeringRead(t, filepath.Join(caseDir, "case.json"))
 			input := liveObject(meta["input"])
 			raw, err := os.ReadFile(filepath.Join(caseDir, "subject.json"))

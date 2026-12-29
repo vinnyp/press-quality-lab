@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
     if (active.name == "steering" or active.name.startswith("steering-collection-")) and (active / "KIT.sha256").exists():
         print("active integrity passed; steering runner runs in the cases step")
     else:
-        runner_args = ["--draft"] if draft else ["--cases", "cases", "--judge", str(scripts.parent / "bin/pql") + " judge"]
+        runner_args = (["--draft", "--offline-root", str(scripts.parent / (scripts / "offline-kitpath.txt").read_text().strip())] if active.name == "conformance" else ["--draft"]) if draft else ["--cases", "cases", "--judge", str(scripts.parent / "bin/pql") + " judge"]
         result = subprocess.run(["uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "runner.py", *runner_args], cwd=active if draft else root,
                                 env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=900, check=False)
         if result.returncode:
@@ -507,7 +507,7 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
     for mode in ('live', 'replay'):
         # The exporter is under test, so live and replay cases come from the
         # active kit even when this run checks an older kit with none.
-        live_kit = scripts.parent / (scripts / 'kitpath.txt').read_text().strip()
+        live_kit = scripts.parent / (scripts / 'current-kitpath.txt').read_text().strip()
         path = next(p for p in sorted((live_kit / 'cases').glob('*/case.json')) if json.loads(p.read_text())['input'].get('mode') == mode)
         shutil.copytree(path.parent, scratch_cases / path.parent.name, symlinks=True)
         excluded_ids.append(json.loads(path.read_text())['id'])
@@ -628,12 +628,14 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
     export_run("--check", first, expected=1, message="form name in JSON")
     print("export control: original form in recording found")
 
-# Each mutation starts with a fresh copy of the active kit, whose QO1 the
-# outcome checker follows; production recordings stay untouched.
+# Offline outcome controls stay with the sealed offline cases and recordings.
+# Each mutation starts with a fresh copy; production recordings stay untouched.
+offline_source = scripts.parent / (scripts / "offline-kitpath.txt").read_text().strip()
+outcome_source = offline_source if active.name == "conformance" else active
 with tempfile.TemporaryDirectory(prefix="pql-outcome-controls-") as temporary:
     for label in ("unchanged", "store", "failure-kind", "signal"):
         root = Path(temporary) / label
-        shutil.copytree(active, root, symlinks=True)
+        shutil.copytree(outcome_source, root, symlinks=True)
         expected = 0
         message = "0 outcome disagreements"
         if label == "store":

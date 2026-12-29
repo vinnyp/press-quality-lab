@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
+	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
 func read(t *testing.T, path string, v any) {
@@ -24,7 +25,15 @@ func read(t *testing.T, path string, v any) {
 }
 func fixture(t *testing.T, id string) (caseassembly.Case, map[string]any, map[string]any, map[string]any) {
 	t.Helper()
-	return fixtureAt(t, kit, id)
+	current := "../../" + kitpath.Current
+	_, err := os.Stat(filepath.Join(current, "cases", id, "case.json"))
+	if err == nil {
+		return fixtureAt(t, current, id)
+	}
+	if !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return fixtureAt(t, offlineKit, id)
 }
 func fixtureAt(t *testing.T, kit, id string) (caseassembly.Case, map[string]any, map[string]any, map[string]any) {
 	t.Helper()
@@ -504,7 +513,7 @@ func TestListGrammar(t *testing.T) {
 }
 
 func TestPlaceholderCorpus(t *testing.T) {
-	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
+	entries, err := os.ReadDir(filepath.Join(offlineKit, "cases"))
 	if err != nil {
 		t.Fatal(err)
 	}

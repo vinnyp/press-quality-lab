@@ -42,7 +42,7 @@ func causeTableProblems(contract string) []string {
 }
 
 func TestQE12CauseTables(t *testing.T) {
-	contract := string(read(t, filepath.Join(kit, "collection-contract.md")))
+	contract := string(read(t, filepath.Join(offlineKit, "collection-contract.md")))
 	if ps := causeTableProblems(contract); len(ps) != 0 {
 		t.Fatal(ps)
 	}

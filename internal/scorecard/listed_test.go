@@ -15,7 +15,7 @@ import (
 func TestListedSchemaLeavesHaveLines(t *testing.T) {
 	roots := map[string]object{}
 	for _, file := range []string{"record.schema.json", "subject-file.schema.json"} {
-		raw, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "schema", file))
+		raw, err := os.ReadFile(filepath.Join("../..", kitpath.Current, "schema", file))
 		if err != nil {
 			t.Fatal(err)
 		}

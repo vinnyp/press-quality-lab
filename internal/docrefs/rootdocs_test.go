@@ -62,7 +62,7 @@ func specificationDefinitions(fsys fs.FS, prefix string, pattern *regexp.Regexp)
 	}
 	folder := ""
 	if prefix == "conformance-collection-" {
-		folder = kitpath.Active
+		folder = kitpath.Offline
 	} else if prefix == "steering-collection-" {
 		folder = kitpath.Steering
 	} else if len(folders) == 1 {
@@ -365,7 +365,7 @@ func TestRootDocsReferencesResolve(t *testing.T) {
 func rootFixture() fstest.MapFS {
 	return fstest.MapFS{
 		kitpath.Steering + "/rules.md":  {Data: []byte("- **LS3. steering\n")},
-		kitpath.Active + "/rules.md":    {Data: []byte("- **QH8. text\n")},
+		kitpath.Offline + "/rules.md":   {Data: []byte("- **QH8. text\n")},
 		"docs/specs/judge-1.0/rules.md": {Data: []byte("- **E9a. title** text\n- **P3.** text\n- **R1. result**\n- **A1. judge**\n- **F1. judge**\n")},
 		"docs/requirements.md":          {Data: []byte("- R1. one\n- R2. two\n- R4. four\n- R42. last\n- AE36. last\n- A1. actor\n- A3. actor\n- F1. flow\n- F2. flow\n- F3. flow\n")},
 		"docs/exists.md":                {Data: []byte("exists")},
@@ -396,7 +396,7 @@ func TestRootDocFixtures(t *testing.T) {
 			f["docs/specs/judge-1.0/rules.md"].Data = append(f["docs/specs/judge-1.0/rules.md"].Data, []byte("inline **P3.**\n  - **P4. title\nsee - **P4.** here\n")...)
 		}, want: []string{"REVIEW.md:1: P4 is not defined in its specification; correct the cited id"}, counts: rootCounts{1, 2, 3, 1}},
 		{name: "collection_anchor", text: "QH9", change: func(f fstest.MapFS) {
-			f[kitpath.Active+"/rules.md"].Data = append(f[kitpath.Active+"/rules.md"].Data, []byte("  - **QH9. text\nsee - **QH9. text\n")...)
+			f[kitpath.Offline+"/rules.md"].Data = append(f[kitpath.Offline+"/rules.md"].Data, []byte("  - **QH9. text\nsee - **QH9. text\n")...)
 		}, want: []string{"REVIEW.md:1: QH9 is not defined in its specification; correct the cited id"}, counts: rootCounts{2, 1, 3, 1}},
 		{name: "duplicate", change: func(f fstest.MapFS) {
 			f["docs/specs/judge-1.0/second.md"] = &fstest.MapFile{Data: []byte("- **P3.** duplicate")}
@@ -524,7 +524,7 @@ func TestRootDocVersions(t *testing.T) {
 				n = 2
 			} else {
 				if tt.prefix == "conformance-collection" {
-					delete(f, kitpath.Active+"/rules.md")
+					delete(f, kitpath.Offline+"/rules.md")
 				} else {
 					delete(f, "docs/specs/"+tt.prefix+"-1.0/rules.md")
 				}
@@ -533,7 +533,7 @@ func TestRootDocVersions(t *testing.T) {
 			if tt.prefix == "conformance-collection" {
 				want = tt.extra
 				if !tt.two {
-					want = append([]string{kitpath.Active + ":1: no clause definitions found; check definition syntax"}, tt.extra...)
+					want = append([]string{kitpath.Offline + ":1: no clause definitions found; check definition syntax"}, tt.extra...)
 				}
 			}
 			sort.Strings(want)
@@ -563,7 +563,7 @@ func TestActiveCollectionCitations(t *testing.T) {
 		t.Fatalf("got %v want %v", ps, want)
 	}
 	definitions, ps := specificationDefinitions(f, "conformance-collection-", collectionDefinition)
-	if len(ps) != 0 || definitions["QH8"].file != kitpath.Active+"/rules.md" {
+	if len(ps) != 0 || definitions["QH8"].file != kitpath.Offline+"/rules.md" {
 		t.Fatalf("active resolution: %v %v", definitions, ps)
 	}
 }

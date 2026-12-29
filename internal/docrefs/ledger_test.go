@@ -31,7 +31,7 @@ type ruleProof struct {
 // Definitions are the active Markdown's bullet followed by a bold id and dot,
 // never an inline citation. collectionDefinition is shared with root-doc checks.
 func ledgerRules(root string) (map[string]bool, error) {
-	return kitLedgerRules(root, kitpath.Active, collectionDefinition, `\*\*(Q[A-Z]+[0-9]+)\b`)
+	return kitLedgerRules(root, kitpath.Current, collectionDefinition, `\*\*(Q[A-Z]+[0-9]+)\b`)
 }
 
 func kitLedgerRules(root, kit string, definition *regexp.Regexp, loosePattern string) (map[string]bool, error) {
@@ -188,7 +188,7 @@ func proofExists(root, cases, id string, p ruleProof) bool {
 		if !regexp.MustCompile(`^case-[0-9]{3,}$`).MatchString(p.Case) {
 			return false
 		}
-		kits := []string{kitpath.Active}
+		kits := []string{kitpath.Current, kitpath.Offline}
 		if strings.HasPrefix(id, "LS") {
 			kits = []string{kitpath.Steering}
 		}
@@ -425,7 +425,7 @@ func TestRuleLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	pending := listEntries(string(data))
-	cases, err := os.ReadFile(filepath.Join(root, kitpath.Active+"/CASES.md"))
+	cases, err := os.ReadFile(filepath.Join(root, kitpath.Offline+"/CASES.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -556,14 +556,14 @@ func TestListGrammar(t *testing.T) {
 func TestRuleExtractionControls(t *testing.T) {
 	for _, definition := range []string{"- **QS1. Rule.** body", "* **QS1. Rule.** body"} {
 		root := t.TempDir()
-		directory := filepath.Join(root, kitpath.Active)
+		directory := filepath.Join(root, kitpath.Current)
 		if err := os.MkdirAll(directory, 0700); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(directory, "rules.md"), []byte(definition), 0600); err != nil {
 			t.Fatal(err)
 		}
-		draft := filepath.Join(root, kitpath.Active)
+		draft := filepath.Join(root, kitpath.Current)
 		if err := os.MkdirAll(draft, 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -635,7 +635,7 @@ func TestScriptLedgerControls(t *testing.T) {
 // QT6: a ledger case must exist and cite the exact clause it proves.
 func TestLedgerCaseProof(t *testing.T) {
 	root := t.TempDir()
-	directory := filepath.Join(root, kitpath.Active+"/cases/case-999")
+	directory := filepath.Join(root, kitpath.Current+"/cases/case-999")
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}

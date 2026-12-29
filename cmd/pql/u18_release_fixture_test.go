@@ -20,7 +20,7 @@ import (
 func U18ReleaseSubject(t *testing.T, origin string) string {
 	t.Helper()
 	path, _ := frontHookSubject(t)
-	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/cases/case-190/subject.json")
+	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Current) + "/cases/case-190/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func U18ReleaseAnchorSubject(t *testing.T, origin string) string {
 	if e != nil {
 		t.Fatal(e)
 	}
-	fixture, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/cases/case-630/subject.json")
+	fixture, err := os.ReadFile(kitpath.Resolve(".", kitpath.Current) + "/cases/case-630/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}

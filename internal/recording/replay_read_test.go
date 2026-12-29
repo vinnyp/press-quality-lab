@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-var replayFixture = kitpath.Resolve(".", kitpath.Active) + "/recordings/known-good-get"
+var replayFixture = kitpath.Resolve(".", kitpath.Offline) + "/recordings/known-good-get"
 
 const replayOrigin = "http://127.0.0.1:1"
 
@@ -127,7 +127,7 @@ func replayExchangeFile(t *testing.T, root string) string {
 }
 
 func TestReplayReadSyntheticSets(t *testing.T) {
-	base := kitpath.Resolve(".", kitpath.Active) + "/recordings"
+	base := kitpath.Resolve(".", kitpath.Offline) + "/recordings"
 	entries, err := os.ReadDir(base)
 	if err != nil {
 		t.Fatal(err)
@@ -301,7 +301,7 @@ func TestReplayReadBoundsAndUnreadable(t *testing.T) {
 }
 
 func TestReplaySchemaSource(t *testing.T) {
-	data, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/schema/recording-set.schema.json")
+	data, err := os.ReadFile(kitpath.Resolve(".", kitpath.Current) + "/schema/recording-set.schema.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -412,7 +412,7 @@ func TestReplayReadClassAndOrdering(t *testing.T) {
 func TestReplayReadRefusalLineBound(t *testing.T) {
 	var data []byte
 	// Find a refusal by its content, rather than assuming which example holds it.
-	paths, err := filepath.Glob(kitpath.Resolve(".", kitpath.Active) + "/examples/recording-set-*.json")
+	paths, err := filepath.Glob(kitpath.Resolve(".", kitpath.Current) + "/examples/recording-set-*.json")
 	if err != nil {
 		t.Fatal(err)
 	}

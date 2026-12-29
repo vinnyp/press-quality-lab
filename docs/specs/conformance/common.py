@@ -1108,9 +1108,11 @@ def plan_derivation(examples):
     return failures
 
 
-def draft(root):
+def draft(root, offline_root=None):
     """Validate the unsealed schemas and exercise every example location locally."""
     import copy
+    if offline_root is None and (root.parent / "conformance-collection-1.5").is_dir():
+        offline_root = root.parent / "conformance-collection-1.5"
     from collections import Counter
     from referencing import Registry, Resource
 
@@ -1127,6 +1129,9 @@ def draft(root):
             raise Error("unexpected schema file: " + path.name)
         schema = load(read(path))
         jsonschema.Draft202012Validator.check_schema(schema)
+        # QR20: the shared approval list and its controls run in check-approved.py.
+        if path.name == "approved-rules.schema.json":
+            continue
         uri = path.resolve().as_uri()
         schemas[path.relative_to(root).as_posix()] = (schema, uri)
         resource = Resource.from_contents(schema)
@@ -1250,8 +1255,6 @@ def draft(root):
         ("schema/baseline.schema.json", "/properties/standings/additionalProperties/oneOf/1/oneOf/0"),
         ("schema/baseline.schema.json", "/properties/standings/additionalProperties/oneOf/1/oneOf/1"),
         # A fixture's expected result ties accepted to no refusal and refused to one.
-        ("schema/promotion-fixture.schema.json", "/properties/expect/oneOf/0"),
-        ("schema/promotion-fixture.schema.json", "/properties/expect/oneOf/1"),
     })
 
     # C29: the subject-lock seam refines the existing closed seam objects.
@@ -1288,7 +1291,7 @@ def draft(root):
     fragments.update({("schema/stated-plan.schema.json", pointer) for pointer in ("/if", "/else")})
     # C5: older subject versions exclude the steering member.
     fragments.update({("schema/subject-file.schema.json", pointer)
-                      for pointer in ("/allOf/0/if", "/allOf/0/else")})
+                      for pointer in ("/allOf/0/if", "/allOf/0/else", "/else/if", "/else/then")})
 
     arbitrary_values = {
             ("schema/case.schema.json", "/$defs/switches/items/oneOf/1/additionalProperties"),
@@ -1408,6 +1411,10 @@ def draft(root):
         ("schema/subject-file.schema.json", "/allOf/1/else/properties/live/properties/mcp"),
         ("schema/subject-file.schema.json", "/allOf/1/else/properties/live/properties/mcp/properties/tools/items"),
     })
+    # QS14-QS16: version 1.5 declarations refine the existing closed objects.
+    fragments.update({("schema/subject-file.schema.json", pointer) for pointer in (
+        "/allOf/3/if", "/allOf/3/else", "/allOf/3/else/properties/commands/items",
+    )})
     # QS1, QS7, QS13, QE1, QT5, QL55: version gates on what collection 1.5 adds.
     subject_gate = "/allOf/2/else"
     commands_gate = subject_gate + "/properties/commands/items"
@@ -1552,13 +1559,15 @@ def draft(root):
                 if path == "" and name in {"schema/subject-file.schema.json", "schema/stated-plan.schema.json",
                                            "schema/record.schema.json", "schema/json-report.schema.json"}:
                     optional.add("steering")
+                    if name == "schema/subject-file.schema.json":
+                        optional.update({"config_paths", "comment"})
                 # C15: only steering approvals carry a steering cap.
                 if site == ("schema/record.schema.json", "/$defs/live/properties/approval/oneOf/1"):
                     optional.add("steering_cap")
                 # QS13, QP15, QP21, QL12: optional declaration members at exact sites.
                 optional_sites = {
                     ("schema/case.schema.json", "/$defs/host"): {"home_inspection"},
-                    ("schema/subject-file.schema.json", "/$defs/command"): {'probe_opt_outs', 'rows', 'refusal'},
+                    ("schema/subject-file.schema.json", "/$defs/command"): {'probe_opt_outs', 'rows', 'refusal', 'changes_remote', 'takes_arguments'},
                     ("schema/subject-file.schema.json", "/$defs/refusal"): {'env', 'read_back', 'text', 'preview'},
                     ("schema/subject-file.schema.json", "/$defs/command/properties/probe_opt_outs"): {'unknown_flag', 'long_argument'},
                     ("schema/subject-file.schema.json", "/$defs/command_rows/oneOf/1"): {'live', 'offline', 'store'},
@@ -1758,7 +1767,7 @@ def draft(root):
 
     def table_causes(filename, clause):
         """Read the cause column of one binding clause's table."""
-        text = read(root / filename).decode("utf-8")
+        text = read((offline_root if clause == "QE24" and offline_root is not None else root) / filename).decode("utf-8")
         section = text.split("- **" + clause + ".", 1)[1].split("\n- **", 1)[0]
         rows = re.findall(r"^  \| `([a-z_]+)` \|(.*)$", section, re.MULTILINE)
         # A cause whose rule is a QL clause arises only in a live or replay grade.
@@ -1841,6 +1850,13 @@ def draft(root):
         if name == "subject-file.schema.json":
             failures.extend(path.name + ": " + problem for problem in live_command_errors(value))
         checks = [(value, schema, uri, path.name)]
+        if path.name == "subject-file.json":
+            # QS16's nonempty config path uses a literal schema witness, since
+            # no copied 1.5 example could carry a version 1.5 declaration.
+            configured = copy.deepcopy(value)
+            configured["subject_file_version"] = "1.5"
+            configured["config_paths"] = [".config/synthetic"]
+            checks.append((configured, schema, uri, "QS16-config-path"))
         if path.name.startswith("record-"):
             judge_schema, judge_uri = schemas["schema/judge-input.schema.json"]
             checks.append((value["judge_input"], judge_schema, judge_uri, path.name + "/judge_input"))
@@ -2034,7 +2050,7 @@ def case_agent_script(directory, case):
             raise Error(case["id"] + ": agent script digest differs from plan")
 
 
-def collection_cases(root, cases_root, command, timeout):
+def collection_cases(root, cases_root, command, timeout, mode=None):
     """Validate collection cases and check only their judge-facing contract."""
     from decimal import Decimal
     from referencing import Registry, Resource
@@ -2057,6 +2073,11 @@ def collection_cases(root, cases_root, command, timeout):
         if directory.is_symlink() or not directory.is_dir():
             raise Error("unexpected case file: " + directory.name)
         case = load(read(directory / "case.json"))
+        is_live = case["input"].get("mode") in ("live", "replay")
+        if mode == "offline" and is_live:
+            continue
+        if mode == "live-replay" and not is_live:
+            raise Error("offline case in current folder: " + directory.name)
         validate(case, "case.schema.json")
         if case["id"] != directory.name or case["id"] in ids:
             raise Error("case id differs from directory or is duplicate: " + case["id"])

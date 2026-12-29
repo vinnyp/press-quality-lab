@@ -11,15 +11,24 @@ def pending_entries(pending):
             if line.strip() and not line.strip().startswith('#')}
 
 
-def expected_cases(cases, pending, shard=None):
+def expected_cases(cases, pending, shard=None, offline_cases=None):
     excluded = pending_entries(pending)
     expected = set()
     found = set()
     documents = {}
-    for directory in sorted(cases.iterdir()):
+    directories = sorted(cases.iterdir())
+    if offline_cases is not None:
+        offline = [p for p in sorted(offline_cases.iterdir())
+                   if json.loads((p / 'case.json').read_text())['input'].get('mode') == 'offline']
+        if not directories or not offline:
+            raise ValueError('empty case collection')
+        directories += offline
+    for directory in directories:
         case = json.loads((directory / 'case.json').read_text())
         if case['id'] != directory.name:
             raise ValueError('case id mismatch: ' + directory.name)
+        if case['id'] in found:
+            raise ValueError('overlapping case id: ' + case['id'])
         found.add(case['id'])
         documents[case['id']] = case
         if (case['kind'] == 'judge-checked' and (case['input']['verifier'] == 'scripted'
@@ -51,9 +60,9 @@ def expected_cases(cases, pending, shard=None):
     return selected
 
 
-def validate(kit, cases, pending, copies, shard=None):
+def validate(kit, cases, pending, copies, shard=None, offline_cases=None):
     # Import only in validation, so count controls run with plain isolated Python.
-    expected = expected_cases(cases, pending, shard)
+    expected = expected_cases(cases, pending, shard, offline_cases)
     wanted = {name + '.record.json' for name in expected}
     actual = {p.name for p in copies.iterdir()}
     # Baselines are validated only when a real path stores one.
@@ -95,11 +104,12 @@ def validate(kit, cases, pending, copies, shard=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--kit', type=Path, required=True)
+    parser.add_argument('--offline-kit', type=Path)
     parser.add_argument('--pending', type=Path, required=True)
     parser.add_argument('--copies', type=Path, required=True)
     parser.add_argument('--shard', choices=('live-a', 'live-b', 'rest'))
     args = parser.parse_args()
-    validate(args.kit, args.kit / 'cases', args.pending, args.copies, args.shard)
+    validate(args.kit, args.kit / 'cases', args.pending, args.copies, args.shard, args.offline_kit / 'cases' if args.offline_kit else None)
 
 
 if __name__ == '__main__':

@@ -43,7 +43,7 @@ func assertWalkingRecordingParity(t *testing.T, recorded string) {
 		{"known-good-get", "360a1874dfb5ea9d4d772ef480216961e3f2b03bf23a7cbe6ca719f0d9b8886d.jsonl"},
 		{"known-good-list", "f9bb450cf508a0e36eb3de26650a64a528d4af289049bf3628027577583c63fa.jsonl"},
 	} {
-		expected := filepath.Join(kit, "recordings", row.set)
+		expected := filepath.Join(offlineKit, "recordings", row.set)
 		wantRows := walkingLines(t, filepath.Join(expected, "exchanges", row.file))
 		gotRows := walkingLines(t, filepath.Join(recorded, "exchanges", row.file))
 		if len(gotRows) != len(wantRows) {
@@ -98,7 +98,7 @@ func assertWalkingRecordingParity(t *testing.T, recorded string) {
 		}
 	}
 	facts := walkingDocument(t, filepath.Join(recorded, "facts.json"))
-	wantFacts := walkingDocument(t, filepath.Join(kit, "recordings/known-good-get/facts.json"))
+	wantFacts := walkingDocument(t, filepath.Join(offlineKit, "recordings/known-good-get/facts.json"))
 	// QL54, QL55: new sets use specification 1.5 and recording version 2.
 	if facts["spec_version"] != "1.5" {
 		t.Fatalf("new recording spec_version: %v", facts["spec_version"])
@@ -151,7 +151,7 @@ func walkingLines(t *testing.T, path string) []strictjson.Object {
 
 func assertWalkingReplay(t *testing.T, engine, subjectPath, account string) {
 	t.Helper()
-	set, err := filepath.Abs(filepath.Join(kit, "recordings/known-good-get"))
+	set, err := filepath.Abs(filepath.Join(offlineKit, "recordings/known-good-get"))
 	if err != nil {
 		t.Fatal(err)
 	}

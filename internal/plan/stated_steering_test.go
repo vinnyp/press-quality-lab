@@ -77,7 +77,7 @@ func TestSteeringPlanCounts(t *testing.T) {
 }
 
 func TestSteeringCapDigest(t *testing.T) {
-	root := "../../" + kitpath.Active + "/cases/case-718"
+	root := "../../" + kitpath.Current + "/cases/case-718"
 	meta := liveJSON(t, filepath.Join(root, "case.json"))
 	p, err := Build(liveInput(t, root, meta))
 	if err != nil {
@@ -110,7 +110,7 @@ func TestSteeringCapDigest(t *testing.T) {
 }
 
 func TestSteeringDigestVector(t *testing.T) {
-	root := "../../" + kitpath.Active + "/cases/case-718"
+	root := "../../" + kitpath.Current + "/cases/case-718"
 	meta := liveJSON(t, filepath.Join(root, "case.json"))
 	input := liveInput(t, root, meta)
 	prompts := arr(obj(input.Subject["steering"])["prompts"])
@@ -138,7 +138,7 @@ func TestSteeringDigestVector(t *testing.T) {
 
 // LS7 and LS8: placement follows declarations, independently of the trial pool.
 func TestSteeringPromptPlacement(t *testing.T) {
-	root := "../../" + kitpath.Active + "/cases/case-719"
+	root := "../../" + kitpath.Current + "/cases/case-719"
 	s := liveJSON(t, filepath.Join(root, "subject.json"))
 	second := copyObject(obj(arr(obj(s["steering"])["prompts"])[0]))
 	second["name"] = "another-prompt"

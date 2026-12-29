@@ -28,7 +28,7 @@ import (
 
 func scriptedAnchorFixture(t *testing.T) (Options, Dependencies, string) {
 	t.Helper()
-	const kit = "../../" + kitpath.Active
+	const kit = "../../" + kitpath.Offline
 	directory := filepath.Join(kit, "cases/case-069")
 	var c caseassembly.Case
 	if err := caseassembly.Read(filepath.Join(directory, "case.json"), &c); err != nil {
@@ -130,7 +130,7 @@ f259f4c9580e40cc67ca178dfac8b46dfd9129147146a6c684bdb8cb656c3ea8
 f7992bad9ba0ee8ec2ae7eb3661b49e4c9e0607323993aa79c2431f965e2a80c`, "changed: seed"},
 	}
 	for _, row := range rows {
-		root := filepath.Join("../../"+kitpath.Active+"/cases", row.name)
+		root := filepath.Join("../../"+kitpath.Offline+"/cases", row.name)
 		read := func(name string) strictjson.Object {
 			data, err := os.ReadFile(filepath.Join(root, name))
 			if err != nil {

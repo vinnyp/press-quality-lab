@@ -16,7 +16,7 @@ import (
 )
 
 func TestStandingSentenceContract(t *testing.T) {
-	b, err := os.ReadFile("../../" + kitpath.Active + "/collection-contract.md")
+	b, err := os.ReadFile("../../" + kitpath.Offline + "/collection-contract.md")
 	if err != nil {
 		t.Fatal(err)
 	}

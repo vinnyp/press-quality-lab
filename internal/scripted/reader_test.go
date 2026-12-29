@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io"
 	"os"
@@ -22,7 +23,7 @@ import (
 
 func TestProvenance(t *testing.T) {
 	// QT1, QT5: provenance shape is required; its value is never compared.
-	b, err := os.ReadFile("../../" + kitpath.Active + "/examples/behaviour-01.json")
+	b, err := os.ReadFile("../../" + kitpath.Offline + "/examples/behaviour-01.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +34,7 @@ func TestProvenance(t *testing.T) {
 
 }
 
-const kit = "../../" + kitpath.Active
+const kit = "../../" + kitpath.Offline
 const passing = `{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`
 
 func readFile(t *testing.T, path string) []byte {
@@ -96,7 +97,7 @@ func TestCorpusProjection(t *testing.T) {
 			}
 		})
 	}
-	cases, err := filepath.Glob(filepath.Join(kit, "cases", "*", "case.json"))
+	cases, err := formtest.CaseFiles(".")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -571,7 +572,7 @@ func TestTraceWriterFailures(t *testing.T) {
 
 func TestAttributionSeam(t *testing.T) {
 	// QT4, QT5, QH21: every recorded invocation is attributed, including all host overrides.
-	cases, err := filepath.Glob(filepath.Join(kit, "cases", "*", "case.json"))
+	cases, err := formtest.CaseFiles(".")
 	if err != nil {
 		t.Fatal(err)
 	}

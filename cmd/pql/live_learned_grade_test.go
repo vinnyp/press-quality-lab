@@ -45,7 +45,7 @@ func TestGradeRealLearnedEnd(t *testing.T) {
 	for _, wrapped := range []bool{false, true} {
 		t.Run(fmt.Sprint(wrapped), func(t *testing.T) {
 			dir := t.TempDir()
-			raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-190/subject.json")
+			raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")
 			if err != nil {
 				t.Fatal(err)
 			}

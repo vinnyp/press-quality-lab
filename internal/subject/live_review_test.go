@@ -12,7 +12,7 @@ import (
 
 func liveExample(t *testing.T, name string) File {
 	t.Helper()
-	path := filepath.Join("../..", kitpath.Active, name)
+	path := filepath.Join("../..", kitpath.Current, name)
 	if name == "u16a-mcp" {
 		path = "testdata/u16a-mcp.json"
 	}
@@ -321,7 +321,7 @@ func TestMalformedLiveSemanticValues(t *testing.T) {
 }
 
 func TestSyncEnumerationRequiresGET(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "examples/invalid/subject-file-QL52-01.json"))
+	data, err := os.ReadFile(filepath.Join("../..", kitpath.Current, "examples/invalid/subject-file-QL52-01.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -512,7 +512,7 @@ func TestCorpus(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "pql")
 	suitebuild.Build(t, "cmd/pql", "scripted", binary)
 
-	t.Run("active", func(t *testing.T) { runCorpus(t, binary, kit, true) })
+	t.Run("active", func(t *testing.T) { runCorpus(t, binary, offlineKit, true) })
 }
 
 func runCorpus(t *testing.T, binary, kit string, active bool) {
@@ -549,10 +549,6 @@ func runCorpus(t *testing.T, binary, kit string, active bool) {
 			if pending[metadata.ID] && !documentedPending(string(data), metadata.ID) {
 				t.Fatalf("live/replay pending case has no following reason: %s", metadata.ID)
 			}
-			// TestLiveReplayCorpus runs these real-process cases once in check.sh.
-			t.Run(strings.ReplaceAll(metadata.ID, "-", "_"), func(t *testing.T) {
-				t.Skip("covered by TestLiveReplayCorpus in check.sh")
-			})
 			continue
 		}
 		c, want, subject, preimages := fixtureAt(t, kit, entry.Name())
@@ -764,7 +760,7 @@ func TestPR18AnchorScopeRunner(t *testing.T) {
 	// QE3, GKD8, QT2: the scripted runner forwards an anchor case's requested scope.
 	binary := filepath.Join(t.TempDir(), "pql")
 	suitebuild.Build(t, "cmd/pql", "scripted", binary)
-	legacy := kitpath.Resolve(".", kitpath.Active)
+	legacy := kitpath.Resolve(".", kitpath.Offline)
 	c, _, _, _ := fixtureAt(t, legacy, "case-144")
 	c.Input.Request = "anchor"
 	c.Input.Scope = []string{"destructive", "conformance"}
@@ -821,6 +817,22 @@ func TestPendingEndingControls(t *testing.T) {
 
 // The predecessor digest inventories its cases; CASES.md declares the added range.
 func caseInventory(kit string, entries []os.DirEntry) error {
+	if filepath.Clean(kit) == filepath.Clean("../../"+kitpath.Offline) {
+		var offline []os.DirEntry
+		for _, entry := range entries {
+			var c caseassembly.Case
+			if err := caseassembly.Read(filepath.Join(kit, "cases", entry.Name(), "case.json"), &c); err != nil {
+				return err
+			}
+			if c.Input.Mode != "live" && c.Input.Mode != "replay" {
+				offline = append(offline, entry)
+			}
+		}
+		if len(offline) == 0 {
+			return errors.New("empty offline corpus")
+		}
+	}
+
 	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/KIT.sha256")
 	if err != nil {
 		return err
@@ -876,7 +888,7 @@ func caseInventory(kit string, entries []os.DirEntry) error {
 }
 
 func TestCaseInventoryControl(t *testing.T) {
-	for _, directory := range []string{kit, "../../" + kitpath.Collection10} {
+	for _, directory := range []string{offlineKit, "../../" + kitpath.Collection10} {
 		entries, err := os.ReadDir(filepath.Join(directory, "cases"))
 		if err != nil {
 			t.Fatal(err)
@@ -948,7 +960,7 @@ func recordSchema(document map[string]any) error {
 }
 func TestRecordSchemaControls(t *testing.T) {
 	var document map[string]any
-	if err := caseassembly.Read(filepath.Join(kit, "examples/record-01.json"), &document); err != nil {
+	if err := caseassembly.Read(filepath.Join(offlineKit, "examples/record-01.json"), &document); err != nil {
 		t.Fatal(err)
 	}
 	if err := recordSchema(document); err != nil {

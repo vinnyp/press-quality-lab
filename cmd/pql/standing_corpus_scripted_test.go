@@ -25,7 +25,7 @@ func TestStandingCorpus(t *testing.T) {
 	// QR3, QT3: every scripted judge-checked case exercises the command's real
 	// standing and host wiring in process; expectations stay independent.
 	t.Setenv("PQL_SCRIPTED_TRACE", "")
-	kit := "../../" + kitpath.Active
+	kit := "../../" + kitpath.Offline
 	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
 	if err != nil {
 		t.Fatal(err)

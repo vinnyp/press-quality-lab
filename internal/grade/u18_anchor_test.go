@@ -51,7 +51,7 @@ func TestU18OfflineNamedReplayBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/cases/case-472/baseline.json")
+	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Current) + "/cases/case-472/baseline.json")
 	if err != nil {
 		t.Fatal(err)
 	}

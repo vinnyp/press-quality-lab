@@ -29,7 +29,7 @@ func TestLiveDeclaredValuesReachCommandStreams(t *testing.T) {
 	if err := os.WriteFile(binary, []byte("synthetic executable bytes"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-190/subject.json")
+	raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestLiveUnresolvedHomeRefusesBeforeConsumption(t *testing.T) {
 	dir := t.TempDir()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-190/subject.json")
+	raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}

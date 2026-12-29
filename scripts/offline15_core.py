@@ -15,7 +15,7 @@ import subprocess
 
 SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
-KIT = ROOT / SCRIPTS.joinpath('kitpath.txt').read_text().strip()
+KIT = ROOT / SCRIPTS.joinpath('offline-kitpath.txt').read_text().strip()
 FLAG = '--pql-no-such-flag-7b3e'
 
 

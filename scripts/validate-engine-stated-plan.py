@@ -7,7 +7,7 @@ import sys
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
-schemas = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('kitpath.txt').read_text().strip() + '/schema')
+schemas = Path(__file__).resolve().parents[1] / (Path(__file__).with_name('current-kitpath.txt').read_text().strip() + '/schema')
 registry = Registry()
 for path in schemas.glob('*.json'):
     document = json.loads(path.read_text())

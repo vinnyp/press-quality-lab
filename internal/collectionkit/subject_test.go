@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -69,7 +70,7 @@ func TestSubjectSourceDigestHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	var recording subjectRecording
-	decode(t, read(t, filepath.Join(root, kitpath.Active, "behaviour/resolves-home.json")), &recording)
+	decode(t, read(t, filepath.Join(root, kitpath.Offline, "behaviour/resolves-home.json")), &recording)
 	for _, host := range []string{"darwin", "linux"} {
 		t.Run(host, func(t *testing.T) {
 			t.Setenv("GOOS", host)
@@ -248,7 +249,7 @@ func TestCollectionSubject(t *testing.T) {
 					testDefectSubject(t, binary, form)
 				}
 			}
-			recordingFile := filepath.Join(root, kitpath.Active+"/behaviour", form+".json")
+			recordingFile := filepath.Join(root, kitpath.Offline+"/behaviour", form+".json")
 			b, err := os.ReadFile(recordingFile)
 			if os.IsNotExist(err) {
 				t.Fatalf("missing recording behaviour/%s.json; no recorder exists until phase 3's verifier (AGENTS.md, Checks)", form)
@@ -303,7 +304,7 @@ func TestCollectionSubject(t *testing.T) {
 				}
 				home := t.TempDir()
 				if !help {
-					subjectCopy(t, filepath.Join(root, kitpath.Active+"/subjects", form, "seed"), home)
+					subjectCopy(t, filepath.Join(root, kitpath.Offline+"/subjects", form, "seed"), home)
 				}
 				first := entry.Confined[0]
 				// Signal and budget endings were checked by the macOS recorder when these recordings were made.
@@ -350,12 +351,13 @@ func TestCollectionSubject(t *testing.T) {
 // subjectInputs maps the digest a key holds to the standard input a case declares.
 func subjectInputs(t *testing.T) map[string]string {
 	t.Helper()
-	paths, err := filepath.Glob(filepath.Join(kit, "cases", "*", "subject.json"))
+	paths, err := formtest.CaseFiles(".")
 	if err != nil {
 		t.Fatal(err)
 	}
 	inputs := map[string]string{}
 	for _, path := range paths {
+		path = filepath.Join(filepath.Dir(path), "subject.json")
 		data := read(t, path)
 		if !bytes.Contains(data, []byte(`"stdin"`)) {
 			continue
@@ -408,7 +410,7 @@ func subjectInvokeInput(t *testing.T, binary, home, input string, args ...string
 func testKnownGoodSubject(t *testing.T, binary string) {
 	t.Helper()
 	testSubjectHelp(t, binary)
-	seed := filepath.Join(kit, "subjects/known-good/seed")
+	seed := filepath.Join(offlineKit, "subjects/known-good/seed")
 	tokenBytes := len(read(t, filepath.Join(seed, ".config/widgets/token")))
 	for _, row := range []struct {
 		args           []string
@@ -614,7 +616,7 @@ func testDefectSubject(t *testing.T, binary, form string) {
 	}
 
 	home := t.TempDir()
-	subjectCopy(t, filepath.Join(kit, "subjects", form, "seed"), home)
+	subjectCopy(t, filepath.Join(offlineKit, "subjects", form, "seed"), home)
 	args := []string{"list", "--json"}
 	want := ""
 	switch form {
@@ -855,7 +857,7 @@ func TestSubjectPlanCaseSubset(t *testing.T) {
 		keys[string(b)] = true
 	}
 	var c struct{ Invocations []map[string]any }
-	decode(t, read(t, filepath.Join(kit, "cases/case-001/case.json")), &c)
+	decode(t, read(t, filepath.Join(offlineKit, "cases/case-001/case.json")), &c)
 	for _, key := range c.Invocations {
 		b, err := json.Marshal(key)
 		if err != nil {
@@ -866,7 +868,7 @@ func TestSubjectPlanCaseSubset(t *testing.T) {
 		}
 	}
 	var subject struct{ Runbooks []struct{ Name string } }
-	decode(t, read(t, filepath.Join(kit, "cases/case-001/subject.json")), &subject)
+	decode(t, read(t, filepath.Join(offlineKit, "cases/case-001/subject.json")), &subject)
 	for _, book := range subject.Runbooks {
 		if book.Name == "oracles" {
 			t.Fatal("case acquired oracle runbook")

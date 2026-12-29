@@ -104,7 +104,7 @@ Flags:
 			t.Errorf("missing form file for %s", tag)
 		}
 	}
-	seed := filepath.Join("../../" + kitpath.Active + "/subjects/known-good/seed")
+	seed := filepath.Join("../../" + kitpath.Offline + "/subjects/known-good/seed")
 	for _, form := range forms {
 		t.Run(form.tag, func(t *testing.T) {
 			binary := filepath.Join(t.TempDir(), "widgets")

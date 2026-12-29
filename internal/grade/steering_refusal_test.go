@@ -17,7 +17,7 @@ import (
 // QL9, QL59: steering declarations are checked after live declarations.
 // LS37: the sealed price table is checked before any agent script is read.
 func TestSteeringEarlyDeclarations(t *testing.T) {
-	data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-718/subject.json")
+	data, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-718/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestSteeringEarlyRefusalReport(t *testing.T) {
 			o.Scope = []string{"steering"}
 			s["subject_file_version"] = "1.2"
 			if !row.remove {
-				data, e = os.ReadFile("../../" + kitpath.Active + "/cases/case-718/subject.json")
+				data, e = os.ReadFile("../../" + kitpath.Current + "/cases/case-718/subject.json")
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -120,7 +120,7 @@ func TestSteeringEarlyRefusalReport(t *testing.T) {
 
 // LS1, LS37: every accepted subject version can declare either new priced model.
 func TestSteeringCurrentDeclarations(t *testing.T) {
-	data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-718/subject.json")
+	data, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-718/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}

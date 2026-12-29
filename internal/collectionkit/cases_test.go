@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -34,7 +35,7 @@ func scratchCorpus(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	for _, name := range []string{"collection-rules.md", "collection-contract.md", "credit-and-routes.md", "confinement.md", "release-gate.md"} {
-		if err := os.WriteFile(filepath.Join(root, name), read(t, filepath.Join(kit, name)), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(root, name), read(t, filepath.Join(offlineKit, name)), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -148,7 +149,7 @@ func TestCorpusControls(t *testing.T) {
 }
 
 func TestCollectionCorpus(t *testing.T) {
-	failures, logs := checkCorpus(kit)
+	failures, logs := checkCorpus(offlineKit)
 	for _, message := range logs {
 		t.Log(message)
 	}
@@ -470,12 +471,25 @@ func checkCorpus(root string) ([]string, []string) {
 	}
 	cases := map[string]*corpusCase{}
 	directories := map[string]string{}
+	selected := map[string]string{}
+	if filepath.Clean(root) == filepath.Clean(offlineKit) {
+		files, err := formtest.CaseFiles(".")
+		if err != nil {
+			return []string{err.Error()}, nil
+		}
+		for _, file := range files {
+			selected[filepath.Base(filepath.Dir(file))] = filepath.Dir(file)
+		}
+	}
 	entries, err := os.ReadDir(filepath.Join(root, "cases"))
 	if err != nil && !os.IsNotExist(err) {
 		fail("read cases: %v", err)
 	}
 	for _, entry := range entries {
 		path := filepath.Join(root, "cases", entry.Name())
+		if selected[entry.Name()] != "" {
+			path = selected[entry.Name()]
+		}
 		var c corpusCase
 		if !entry.IsDir() {
 			fail("unexpected case file %s", entry.Name())
@@ -851,7 +865,7 @@ func TestCorpusTwinSelectors(t *testing.T) {
 
 func TestCorpusOrderTags(t *testing.T) {
 	// QT6: contract order tags name every required precedence pair.
-	tags := corpusTags("", "", string(read(t, filepath.Join(kit, "collection-contract.md"))))
+	tags := corpusTags("", "", string(read(t, filepath.Join(offlineKit, "collection-contract.md"))))
 	want := map[string]bool{}
 	for _, pair := range []string{"QO1>QS5", "QO1>QA7", "QS5>QD4", "QS5>QA7", "QA7>QH8", "QH8>QA6"} {
 		want["order:"+pair] = true

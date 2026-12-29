@@ -10,7 +10,7 @@ import (
 func u16aToolBook(t *testing.T) (File, File, File) {
 	t.Helper()
 	s := liveFixture(t)
-	data, err := os.ReadFile("../../" + kitpath.Active + "/examples/subject-file-06.json")
+	data, err := os.ReadFile("../../" + kitpath.Current + "/examples/subject-file-06.json")
 	if err != nil {
 		t.Fatal(err)
 	}

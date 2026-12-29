@@ -539,7 +539,7 @@ func realCase(t *testing.T, kit string, c caseassembly.Case, binary string, expe
 
 func TestRealRuns(t *testing.T) {
 	start := time.Now()
-	kit, err := filepath.Abs("../../" + kitpath.Active)
+	kit, err := filepath.Abs("../../" + kitpath.Offline)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -663,7 +663,7 @@ func TestRealRuns(t *testing.T) {
 }
 
 func TestRealRunsControls(t *testing.T) {
-	kit, err := filepath.Abs("../../" + kitpath.Active)
+	kit, err := filepath.Abs("../../" + kitpath.Offline)
 	if err != nil {
 		t.Fatal(err)
 	}

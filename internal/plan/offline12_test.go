@@ -14,7 +14,7 @@ import (
 )
 
 func TestOffline12Corpus(t *testing.T) {
-	kit := filepath.Join("../../", kitpath.Active)
+	kit := filepath.Join("../../", kitpath.Offline)
 	paths, e := filepath.Glob(filepath.Join(kit, "cases/*/case.json"))
 	if e != nil {
 		t.Fatal(e)

@@ -106,7 +106,7 @@ func TestReplayMaskSourceAvailability(t *testing.T) {
 	prepareLiveDependencies(commandOptions{Mode: "replay"}, &d)
 	read := func() *grade.ReplaySet {
 		t.Helper()
-		set, err := d.ReadReplay(kitpath.Resolve(".", kitpath.Active)+"/recordings/known-good-get", "http://127.0.0.1:1", "/api")
+		set, err := d.ReadReplay(kitpath.Resolve(".", kitpath.Offline)+"/recordings/known-good-get", "http://127.0.0.1:1", "/api")
 		if err != nil {
 			t.Fatal(err)
 		}

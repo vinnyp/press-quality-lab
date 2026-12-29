@@ -165,7 +165,7 @@ class KitTests(unittest.TestCase):
             self.assertEqual(check(command), ["cases/case-001/subject.json: QL12: live command is not declared: ['absent']"])
 
     def test_live_call_ranges(self):
-        spec = importlib.util.spec_from_file_location('call_ranges', Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip() / 'common.py')
+        spec = importlib.util.spec_from_file_location('call_ranges', Path(__file__).resolve().parents[1] / Path(__file__).with_name('current-kitpath.txt').read_text().strip() / 'common.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         subject = json.loads((KIT / 'cases/case-001/subject.json').read_text())
@@ -602,7 +602,7 @@ class KitTests(unittest.TestCase):
 
     def test_clock_calendar_and_spelling(self):
         import jsonschema
-        for kit in (KIT, Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip()):
+        for kit in (KIT, Path(__file__).resolve().parents[1] / Path(__file__).with_name('current-kitpath.txt').read_text().strip()):
             schema = json.loads((kit / 'schema/case.schema.json').read_text())
             nodes = ([schema['$defs']['seam']] if kit == KIT else
                      [schema['$defs'][kind]['properties']['seams']['items']
