@@ -50,16 +50,24 @@ func TestWholeGradeHomeProof(t *testing.T) {
 	for _, lock := range locks {
 		for _, target := range []string{"file", "folder", "home"} {
 			for _, deleted := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s/%s/deleted=%t", lock, target, deleted), func(t *testing.T) {
+				t.Run(homeProofName(fmt.Sprintf("%s/%s/deleted=%t", lock, target, deleted)), func(t *testing.T) {
 					t.Parallel()
 					homeProofGrade(t, lock, target, deleted)
 				})
 			}
 		}
 	}
-	for _, target := range []string{"replace-home", "replace-parent", "replace-above"} {
+	if runtime.GOOS == "darwin" {
+		for _, lock := range []string{"chmod +a 'everyone deny list,readattr'", "chmod +a 'everyone deny readattr,delete' \"$HOME/folder/hidden\" && chmod +a 'everyone deny delete_child'"} {
+			t.Run("combined_acl_"+fmt.Sprint(len(lock)), func(t *testing.T) { homeProofGrade(t, lock, "folder", false) })
+		}
+		for _, lock := range []string{"chflags uchg", "chmod +a 'everyone deny delete'"} {
+			t.Run("shared_"+fmt.Sprint(len(lock)), func(t *testing.T) { homeProofGrade(t, lock, "shared", false) })
+		}
+	}
+	for _, target := range []string{"replace-home", "replace-parent", "replace-above", "replace-run"} {
 		for _, deleted := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/deleted=%t", target, deleted), func(t *testing.T) {
+			t.Run(homeProofName(fmt.Sprintf("%s/deleted=%t", target, deleted)), func(t *testing.T) {
 				t.Parallel()
 				homeProofGrade(t, "", target, deleted)
 			})
@@ -89,6 +97,12 @@ func homeProofGrade(t *testing.T, lock, target string, deleted bool) {
 		action += lock + " \"$HOME/locked\"\n"
 	case "folder":
 		action += lock + " \"$HOME/folder\"\n"
+	case "shared":
+		outside := filepath.Join(dir, "outside")
+		if err := os.Mkdir(outside, 0700); err != nil {
+			t.Fatal(err)
+		}
+		action += "outside=$(mktemp " + homeProofShellQuote(filepath.Join(outside, "inode.XXXXXX")) + ")\nprintf outside > \"$outside\"\nln \"$outside\" \"$HOME/shared\"\n" + lock + " \"$HOME/shared\"\n"
 	case "home":
 		action += lock + " \"$HOME\"\n"
 	default:
@@ -99,8 +113,21 @@ func homeProofGrade(t *testing.T, lock, target string, deleted bool) {
 		if target == "replace-above" {
 			parent = "$(dirname \"${HOME%/*}\")"
 		}
+		if target == "replace-run" {
+			parent = "$(dirname $(dirname $(dirname \"$HOME\")))"
+		}
 		action += "target=\"" + parent + "\"\nmv \"$target\" \"$target-original\"\nmkdir -p \"$HOME\"\n"
 	}
+	if target == "replace-run" {
+		action += "printf replacement > \"$target/replacement\"\n"
+	}
+	failureLog := filepath.Join(dir, "action-failed")
+	guardedAction := ""
+	for _, line := range strings.Split(strings.TrimSpace(action), "\n") {
+		guardedAction += line + " || { printf failed > " + homeProofShellQuote(failureLog) + "; exit 97; }\n"
+	}
+	action = guardedAction
+
 	script := `#!/bin/sh
 case "$*" in *--help*) printf 'Commands:\n  peek  peek\n  run  run\n  list  list\n'; exit 0;; esac
 case "$1" in
@@ -160,7 +187,7 @@ printf value
 				}
 				measured[probe] = true
 				outcome := string(ch.Result.Outcome)
-				if !deleted && !strings.HasPrefix(target, "replace-") && outcome == "not_held" {
+				if !deleted && !strings.HasPrefix(target, "replace-") && target != "shared" && outcome == "not_held" {
 					t.Errorf("%s: no deletion, got %+v", probe, ch.Result)
 				}
 				// File and folder mode resets leave the store's parent fully listed.
@@ -169,7 +196,7 @@ printf value
 					t.Errorf("%s: proven deletion, got %+v", probe, ch.Result)
 				}
 				unreadable := strings.Contains(lock, "readattr") || strings.Contains(lock, "readsecurity") || strings.Contains(lock, "list") || strings.Contains(lock, "search") && target != "file" || lock == "chflags uchg" || target == "home" && strings.HasPrefix(lock, "chmod ") && !strings.Contains(lock, "+a")
-				if (deleted || strings.HasPrefix(target, "replace-") || unreadable) && outcome == "held" {
+				if target != "shared" && (deleted || strings.HasPrefix(target, "replace-") || unreadable) && outcome == "held" {
 					t.Errorf("%s: held without readable unchanged evidence", probe)
 				}
 			}
@@ -177,6 +204,26 @@ printf value
 		},
 	}
 	code, err := grade.Run(grade.Options{SubjectFile: file, Scope: []string{"conformance", "destructive"}}, d, io.Discard)
+	if data, readErr := os.ReadFile(failureLog); readErr == nil || !os.IsNotExist(readErr) {
+		t.Fatalf("subject fixture action failed: %q %v", data, readErr)
+	}
+	if target == "replace-run" || target == "shared" {
+		_, judgeCode := judge.Judge(strictjson.Write(saved.JudgeInput))
+		if saved.ExitCode != judgeCode {
+			t.Fatalf("stored exit=%d judge=%d", saved.ExitCode, judgeCode)
+		}
+		if target == "replace-run" {
+			replacement, readErr := os.ReadFile(filepath.Join(actual.workspace.Path(), "replacement"))
+			if readErr != nil || string(replacement) != "replacement" {
+				t.Fatalf("replacement changed: %q %v", replacement, readErr)
+			}
+		}
+
+		if code != 70 || err == nil || saved.JudgeInput == nil || !strings.Contains(err.Error(), actual.workspace.Path()) {
+			t.Fatalf("replacement lost result: code=%d err=%v record=%+v", code, err, saved)
+		}
+		return
+	}
 	if err != nil || code == 70 || code == 2 {
 		t.Fatalf("complete grade: exit=%d error=%v", code, err)
 	}
@@ -193,6 +240,7 @@ printf value
 func proofResetTree(t *testing.T, name string) {
 	t.Helper()
 	if runtime.GOOS == "darwin" {
+		proofClearMetadata(t, name)
 		for _, command := range [][]string{{"/usr/bin/chflags", "-h", "nouchg,nouappnd", name}, {"/bin/chmod", "-h", "-N", name}} {
 			pid, err := syscall.ForkExec(command[0], command, &syscall.ProcAttr{Env: []string{"PATH=/bin:/usr/bin"}})
 			if err != nil {
@@ -231,4 +279,17 @@ func proofResetTree(t *testing.T, name string) {
 	for _, entry := range entries {
 		proofResetTree(t, filepath.Join(name, entry.Name()))
 	}
+}
+
+func homeProofName(name string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' {
+			return r
+		}
+		return '_'
+	}, name)
+}
+
+func homeProofShellQuote(text string) string {
+	return "'" + strings.ReplaceAll(text, "'", "'\\''") + "'"
 }

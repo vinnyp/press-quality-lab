@@ -36,52 +36,6 @@ func setattrAt(fd int, name string, attribute uint32, data unsafe.Pointer, size 
 	return nil
 }
 
-// clearCleanupACL opens directories only, so cleanup never opens a special
-// file. A descriptor can inspect a directory even when its ACL denies stat.
-func clearCleanupACL(fd int, name string, read deviceReader) (err error) {
-	child, err := unix.Openat(fd, name, unix.O_EVTONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
-	if errors.Is(err, os.ErrPermission) || errors.Is(err, unix.ENOTDIR) || errors.Is(err, unix.ELOOP) {
-		// Mode-only locks still permit the no-follow stat and mode reset.
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, unix.Close(child)) }()
-	var st, parent unix.Stat_t
-	if err := errors.Join(unix.Fstat(child, &st), unix.Fstat(fd, &parent)); err != nil {
-		return err
-	}
-	if !sameDevice(uint64(st.Dev), uint64(parent.Dev)) {
-		return errOtherDevice
-	}
-	if read != nil {
-		expected, e := cleanupDevice(fd, ".", read)
-		actual, a := cleanupDevice(child, name, read)
-		if e != nil || a != nil || !sameDevice(expected, actual) {
-			return errors.Join(errOtherDevice, e, a)
-		}
-	}
-
-	flags := st.Flags &^ uint32(unix.UF_IMMUTABLE|unix.UF_APPEND)
-	if err := setCleanupAttribute(child, unix.ATTR_CMN_FLAGS, unsafe.Pointer(&flags), unsafe.Sizeof(flags)); err != nil {
-		return err
-	}
-	return clearCleanupSecurity(func(data unsafe.Pointer, size uintptr) error {
-		return setCleanupAttribute(child, unix.ATTR_CMN_EXTENDED_SECURITY, data, size)
-	})
-}
-
-func cleanupDevice(fd int, name string, read deviceReader) (device uint64, err error) {
-	duplicate, err := unix.Dup(fd)
-	if err != nil {
-		return 0, err
-	}
-	file := os.NewFile(uintptr(duplicate), name)
-	defer func() { err = errors.Join(err, file.Close()) }()
-	return read(file)
-}
-
 func clearCleanupSecurity(set func(unsafe.Pointer, uintptr) error) error {
 	// ATTR_CMN_EXTENDED_SECURITY takes an attrreference followed by filesec.
 	// KAUTH_FILESEC_NOACL is the uint32 all-ones ACL entry count; the magic
@@ -109,8 +63,11 @@ func setCleanupAttribute(fd int, attribute uint32, data unsafe.Pointer, size uin
 }
 
 func prepareAt(fd int, name string) error {
-	var st unix.Stat_t
-	if err := unix.Fstatat(fd, name, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+	return prepareCleanupAt(fd, name, &budget{remaining: MaxWalkEntries, deadline: time.Now().Add(MaxWalkDuration), now: time.Now})
+}
+func prepareCleanupAt(fd int, name string, b *budget) error {
+	st, err := cleanupStatAt(fd, name, b)
+	if err != nil {
 		return err
 	}
 	// Subjects run unconfined and can create hard links to outside inodes.
@@ -149,29 +106,29 @@ func removeAt(parent int, name string, b *budget) (err error) {
 	if err := b.check(true); err != nil {
 		return err
 	}
+	if err := clearCleanupSecurity(func(data unsafe.Pointer, size uintptr) error {
+		return setCleanupAttribute(parent, unix.ATTR_CMN_EXTENDED_SECURITY, data, size)
+	}); err != nil {
+		return err
+	}
 	// Unlink leaves without inspecting or opening them. This also handles an
 	// ACL that denies metadata; directories proceed through the guarded walk.
 	if err := unix.Unlinkat(parent, name, 0); err == nil || errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	if err := clearCleanupACL(parent, name, b.device); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
+
+	if b.device != nil {
+		root, e := os.OpenRoot(homeDescriptorPath(uintptr(parent)))
+		if e != nil {
+			return e
 		}
-		return err
-	}
-	root, err := os.OpenRoot(homeDescriptorPath(uintptr(parent)))
-	if err != nil {
-		return err
-	}
-	deviceErr := checkHomeDevice(root, name, b.device)
-	if err := errors.Join(deviceErr, root.Close()); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
+		deviceErr := checkHomeDevice(root, name, b.device)
+		e = errors.Join(deviceErr, root.Close())
+		if e != nil && !errors.Is(e, os.ErrPermission) {
+			return e
 		}
-		return err
 	}
-	if err := prepareAt(parent, name); err != nil {
+	if err := prepareCleanupAt(parent, name, b); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
@@ -226,10 +183,10 @@ func removeChildrenAt(dir *os.File, b *budget) error {
 		names, readErr := dir.Readdirnames(1)
 		for _, name := range names {
 			if err := removeAt(int(dir.Fd()), name, b); err != nil {
-				if !errors.Is(err, errOtherDevice) {
-					return errors.Join(failures, err)
-				}
 				failures = errors.Join(failures, fmt.Errorf("%s: %w", name, err))
+				if errors.Is(err, ErrEntryLimit) || errors.Is(err, ErrTimeLimit) {
+					return failures
+				}
 			}
 		}
 		if readErr == io.EOF {

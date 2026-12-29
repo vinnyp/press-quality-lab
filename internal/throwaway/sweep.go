@@ -51,11 +51,14 @@ func (w *Workspace) publish(p Process, groups []Process) (err error) {
 	if err := privateParent(filepath.Dir(w.path)); err != nil {
 		return err
 	}
-	root, err := w.openRoot()
-	if err != nil {
-		return err
+	if w.publication == nil {
+		root, err := w.openRoot()
+		if err != nil {
+			return err
+		}
+		w.publication = root
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
+	root := w.publication
 	obj := strictjson.Object{"pid": p.PID, "start_time": p.StartTime}
 	if len(groups) > 0 {
 		a := strictjson.Array{}

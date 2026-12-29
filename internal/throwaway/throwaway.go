@@ -24,15 +24,17 @@ var ErrTimeLimit = errors.New("throwaway time limit reached")
 // Workspace is a private directory. Its path remains available after failure
 // so the exit funnel can report it and a subsequent sweep can retry removal.
 type Workspace struct {
-	parent      *Workspace
-	path        string
-	device      uint64
-	identity    os.FileInfo
-	mu          sync.Mutex
-	owner       Process
-	groups      []Process
-	closing     bool
-	PathCreated func(string)
+	publication     *os.Root
+	engineDirectory *os.File
+	parent          *Workspace
+	path            string
+	device          uint64
+	identity        os.FileInfo
+	mu              sync.Mutex
+	owner           Process
+	groups          []Process
+	closing         bool
+	PathCreated     func(string)
 }
 
 // Create makes a mode-0700 workspace below the caller's chosen parent.
@@ -56,8 +58,16 @@ func (w *Workspace) Path() string { return w.path }
 
 // Remove returns any incomplete cleanup as an error (QE20, errata E-11).
 // The caller must turn that error into exit 70, even after a verdict exists.
-func (w *Workspace) Remove() error {
-	return w.remove(&budget{remaining: MaxWalkEntries, deadline: time.Now().Add(MaxWalkDuration), now: time.Now})
+func (w *Workspace) Remove() (err error) {
+	if w.engineDirectory != nil {
+		defer func() { err = errors.Join(err, w.engineDirectory.Close()); w.engineDirectory = nil }()
+	}
+	err = w.remove(&budget{remaining: MaxWalkEntries, deadline: time.Now().Add(MaxWalkDuration), now: time.Now})
+	if w.publication != nil {
+		err = errors.Join(err, w.publication.Close())
+		w.publication = nil
+	}
+	return err
 }
 
 func (b *budget) check(entry bool) error {
@@ -121,4 +131,25 @@ func (w *Workspace) RecordPath(path string) {
 	if w.PathCreated != nil {
 		w.PathCreated(path)
 	}
+}
+
+// EnginePath pins the run directory for engine bookkeeping after subject starts.
+// Subject homes continue to require identity checks against the original name.
+func (w *Workspace) EnginePath() (string, error) {
+	if w.engineDirectory == nil {
+		root, err := w.openRoot()
+		if err != nil {
+			return "", err
+		}
+		f, err := root.Open(".")
+		err = errors.Join(err, root.Close())
+		if err != nil {
+			if f != nil {
+				err = errors.Join(err, f.Close())
+			}
+			return "", err
+		}
+		w.engineDirectory = f
+	}
+	return homeDescriptorPath(w.engineDirectory.Fd()), nil
 }

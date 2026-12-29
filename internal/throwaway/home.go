@@ -325,15 +325,15 @@ type HomeDelta struct{ Path, Kind, Change, Digest string }
 
 // CompareHomes applies the offline QH25 coverage rules.
 func CompareHomes(before, after HomeSnapshot) ([]HomeDelta, bool) {
-	return compareHomes(before, after, true)
+	return compareHomes(before, after)
 }
 
-// CompareLiveHomes retains the live/replay comparison rules.
+// CompareLiveHomes applies QH25 coverage rules to live and replay.
 func CompareLiveHomes(before, after HomeSnapshot) ([]HomeDelta, bool) {
-	return compareHomes(before, after, false)
+	return compareHomes(before, after)
 }
 
-func compareHomes(before, after HomeSnapshot, offline bool) (changes []HomeDelta, unreadable bool) {
+func compareHomes(before, after HomeSnapshot) (changes []HomeDelta, unreadable bool) {
 	unreadable = before.Unreadable || after.Unreadable || before.Incomplete || after.Incomplete
 	old := map[string]HomeEntry{}
 	seen := map[string]bool{}
@@ -359,10 +359,10 @@ func compareHomes(before, after HomeSnapshot, offline bool) (changes []HomeDelta
 		}
 	}
 	removalVisible := homeRemovalReader(after)
-	unfinished := before.Incomplete || after.Incomplete || !offline && (before.WalkFailed || after.WalkFailed)
+	unfinished := before.Incomplete || after.Incomplete
 	for _, e := range before.Entries {
 		if !seen[e.Path] && !unfinished {
-			if !offline || removalVisible(e.Path) {
+			if removalVisible(e.Path) {
 				changes = append(changes, HomeDelta{e.Path, e.Kind, "removed", ""})
 			} else {
 				unreadable = true
@@ -429,7 +429,7 @@ func CopySeed(seed, home string, workspace *Workspace) (err error) {
 		switch e.Kind {
 		case "directory":
 			if err = dst.Mkdir(e.Path, 0700); err != nil {
-				return homeAccessError(err)
+				return err
 			}
 		case "file":
 			in, openErr := openSeedFile(src, e.Path)
@@ -438,11 +438,11 @@ func CopySeed(seed, home string, workspace *Workspace) (err error) {
 			}
 			out, openErr := dst.OpenFile(e.Path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 			if openErr != nil {
-				return errors.Join(homeAccessError(openErr), in.Close())
+				return errors.Join(openErr, in.Close())
 			}
 			_, copyErr := io.Copy(out, in)
 			if err = errors.Join(copyErr, in.Close(), out.Close()); err != nil {
-				return homeAccessError(err)
+				return err
 			}
 		default:
 			return fmt.Errorf("seed entry %q is not regular", e.Path)
@@ -453,7 +453,6 @@ func CopySeed(seed, home string, workspace *Workspace) (err error) {
 
 // PlantCanary replaces a unique token in a fresh home and backdates access time.
 func PlantCanary(home, name, token string, workspace *Workspace) (canary string, err error) {
-	defer func() { err = homeAccessError(err) }()
 	root, err := openTemporaryHome(home, workspace)
 	if err != nil {
 		return "", err

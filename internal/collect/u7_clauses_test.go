@@ -147,14 +147,14 @@ func TestU7UncheckedPrefixStillRuns(t *testing.T) {
 	}
 }
 
-// QH25: shared collection selects the new coverage rules for offline only.
+// QH25: every mode requires positive listing evidence for a removal.
 func TestU7HomeComparatorMode(t *testing.T) {
 	before := observe.HomeSnapshot{Entries: []observe.HomeEntry{{Path: "locked", Kind: "directory"}, {Path: "locked/data", Kind: "file", Digest: "seed"}}}
 	after := observe.HomeSnapshot{Unreadable: true, Entries: []observe.HomeEntry{{Path: "locked", Kind: "directory", Unreadable: true}}}
 	for _, row := range []struct {
 		mode plan.Mode
 		want int
-	}{{plan.OfflineMode, 0}, {plan.LiveMode, 1}, {plan.ReplayMode, 1}} {
+	}{{plan.OfflineMode, 0}, {plan.LiveMode, 0}, {plan.ReplayMode, 0}} {
 		source := newHomeSource(plan.Plan{Checks: []plan.Check{{Mode: row.mode}}}, loopSourceWith(func(observe.Key) observe.Run { return cleanLoopRun() }), Options{})
 		changes, fault := source.preparation.compare(before, after)
 		if len(changes) != row.want || !fault {

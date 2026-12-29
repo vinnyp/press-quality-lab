@@ -121,9 +121,8 @@ func TestU7ComparisonCoverage(t *testing.T) {
 	}
 }
 
-// Live/replay historically suppress every removal after a walk failure. These
-// are the identical disk-backed snapshots used by the offline regression test.
-func TestU7LiveComparisonUnchanged(t *testing.T) {
+// QH25 applies the same positive removal proof to live and replay homes.
+func TestU7LiveComparisonCoverage(t *testing.T) {
 	before, after := u7Snapshots(t, true, "chmod")
 	for _, compare := range []func(HomeSnapshot, HomeSnapshot) ([]HomeDelta, bool){CompareHomes, CompareRefusalHomes} {
 		changes, fault := compare(before, after)
@@ -132,7 +131,7 @@ func TestU7LiveComparisonUnchanged(t *testing.T) {
 		}
 	}
 	changes, fault := CompareLiveHomes(before, after)
-	if !fault || len(changes) != 0 {
+	if !fault || len(changes) != 1 || changes[0].Path != "data" || changes[0].Change != "removed" {
 		t.Fatalf("live %+v %v", changes, fault)
 	}
 	// A content read failure was never an unfinished walk in live/replay.

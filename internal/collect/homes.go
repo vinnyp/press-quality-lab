@@ -73,14 +73,10 @@ func (s *homeSource) close() error {
 	}
 	if s.workspace != nil {
 		if s.options.Workspace != nil {
-			root, openErr := s.workspace.OpenHome(s.workspace.Path())
-			if openErr != nil {
-				// The run owner reclaims both the replacement and any renamed subtree.
-				// Its bounded cleanup still decides QE20, including mounted entries.
-				return err
-			}
-			err = errors.Join(err, root.Close())
+			// The run owner removes remaining homes after storing the record (QE20).
+			return err
 		}
+
 		err = errors.Join(err, s.workspace.Remove())
 	}
 	return err
@@ -435,13 +431,14 @@ func (s *homeSource) removeHome(home string) error {
 		delete(s.homes, home)
 		return nil
 	}
-	err = root.Close()
-	if err == nil {
-		err = w.Remove()
-	}
-	if err != nil {
+	if err = root.Close(); err != nil {
 		return err
 	}
+	err = w.Remove()
+	if err != nil && s.options.Workspace == nil {
+		return err
+	}
+	// The outer owner retries incomplete cleanup after storing the record (QE20).
 	delete(s.homes, home)
 	return nil
 }

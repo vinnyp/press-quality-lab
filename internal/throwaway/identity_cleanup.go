@@ -2,6 +2,7 @@ package throwaway
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"syscall"
@@ -44,10 +45,10 @@ func removeEntry(parent *os.Root, name string, b *budget, expected ...os.FileInf
 				continue
 			}
 			if e = removeWalkEntry(root, entry.Name(), b); e != nil {
-				if !errors.Is(e, errOtherDevice) {
-					return errors.Join(failures, e)
+				failures = errors.Join(failures, fmt.Errorf("%s: %w", entry.Name(), e))
+				if errors.Is(e, ErrEntryLimit) || errors.Is(e, ErrTimeLimit) {
+					return failures
 				}
-				failures = errors.Join(failures, e)
 			}
 		}
 		return failures

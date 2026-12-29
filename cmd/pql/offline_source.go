@@ -220,6 +220,15 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 			err = errors.Join(err, <-done)
 		}()
 	}
+	// A missing run directory also makes copies unreachable by name; QH25
+	// decides that case before inspecting a copy through the replacement.
+	_, workspaceErr := s.workspace.ResolveHome(s.workspace.Path())
+	if errors.Is(workspaceErr, throwaway.ErrWorkspaceUnavailable) {
+		return unreadableHomeRun(spec), nil
+	}
+	if workspaceErr != nil {
+		return run, workspaceErr
+	}
 	if call.SystemExecutable == "" && !s.copyUnchanged(call.Copy) {
 		return observe.Run{CopyChanged: true}, nil
 	}

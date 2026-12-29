@@ -83,6 +83,14 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	if result.Timing, err = inv.Budget.Measure(0, RelayFacts{}, s.KnownFastWithin); err != nil {
 		return result, err
 	}
+	workspace, e := s.Workspace.ResolveHome(s.Workspace.Path())
+	if errors.Is(e, throwaway.ErrWorkspaceUnavailable) {
+		result.HomeUnavailable = true
+		return result, nil
+	}
+	if e != nil {
+		return result, e
+	}
 	executable := inv.SystemExecutable
 	if executable != "" {
 		if !SystemExecutable(executable) {
@@ -95,10 +103,6 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 			result.CopyChanged = true
 			return result, nil
 		}
-	}
-	workspace, e := s.Workspace.ResolveHome(s.Workspace.Path())
-	if e != nil {
-		return result, e
 	}
 	// A computation supplies a descriptor-resolved home; other callers retain
 	// the workspace's original spelling. Map either back into the pinned root.

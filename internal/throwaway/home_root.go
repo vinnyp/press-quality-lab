@@ -110,7 +110,6 @@ func makeHomeRoot(home string, workspace *Workspace) (*os.Root, error) {
 	return createHomeRoot(home, true, workspace)
 }
 func createHomeRoot(home string, reuse bool, workspace *Workspace) (root *os.Root, err error) {
-	defer func() { err = homeAccessError(err) }()
 	parent, err := openTemporaryHome(filepath.Dir(home), workspace)
 	if err != nil {
 		return nil, err
