@@ -17,10 +17,10 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 )
 
-// LS0, LS11: pairing retains rulebook 1.0 and collector revision 1.
+// LS0, LS11: the path move retains released collection settings and condition bytes.
 func TestSteeringVersionPairing(t *testing.T) {
-	if kitpath.Version != "1.5" || kitpath.Active != "docs/specs/conformance-collection-1.5" || kitpath.Steering != "docs/specs/steering-collection-1.2" {
-		t.Fatal("steering 1.2 requires collection 1.5")
+	if kitpath.Version != "1.5" || kitpath.Active != "docs/specs/conformance-collection-1.5" || kitpath.Steering != "docs/specs/steering" {
+		t.Fatal("steering path move changed released collection settings")
 	}
 	raw, err := os.ReadFile("../../" + kitpath.Steering + "/cases/case-018/subject.json")
 	if err != nil {

@@ -131,6 +131,9 @@ func TestLegacyReferenceSpellings(t *testing.T) {
 }
 
 func TestSteeringScriptKitPath(t *testing.T) {
+	if Steering != "docs/specs/steering" || Steering12Dir != "docs/specs/steering-collection-1.2" {
+		t.Fatal("current steering path or sealed predecessor changed")
+	}
 	data, err := os.ReadFile("../../scripts/steering-kitpath.txt")
 	if err != nil {
 		t.Fatal(err)

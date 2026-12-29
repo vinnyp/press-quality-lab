@@ -1,11 +1,5 @@
 {
   "rules": {
-    "LS3": [
-      {
-        "kind": "case",
-        "case": "case-009"
-      }
-    ],
     "LS8": [
       {
         "kind": "case",
@@ -5000,47 +4994,10 @@
         "case": "case-148"
       }
     ],
-    "LS0": [
-      {
-        "kind": "limit",
-        "section": "Not expressible as a case",
-        "route": "- LS0: Versioning is enforced by the seal and errata process; the pairing with collection 1.5 and the collector revision are engine constants, not case inputs. Engine test: `internal/grade/steering_version_test.go:TestSteeringVersionPairing`."
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/steering_version_test.go",
-        "function": "TestSteeringVersionPairing"
-      }
-    ],
     "LS46": [
       {
         "kind": "case",
         "case": "case-080"
-      }
-    ],
-    "LS1": [
-      {
-        "kind": "case",
-        "case": "case-126"
-      },
-      {
-        "kind": "case",
-        "case": "case-127"
-      },
-      {
-        "kind": "test",
-        "file": "internal/subject/steering_refusals_test.go",
-        "function": "TestSteeringRefusalBoundaries"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/steering_version_test.go",
-        "function": "TestSteeringSubjectVersionPairing"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/steering_refusal_test.go",
-        "function": "TestSteeringCurrentDeclarations"
       }
     ],
     "LS41": [

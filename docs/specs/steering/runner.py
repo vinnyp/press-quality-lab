@@ -1,7 +1,7 @@
 # /// script
 # dependencies = ["jsonschema==4.23.0"]
 # ///
-"""Steering collection 1.2 kit runner.
+"""Current steering kit runner.
 
 The runner checks text, schemas, layouts, oracle expectations and literal claims.
 
@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 KIT = Path(__file__).resolve().parent
 TEXTS = ["steering-rules.md", "harness.md", "trials.md", "plan-and-cost.md", "json-shapes.md",
          "readings.md", "fixed-texts.md", "corpus-inputs.md", "CASES.md"]
-ALLOWED_FILES = set(TEXTS) | {"runner.py", "common.py", "oracle.py", "KIT.sha256"}
+ALLOWED_FILES = set(TEXTS) | {"runner.py", "common.py", "oracle.py", "KIT.sha256", "CHANGES.md"}
 ALLOWED_DIRS = {"schema", "examples", "cases", "subjects", "captures"}
 FIXED = ["framing", "refusal", "subject_gone", "past_bound", "subject_faulted",
          "result_too_large", "method_not_found", "invalid_request",
@@ -410,6 +410,7 @@ def corpus(root, write=None):
         found.extend(twin_problems(cases, outputs, records, inputs))
         if control and not found:
             test_expect_controls(*control)
+        print(f'steering cases: {len(cases)} ran')
         return found
 
 def phase_list_problems(text, cases):

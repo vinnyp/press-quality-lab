@@ -11,13 +11,14 @@ const Certified = "docs/specs/conformance-collection-1.5"
 const CertifiedVersion = "1.5"
 
 const Active = "docs/specs/conformance-collection-1.5"
-const Steering = "docs/specs/steering-collection-1.2"
+const Steering = "docs/specs/steering"
 
 // Kits lists active collection paths by family.
 var Kits = []struct{ Family, Path string }{{"conformance", Active}, {"steering", Steering}}
 
 const Version = "1.5"
 const Collection14Dir = "docs/specs/conformance-collection-1.4"
+const Steering12Dir = "docs/specs/steering-collection-1.2"
 const Steering11Version = "1.1"
 const Steering11Dir = "docs/specs/steering-collection-1.1"
 const Collection13Dir = "docs/specs/conformance-collection-1.3"

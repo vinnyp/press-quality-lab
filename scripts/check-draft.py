@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
     if result.returncode:
         raise RuntimeError("active integrity: " + result.stdout + result.stderr)
     draft = not (active / "KIT.sha256").exists() and not (active / "KIT.sha256").is_symlink()
-    if active.name.startswith("steering-collection-") and (active / "KIT.sha256").exists():
+    if (active.name == "steering" or active.name.startswith("steering-collection-")) and (active / "KIT.sha256").exists():
         print("active integrity passed; steering runner runs in the cases step")
     else:
         runner_args = ["--draft"] if draft else ["--cases", "cases", "--judge", str(scripts.parent / "bin/pql") + " judge"]
@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
             raise RuntimeError("active runner: " + result.stdout + result.stderr)
         print("active integrity and runner passed")
 
-if active.name.startswith("steering-collection-"):
+if (active.name == "steering" or active.name.startswith("steering-collection-")):
     sys.exit(0)
 
 # Refusal cases must keep an actual QL12 defect, even after the active kit seals.

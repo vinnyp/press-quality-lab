@@ -113,7 +113,7 @@ class GateControls(unittest.TestCase):
         schema = schema[schema.index('if [['):]
         with tempfile.TemporaryDirectory(prefix='pql-steering-') as temporary:
             root = Path(temporary)
-            kit = root / 'steering-collection-fixture'
+            kit = root / 'steering'
             kit.mkdir()
             (kit / 'CASES.md').write_text('Corpus: incomplete\n')
             (kit / 'common.py').write_text('def draft(root): return 0\n')
@@ -126,7 +126,7 @@ class GateControls(unittest.TestCase):
             uv = tools / 'uv'
             uv.write_text('#!/bin/sh\nshift 4\nexec python3 "$@"\n')
             uv.chmod(0o700)
-            command = 'source "$1"; ROOT="$2"; kit_path=steering-collection-fixture; kit_state "$ROOT/$kit_path" "$3"; ' + block + schema
+            command = 'source "$1"; ROOT="$2"; kit_path=steering; kit_state "$ROOT/$kit_path" "$3"; ' + block + schema
             def run():
                 return subprocess.run(['bash', '-eu', '-o', 'pipefail', '-c', command, 'draft', str(SCRIPTS / 'kit-state.sh'), str(root), str(scratch)], env=dict(os.environ, PATH=str(tools) + ':' + os.environ['PATH']), capture_output=True, text=True, check=False)
             result = run()
@@ -246,8 +246,6 @@ check_legacy_kit older
         sealed = {p.parent.name for p in (root / 'docs/specs').glob('*-collection-*/KIT.sha256')}
         self.assertTrue(sealed)
         real = tuple((SCRIPTS / name).read_text().strip() for name in ('kitpath.txt', 'steering-kitpath.txt'))
-        # Active drafts also join the legacy loop when another pair is selected.
-        sealed.update(Path(name).name for name in real)
         for active in (real, ('docs/specs/other-conformance', 'docs/specs/other-steering')):
             with self.subTest(active=active), tempfile.TemporaryDirectory(prefix='pql-steps-') as temporary:
                 copy = Path(temporary)

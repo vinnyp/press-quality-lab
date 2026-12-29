@@ -8,7 +8,7 @@ Migrated from 1.1: the 23 complete collection reports use report version `5` (LS
 
 ## Coverage
 
-The runner derives required tags from the kit tables and enums, and checks case `covers` and the backticked tags under "Not expressible as a case". A rule is covered by a case citing it in `rules`, or a line in that section beginning `- LSn: `, matching the rule ledger. Draft runs report gaps; sealed runs reject them. `Corpus: complete` requires every tag and every LS rule to be covered. A line in that section that ends with a `Record:` pointer defers its rule or tag to the live agent: it counts as covered, and the runner lists such rules apart, until the live agent's cases replace the line.
+The runner derives required tags from the kit tables and enums, and checks case `covers` and the backticked tags under "Not expressible as a case". A rule is covered by a case citing it in `rules`, or a line in that section beginning `- LSn: `, matching the rule ledger. Draft runs report gaps; sealed runs reject them. The engine ledger separately lists rules whose changed text still awaits complete proof in `internal/docrefs/steering-unmapped-rules.txt`. `Corpus: complete` requires every tag and every LS rule to be covered. A line in that section that ends with a `Record:` pointer defers its rule or tag to the live agent: it counts as covered, and the runner lists such rules apart, until the live agent's cases replace the line.
 
 A case whose final verdict is not measured names a green `twin` (R10). The twin's final run must launch a counted, held trial of the claimed tier for each unobserved check, in the same pool: the check's condition must equal the case's. A twin whose stated repair changes a component of that condition says `"twin_pool": "repaired"`, and then only its own check and condition are compared.
 
@@ -87,7 +87,7 @@ The runner checks this list against every case's `phase`.
 
 ## Not expressible as a case
 
-- LS0: Versioning is enforced by the seal and errata process; the pairing with collection 1.5 and the collector revision are engine constants, not case inputs. Engine test: `internal/grade/steering_version_test.go:TestSteeringVersionPairing`.
+- LS0: Approval and pairing with conformance 2.0 and judge 1.1 await implementation; this path move preserves the released versions. The condition’s rulebook and collector revision remain checked by engine test `internal/grade/steering_version_test.go:TestSteeringVersionPairing`. Pending complete proof: `internal/docrefs/steering-unmapped-rules.txt`.
 - LS16: The exact argument vector `pql` gives Claude Code is engine behaviour of the live agent; a case's fake executable sees the oracle's. The live agent is built after this version, with the driver cases above, and the plan records where. Record: `docs/plans/2026-12-11-1225-feat-steering-collection-spec-plan.md`.
 - LS17: The environment `pql` builds for Claude Code, and the helper's refusal of a credential variable, are engine behaviour of the live agent. The live agent is built after this version, with the driver cases above, and the plan records where. Record: `docs/plans/2026-12-11-1225-feat-steering-collection-spec-plan.md`.
 - LS46: `pql steering delete-transcripts` is a command of its own, not a grade step. Engine test: `internal/steering/delete_test.go:TestDeleteTranscripts`, `internal/store/trials_policy_test.go:TestTrialDeletionInterrupted`.

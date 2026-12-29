@@ -3,6 +3,8 @@ import copy
 import importlib.util
 import tempfile
 import json
+import shutil
+import subprocess
 from pathlib import Path
 import sys
 import unittest
@@ -18,6 +20,80 @@ class KitTests(unittest.TestCase):
     def setUp(self):
         self.texts = {n: (KIT / n).read_text() for n in runner.TEXTS}
         self.cases = [json.loads(p.read_text()) for p in (KIT / 'cases').glob('*/case.json')]
+
+    def test_current_case_inventory_unchanged(self):
+        legacy = KIT.parent / 'steering-collection-1.2' / 'cases'
+        current = KIT / 'cases'
+        self.assertEqual(len(list(current.glob('*/case.json'))), 227)
+        self.assertEqual(len(list(legacy.glob('*/case.json'))), 227)
+        def files(root):
+            return {p.relative_to(root).as_posix(): p.read_bytes()
+                    for p in root.rglob('*') if p.is_file()}
+        self.assertEqual(files(current), files(legacy))
+
+    def test_current_steering_integrity_step(self):
+        # The check must reject every file-set defect before a temporary digest
+        # can absorb it. Use the actual check.sh function and an isolated index.
+        text = (KIT.parents[2] / 'check.sh').read_text()
+        block = text.split('check_current_steering_kit() {', 1)[1].split('\n}', 1)[0]
+        directory = subprocess.check_output(['bash', '-c',
+            'set -eu; task_dir=$(mktemp -d "${TMPDIR:-/tmp}/pql-steering-integrity.XXXXXX"); '
+            'test -n "$task_dir"; printf "%s" "$task_dir"'], text=True)
+        root = Path(directory)
+        self.assertTrue(root.is_absolute())
+        try:
+            kit = root / 'docs/specs/steering'
+            kit.mkdir(parents=True)
+            (kit / 'CASES.md').write_text('Corpus: complete\n')
+            (kit / 'cases/control').mkdir(parents=True)
+            proof = kit / 'cases/control/case.json'
+            proof.write_text('{}\n')
+            (kit / 'cases/control/keep').write_text('synthetic\n')
+            (root / 'scripts').mkdir()
+            shutil.copyfile(KIT.parents[2] / 'scripts/check-current-judge.py',
+                            root / 'scripts/check-current-judge.py')
+            subprocess.run(['git', '-C', str(root), 'init', '-q'], check=True)
+            subprocess.run(['git', '-C', str(root), 'add', 'docs/specs/steering'], check=True)
+            command = 'step() { :; }; need() { command -v "$1" >/dev/null; }; ROOT=$1; ' + block
+            def run():
+                return subprocess.run(['bash', '-euc', command, 'integrity', str(root)],
+                    cwd=root, capture_output=True, text=True, check=False)
+            positive = run()
+            self.assertEqual(positive.returncode, 0, positive.stdout + positive.stderr)
+            for defect in ('extra', 'missing', 'changed', 'symlink', 'empty'):
+                with self.subTest(defect=defect):
+                    original = proof.read_bytes()
+                    extra = kit / 'cases/control/extra.json'
+                    empty = kit / 'cases/empty'
+                    try:
+                        if defect == 'extra':
+                            extra.write_text('{}')
+                        elif defect == 'missing':
+                            proof.unlink()
+                        elif defect == 'changed':
+                            proof.write_text('{"changed":true}')
+                        elif defect == 'symlink':
+                            proof.unlink()
+                            proof.symlink_to('../../CASES.md')
+                        else:
+                            empty.mkdir()
+                        negative = run()
+                        self.assertNotEqual(negative.returncode, 0, negative.stdout + negative.stderr)
+                        expected = {'extra':'untracked files', 'missing':'missing files',
+                                    'changed':'changed from index', 'symlink':'not regular',
+                                    'empty':'empty directory'}[defect]
+                        self.assertIn(expected, negative.stderr)
+                    finally:
+                        if proof.is_symlink():
+                            proof.unlink()
+                        proof.write_bytes(original)
+                        if extra.exists():
+                            extra.unlink()
+                        if empty.exists():
+                            empty.rmdir()
+            self.assertFalse((kit / 'KIT.sha256').exists())
+        finally:
+            shutil.rmtree(root)
 
     def test_engine_test_references(self):
         spec = importlib.util.spec_from_file_location('engine_tests', Path(__file__).with_name('steering_engine_tests.py'))

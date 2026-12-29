@@ -20,7 +20,7 @@ run_step() {
    gate) [[ "$PART" == all && "${CHECK_SKIP_GATE:-0}" != 1 ]] || return 0 ;;
    build|collection-state|uv-deps) ;; # Shared prerequisites for kits and corpus.
    corpus-records) [[ "$PART" == all || "$PART" == corpus* ]] || return 0 ;;
-   kit|judge-cases|current-judge-controls|current-judge-kit|current-judge-cases|collection-legacy-kit-*|collection-validation|approved-tests) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
+   kit|judge-cases|current-judge-controls|current-judge-kit|current-judge-cases|current-steering-kit|collection-legacy-kit-*|collection-validation|approved-tests) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
    *) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-2 ]] || return 0 ;;
  esac
  if [[ "$LIST_STEPS" == 1 && "$name" == collection-validation ]]; then
@@ -128,6 +128,13 @@ GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go build -tags judge_1_1 -o 
  JUDGE=$(python3 -I -B -c 'import shlex, sys; print(shlex.quote(sys.argv[1]))' "$ROOT/bin/pql-judge-1.1")
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 runner.py --judge "$JUDGE judge" --cases cases
 )
+}
+
+check_current_steering_kit() {
+step current-steering-kit 'verify current steering tracked files'
+need git
+need python3
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-current-judge.py "$ROOT/docs/specs/steering"
 }
 
 # Preserve sealed predecessors independently of the active kits.
@@ -451,6 +458,7 @@ for legacy_kit in docs/specs/conformance-collection-1.3 docs/specs/conformance-c
  if [[ "$legacy_kit" == "$BASELINE_SCHEMA_KIT" || "$legacy_kit" == "$STEERING_SCHEMA_KIT" ]]; then continue; fi
  run_step collection-legacy-kit-"${legacy_kit##*/}" check_legacy_kit "$legacy_kit"
 done
+run_step current-steering-kit check_current_steering_kit
 run_step collection-state check_collection_state
 run_step collection-validation check_collection_validation
 run_step collection-draft check_collection_draft
