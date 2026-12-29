@@ -346,6 +346,15 @@
     "imports": [],
     "literals": []
   },
+  "form_offline_safety.go": {
+    "sha256": "6dcf5bd30b7aad37b7b1013206081c0af4d792c24b84ad27ba6523c2491c3529",
+    "imports": [
+      "syscall"
+    ],
+    "literals": [
+      "/dev/tty"
+    ]
+  },
   "form_opens_secret.go": {
     "sha256": "89fc0725f37027ff10e292b45aa65518c8d8eb2b3fbfbe4fad460c189da4d013",
     "imports": [],

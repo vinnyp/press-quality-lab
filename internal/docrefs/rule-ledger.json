@@ -2443,6 +2443,25 @@
         "file": "internal/subject/steering_refusals_test.go",
         "function": "TestSteeringRefusalBoundaries"
       }
+    ],
+    "QH27": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_decision_test.go",
+        "function": "TestOfflinePlantedDecision"
+      },
+      {
+        "kind": "test",
+        "file": "internal/throwaway/pr15_test.go",
+        "function": "TestSwappedPlantedFile"
+      }
+    ],
+    "QH34": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_safety_test.go",
+        "function": "TestOfflineSafetyRealHome"
+      }
     ]
   }
 }
