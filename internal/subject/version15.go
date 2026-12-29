@@ -58,25 +58,46 @@ func version15Semantic(s File, bad map[string]bool) {
 		if c["changes_remote"] == false && live[key(c["words"])]["remote_effect"] == "writes" {
 			bad["QS14"] = true
 		}
-		words := arr(c["words"])
+	}
+	invocations := strictjson.Array{strictjson.Array{}}
+	for _, value := range arr(s["commands"]) {
+		invocations = append(invocations, obj(value)["words"])
+	}
+	for _, value := range arr(s["runbooks"]) {
+		for _, step := range arr(obj(value)["steps"]) {
+			invocations = append(invocations, obj(step)["words"])
+		}
+	}
+	for _, value := range invocations {
+		words, ok := value.(strictjson.Array)
+		if !ok {
+			continue // Shape validation reports missing or malformed words.
+		}
+		command := offlineCommandWords(s, words)
 		call := append(strictjson.Array{}, words...)
 		for _, value := range arr(s["offline"]) {
 			setting := obj(value)
 			for _, applies := range arr(setting["applies_to"]) {
-				if strictjson.EqualJSON(applies, words) {
+				if strictjson.EqualJSON(applies, command) {
 					call = append(call, arr(setting["args"])...)
 					break
 				}
 			}
 		}
-		for _, other := range arr(s["commands"]) {
-			prefix := arr(obj(other)["words"])
-			if len(prefix) <= len(words) || len(prefix) > len(call) {
-				continue
-			}
-			if strictjson.EqualJSON(prefix, call[:len(prefix)]) {
-				bad["QS7"] = true
-			}
+		if !strictjson.EqualJSON(command, offlineCommandWords(s, call)) {
+			bad["QS7"] = true
 		}
 	}
+}
+
+// offlineCommandWords includes the implicit bare binary as a prefix of every call.
+func offlineCommandWords(s File, words strictjson.Array) strictjson.Array {
+	best := strictjson.Array{}
+	for _, value := range arr(s["commands"]) {
+		prefix := arr(obj(value)["words"])
+		if len(prefix) > len(best) && len(prefix) <= len(words) && strictjson.EqualJSON(prefix, words[:len(prefix)]) {
+			best = prefix
+		}
+	}
+	return best
 }

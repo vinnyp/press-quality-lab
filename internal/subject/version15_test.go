@@ -164,7 +164,7 @@ func TestVersion15LivePairs(t *testing.T) {
 }
 
 // QS7: concatenate settings in file order and use the longest declared prefix.
-// The implicit bare binary is not a declared command for this rejection.
+// Include the bare binary even when implicit, and preserve older file behaviour.
 func TestVersion15OfflineCommandSwitch(t *testing.T) {
 	for _, row := range []struct {
 		name                           string
@@ -174,12 +174,13 @@ func TestVersion15OfflineCommandSwitch(t *testing.T) {
 		{name: "subcommand", declared: true, rule: "QS7"},
 		{name: "argument"},
 		{name: "bare_declared", bare: true, declared: true, rule: "QS7"},
-		{name: "bare_implicit", bare: true},
+		{name: "bare_implicit", bare: true, rule: "QS7"},
 		{name: "split", declared: true, split: true, rule: "QS7"},
 		{name: "reverse", declared: true, split: true, reverse: true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			s := version15Fixture(t)
+			live := s["live"]
 			delete(s, "live")
 			words := strictjson.Array{"records"}
 			if row.bare {
@@ -217,6 +218,44 @@ func TestVersion15OfflineCommandSwitch(t *testing.T) {
 				}
 			}
 			checkFixture(t, s, row.rule)
+			s["subject_file_version"] = "1.4"
+			s["live"] = live
+			checkFixture(t, s, "")
+		})
+	}
+}
+
+// QS7: resolve settings from each step's own longest command prefix, then
+// append them to all of its own words before resolving the resulting command.
+func TestVersion15OfflineStepCommandSwitch(t *testing.T) {
+	for _, row := range []struct {
+		name                 string
+		words, applies, args strictjson.Array
+		rule                 string
+	}{
+		{"extended_prefix", strictjson.Array{"read", "purge"}, strictjson.Array{"read"}, strictjson.Array{"all"}, "QS7"},
+		{"no_command", strictjson.Array{"read", "purge"}, strictjson.Array{"read"}, strictjson.Array{"nothing"}, ""},
+		{"own_longer_command", strictjson.Array{"read", "purge", "all"}, strictjson.Array{"read"}, strictjson.Array{"all"}, ""},
+		{"other_setting", strictjson.Array{"read", "purge"}, strictjson.Array{"remove"}, strictjson.Array{"all"}, ""},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			s := version15Fixture(t)
+			longer := File{}
+			for k, v := range v13Read(s) {
+				longer[k] = v
+			}
+			longer["words"] = strictjson.Array{"read", "purge", "all"}
+			s["commands"] = append(arr(s["commands"]), longer)
+			step := File{"name": "read", "words": row.words, "budget_seconds": strictjson.Number("10"), "checks": strictjson.Array{File{"dimension": "response-correctness", "predicate": "stdout_equals", "path": nil, "expected": File{"literal": "synthetic"}, "precondition": nil, "exit_codes": nil}}}
+			s["runbooks"] = strictjson.Array{File{"name": "offline", "steps": strictjson.Array{step}}}
+			checkFixture(t, s, "")
+			s["offline"] = strictjson.Array{File{"applies_to": strictjson.Array{row.applies}, "args": row.args, "env": File{}}}
+			checkFixture(t, s, row.rule)
+			s["subject_file_version"] = "1.4"
+			checkFixture(t, s, "")
+			s["subject_file_version"] = "1.5"
+			delete(step, "words")
+			checkFixture(t, s, "QS2")
 		})
 	}
 }
