@@ -117,6 +117,9 @@ for tags in scripted necessity_test scripted,necessity_test; do
   step "test-$tags" env GOFLAGS="-mod=readonly -tags=$tags" go test -count=1 -timeout=30m ./...
 done
 
+step vet-real_cases env GOFLAGS="-mod=readonly -tags=real_cases" go vet ./...
+step staticcheck-real_cases env GOFLAGS="-mod=readonly -tags=real_cases" staticcheck ./...
+
 compile_evidence() {
   local tags="$1" out packages pkg index=0
   out="$(mktemp -d "${TMPDIR:-/tmp}/pql-evidence-compile.XXXXXX")" || return

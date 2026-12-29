@@ -140,8 +140,12 @@ jobs:
               echo "unknown race part: $RACE_PART" >&2; exit 1
               ;;
           esac
-  real-runs:
+  real-cases-part:
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-24.04
     steps:
       - name: Refuse a draft pull request
@@ -157,7 +161,39 @@ jobs:
           go-version-file: .go-version
           cache: false
       - run: go mod download
-      - run: go test -tags 'scripted real_runs' -run '^TestRealRuns($|Controls$)' -count=1 -timeout=25m -v ./cmd/pql
+      - run: go test -tags real_cases ./cmd/pql -run '^TestRealCases' -count=1 -timeout=25m -v
+        env:
+          PQL_REAL_CASE_PART: ${{ matrix.part }}/4
+          PQL_REAL_CASE_SUMMARY: ${{ runner.temp }}/real-cases-${{ matrix.part }}.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: real-cases-${{ matrix.part }}
+          path: ${{ runner.temp }}/real-cases-${{ matrix.part }}.json
+          if-no-files-found: error
+  real-cases:
+    needs: [real-cases-part]
+    if: always()
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Refuse a draft pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft
+        run: |
+          echo "draft: not evaluated; mark the pull request ready for review to run CI"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require every part to succeed
+        env:
+          RESULT_0: ${{ needs.real-cases-part.result }}
+        run: '[[ "$RESULT_0" == success ]]'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: real-cases-*
+          path: real-case-summaries
+          merge-multiple: true
+      - run: python3 -I -B scripts/check-inventory.py --root . real-case-summaries/*.json
   scan:
     timeout-minutes: 60
     runs-on: ubuntu-24.04

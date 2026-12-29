@@ -51,6 +51,7 @@ func TestGateParts(t *testing.T) {
 			want = append(want, tool+"-"+tags)
 		}
 	}
+	want = append(want, "vet-real_cases", "staticcheck-real_cases")
 	for _, tags := range []string{"plain", "scripted", "necessity_test", "scripted,necessity_test"} {
 		for _, tool := range []string{"darwin-build", "darwin-vet", "darwin-staticcheck", "darwin-errcheck", "darwin-exhaustive", "linux-vet", "linux-staticcheck", "linux-errcheck", "linux-exhaustive", "darwin-evidence-compile"} {
 			want = append(want, tool+"-"+tags)
