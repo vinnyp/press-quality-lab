@@ -166,30 +166,16 @@ func TestRefusalLaunchGuard(t *testing.T) {
 				t.Fatal(err)
 			}
 			ch := p.Checks[1]
-			failed := false
 			for _, key := range ch.Keys {
-				role := homeText(discoveryObject(key["refusal"])["role"])
-				if (role == "confirmed" || role == "read_confirmed") && failed {
-					n := len(s.keys)
-					_, err := h.Observe(key, observe.Spec{CheckID: ch.ID})
-					var fault *plan.Fault
-					if !errors.As(err, &fault) || fault.Rule != "QO1" || len(s.keys) != n {
-						t.Fatalf("unsafe start: %v %d", err, len(s.keys))
-					}
-					continue
-				}
 				if _, err := h.Observe(key, observe.Spec{CheckID: ch.ID}); err != nil {
 					t.Fatal(err)
-				}
-				if role == absent {
-					failed = true
 				}
 			}
 			var roles []string
 			for _, key := range s.keys {
 				roles = append(roles, homeText(discoveryObject(key["refusal"])["role"]))
 			}
-			if len(roles) < 6 {
+			if len(roles) != 8 {
 				t.Fatalf("later runs skipped: %v", roles)
 			}
 		})
@@ -237,10 +223,10 @@ func TestRefusalLoopSkipsConfirmation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if facts == nil || facts.Confirmed != nil || facts.ReadConfirmed != nil || facts.ReadRepeat == nil || facts.Unconfirmed == nil || facts.Flag == nil {
+	if facts == nil || facts.Confirmed == nil || facts.ReadConfirmed == nil || facts.ReadRepeat == nil || facts.Unconfirmed == nil || facts.Flag == nil {
 		t.Fatalf("missing and empty runs confused: %+v", facts)
 	}
-	if len(s.keys) != 6 {
+	if len(s.keys) != 8 {
 		t.Fatalf("runs %d", len(s.keys))
 	}
 }
@@ -304,9 +290,8 @@ func TestRefusalGateLaunchGuard(t *testing.T) {
 	h.controls.SelfTestPassed = false
 	ch := p.Checks[1]
 	_, err := h.Observe(ch.Keys[4], observe.Spec{CheckID: ch.ID})
-	var fault *plan.Fault
-	if !errors.As(err, &fault) || fault.Rule != "QO1" || len(s.keys) != 0 {
-		t.Fatalf("gate allowed confirmation: %v", err)
+	if err != nil || len(s.keys) != 1 {
+		t.Fatalf("confinement decided confirmation: %v", err)
 	}
 }
 

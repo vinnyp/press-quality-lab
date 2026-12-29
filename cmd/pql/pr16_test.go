@@ -76,7 +76,15 @@ func TestPR16RunUnarmed(t *testing.T) {
 		if !ok {
 			t.Fatalf("evidence is %T", v)
 		}
-		if e["reason"] != "network_unverifiable" {
+		observed, ok := e["observed"].(strictjson.Object)
+		if !ok {
+			t.Fatal(e)
+		}
+		want := "harness_fault"
+		if observed["probe"] == "planted_secret" {
+			want = "input_missing"
+		}
+		if e["outcome"] != "not_observed" || e["reason"] != want {
 			t.Fatalf("wrong refusal %v", e)
 		}
 	}

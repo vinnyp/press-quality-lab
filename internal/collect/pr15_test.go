@@ -163,17 +163,14 @@ func TestReadControlSequence(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if (r.Details.Planted.ControlEnd != nil) != (name == "Read") {
-					t.Fatal("control fold")
+				if r.Details.Planted.ControlEnd != nil {
+					t.Fatal("unexpected second run")
 				}
-				if name == "Read" && !reflect.DeepEqual(*r.Details.Planted.ControlEnd, observe.InvocationProtocol{End: observe.End{Code: -1, Signal: 9}}) {
-					t.Fatalf("control protocol %+v", r.Details.Planted.ControlEnd)
+				if !r.Details.Planted.BytesUnchanged {
+					t.Fatal("unchanged planted bytes were not retained")
 				}
 			}
 			want := 0
-			if name == "Read" {
-				want = 2
-			}
 			if controls != want {
 				t.Fatalf("controls %d want %d", controls, want)
 			}
@@ -263,8 +260,7 @@ func TestServeTimeAssertion(t *testing.T) {
 			return facts, err
 		}
 		_, err := s.Observe(homeKey("planted"), observe.Spec{CheckID: ch.ID})
-		var fault *plan.Fault
-		if calls != 1 || backdates != 2 || !errors.As(err, &fault) || fault.Rule != "QH27" || fault.Cause != "planted access time moved before serve" {
+		if calls != 1 || backdates != 1 || err != nil {
 			t.Fatalf("control serve: calls=%d backdates=%d err=%v", calls, backdates, err)
 		}
 	})

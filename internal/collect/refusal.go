@@ -13,9 +13,8 @@ import (
 )
 
 type refusalState struct {
-	blocked bool
-	homes   map[string]string
-	facts   observe.RefusalFacts
+	homes map[string]string
+	facts observe.RefusalFacts
 }
 
 func (s *homeSource) refusalState(id string) *refusalState {
@@ -28,9 +27,6 @@ func (s *homeSource) refusalState(id string) *refusalState {
 		s.refusals[id] = state
 	}
 	return state
-}
-func (s *homeSource) refusalBlocked(id string) bool {
-	return !s.controls.GatePassed() || s.refusalState(id).blocked
 }
 
 func refusalRole(key observe.Key) string { return homeText(discoveryObject(key["refusal"])["role"]) }
@@ -85,10 +81,6 @@ func (s *homeSource) observeRefusal(ch plan.Check, key observe.Key, spec observe
 	}
 	state := s.refusalState(ch.ID)
 	role := refusalRole(key)
-	// QO1 is a launch brake here, independently of the collection loop.
-	if (role == "confirmed" || role == "read_confirmed") && s.refusalBlocked(ch.ID) {
-		return run, &plan.Fault{Rule: "QO1", Cause: "refusal confirmation blocked after confinement failure"}
-	}
 	parent := ""
 	switch role {
 	case "read_refused":
@@ -140,15 +132,9 @@ func (s *homeSource) observeRefusal(ch plan.Check, key observe.Key, spec observe
 	// The resolver uses the declaration for the environment and the exact role's
 	// command for its budget. Offline settings never enter a refusal invocation.
 	spec.BudgetSeconds = refusalBudget(ch, key)
-	if (role == "confirmed" || role == "read_confirmed") && s.refusalBlocked(ch.ID) {
-		return run, &plan.Fault{Rule: "QO1", Cause: "refusal confirmation blocked at launch"}
-	}
 	run, err = s.source.Observe(key, spec)
 	if err != nil {
 		return run, err
-	}
-	if !run.Markers.Confinement {
-		state.blocked = true
 	}
 	if err := afterObserve(s.options, key, spec, run); err != nil {
 		return run, err

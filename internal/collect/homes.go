@@ -349,33 +349,20 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 	if err != nil {
 		return observe.Run{}, err
 	}
+	if prepared.PlantedPath != "" && run.Details.Planted != nil && !run.GroupLeft {
+		name, err := filepath.Rel(prepared.HomePath, prepared.PlantedPath)
+		if err != nil {
+			return observe.Run{}, err
+		}
+		planted := *run.Details.Planted
+		planted.BytesUnchanged = observe.PlantedBytesUnchanged(prepared.Before, run.Details.Home, name)
+		run.Details.Planted = &planted
+	}
 	if cacheKey != "" {
 		s.invocationRuns[cacheKey] = run
 	}
-	p := run.Details.Planted
 	if err := afterObserve(s.options, key, prepared, run); err != nil {
 		return observe.Run{}, err
-	}
-	if prepared.HomeKind == "planted" && p != nil && p.AtimeMoved && p.SameFile && s.controls.ReadCalibrationMoved && acceptedRead(ch, key, run) {
-		controlSpec, err := s.prepare(ch, key, spec, prepared.Canary)
-		if err != nil {
-			return observe.Run{}, err
-		}
-		defer func() { err = errors.Join(err, s.removeHome(controlSpec.HomePath)) }()
-		controlSpec.Control = true
-		if err := assertBackdated(controlSpec); err != nil {
-			return observe.Run{}, err
-		}
-		control, err := s.source.Observe(key, controlSpec)
-		if err != nil {
-			return observe.Run{}, err
-		}
-		if err := afterObserve(s.options, key, controlSpec, control); err != nil {
-			return observe.Run{}, err
-		}
-		planted := *p
-		planted.ControlEnd = &observe.InvocationProtocol{End: control.End, Markers: control.Markers}
-		run.Details.Planted = &planted
 	}
 	if prepared.HomeKind == "runbook" {
 		book := homeText(key["runbook"])
@@ -399,10 +386,6 @@ func homeText(value any) string {
 	return text
 }
 
-func acceptedRead(ch plan.Check, key observe.Key, run observe.Run) bool {
-	attribution, err := observe.Attribute(run)
-	return err == nil && attribution == observe.Exited && decide.AcceptedInvocationCode(ch, key, run.End.Code)
-}
 func (s *homeSource) removeHome(home string) error {
 	w := s.homes[home]
 	if w == nil {

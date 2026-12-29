@@ -54,7 +54,7 @@ func TestProbeCrashEnds(t *testing.T) {
 		want bool
 	}{
 		{"signal", End{Signal: 11}, true}, {"memory", End{Signal: 9, MemoryKilled: true}, true},
-		{"signing", End{Signal: 9, CodeSigningKilled: true}, true}, {"confinement", End{Signal: 9}, false},
+		{"signing", End{Signal: 9, CodeSigningKilled: true}, true}, {"external_kill", End{Signal: 9}, true},
 		{"engine", End{Signal: 9, EngineKilled: true}, false}, {"budget", End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {

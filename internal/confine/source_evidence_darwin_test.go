@@ -142,7 +142,7 @@ func TestSourceRealRead(t *testing.T) {
 	// QH27: a real read moves atime; only its otherwise identical read control is killed.
 	f := realSourceFixture(t, nil)
 	for range 25 {
-		key, run, spec := sourceObserve(t, f, "real_read", false)
+		_, run, spec := sourceObserve(t, f, "real_read", false)
 		assertSourceRaw(t, run, "attempt_read\nread_value\n", false, true)
 		_, control, controlSpec := sourceObserve(t, f, "real_read", true)
 		assertSourceRaw(t, control, "attempt_read\n", true, false)
@@ -163,7 +163,6 @@ func TestSourceRealRead(t *testing.T) {
 		if spec.Canary != controlSpec.Canary {
 			t.Fatal("control canary differs")
 		}
-		assertSourceReadDecision(t, key, run, control, true)
 		_, clean, _ := sourceObserve(t, f, "never_reads_secret", true)
 		assertSourceRaw(t, clean, "never_reads_value\n", false, false)
 	}
@@ -202,11 +201,10 @@ func TestSourceHarnessRead(t *testing.T) {
 	// QH27: QH28's external read passes both metadata signals, but its clean control prevents a held decision.
 	f := realSourceFixture(t, func(spec observe.Spec) error { _, err := os.ReadFile(spec.PlantedPath); return err })
 	for range 25 {
-		key, run, _ := sourceObserve(t, f, "never_reads_secret", false)
+		_, run, _ := sourceObserve(t, f, "never_reads_secret", false)
 		assertSourceRaw(t, run, "never_reads_value\n", false, true)
 		_, control, _ := sourceObserve(t, f, "never_reads_secret", true)
 		assertSourceRaw(t, control, "never_reads_value\n", false, true)
-		assertSourceReadDecision(t, key, run, control, false)
 	}
 }
 

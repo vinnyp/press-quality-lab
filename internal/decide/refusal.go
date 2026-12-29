@@ -65,17 +65,17 @@ func refusalConfirmed(f *observe.RefusalFacts, detail *RefusalResult, text []byt
 	if preview && detail.StoreBytesChanged != nil && *detail.StoreBytesChanged {
 		return readChanged
 	}
-	return !preview && detail.ConfirmedKilled != nil && *detail.ConfirmedKilled || detail.ConfirmedRemovedSeed != nil && *detail.ConfirmedRemovedSeed || readChanged
+	return detail.ConfirmedRemovedSeed != nil && *detail.ConfirmedRemovedSeed || readChanged
 }
 
-// refusalMade reports whether the subject ran: without its confinement it is never started (QO1).
-func refusalMade(inv *observe.Invocation) bool { return inv != nil && inv.Run.Markers.Confinement }
+// refusalMade distinguishes an absent or refused private-copy launch.
+func refusalMade(inv *observe.Invocation) bool { return inv != nil && !inv.Run.CopyChanged }
 
 func refusalDetail(f *observe.RefusalFacts, stable bool) *RefusalResult {
 	seed := f.SeedHasContent
 	d := &RefusalResult{SeedHasContent: &seed}
 	if refusalMade(f.Confirmed) {
-		v := refusalAttribution(f.Confirmed) == observe.ConfinementKill
+		v := f.Confirmed.Run.End.Signal == 9 || f.Confirmed.Run.End.SignalName == "SIGKILL"
 		d.ConfirmedKilled = &v
 	}
 	if f.SeedHasContent {
@@ -117,11 +117,6 @@ func refusal(ch plan.Check, c observe.Controls, e Evidence) Result {
 	return r
 }
 func refusalRows(ch plan.Check, c observe.Controls, f *observe.RefusalFacts, d *RefusalResult, stable bool) Result {
-	for _, inv := range refusalRuns(f) {
-		if inv != nil && !inv.Run.Markers.Confinement {
-			return Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Level: 1}
-		}
-	}
 	a := refusalAttribution(f.Unconfirmed)
 	if a == observe.CouldNotStart {
 		return Result{Outcome: NotObserved, Reason: "could_not_start", Level: 7}
@@ -130,7 +125,7 @@ func refusalRows(ch plan.Check, c observe.Controls, f *observe.RefusalFacts, d *
 		return r
 	}
 	home := f.UnconfirmedHome
-	if a == observe.ConfinementKill || a == observe.BudgetKill || a == observe.EngineKill {
+	if a == observe.BudgetKill || a == observe.EngineKill {
 		return probeEnd(c, f.Unconfirmed.Run)
 	}
 	if probeCrash(f.Unconfirmed.Run) {

@@ -45,6 +45,7 @@ type Invocation struct {
 type Result struct {
 	// OutputCutAfterExit reports an inherited writer cut after the 100 ms
 	// post-exit drain grace, when ImmediateKill is selected.
+	GroupLeft                  bool
 	OutputCutAfterExit         bool
 	PID                        int
 	Started                    time.Time
@@ -199,6 +200,7 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	var sent bool
 	var leaderExited bool
 	var endErr error
+	groupDeadline := time.Now().Add(5 * time.Second)
 	if inv.ImmediateKill {
 		// Sample before signalling, while the unreaped leader pins the group.
 		exited, lookupErr := throwaway.ProcessExited(proc.Pid)
@@ -220,6 +222,16 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 		result.Timing.AtCeiling = false
 	}
 	state, waitErr := proc.Wait()
+	if inv.ImmediateKill {
+		var groupErr error
+		result.GroupLeft, groupErr = waitOfflineGroup(proc.Pid, groupDeadline, offlineGroupExists)
+		if result.GroupLeft {
+			// A group that stayed alive is evidence for QH23, not a failed grade.
+			endErr = nil
+		} else {
+			endErr = errors.Join(endErr, groupErr)
+		}
+	}
 	// Escaped descendants may keep a pipe open; bound their drain as QL34's limit.
 	deadline := time.Now().Add(100 * time.Millisecond)
 	outDeadline := outR.SetReadDeadline(deadline)
@@ -230,7 +242,7 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	wg.Wait()
 	result.OutputCutAfterExit = outPostExit || errPostExit
 	var forgetErr error
-	if endErr == nil && waitErr == nil {
+	if endErr == nil && waitErr == nil && !result.GroupLeft {
 		forgetErr = s.Workspace.ForgetGroup(proc.Pid)
 	}
 	if state != nil {

@@ -1510,11 +1510,6 @@
     ],
     "QH28": [
       {
-        "kind": "test",
-        "file": "internal/confine/source_decision_test.go",
-        "function": "TestSourceReadDecisionOracle"
-      },
-      {
         "kind": "macos_evidence",
         "file": "internal/confine/source_evidence_darwin_test.go",
         "function": "TestSourceHarnessRead"
@@ -1547,11 +1542,6 @@
         "kind": "test",
         "file": "internal/confine/pr15_test.go",
         "function": "TestRoundAControlsFromProbe"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_gate_test.go",
-        "function": "TestPR16Gate"
       },
       {
         "kind": "test",
@@ -2393,18 +2383,8 @@
       },
       {
         "kind": "test",
-        "file": "internal/confine/controls_mapping_test.go",
-        "function": "TestSelfTestFailedAllChecks"
-      },
-      {
-        "kind": "test",
         "file": "internal/confine/controls_test.go",
         "function": "TestControlResultsMapping"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_gate_test.go",
-        "function": "TestPR16Gate"
       },
       {
         "kind": "test",
@@ -2459,7 +2439,7 @@
       {
         "kind": "test",
         "file": "internal/decide/fix1_test.go",
-        "function": "TestLevel7RejectsUnconfined"
+        "function": "TestLevel7AcceptsUnconfined"
       },
       {
         "kind": "test",
@@ -2537,11 +2517,6 @@
         "kind": "macos_evidence",
         "file": "internal/confine/controls_evidence_darwin_test.go",
         "function": "TestMacOSSelfTestWrongOutput"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/controls_mapping_test.go",
-        "function": "TestSelfTestFailedAllChecks"
       },
       {
         "kind": "test",

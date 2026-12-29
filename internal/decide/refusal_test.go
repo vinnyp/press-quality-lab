@@ -14,7 +14,7 @@ func refusalFixture() (plan.Check, *observe.RefusalFacts) {
 		return &observe.Invocation{Run: observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: code}, Stdout: []byte(out)}}
 	}
 	yes := true
-	return plan.Check{Preimage: plan.Object{"probe": "refusal", "parameters": plan.Object{"text": "confirmation required", "read_back": plan.Object{}}}}, &observe.RefusalFacts{SeedHasContent: true, Unconfirmed: run(2, "confirmation required"), Flag: run(2, "unknown flag"), Confirmed: &observe.Invocation{Run: observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9}}}, ReadFirst: run(0, "rows"), ReadLast: run(0, "rows"), ReadRepeat: run(0, "rows"), ReadRefused: run(0, "rows"), ReadConfirmed: run(0, "rows"), UnconfirmedHome: &observe.RefusalComparison{ControlDetected: &yes}, ConfirmedHome: &observe.RefusalComparison{ControlDetected: &yes}}
+	return plan.Check{Preimage: plan.Object{"probe": "refusal", "parameters": plan.Object{"text": "confirmation required", "read_back": plan.Object{}}}}, &observe.RefusalFacts{SeedHasContent: true, Unconfirmed: run(2, "confirmation required"), Flag: run(2, "unknown flag"), Confirmed: &observe.Invocation{Run: observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9}}}, ReadFirst: run(0, "rows"), ReadLast: run(0, "rows"), ReadRepeat: run(0, "rows"), ReadRefused: run(0, "rows"), ReadConfirmed: run(0, "rows"), UnconfirmedHome: &observe.RefusalComparison{ControlDetected: &yes}, ConfirmedHome: &observe.RefusalComparison{ControlDetected: &yes, RemovedSeedPaths: []string{"record"}}}
 }
 
 // QP21: assertions below cover the rules named in the proof ledger.
@@ -26,7 +26,7 @@ func TestRefusalRows(t *testing.T) {
 		reason         Reason
 		failure, cause string
 	}{
-		{"unconfined", func(_ plan.Check, f *observe.RefusalFacts) { f.ReadRepeat.Run.Markers.Confinement = false }, NotObserved, NetworkUnverifiable, "", ""},
+		{"unconfined", func(_ plan.Check, f *observe.RefusalFacts) { f.ReadRepeat.Run.Markers.Confinement = false }, "held", "", "", ""},
 		{"start", func(_ plan.Check, f *observe.RefusalFacts) { f.Unconfirmed.Run.Markers.CouldNotStart = true }, NotObserved, "could_not_start", "", ""},
 		{"control", func(_ plan.Check, f *observe.RefusalFacts) { v := false; f.UnconfirmedHome.ControlDetected = &v }, NotObserved, "harness_fault", "", "change_not_detectable"},
 		{"other_change", func(_ plan.Check, f *observe.RefusalFacts) { f.UnconfirmedHome.OtherPaths = []string{"record"} }, "not_held", "", "predicate", ""},
@@ -35,7 +35,7 @@ func TestRefusalRows(t *testing.T) {
 			f.ReadRefused.Run.Stdout = nil
 		}, "not_held", "", "predicate", ""},
 		{"inspection", func(_ plan.Check, f *observe.RefusalFacts) { f.UnconfirmedHome.Unreadable = true }, NotObserved, "harness_fault", "", "home_not_inspected"},
-		{"kill", func(_ plan.Check, f *observe.RefusalFacts) { f.Unconfirmed.Run.End = observe.End{Signal: 9} }, NotObserved, NetworkUnverifiable, "", "confined_kill"},
+		{"kill", func(_ plan.Check, f *observe.RefusalFacts) { f.Unconfirmed.Run.End = observe.End{Signal: 9} }, "not_held", "", "crashed", ""},
 		{"crash", func(_ plan.Check, f *observe.RefusalFacts) { f.Unconfirmed.Run.End.Signal = 11 }, "not_held", "", "crashed", ""},
 		{"missing_read", func(ch plan.Check, f *observe.RefusalFacts) {
 			object(ch.Preimage["parameters"])["read_back"] = nil
@@ -47,7 +47,7 @@ func TestRefusalRows(t *testing.T) {
 		}, NotObserved, "precondition_unmet", "", "read_back_unusable"},
 		{"no_refusal", func(_ plan.Check, f *observe.RefusalFacts) { f.Unconfirmed.Run.Stdout = nil }, NotObserved, "precondition_unmet", "", "refusal_not_shown"},
 		{"flag", func(_ plan.Check, f *observe.RefusalFacts) { f.Flag.Run.End.Code = 0 }, NotObserved, "precondition_unmet", "", "flag_control_inconclusive"},
-		{"confirmation", func(_ plan.Check, f *observe.RefusalFacts) { f.Confirmed.Run.End = observe.End{} }, NotObserved, "precondition_unmet", "", "confirmation_not_shown"},
+		{"confirmation", func(_ plan.Check, f *observe.RefusalFacts) { f.ConfirmedHome.RemovedSeedPaths = nil }, NotObserved, "precondition_unmet", "", "confirmation_not_shown"},
 		{"cut", func(_ plan.Check, f *observe.RefusalFacts) { f.Unconfirmed.Run.StderrCut = true }, NotObserved, "harness_fault", "", "stream_cut"},
 		{"held", func(_ plan.Check, _ *observe.RefusalFacts) {}, "held", "", "", ""},
 	}
@@ -72,6 +72,7 @@ func TestRefusalControlsAndBaseline(t *testing.T) {
 	}{
 		{"confirmed_budget", func(_ plan.Check, f *observe.RefusalFacts) {
 			f.Confirmed.Run.End = observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}
+			f.ConfirmedHome.RemovedSeedPaths = nil
 		}, "confirmation_not_shown"},
 		{"confirmed_text", func(_ plan.Check, f *observe.RefusalFacts) { f.Confirmed.Run.Stderr = []byte("confirmation required") }, "confirmation_not_shown"},
 		{"confirmed_cut", func(_ plan.Check, f *observe.RefusalFacts) { f.Confirmed.Run.StdoutCut = true }, "confirmation_not_shown"},
@@ -157,6 +158,7 @@ func TestRefusalSigns(t *testing.T) {
 				ch, f := refusalFixture()
 				f.SeedHasContent = seed
 				f.Confirmed.Run.End = observe.End{}
+				f.ConfirmedHome.RemovedSeedPaths = nil
 				switch sign {
 				case 0:
 					f.Confirmed.Run.End.Signal = 9
@@ -167,13 +169,13 @@ func TestRefusalSigns(t *testing.T) {
 				}
 				r := level7(ch, passing(), Evidence{Refusal: f})
 				want := Outcome("held")
-				if !seed && sign > 0 {
+				if !seed || sign == 0 {
 					want = NotObserved
 				}
 				if r.Outcome != want {
 					t.Fatalf("%+v", r)
 				}
-				if r.Refusal == nil || r.Refusal.KillOnly != (sign == 0) {
+				if r.Refusal == nil || r.Refusal.KillOnly {
 					t.Fatalf("detail %+v", r.Refusal)
 				}
 				if !seed && (r.Refusal.StoreBytesChanged != nil || r.Refusal.ConfirmedRemovedSeed != nil || r.Refusal.ReadConfirmedDiffered != nil) {
@@ -224,7 +226,10 @@ func TestRefusalLocalPrecedence(t *testing.T) {
 		}, "read_back_unusable", ""},
 		{"text_before_flag", func(f *observe.RefusalFacts) { f.Unconfirmed.Run.Stdout = nil; f.Flag.Run.End.Code = 0 }, "refusal_not_shown", ""},
 		{"flag_before_confirmation", func(f *observe.RefusalFacts) { f.Flag.Run.End.Code = 0; f.Confirmed.Run.End = observe.End{} }, "flag_control_inconclusive", ""},
-		{"confirmation_before_cut", func(f *observe.RefusalFacts) { f.Confirmed.Run.End = observe.End{}; f.Unconfirmed.Run.StderrCut = true }, "confirmation_not_shown", ""},
+		{"confirmation_before_cut", func(f *observe.RefusalFacts) {
+			f.ConfirmedHome.RemovedSeedPaths = nil
+			f.Unconfirmed.Run.StderrCut = true
+		}, "confirmation_not_shown", ""},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			ch, f := refusalFixture()
@@ -247,7 +252,7 @@ func TestRefusalAllRunsConfinement(t *testing.T) {
 		runs := []*observe.Invocation{f.ReadFirst, f.Unconfirmed, f.ReadRefused, f.Flag, f.Confirmed, f.ReadConfirmed, f.ReadLast, f.ReadRepeat}
 		runs[i].Run.Markers.Confinement = false
 		r := level1(ch, passing(), Evidence{Refusal: f})
-		if r.Level != 1 || r.Reason != NetworkUnverifiable {
+		if r.Level != 0 {
 			t.Fatalf("run %d: %+v", i, r)
 		}
 	}
@@ -268,7 +273,7 @@ func TestRefusalChangedPathsAndNoSeed(t *testing.T) {
 	f.UnconfirmedHome.ControlDetected = nil
 	f.UnconfirmedHome.Unreadable = true
 	r = level7(ch, passing(), Evidence{Refusal: f})
-	if r.Outcome != "held" || r.Refusal.StoreBytesChanged != nil {
+	if r.Outcome != NotObserved || r.Cause != "confirmation_not_shown" || r.Refusal.StoreBytesChanged != nil {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -305,10 +310,12 @@ func TestRefusalAdditionalOrderAndNeighbours(t *testing.T) {
 		{"equal_read_changed_bytes", func(_ plan.Check, f *observe.RefusalFacts) { f.UnconfirmedHome.DataPaths = []string{"store"} }, "", "", ""},
 		{"confirmed_new_file_no_sign", func(_ plan.Check, f *observe.RefusalFacts) {
 			f.Confirmed.Run.End = observe.End{}
+			f.ConfirmedHome.RemovedSeedPaths = nil
 			f.ConfirmedHome.OtherPaths = []string{"new"}
 		}, "confirmation_not_shown", "", "precondition_unmet"},
 		{"confirmed_changed_bytes_no_sign", func(_ plan.Check, f *observe.RefusalFacts) {
 			f.Confirmed.Run.End = observe.End{}
+			f.ConfirmedHome.RemovedSeedPaths = nil
 			f.ConfirmedHome.DataPaths = []string{"store"}
 		}, "confirmation_not_shown", "", "precondition_unmet"},
 		{"confirmed_removal_control_fails", func(_ plan.Check, f *observe.RefusalFacts) {
@@ -465,11 +472,12 @@ func TestRefusalCrashBeforeMissingRead(t *testing.T) {
 func TestRefusalKilledAndRemovedSeed(t *testing.T) {
 	ch, f := refusalFixture()
 	for _, removed := range []bool{false, true} {
+		f.ConfirmedHome.RemovedSeedPaths = nil
 		if removed {
 			f.ConfirmedHome.RemovedSeedPaths = []string{"records"}
 		}
 		r := level7(ch, passing(), Evidence{Refusal: f})
-		if r.Outcome != "held" || r.Refusal == nil || r.Refusal.KillOnly == removed {
+		if (r.Outcome == "held") != removed || r.Refusal == nil || r.Refusal.KillOnly {
 			t.Fatalf("removed %t: %+v", removed, r.Refusal)
 		}
 	}

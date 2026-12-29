@@ -18,9 +18,9 @@ func TestChangedCopyPrecedence(t *testing.T) {
 		reason           Reason
 	}{
 		{"Changed", true, false, false, 5, "harness_fault"},
-		{"Unconfined", false, false, false, 1, NetworkUnverifiable},
+		{"Unconfined", false, false, false, 8, ""},
 		{"ChangedCapture", true, true, false, 5, "harness_fault"},
-		{"UnconfinedCapture", false, true, false, 1, NetworkUnverifiable},
+		{"UnconfinedCapture", false, true, false, 8, ""},
 		{"UncapturedChanged", true, true, true, 0, ""},
 	} {
 		t.Run(row.name, func(t *testing.T) {
@@ -54,7 +54,7 @@ func TestChangedCopyPrecedence(t *testing.T) {
 				}
 				return
 			}
-			if got.Level != row.level || got.Outcome != NotObserved || got.Reason != row.reason {
+			if !row.changed && got.Outcome != "held" || row.changed && (got.Level != row.level || got.Outcome != NotObserved || got.Reason != row.reason) {
 				t.Fatalf("got %+v", got)
 			}
 		})
@@ -86,12 +86,8 @@ func TestChangedCopyProtocolFault(t *testing.T) {
 				twin := row.run
 				twin.CopyChanged = false
 				got := Resolve(ch, passing(), evidence(twin))
-				want := 1
-				reason := Reason("network_unverifiable")
-				if capture || twin.Markers.Confinement {
-					want = 3
-					reason = "precondition_unmet"
-				}
+				want := 3
+				reason := Reason("precondition_unmet")
 				if got.Level != want || got.Reason != reason {
 					t.Fatalf("unchanged twin: %+v", got)
 				}

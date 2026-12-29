@@ -117,7 +117,7 @@ func TestComputationEnds(t *testing.T) {
 		name   string
 		change func(*observe.Run)
 	}{
-		{"Unconfined", func(r *observe.Run) { r.Markers.Confinement = false }},
+
 		{"CouldNotStart", func(r *observe.Run) { r.Markers.CouldNotStart = true }},
 		{"Confinement", func(r *observe.Run) { r.End.Signal = 9 }},
 		{"Budget", func(r *observe.Run) {
@@ -165,10 +165,10 @@ func TestComputationGuards(t *testing.T) {
 		t.Fatal(r)
 	}
 	e.Invocations = []observe.Invocation{{Run: observe.Run{}}}
-	if r := Resolve(ch, passing(), e); r.Level != 1 {
+	if r := Resolve(ch, passing(), e); r.Level != 6 || r.Reason != "harness_fault" {
 		t.Fatal(r)
 	}
-	if r := BeforeComputations(ch, passing(), e); r.Level != 1 {
+	if r := BeforeComputations(ch, passing(), e); r.Level != 6 || r.Reason != "harness_fault" {
 		t.Fatal(r)
 	}
 	e.Captures[0].Run.StdoutCut = false
@@ -234,7 +234,7 @@ func TestRunbookStopping(t *testing.T) {
 			case "Copy":
 				f.Controls.PrivateCopyUnchanged = false
 			}
-			if StepRuns(f) != (name == "Runs" || name == "Confinement") {
+			if StepRuns(f) != (name == "Runs" || name == "Confinement" || name == "SelfTest" || name == "SubjectVariant" || name == "ComputationVariant") {
 				t.Fatal(f)
 			}
 		})

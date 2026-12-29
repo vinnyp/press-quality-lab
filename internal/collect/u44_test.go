@@ -35,11 +35,9 @@ func TestInvocationServing(t *testing.T) {
 			switch name {
 			case "UnconfinedInvocation":
 				source.run = observe.Run{End: observe.End{Signal: 11}}
-				level = 1
+				level = 7
 			case "GradeWide":
 				source.controls.SelfTestPassed = false
-				want = nil
-				level = 1
 			case "Placeholder":
 				ch.Subject["binary"] = plan.Object{"placeholder": "supply binary"}
 				want = nil

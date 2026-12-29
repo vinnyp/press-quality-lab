@@ -84,7 +84,10 @@ func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 			}
 			continue
 		}
-		a, err := observe.Attribute(run)
+		if run.GroupLeft {
+			return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 6}
+		}
+		a, err := observe.OfflineAttribute(run)
 		if err != nil {
 			panic(err)
 		}

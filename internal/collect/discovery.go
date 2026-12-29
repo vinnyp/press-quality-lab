@@ -21,7 +21,7 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 		}
 	}
 	binary := discoveryObject(ch.Subject["binary"])
-	if !ch.Mode.IsLive() && (!c.GatePassed() || !c.PrivateCopyUnchanged) || binary["placeholder"] != nil {
+	if !ch.Mode.IsLive() && !c.PrivateCopyUnchanged || binary["placeholder"] != nil {
 		return d, keys, nil
 	}
 	d.Ran = true
@@ -142,7 +142,7 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 		retained.Details.Stdout.Head = ""
 		retained.Details.Stderr.Head = ""
 		d.Invocations = append(d.Invocations, observe.Invocation{Key: map[string]any(key), Run: retained})
-		a, err := observe.Attribute(run)
+		a, err := observe.OfflineAttribute(run)
 		if ch.Mode.IsLive() {
 			a, err = observe.Exited, nil
 			if run.CopyChanged {

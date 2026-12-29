@@ -8,6 +8,9 @@ import (
 )
 
 func level7(ch plan.Check, c observe.Controls, e Evidence) Result {
+	if r := leftoverGroup(ch, e); r.Level != 0 {
+		return r
+	}
 	if RefusalProbe(ch) {
 		return refusal(ch, c, e)
 	}
@@ -51,17 +54,13 @@ func invocationOutcome(ch plan.Check, c observe.Controls, run observe.Run, e Evi
 	if ch.Mode.IsLive() {
 		return liveInvocationOutcome(ch, run, e)
 	}
-	a, err := observe.Attribute(run)
+	a, err := observe.OfflineAttribute(run)
 	if err != nil {
 		panic(err)
 	}
 	switch a {
-	case observe.Unconfined:
-		panic("QO1: unconfined invocation reached level 7")
 	case observe.CouldNotStart:
 		return Result{Outcome: NotObserved, Reason: "could_not_start", Level: 7}
-	case observe.ConfinementKill:
-		return Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Level: 7}
 	case observe.BudgetKill:
 		if run.End.RunningAtBudget && c.KnownFastWithin {
 			return Result{Outcome: "not_held", FailureKind: "over_budget", Level: 7}
@@ -140,4 +139,25 @@ func acceptedCodeWithEvidence(ch plan.Check, code int, e Evidence) bool {
 		}
 	}
 	return false
+}
+
+// leftoverGroup is step 9, after computations and before invocation rules.
+func leftoverGroup(ch plan.Check, e Evidence) Result {
+	if ch.Preimage["probe"] == "planted_secret" {
+		return Result{}
+	}
+	runs := append([]observe.Invocation(nil), e.Invocations...)
+	if e.Refusal != nil {
+		for _, inv := range refusalRuns(e.Refusal) {
+			if inv != nil {
+				runs = append(runs, *inv)
+			}
+		}
+	}
+	for _, inv := range runs {
+		if inv.Run.GroupLeft {
+			return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 7}
+		}
+	}
+	return Result{}
 }

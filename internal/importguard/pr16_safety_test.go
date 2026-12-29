@@ -301,6 +301,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
 	"internal/subject/version15_test.go":                   "5617f844bbd92020d1a989c63edb4fea18141db67a56bce2f9f2ac5c0d8fbc80",
+	"cmd/pql/offline_decision_test.go":                     "2b8cf180ab93cb0f723a1167c2f342a0fceb80aef00772ec7509d21f87724129",
 	"cmd/pql/real_runs_test.go":                            "4b65acaeb448b7f3ddfb43c121b6e7fe7a7dfde3d2603d30166deeec1b5e456f",
 	"cmd/pql/offline_source_test.go":                       "044cae05b8e8105ca80b6dafe24340bde084ddb4e6c24111d9e04c349ecb3c33",
 	"internal/throwaway/groups_test.go":                    "5b9ab181141a09688567e6acbfa5f3c0243d79be1ab62653aaab654db5771fad",
@@ -418,7 +419,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/hidden_selftest_test.go":                  "8734be4fe52b4ff1780b7f23326d1b77d36b42ba4ac01598069f71f0e1c904e1",
 	"cmd/pql/hidden_test.go":                           "47dd89f11748d6a3a0de755ee78f2ddbcdc6b11718d8e82c5b9cdb1e3e0654d2",
 	"cmd/pql/main_test.go":                             "1ff394d6cd06d4ebe1aa86ba0abfb6c1498b08550e5bdb7140501c37bd29ebe7",
-	"cmd/pql/pipeline_test.go":                         "bb93ef4082cbefb3bdd70e5de949a6ae79f93147985c20af68e0a9fe6d5c77dd",
+	"cmd/pql/pipeline_test.go":                         "1856350e6f065bd561717821e7e349f31e8553fc06afbe35b9351ce3fb30c05d",
 	"internal/collectionkit/subject_test.go":           "a96ed459def4e8f42ae79c1c11412026efce34d666316a204a5ac1de29cec0b7",
 	"internal/corpusrunner/controls_test.go":           "5a8f2c2315a11c45b5251a69e736278728a3b9fdac65be8ff045930c5a92042a",
 	"internal/corpusrunner/fakeclaude_test.go":         "f0c6abd9c6b42ad578cf2845ca4f5a143525c87d3ea9dc187c1006fa5138c1bc",
@@ -432,7 +433,6 @@ var reviewedProcessTests = map[string]string{
 	"internal/confine/fix1_darwin_arm64_test.go":       "ac8f1f7174ec8a72ed8a70cf33d79fa6009a0cf804df2cc438e1408ed7e499de",
 	"internal/confine/necessity_build_darwin_test.go":  "b4823e2dbfdc97e6c0c306f80328b13e2a6015e77f7bf108921fd4cb859e503a",
 	"internal/confine/pr15b_test.go":                   "5931ca4ef0cb3f70c462a2179964da41c45929640a3c33b7d0f9c8bcebd40c75",
-	"internal/confine/pr16_gate_test.go":               "b7f05a5e6a69a7641622039fbca24b1bc6c0fbf2a515bedcdd4353a8f8b03244",
 	"internal/grade/lifecycle_test.go":                 "28b7230900ac617b7c3dcc066fc141006b44478057fbdbf8a72719fbfd0319da",
 	"internal/grade/signals_test.go":                   "437ca7799a79e1e9024f14f81538e406eaad7c52bccf809773714ecb9e4f1a53",
 	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
@@ -500,7 +500,7 @@ func TestPR16BuiltCommandSafetyInventory(t *testing.T) {
 			return err
 		}
 		name := filepath.ToSlash(strings.TrimPrefix(path, "../../"))
-		if name == "cmd/pql/offline_source_test.go" || name == "cmd/pql/u18_release_fixture_test.go" || name == "cmd/pql/u18_release_pipeline_test.go" || name == "internal/unconfined/u16a_fix4_test.go" || name == "internal/corpusrunner/u16a_mixed_test.go" || strings.HasPrefix(name, "internal/formtest/suitebuild/") || name == "internal/unconfined/relay_round6_test.go" || name == "cmd/pql/replay_placeholder_process_test.go" {
+		if name == "cmd/pql/offline_decision_test.go" || name == "cmd/pql/offline_source_test.go" || name == "cmd/pql/u18_release_fixture_test.go" || name == "cmd/pql/u18_release_pipeline_test.go" || name == "internal/unconfined/u16a_fix4_test.go" || name == "internal/corpusrunner/u16a_mixed_test.go" || strings.HasPrefix(name, "internal/formtest/suitebuild/") || name == "internal/unconfined/relay_round6_test.go" || name == "cmd/pql/replay_placeholder_process_test.go" {
 			found = true
 		}
 		if found {

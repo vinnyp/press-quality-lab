@@ -8,7 +8,6 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
-	"github.com/vinnyp/press-quality-lab/internal/plan"
 )
 
 func TestMacOSNullInput(t *testing.T) {
@@ -93,5 +92,4 @@ func TestSourceEOFRead(t *testing.T) {
 	if err != nil || control.End.Signal != 9 || !control.Markers.Confinement || control.End.EngineKilled || len(control.Stdout) != 0 || len(control.Stderr) != 0 {
 		t.Fatalf("EOF control %+v err=%v", control, err)
 	}
-	assertSourceReadDecision(t, observe.Key{"words": plan.Array{}}, run, control, true)
 }

@@ -15,7 +15,7 @@ var (
 // A cut stream is searched only in its kept bytes; absence of a match does not
 // establish that dropped bytes held no crash. Callers handle that uncertainty.
 func ProbeCrash(r Run) (bool, string, error) {
-	attribution, err := Attribute(r)
+	attribution, err := OfflineAttribute(r)
 	if err != nil {
 		return false, "", err
 	}

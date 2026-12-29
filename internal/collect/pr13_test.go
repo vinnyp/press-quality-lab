@@ -74,7 +74,7 @@ func TestDestructiveRunbooks(t *testing.T) {
 			}
 			want := []any{"first", "remove", "last"}
 			switch name {
-			case "Outside", "GradeWide", "ClassPlaceholder":
+			case "Outside", "ClassPlaceholder":
 				want = nil
 			case "Stopped", "WritesPlaceholder", "ClassPlaceholderInside", "SafeWritesPlaceholder":
 				want = want[:1]
@@ -96,7 +96,7 @@ func TestDestructiveRunbooks(t *testing.T) {
 			}
 			if name == "GradeWide" {
 				for _, ch := range got {
-					if ch.Result.Level != 1 || ch.Result.Reason != "network_unverifiable" {
+					if ch.Result.Level != 8 || ch.Result.Outcome != "held" {
 						t.Fatal(ch)
 					}
 				}

@@ -96,7 +96,18 @@ func TestReleasedProcessSentinels(t *testing.T) {
 	}
 	for _, v := range evidence {
 		e, ok := v.(strictjson.Object)
-		if !ok || e["reason"] != "network_unverifiable" {
+		if !ok {
+			t.Fatal(v)
+		}
+		observed, ok := e["observed"].(strictjson.Object)
+		if !ok {
+			t.Fatal(e)
+		}
+		want := "harness_fault"
+		if observed["probe"] == "planted_secret" {
+			want = "input_missing"
+		}
+		if e["outcome"] != "not_observed" || e["reason"] != want {
 			t.Fatal(v)
 		}
 	}

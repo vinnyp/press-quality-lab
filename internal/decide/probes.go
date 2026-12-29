@@ -50,7 +50,7 @@ func probeCrash(run observe.Run) bool {
 }
 
 func runAttribution(run observe.Run) observe.Attribution {
-	attribution, err := observe.Attribute(run)
+	attribution, err := observe.OfflineAttribute(run)
 	if err != nil {
 		panic(err)
 	}
@@ -59,12 +59,8 @@ func runAttribution(run observe.Run) observe.Attribution {
 
 func probeEnd(c observe.Controls, run observe.Run) Result {
 	switch runAttribution(run) {
-	case observe.Unconfined:
-		return Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Level: 1}
 	case observe.CouldNotStart:
 		return Result{Outcome: NotObserved, Reason: "could_not_start", Level: 7}
-	case observe.ConfinementKill:
-		return Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Cause: "confined_kill", Level: 7}
 	case observe.BudgetKill:
 		if run.End.RunningAtBudget && c.KnownFastWithin {
 			return Result{Outcome: "not_held", FailureKind: "over_budget", Level: 7}
@@ -84,10 +80,6 @@ func probes(ch plan.Check, c observe.Controls, e Evidence) Result {
 		panic(&plan.Fault{Rule: "QP15", Cause: "missing shared probe runs"})
 	}
 	ordinary, target := e.Invocations[0].Run, e.Invocations[1].Run
-	// QO1 on either read precedes the ordinary control.
-	if !ordinary.Markers.Confinement || !target.Markers.Confinement {
-		return Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Level: 1}
-	}
 	r := probeEnd(c, ordinary)
 	if r.Level != 0 && r.FailureKind != "over_budget" {
 		return r

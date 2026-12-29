@@ -198,13 +198,10 @@ func TestOutsideStepRuns(t *testing.T) {
 				source.controls.ConfinementApplied = false
 			case "SelfTest":
 				source.controls.SelfTestPassed = false
-				want = nil
 			case "SubjectVariant":
 				source.controls.SubjectVariant.Applied = false
-				want = nil
 			case "ComputationVariant":
 				source.controls.ComputationVariant.Applied = false
-				want = nil
 			case "Copy":
 				source.controls.PrivateCopyUnchanged = false
 				want = nil
@@ -353,20 +350,18 @@ func TestCaptureOwnRuns(t *testing.T) {
 			reason := "harness_fault"
 			runs := 1
 			switch name {
-			case "CapturedWrongExit":
+			case "CapturedWrongExit", "CapturedUnconfined":
 				level = 8
 				outcome = "held"
 				reason = ""
 				runs = 2
-			case "CutUnconfined", "CapturedUnconfined":
-				level = 1
-				reason = "network_unverifiable"
+			case "CutUnconfined":
+				level = 6
+				reason = "harness_fault"
 			case "OwnCopyChanged":
 				level = 5
 			}
-			if name == "CapturedUnconfined" {
-				runs = 0
-			}
+
 			if err != nil || len(got) != 1 || got[0].Result.Level != level || string(got[0].Result.Outcome) != outcome || string(got[0].Result.Reason) != reason || len(got[0].Invocations) != runs {
 				t.Fatal(got, err)
 			}
@@ -416,7 +411,7 @@ func TestNamedCaptureScopeLoop(t *testing.T) {
 			wantSteps := []any{"first", "last"}
 			if name == "C" {
 				wantSteps = []any{"first"}
-				if len(got) != 2 || got[0].Result.Level != 1 || got[0].Result.Reason != "network_unverifiable" || lastResult.Level != 4 || lastResult.Reason != "earlier_step_failed" {
+				if len(got) != 2 || got[0].Result.Level != 8 || got[0].Result.Reason != "harness_fault" || lastResult.Level != 4 || lastResult.Reason != "earlier_step_failed" {
 					t.Fatal(got)
 				}
 			} else {
@@ -471,7 +466,7 @@ func TestSharedStepBeforeComputations(t *testing.T) {
 		t.Fatal(got, err, source.keys)
 	}
 	for _, ch := range got {
-		if ch.Result.Level != 1 || ch.Result.Reason != "network_unverifiable" || len(ch.Invocations) != 1 {
+		if (ch.Result.Level != 2 || ch.Result.Reason != "placeholder_unfilled") && (ch.Result.Level != 8 || ch.Result.FailureKind != "predicate") || len(ch.Invocations) != 1 {
 			t.Fatal(ch)
 		}
 	}

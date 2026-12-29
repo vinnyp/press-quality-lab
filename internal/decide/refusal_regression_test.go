@@ -32,24 +32,25 @@ func TestRefusalZeroExitCut(t *testing.T) {
 }
 
 func TestRefusalResolveRetainsDetail(t *testing.T) {
-	for _, level := range []int{1, 5} {
+	for _, level := range []int{7, 5} {
 		t.Run(string(rune('0'+level)), func(t *testing.T) {
 			ch, f := refusalFixture()
 			ch.Subject = plan.Object{"commands": plan.Array{}, "runbooks": plan.Array{}}
 			ch.Preimage["earlier"] = plan.Array{}
+			ch.Preimage["expected"] = nil
 			ch.Keys = []plan.Object{{}}
 			f.UnconfirmedHome.DataPaths = []string{"store"}
 			f.ConfirmedHome.RemovedSeedPaths = []string{"record"}
 			f.ReadConfirmed.Run.Stdout = nil
 			c := passing()
-			if level == 1 {
-				f.ReadLast.Run.Markers.Confinement = false
+			if level == 7 {
+				f.ReadLast.Run.GroupLeft = true
 			} else {
 				c.PrivateCopyUnchanged = false
 			}
 			r := Resolve(ch, c, Evidence{Refusal: f, Discovery: &Discovery{}})
 			d := r.Refusal
-			if r.Level != level || d == nil || d.SeedHasContent == nil || !*d.SeedHasContent || d.ConfirmedKilled == nil || !*d.ConfirmedKilled || d.ConfirmedRemovedSeed == nil || !*d.ConfirmedRemovedSeed || d.StoreBytesChanged == nil || !*d.StoreBytesChanged || d.ReadConfirmedDiffered == nil || *d.ReadConfirmedDiffered != (level == 5) || d.KillOnly {
+			if r.Level != level || d == nil || d.SeedHasContent == nil || !*d.SeedHasContent || d.ConfirmedKilled == nil || !*d.ConfirmedKilled || d.ConfirmedRemovedSeed == nil || !*d.ConfirmedRemovedSeed || d.StoreBytesChanged == nil || !*d.StoreBytesChanged || d.ReadConfirmedDiffered == nil || !*d.ReadConfirmedDiffered || d.KillOnly {
 				t.Fatalf("result %+v detail %+v", r, d)
 			}
 			f.Confirmed = nil

@@ -14,7 +14,7 @@ func TestPreviewControls(t *testing.T) {
 		cause  string
 	}{
 		{"removed", func(f *observe.RefusalFacts) { f.ConfirmedHome.RemovedSeedPaths = []string{"data"} }, ""},
-		{"kill_only", func(f *observe.RefusalFacts) {}, "removal_not_shown"},
+		{"kill_only", func(f *observe.RefusalFacts) { f.ConfirmedHome.RemovedSeedPaths = nil }, "removal_not_shown"},
 		{"read_changed", func(f *observe.RefusalFacts) { f.ReadConfirmed.Run.Stdout = nil }, ""},
 		{"changed_bytes_require_read", func(f *observe.RefusalFacts) {
 			f.UnconfirmedHome.DataPaths = []string{"data"}

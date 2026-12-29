@@ -122,13 +122,8 @@ func TestGradeWide(t *testing.T) {
 				c.ComputationVariant.Applied = false
 			}
 			for _, ch := range p.Checks {
-				r := level1(ch, c, Evidence{})
-				if r != (Result{Outcome: "not_observed", Reason: "network_unverifiable", Level: 1}) {
-					t.Errorf("%s: %+v", ch.ID, r)
-					continue
-				}
-				if r := Resolve(ch, c, Evidence{}); r != (Result{Outcome: "not_observed", Reason: "network_unverifiable", Level: 1}) {
-					t.Errorf("%s: %+v", ch.ID, r)
+				if r := level1(ch, c, Evidence{}); r != (Result{}) {
+					t.Fatalf("confinement control decided: %+v", r)
 				}
 			}
 		})
@@ -154,7 +149,7 @@ func TestInvocationConfinement(t *testing.T) {
 			e := Evidence{Invocations: []observe.Invocation{{Key: observe.Key{"computation": row.computation}, Run: row.run}}}
 			r := level1(ch, passing(), e)
 			if row.want {
-				if r != (Result{Outcome: "not_observed", Reason: "network_unverifiable", Level: 1}) {
+				if r != (Result{}) {
 					t.Fatalf("%+v", r)
 				}
 			} else if r != (Result{}) {

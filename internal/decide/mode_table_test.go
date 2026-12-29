@@ -26,7 +26,7 @@ func TestModeTable(t *testing.T) {
 				controls = observe.Controls{}
 			}
 			got := Resolve(ch, controls, e)
-			want := Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Level: 1}
+			want := Result{Outcome: "held", Level: 8}
 			if mode.IsLive() {
 				want = Result{Outcome: "held", Level: 8}
 			}

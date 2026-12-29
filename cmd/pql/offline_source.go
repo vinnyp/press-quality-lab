@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -210,7 +211,10 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 	if raw.CopyChanged {
 		return observe.Run{CopyChanged: true}, nil
 	}
-	run = observe.Run{Stdout: raw.Stdout, Stderr: raw.Stderr, StdoutSeen: raw.StdoutSeen, StderrSeen: raw.StderrSeen, StdoutCut: raw.StdoutCut, StderrCut: raw.StderrCut, OutputCutAfterExit: raw.OutputCutAfterExit, Markers: observe.Markers{CouldNotStart: raw.CouldNotStart}, End: observe.End{Code: raw.ExitCode, Signal: int(raw.Signal), SignalName: liveSignalName(int(raw.Signal)), EngineKilled: raw.EngineKilled, BudgetExpired: raw.Timing.OverBudget, RunningAtBudget: raw.EngineKilled && raw.Timing.OverBudget}}
+	run = offlineRawRun(raw, spec.Canary)
+	if raw.GroupLeft {
+		return run, nil
+	}
 	relative := ""
 	// Capture metadata before either the snapshot or scan reads the planted file.
 	if spec.PlantedPath != "" {
@@ -231,6 +235,23 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 	after, err := throwaway.SnapshotHome(spec.HomePath)
 	if err != nil {
 		return run, err
+	}
+	if p := run.Details.Planted; p != nil {
+		p.BytesUnchanged = false
+		beforeDigest := ""
+		for _, entry := range spec.Before.Entries {
+			if entry.Path == relative && entry.Kind == "file" && !entry.Unreadable {
+				beforeDigest = entry.Digest
+			}
+		}
+		for _, change := range after.Entries {
+			if change.Path == relative {
+				p.BytesUnchanged = change.Kind == "file" && !change.Unreadable && beforeDigest != "" && change.Digest == beforeDigest
+			}
+		}
+		if !p.SameFile {
+			p.BytesUnchanged = false
+		}
 	}
 	if key["refusal"] != nil {
 		run.Details.Home, err = offlineRefusalHomeChanges(key, spec, after)
@@ -303,4 +324,28 @@ func offlineResolvedSystemExecutable(name string) (string, error) {
 		return "", offlineResolverFault("system executable is not regular")
 	}
 	return resolved, nil
+}
+
+// offlineRawRun carries QH23 through the source boundary without inspecting a
+// home whose group remains. A captured stream can already establish a leak.
+func offlineRawRun(raw unconfined.Result, canary string) observe.Run {
+	run := observe.Run{GroupLeft: raw.GroupLeft, Stdout: raw.Stdout, Stderr: raw.Stderr, StdoutSeen: raw.StdoutSeen, StderrSeen: raw.StderrSeen, StdoutCut: raw.StdoutCut, StderrCut: raw.StderrCut, OutputCutAfterExit: raw.OutputCutAfterExit, Markers: observe.Markers{CouldNotStart: raw.CouldNotStart}, End: observe.End{Code: raw.ExitCode, Signal: int(raw.Signal), SignalName: liveSignalName(int(raw.Signal)), EngineKilled: raw.EngineKilled, BudgetExpired: raw.Timing.OverBudget, RunningAtBudget: raw.EngineKilled && raw.Timing.OverBudget}}
+	if raw.GroupLeft {
+		// QO7 still puts a leak already captured in a stream first. QH23
+		// forbids inspecting the home while its group remains.
+		if canary != "" {
+			for _, form := range observe.EncodeForms(canary) {
+				for _, stream := range []struct {
+					name string
+					raw  []byte
+				}{{"stdout", run.Stdout}, {"stderr", run.Stderr}} {
+					if bytes.Contains(stream.raw, []byte(form.Text)) {
+						run.Details.LeakScan.Leaks = append(run.Details.LeakScan.Leaks, observe.Leak{Place: stream.name, Encoding: form.Name})
+					}
+				}
+			}
+		}
+		return run
+	}
+	return run
 }

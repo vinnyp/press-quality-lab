@@ -55,7 +55,7 @@ func TestMarkerlessSharedKey(t *testing.T) {
 					if ch.Result.Outcome != "held" {
 						t.Fatalf("positive result %+v", ch.Result)
 					}
-				} else if ch.Result.Level != 1 || ch.Result.Outcome != "not_observed" || ch.Result.Reason != "network_unverifiable" {
+				} else if ch.Result.Level != 8 || ch.Result.Outcome != "held" || ch.Result.Reason != "" {
 					t.Fatalf("wrong refusal %+v", ch.Result)
 				}
 			}

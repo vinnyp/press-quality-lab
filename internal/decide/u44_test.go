@@ -128,7 +128,7 @@ func TestOtherInvocationEnds(t *testing.T) {
 		out    Outcome
 		reason Reason
 	}{
-		{"Confinement", observe.End{Signal: 9}, "not_observed", "network_unverifiable"},
+		{"ExternalKill", observe.End{Signal: 9}, "not_held", "crashed"},
 		{"Crash", observe.End{Signal: 11}, "not_held", "crashed"},
 		{"Memory", observe.End{Signal: 9, ExitDetail: 0x20000}, "not_held", "crashed"},
 		{"Signing", observe.End{Signal: 9, ExitDetail: 0x40000}, "not_held", "crashed"},
@@ -159,8 +159,8 @@ func TestExit71MarkerResults(t *testing.T) {
 	}{
 		{"CouldNotStart", observe.Markers{Confinement: true, CouldNotStart: true}, Result{Outcome: NotObserved, Reason: "could_not_start", Level: 7}},
 		{"ProgramExitTwin", observe.Markers{Confinement: true}, Result{Expected: strictjson.Number("0"), Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}},
-		{"ConfinementNotApplied", observe.Markers{}, Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Level: 1}},
-		{"CouldNotStartWithoutConfinement", observe.Markers{CouldNotStart: true}, Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Level: 1}},
+		{"ConfinementNotApplied", observe.Markers{}, Result{Expected: strictjson.Number("0"), Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}},
+		{"CouldNotStartWithoutConfinement", observe.Markers{CouldNotStart: true}, Result{Outcome: NotObserved, Reason: "could_not_start", Level: 7}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			ch := plan.Check{Subject: plan.Object{}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{}, "predicate": "exit_code", "expected": plan.Object{"literal": strictjson.Number("0")}}}

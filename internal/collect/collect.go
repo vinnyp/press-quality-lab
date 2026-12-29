@@ -284,9 +284,6 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				}
 			} else {
 				for _, key := range ch.Keys {
-					if ch.Preimage["probe"] == "refusal" && (refusalRole(key) == "confirmed" || refusalRole(key) == "read_confirmed") && source.refusalBlocked(ch.ID) {
-						continue
-					}
 					shared := decide.ArgumentProbe(ch)
 					var inv observe.Invocation
 					var found bool

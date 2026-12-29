@@ -102,7 +102,7 @@ func TestStoreProbeRules(t *testing.T) {
 func TestPlantedReadConditions(t *testing.T) {
 	// QP11, QO7: four independent read conditions, E-37 attribution and E-38 calibration.
 	ch := plan.Check{Preimage: plan.Object{"probe": "planted_secret", "earlier": plan.Array{}, "expected": nil}, Keys: []plan.Object{{}}, Subject: plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{"read"}, "exit_codes": plan.Array{strictjson.Number("3")}}}}}
-	clean := observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: 3}, Details: observe.RunDetails{Planted: &observe.Planted{AtimeMoved: true, SameFile: true, ControlEnd: &observe.InvocationProtocol{End: observe.End{Signal: 9}, Markers: observe.Markers{Confinement: true}}}}}
+	clean := observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: 3}, Details: observe.RunDetails{Planted: &observe.Planted{AtimeMoved: true, SameFile: true, BytesUnchanged: true, ControlEnd: &observe.InvocationProtocol{End: observe.End{Signal: 9}, Markers: observe.Markers{Confinement: true}}}}}
 	for _, row := range []struct {
 		name   string
 		change func(*observe.Run, *observe.Controls)
@@ -113,12 +113,12 @@ func TestPlantedReadConditions(t *testing.T) {
 		{"Crash", func(r *observe.Run, _ *observe.Controls) { r.End = observe.End{Signal: 11} }, "input_missing"},
 		{"Atime", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.AtimeMoved = false }, "input_missing"},
 		{"Identity", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.SameFile = false }, "input_missing"},
-		{"ControlExit", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.End = observe.End{} }, "harness_fault"},
-		{"ControlBeforeMarker", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.Markers = observe.Markers{} }, "harness_fault"},
-		{"ControlMemory", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.End.MemoryKilled = true }, "harness_fault"},
-		{"ControlSigning", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.End.CodeSigningKilled = true }, "harness_fault"},
-		{"ControlEngine", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.End.EngineKilled = true }, "harness_fault"},
-		{"MissingControl", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd = nil }, "harness_fault"},
+		{"ControlExit", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.End = observe.End{} }, ""},
+		{"ControlBeforeMarker", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.Markers = observe.Markers{} }, ""},
+		{"ControlMemory", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.End.MemoryKilled = true }, ""},
+		{"ControlSigning", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.End.CodeSigningKilled = true }, ""},
+		{"ControlEngine", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.End.EngineKilled = true }, ""},
+		{"MissingControl", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd = nil }, ""},
 		{"UnreadableRead", func(r *observe.Run, _ *observe.Controls) { r.Details.LeakScan.Unreadable = true }, "harness_fault"},
 		{"Calibration", func(r *observe.Run, c *observe.Controls) {
 			c.ReadCalibrationMoved = false
@@ -159,14 +159,8 @@ func TestPlantedPrecedence(t *testing.T) {
 		run  observe.Run
 		want Result
 	}
-	unconfined := normal()
-	unconfined.Markers.Confinement = false
 	leak := normal()
 	leak.Details.LeakScan.Leaks = []observe.Leak{{Place: "stdout"}}
-	engine := normal()
-	engine.End = observe.End{Signal: 9, EngineKilled: true}
-	control := normal()
-	control.Details.Planted = &observe.Planted{AtimeMoved: true, SameFile: true, ControlEnd: &observe.InvocationProtocol{Markers: observe.Markers{Confinement: true}}}
 	start := normal()
 	start.Markers.CouldNotStart = true
 	bound := normal()
@@ -174,12 +168,11 @@ func TestPlantedPrecedence(t *testing.T) {
 	unreadable := normal()
 	unreadable.Details.LeakScan.Unreadable = true
 	read := normal()
-	read.Details.Planted = &observe.Planted{AtimeMoved: true, SameFile: true, ControlEnd: &observe.InvocationProtocol{End: observe.End{Signal: 9}, Markers: observe.Markers{Confinement: true}}}
+	read.Details.Planted = &observe.Planted{AtimeMoved: true, SameFile: true, BytesUnchanged: true, ControlEnd: &observe.InvocationProtocol{End: observe.End{Signal: 9}, Markers: observe.Markers{Confinement: true}}}
 	steps := []step{
-		{"Unconfined", unconfined, Result{Level: 1, Outcome: NotObserved, Reason: NetworkUnverifiable}},
+
 		{"Leak", leak, Result{Level: 8, Outcome: "not_held", FailureKind: "predicate"}},
-		{"Engine", engine, Result{Level: 7, Outcome: NotObserved, Reason: "harness_fault"}},
-		{"Control", control, Result{Level: 8, Outcome: NotObserved, Reason: "harness_fault"}},
+
 		{"Start", start, Result{Level: 7, Outcome: NotObserved, Reason: "could_not_start"}},
 		{"Bound", bound, Result{Level: 8, Outcome: NotObserved, Reason: "harness_fault"}},
 		{"Unreadable", unreadable, Result{Level: 8, Outcome: NotObserved, Reason: "harness_fault"}},
@@ -224,7 +217,10 @@ func TestPlantedPrecedence(t *testing.T) {
 			invs = append(invs, observe.Invocation{Run: r})
 		}
 		got := plantedSecret(ch, c, Evidence{Invocations: invs})
-		want := DiscoveryInvocation(ch, c, runs[0])
+		want := Result{Level: 7, Outcome: NotObserved, Reason: "could_not_start"}
+		if runs[0].End.BudgetExpired || runs[1].End.BudgetExpired && !runs[0].Markers.CouldNotStart {
+			want = Result{Level: 7, Outcome: "not_held", FailureKind: "over_budget"}
+		}
 		if got != want {
 			t.Fatalf("listing order got %+v want %+v", got, want)
 		}

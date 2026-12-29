@@ -48,12 +48,12 @@ func DiscoveryInvocation(ch plan.Check, c observe.Controls, run observe.Run) Res
 		}
 		return r
 	}
-	a, err := observe.Attribute(run)
+	a, err := observe.OfflineAttribute(run)
 	if err != nil {
 		panic(err)
 	}
 	switch a {
-	case observe.Unconfined, observe.CouldNotStart, observe.ConfinementKill, observe.BudgetKill:
+	case observe.CouldNotStart, observe.BudgetKill:
 		return InvocationOutcome(ch, c, run)
 	case observe.Exited, observe.EngineKill, observe.Crashed:
 		return Result{}

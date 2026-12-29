@@ -62,7 +62,7 @@ func TestLoop(t *testing.T) {
 		t.Fatalf("checks %d err %v source %+v", len(checks), err, s)
 	}
 	for _, ch := range checks {
-		if ch.Plan.ID == "" || ch.Result.Level != 1 || ch.Result.Outcome != "not_observed" || ch.Result.Reason != "network_unverifiable" {
+		if ch.Plan.ID == "" || ch.Result.Outcome != "not_observed" || !(ch.Result.Level == 5 && ch.Result.Reason == "harness_fault" || ch.Result.Level == 4 && ch.Result.Reason == "earlier_step_failed") {
 			t.Fatalf("%+v", ch)
 		}
 	}
