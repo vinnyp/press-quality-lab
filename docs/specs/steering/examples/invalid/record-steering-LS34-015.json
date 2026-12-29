@@ -1,0 +1,34 @@
+{
+  "steering_version": "1.0",
+  "agent": "scripted",
+  "frozen": {
+    "before": "0000000000000000000000000000000000000000000000000000000000000000",
+    "after": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "prompts": [
+    null
+  ],
+  "trials": [
+    {
+      "launch": 1,
+      "prompt": "find-listing",
+      "index": 0,
+      "outcome": "held",
+      "errored_row": null,
+      "end": "result",
+      "cost_charged": "0.1",
+      "claude_code_version": null
+    }
+  ],
+  "launch_failures": [],
+  "spent": "0.1",
+  "cap": null,
+  "stop": {
+    "kind": "completed",
+    "prompt": null,
+    "tool": null
+  },
+  "complete": true,
+  "real_home_changed": false,
+  "disclosures": []
+}

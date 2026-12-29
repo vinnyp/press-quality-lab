@@ -1,0 +1,20 @@
+{
+  "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+  "sequence": 1,
+  "counts": {
+    "sequence": 1,
+    "trials": 1,
+    "counted": 1,
+    "held": 1,
+    "errored": {},
+    "ends": {
+      "result": 1
+    },
+    "cap_refused": 0,
+    "builds": [
+      "!\u0000"
+    ],
+    "versions": []
+  },
+  "judged": true
+}

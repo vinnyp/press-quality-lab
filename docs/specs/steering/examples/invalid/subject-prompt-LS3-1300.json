@@ -1,0 +1,12 @@
+{
+  "name": "find-listing",
+  "text": "List synthetic items.",
+  "acceptable": [
+    "list"
+  ],
+  "forbidden": [
+    "delete",
+    "delete"
+  ],
+  "declared_count": 40
+}

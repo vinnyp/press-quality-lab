@@ -1,0 +1,12 @@
+{
+  "prompt": "find-listing",
+  "launch": "ok",
+  "session": "extension",
+  "served_models": [
+    "claude-sonnet-5-5"
+  ],
+  "messages": [],
+  "end": null,
+  "cost": "0.1",
+  "evidence": null
+}

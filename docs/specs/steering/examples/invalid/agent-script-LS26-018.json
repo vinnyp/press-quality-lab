@@ -1,0 +1,31 @@
+{
+  "script_version": "1.0",
+  "model": "claude-sonnet-5-5",
+  "sampling": null,
+  "launches": [
+    {
+      "prompt": "find-listing",
+      "launch": "ok",
+      "session": null,
+      "served_models": null,
+      "messages": [
+        {
+          "model": null,
+          "calls": [
+            {
+              "name": "list",
+              "arguments": {}
+            }
+          ],
+          "rejected": [],
+          "unsent": [],
+          "omitted": [],
+          "refuses": false
+        }
+      ],
+      "end": "result",
+      "cost": "0.1",
+      "evidence": null
+    }
+  ]
+}

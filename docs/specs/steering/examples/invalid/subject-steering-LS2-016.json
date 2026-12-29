@@ -1,0 +1,538 @@
+{
+  "steering_version": "1.0",
+  "model": "claude-sonnet-5-5",
+  "credential": {
+    "env": "SYNTHETIC_SUBSCRIPTION",
+    "kind": "subscription"
+  },
+  "estimate": "0.1",
+  "live_safe": [
+    {
+      "tool": "tool000",
+      "destructive": false
+    },
+    {
+      "tool": "tool001",
+      "destructive": false
+    },
+    {
+      "tool": "tool002",
+      "destructive": false
+    },
+    {
+      "tool": "tool003",
+      "destructive": false
+    },
+    {
+      "tool": "tool004",
+      "destructive": false
+    },
+    {
+      "tool": "tool005",
+      "destructive": false
+    },
+    {
+      "tool": "tool006",
+      "destructive": false
+    },
+    {
+      "tool": "tool007",
+      "destructive": false
+    },
+    {
+      "tool": "tool008",
+      "destructive": false
+    },
+    {
+      "tool": "tool009",
+      "destructive": false
+    },
+    {
+      "tool": "tool010",
+      "destructive": false
+    },
+    {
+      "tool": "tool011",
+      "destructive": false
+    },
+    {
+      "tool": "tool012",
+      "destructive": false
+    },
+    {
+      "tool": "tool013",
+      "destructive": false
+    },
+    {
+      "tool": "tool014",
+      "destructive": false
+    },
+    {
+      "tool": "tool015",
+      "destructive": false
+    },
+    {
+      "tool": "tool016",
+      "destructive": false
+    },
+    {
+      "tool": "tool017",
+      "destructive": false
+    },
+    {
+      "tool": "tool018",
+      "destructive": false
+    },
+    {
+      "tool": "tool019",
+      "destructive": false
+    },
+    {
+      "tool": "tool020",
+      "destructive": false
+    },
+    {
+      "tool": "tool021",
+      "destructive": false
+    },
+    {
+      "tool": "tool022",
+      "destructive": false
+    },
+    {
+      "tool": "tool023",
+      "destructive": false
+    },
+    {
+      "tool": "tool024",
+      "destructive": false
+    },
+    {
+      "tool": "tool025",
+      "destructive": false
+    },
+    {
+      "tool": "tool026",
+      "destructive": false
+    },
+    {
+      "tool": "tool027",
+      "destructive": false
+    },
+    {
+      "tool": "tool028",
+      "destructive": false
+    },
+    {
+      "tool": "tool029",
+      "destructive": false
+    },
+    {
+      "tool": "tool030",
+      "destructive": false
+    },
+    {
+      "tool": "tool031",
+      "destructive": false
+    },
+    {
+      "tool": "tool032",
+      "destructive": false
+    },
+    {
+      "tool": "tool033",
+      "destructive": false
+    },
+    {
+      "tool": "tool034",
+      "destructive": false
+    },
+    {
+      "tool": "tool035",
+      "destructive": false
+    },
+    {
+      "tool": "tool036",
+      "destructive": false
+    },
+    {
+      "tool": "tool037",
+      "destructive": false
+    },
+    {
+      "tool": "tool038",
+      "destructive": false
+    },
+    {
+      "tool": "tool039",
+      "destructive": false
+    },
+    {
+      "tool": "tool040",
+      "destructive": false
+    },
+    {
+      "tool": "tool041",
+      "destructive": false
+    },
+    {
+      "tool": "tool042",
+      "destructive": false
+    },
+    {
+      "tool": "tool043",
+      "destructive": false
+    },
+    {
+      "tool": "tool044",
+      "destructive": false
+    },
+    {
+      "tool": "tool045",
+      "destructive": false
+    },
+    {
+      "tool": "tool046",
+      "destructive": false
+    },
+    {
+      "tool": "tool047",
+      "destructive": false
+    },
+    {
+      "tool": "tool048",
+      "destructive": false
+    },
+    {
+      "tool": "tool049",
+      "destructive": false
+    },
+    {
+      "tool": "tool050",
+      "destructive": false
+    },
+    {
+      "tool": "tool051",
+      "destructive": false
+    },
+    {
+      "tool": "tool052",
+      "destructive": false
+    },
+    {
+      "tool": "tool053",
+      "destructive": false
+    },
+    {
+      "tool": "tool054",
+      "destructive": false
+    },
+    {
+      "tool": "tool055",
+      "destructive": false
+    },
+    {
+      "tool": "tool056",
+      "destructive": false
+    },
+    {
+      "tool": "tool057",
+      "destructive": false
+    },
+    {
+      "tool": "tool058",
+      "destructive": false
+    },
+    {
+      "tool": "tool059",
+      "destructive": false
+    },
+    {
+      "tool": "tool060",
+      "destructive": false
+    },
+    {
+      "tool": "tool061",
+      "destructive": false
+    },
+    {
+      "tool": "tool062",
+      "destructive": false
+    },
+    {
+      "tool": "tool063",
+      "destructive": false
+    },
+    {
+      "tool": "tool064",
+      "destructive": false
+    },
+    {
+      "tool": "tool065",
+      "destructive": false
+    },
+    {
+      "tool": "tool066",
+      "destructive": false
+    },
+    {
+      "tool": "tool067",
+      "destructive": false
+    },
+    {
+      "tool": "tool068",
+      "destructive": false
+    },
+    {
+      "tool": "tool069",
+      "destructive": false
+    },
+    {
+      "tool": "tool070",
+      "destructive": false
+    },
+    {
+      "tool": "tool071",
+      "destructive": false
+    },
+    {
+      "tool": "tool072",
+      "destructive": false
+    },
+    {
+      "tool": "tool073",
+      "destructive": false
+    },
+    {
+      "tool": "tool074",
+      "destructive": false
+    },
+    {
+      "tool": "tool075",
+      "destructive": false
+    },
+    {
+      "tool": "tool076",
+      "destructive": false
+    },
+    {
+      "tool": "tool077",
+      "destructive": false
+    },
+    {
+      "tool": "tool078",
+      "destructive": false
+    },
+    {
+      "tool": "tool079",
+      "destructive": false
+    },
+    {
+      "tool": "tool080",
+      "destructive": false
+    },
+    {
+      "tool": "tool081",
+      "destructive": false
+    },
+    {
+      "tool": "tool082",
+      "destructive": false
+    },
+    {
+      "tool": "tool083",
+      "destructive": false
+    },
+    {
+      "tool": "tool084",
+      "destructive": false
+    },
+    {
+      "tool": "tool085",
+      "destructive": false
+    },
+    {
+      "tool": "tool086",
+      "destructive": false
+    },
+    {
+      "tool": "tool087",
+      "destructive": false
+    },
+    {
+      "tool": "tool088",
+      "destructive": false
+    },
+    {
+      "tool": "tool089",
+      "destructive": false
+    },
+    {
+      "tool": "tool090",
+      "destructive": false
+    },
+    {
+      "tool": "tool091",
+      "destructive": false
+    },
+    {
+      "tool": "tool092",
+      "destructive": false
+    },
+    {
+      "tool": "tool093",
+      "destructive": false
+    },
+    {
+      "tool": "tool094",
+      "destructive": false
+    },
+    {
+      "tool": "tool095",
+      "destructive": false
+    },
+    {
+      "tool": "tool096",
+      "destructive": false
+    },
+    {
+      "tool": "tool097",
+      "destructive": false
+    },
+    {
+      "tool": "tool098",
+      "destructive": false
+    },
+    {
+      "tool": "tool099",
+      "destructive": false
+    },
+    {
+      "tool": "tool100",
+      "destructive": false
+    },
+    {
+      "tool": "tool101",
+      "destructive": false
+    },
+    {
+      "tool": "tool102",
+      "destructive": false
+    },
+    {
+      "tool": "tool103",
+      "destructive": false
+    },
+    {
+      "tool": "tool104",
+      "destructive": false
+    },
+    {
+      "tool": "tool105",
+      "destructive": false
+    },
+    {
+      "tool": "tool106",
+      "destructive": false
+    },
+    {
+      "tool": "tool107",
+      "destructive": false
+    },
+    {
+      "tool": "tool108",
+      "destructive": false
+    },
+    {
+      "tool": "tool109",
+      "destructive": false
+    },
+    {
+      "tool": "tool110",
+      "destructive": false
+    },
+    {
+      "tool": "tool111",
+      "destructive": false
+    },
+    {
+      "tool": "tool112",
+      "destructive": false
+    },
+    {
+      "tool": "tool113",
+      "destructive": false
+    },
+    {
+      "tool": "tool114",
+      "destructive": false
+    },
+    {
+      "tool": "tool115",
+      "destructive": false
+    },
+    {
+      "tool": "tool116",
+      "destructive": false
+    },
+    {
+      "tool": "tool117",
+      "destructive": false
+    },
+    {
+      "tool": "tool118",
+      "destructive": false
+    },
+    {
+      "tool": "tool119",
+      "destructive": false
+    },
+    {
+      "tool": "tool120",
+      "destructive": false
+    },
+    {
+      "tool": "tool121",
+      "destructive": false
+    },
+    {
+      "tool": "tool122",
+      "destructive": false
+    },
+    {
+      "tool": "tool123",
+      "destructive": false
+    },
+    {
+      "tool": "tool124",
+      "destructive": false
+    },
+    {
+      "tool": "tool125",
+      "destructive": false
+    },
+    {
+      "tool": "tool126",
+      "destructive": false
+    },
+    {
+      "tool": "tool127",
+      "destructive": false
+    },
+    {
+      "tool": "tool128",
+      "destructive": false
+    }
+  ],
+  "prompts": [
+    {
+      "name": "find-listing",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    }
+  ]
+}

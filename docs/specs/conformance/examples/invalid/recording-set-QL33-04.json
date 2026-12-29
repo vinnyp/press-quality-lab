@@ -1,0 +1,29 @@
+{
+  "part": "refusal",
+  "key": null,
+  "rule": "QL34",
+  "status": 409,
+  "request": {
+    "method": "GET",
+    "target": "widgets?page=1",
+    "target_sha256": "c164afab11dccc3998c4bb1a2fbbcae1a6d015f32395f63148278429a9919f79",
+    "headers": [
+      [
+        "Authorization",
+        "pqlmasked00000001"
+      ],
+      [
+        "Accept",
+        "pqlheader"
+      ]
+    ],
+    "body_bytes": 0,
+    "truncated": false,
+    "headers_truncated": false,
+    "accept_encoding": {
+      "original": "pqlheader",
+      "forwarded": null
+    }
+  },
+  "incomplete": false
+}
