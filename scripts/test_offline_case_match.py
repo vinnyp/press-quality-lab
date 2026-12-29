@@ -79,6 +79,21 @@ class OfflineCaseMatchTests(unittest.TestCase):
         self.case['input']['verifier'] = 'real'
         self.assertEqual(MATCH.route(self.case)['route'], 'real')
 
+    def test_resolves_home_is_retired_for_any_id(self):
+        # QT5: a system-dependent form used only by retired QH15 is not real.
+        case = copy.deepcopy(self.case)
+        case['input']['form'] = 'resolves-home'
+        for case_id in ('case-963', 'case-9999'):
+            case['id'] = case_id
+            row = MATCH.route(case)
+            self.assertEqual(row['route'], 'reason')
+            self.assertIn('QH15', row['reason'])
+            self.assertIn('QT5', row['reason'])
+        rows = MATCH.inventory(MATCH.SEALED)['cases']
+        self.assertEqual({kind: sum(r['route'] == kind for r in rows)
+                          for kind in ('real', 'fault', 'reason')},
+                         {'real': 294, 'fault': 10, 'reason': 15})
+
     def test_real_rejection_keeps_invalid_subject_bytes(self):
         case = json.loads((MATCH.SEALED / 'case-129/case.json').read_text())
         self.assertEqual(case['kind'], 'derivation-only')

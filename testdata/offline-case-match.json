@@ -5225,8 +5225,8 @@
     },
     {
       "id": "case-963",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "home resolution only exercised the retired QH15 macOS profile; system-dependent source violates QT5; current offline collection has no such input or rule.",
       "input": {
         "case_sha256": "90aa129296c07acf49d2161f0bae94b4d991f287cc6c60ce65e0aaaec058c249",
         "subject_sha256": "c7e0784254388bfad323ca8d3981a5fc6b0b2b5dedf3b8deaed18e76200ae88a",

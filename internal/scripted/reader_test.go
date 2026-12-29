@@ -113,7 +113,9 @@ func TestCorpusProjection(t *testing.T) {
 			continue
 		}
 		if in["host"] == nil {
-			if in["verifier"] != "real" {
+			// QT5/QT7: converted cases use real programs and no scripted host.
+			current := filepath.Dir(filepath.Dir(filepath.Dir(path))) == kitpath.Resolve(".", kitpath.Current)
+			if !current && in["verifier"] != "real" {
 				t.Fatal("scripted case missing host", path)
 			}
 			real++
@@ -572,7 +574,8 @@ func TestTraceWriterFailures(t *testing.T) {
 
 func TestAttributionSeam(t *testing.T) {
 	// QT4, QT5, QH21: every recorded invocation is attributed, including all host overrides.
-	cases, err := formtest.CaseFiles(".")
+	// QT5: attribution covers every sealed confined recording, including migrated forms.
+	cases, err := filepath.Glob(filepath.Join(kit, "cases/*/case.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -878,6 +878,10 @@ substitutable by the later runner. Descriptive evidence members retain sealed
 values; QE19 does not compare their content. Baseline entries, preimages and standings stay unchanged. The foreign 1.1
 baseline envelope becomes 1.5 (adding its offline lane and empty live preimages)
 to meet the current schema; it remains foreign under QR22.
+The converter removes citations to retired rules, adds `expect.rule` when needed,
+and rejects an empty rule list or a `covers` tag naming an undefined rule.
+The route inventory has 294 real, 10 fault and 15 reason entries; case-963 is a
+reason entry because resolves-home only exercised the retired macOS profile.
 
 | Case | Purpose under the current rules |
 |---|---|

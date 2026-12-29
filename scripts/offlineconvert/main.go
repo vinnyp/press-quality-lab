@@ -170,6 +170,9 @@ func conversion(root, id string) (map[string][]byte, error) {
 		return nil, err
 	}
 	document["kind"], document["expect"], document["invocations"] = completed.Kind, expect, calls
+	if err := currentRules(root, id, document, expect); err != nil {
+		return nil, err
+	}
 	sourceInput := document["input"].(map[string]any)
 	delete(sourceInput, "host")
 	delete(sourceInput, "verifier")
@@ -373,4 +376,49 @@ func invocationTier(subject map[string]any, value any) string {
 		}
 	}
 	return "live"
+}
+
+// QT6: retain only defined citations and include a rejection's deciding rule.
+func currentRules(root, id string, document, expect map[string]any) error {
+	defined := map[string]bool{}
+	ruleFiles, err := filepath.Glob(filepath.Join(root, "docs/specs/conformance/*.md"))
+	if err != nil {
+		return err
+	}
+	definition := regexp.MustCompile(`\*\*(Q[A-Z][0-9]+)\.`)
+	for _, path := range ruleFiles {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, match := range definition.FindAllSubmatch(data, -1) {
+			defined[string(match[1])] = true
+		}
+	}
+	rules := []any{}
+	for _, rule := range document["rules"].([]any) {
+		if defined[rule.(string)] {
+			rules = append(rules, rule)
+		}
+	}
+	if rule, ok := expect["rule"].(string); ok && !slices.Contains(rules, any(rule)) {
+		if !defined[rule] {
+			return fmt.Errorf("%s: undefined expect.rule %s", id, rule)
+		}
+		rules = append(rules, rule)
+	}
+	if len(rules) == 0 {
+		return fmt.Errorf("%s: no current rule", id)
+	}
+	document["rules"] = rules
+	ruleTag := regexp.MustCompile(`Q[A-Z]+[0-9]+`)
+	for _, tag := range document["covers"].([]any) {
+		for _, rule := range ruleTag.FindAllString(tag.(string), -1) {
+			if !defined[rule] {
+				return fmt.Errorf("%s: covers tag %s names undefined rule %s", id, tag, rule)
+			}
+		}
+	}
+
+	return nil
 }

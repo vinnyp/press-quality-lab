@@ -9,6 +9,7 @@ import (
 	"testing"
 )
 
+// QT7: migration keeps every case id once.
 func TestCaseSplit(t *testing.T) {
 	files, err := CaseFiles(".")
 	if err != nil {
@@ -58,8 +59,9 @@ func TestCaseSplit(t *testing.T) {
 	}
 }
 
+// QT7: current offline cases supersede sealed offline cases, never live cases.
 func TestCaseSplitControls(t *testing.T) {
-	for _, fault := range []string{"clean", "overlap", "offline_current", "empty_current", "empty_offline"} {
+	for _, fault := range []string{"clean", "overlap", "overlap_replay", "current_only", "partly_moved", "all_moved", "empty_current", "empty_offline"} {
 		t.Run(fault, func(t *testing.T) {
 			root := t.TempDir()
 			if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module fixture\n"), 0600); err != nil {
@@ -82,12 +84,20 @@ func TestCaseSplitControls(t *testing.T) {
 			}
 			want := ""
 			switch fault {
+			case "current_only":
+				write(kitpath.Current, "case-002", "offline")
+			case "overlap_replay":
+				write(kitpath.Current, "case-182", "replay")
+				write(kitpath.Offline, "case-182", "offline")
+				want = "overlapping case id: case-182"
 			case "overlap":
 				write(kitpath.Offline, "case-182", "offline")
 				want = "overlapping case id: case-182"
-			case "offline_current":
-				write(kitpath.Current, "case-182", "offline")
-				want = "offline case in current folder: case-182"
+			case "partly_moved":
+				write(kitpath.Current, "case-001", "offline")
+				write(kitpath.Offline, "case-002", "offline")
+			case "all_moved":
+				write(kitpath.Current, "case-001", "offline")
 			case "empty_current":
 				if err := os.RemoveAll(filepath.Join(root, kitpath.Current, "cases")); err != nil {
 					t.Fatal(err)
@@ -99,7 +109,22 @@ func TestCaseSplitControls(t *testing.T) {
 				}
 				want = "empty case collection: " + kitpath.Offline
 			}
-			_, err := CaseFiles(root)
+			files, err := CaseFiles(root)
+			if err == nil {
+				wantFiles := []string{filepath.Join(root, kitpath.Current, "cases/case-182/case.json"), filepath.Join(root, kitpath.Offline, "cases/case-001/case.json")}
+				if fault == "partly_moved" || fault == "all_moved" {
+					wantFiles = []string{filepath.Join(root, kitpath.Current, "cases/case-001/case.json"), filepath.Join(root, kitpath.Current, "cases/case-182/case.json")}
+				}
+				if fault == "partly_moved" {
+					wantFiles = append(wantFiles, filepath.Join(root, kitpath.Offline, "cases/case-002/case.json"))
+				}
+				if fault == "current_only" {
+					wantFiles = append([]string{filepath.Join(root, kitpath.Current, "cases/case-002/case.json")}, wantFiles...)
+				}
+				if !reflect.DeepEqual(files, wantFiles) {
+					t.Fatalf("files = %v, want %v", files, wantFiles)
+				}
+			}
 			got := ""
 			if err != nil {
 				got = err.Error()

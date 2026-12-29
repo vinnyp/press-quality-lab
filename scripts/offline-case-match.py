@@ -39,6 +39,8 @@ def route(case):
                 'reason': 'The input forces a machine fault; QT8 covers it through the real source boundary.'}
 
     retired = []
+    if source.get("form") == "resolves-home":
+        retired.append("home resolution only exercised the retired QH15 macOS profile; system-dependent source violates QT5")
     if host.get('self_test') == 'failed':
         retired.append('failed confinement self-test (retired QH9)')
     confinement = host.get('confinement')

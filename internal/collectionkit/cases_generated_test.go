@@ -3,7 +3,6 @@ package collectionkit
 import (
 	"encoding/base64"
 	"fmt"
-	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -642,12 +641,20 @@ func TestGeneratedCorpusControls(t *testing.T) {
 
 	// Published rows are positive controls; the unrelated scratch case below is
 	// their negative control. Renaming the copied case preserves its treatment.
-	paths, err := formtest.CaseFiles(".")
+	// QT6: offline positive controls use the same sealed rules and recordings.
+	paths, err := filepath.Glob(filepath.Join(offlineKit, "cases/*/case.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	currentLive, err := corpusCurrentLivePaths()
 	if err != nil {
 		t.Fatal(err)
 	}
 	positive := map[string]bool{}
 	for _, path := range paths {
+		if current := currentLive[filepath.Base(filepath.Dir(path))]; current != "" {
+			path = filepath.Join(current, "case.json")
+		}
 		var c corpusCase
 		if err := corpusJSON(path, &c); err != nil {
 			t.Fatal(err)

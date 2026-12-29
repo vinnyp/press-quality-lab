@@ -313,6 +313,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
 check_recording_tests() {
 step recording-tests 'test synthetic recording generator and checker'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_current_collection_schemas.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_convert_offline_cases.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_record_offline.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/check-recordings.py --offline-recordings docs/specs/conformance/recordings
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_validate_corpus_records.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_generate_offline_differences.py

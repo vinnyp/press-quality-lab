@@ -376,6 +376,26 @@ func corpusHelp(recording map[string]any, generator string) bool {
 	return false
 }
 
+// QT6: offline completeness and twins still use the sealed rules and recordings;
+// current live/replay cases keep their existing coverage checks during migration.
+func corpusCurrentLivePaths() (map[string]string, error) {
+	files, err := formtest.CaseFiles(".")
+	if err != nil {
+		return nil, err
+	}
+	paths := map[string]string{}
+	for _, path := range files {
+		var c corpusCase
+		if err := corpusJSON(path, &c); err != nil {
+			return nil, err
+		}
+		if c.Input["mode"] == "live" || c.Input["mode"] == "replay" {
+			paths[c.ID] = filepath.Dir(path)
+		}
+	}
+	return paths, nil
+}
+
 func checkCorpus(root string) ([]string, []string) {
 	var failures, logs []string
 	fail := func(format string, args ...any) { failures = append(failures, fmt.Sprintf(format, args...)) }
@@ -473,14 +493,13 @@ func checkCorpus(root string) ([]string, []string) {
 	directories := map[string]string{}
 	selected := map[string]string{}
 	if filepath.Clean(root) == filepath.Clean(offlineKit) {
-		files, err := formtest.CaseFiles(".")
+		var err error
+		selected, err = corpusCurrentLivePaths()
 		if err != nil {
 			return []string{err.Error()}, nil
 		}
-		for _, file := range files {
-			selected[filepath.Base(filepath.Dir(file))] = filepath.Dir(file)
-		}
 	}
+	// QT6: converted offline inputs cannot be compared with sealed twins.
 	entries, err := os.ReadDir(filepath.Join(root, "cases"))
 	if err != nil && !os.IsNotExist(err) {
 		fail("read cases: %v", err)

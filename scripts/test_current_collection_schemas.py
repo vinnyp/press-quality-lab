@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import re
 import tempfile
 import unittest
 
@@ -41,6 +42,25 @@ def recording():
 class CurrentSchemasTest(unittest.TestCase):
     def assert_valid(self, v, document):
         self.assertEqual(list(v.iter_errors(document)), [])
+
+    def test_current_cases_cite_defined_rules(self):
+        # QT6: rules, expect.rule and covers cite definitions, never retired clauses.
+        defined = {m for path in KIT.glob('*.md')
+                   for m in re.findall(r'\*\*(Q[A-Z][0-9]+)\.', path.read_text())}
+        self.assertTrue(defined)
+        paths = list((KIT / 'cases').glob('*/case.json'))
+        self.assertTrue(paths)
+        failures = []
+        for path in paths:
+            case = json.loads(path.read_text())
+            citations = set(case['rules'])
+            if case.get('expect', {}).get('rule'):
+                citations.add(case['expect']['rule'])
+            for tag in case['covers']:
+                citations.update(re.findall(r'Q[A-Z][0-9]+', tag))
+            if not case['rules'] or citations - defined:
+                failures.append((case['id'], sorted(citations - defined)))
+        self.assertEqual(failures, [])
 
     def test_recording_shape(self):
         # QT5: literal required members, each omitted alone from a passing run.
