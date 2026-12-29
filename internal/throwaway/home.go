@@ -38,9 +38,9 @@ type homeHooks struct {
 }
 
 func defaultHomeHooks(open homeOpener) homeHooks {
-	return homeHooks{openRoot: func(r *os.Root, n string) (*os.Root, error) { return r.OpenRoot(n) }, openDirectory: func(r *os.Root) (*os.File, error) {
+	return homeHooks{openRoot: func(r *os.Root, n string) (*os.Root, error) { return openHomeRoot(r, n) }, openDirectory: func(r *os.Root) (*os.File, error) {
 		return r.OpenFile(".", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_DIRECTORY, 0)
-	}, open: open, chmod: func(r *os.Root, n string, m os.FileMode) error { return r.Chmod(n, m) }, now: time.Now, entryLimit: MaxWalkEntries}
+	}, open: open, chmod: func(r *os.Root, n string, m os.FileMode) error { return chmodHomeEntry(r, n, m) }, now: time.Now, entryLimit: MaxWalkEntries}
 }
 
 const MaxHomeDepth = 256
@@ -84,7 +84,7 @@ func withParent(root *os.Root, name string, fn func(*os.Root, string) error) (er
 	parts := strings.Split(name, "/")
 	parent := root
 	for _, part := range parts[:len(parts)-1] {
-		next, e := parent.OpenRoot(part)
+		next, e := openHomeRoot(parent, part)
 		if parent != root {
 			e = errors.Join(e, parent.Close())
 		}
@@ -183,6 +183,12 @@ func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry,
 			entries = append(entries, HomeEntry{Path: full, Kind: kind, Size: info.Size(), Info: info})
 			if kind != "directory" {
 				continue
+			}
+			if reset {
+				if e := h.chmod(parent, name, 0700); e != nil {
+					unreadable = errHomeUnreadable
+					continue
+				}
 			}
 			child, e := h.openRoot(parent, name)
 			if e != nil {

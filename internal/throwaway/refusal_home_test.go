@@ -35,7 +35,7 @@ func TestRefusalPartialInspection(t *testing.T) {
 	h := defaultHomeHooks(openHomeFile)
 	original := h.chmod
 	h.chmod = func(root *os.Root, name string, mode os.FileMode) error {
-		if filepath.Base(root.Name()) == "blocked" {
+		if name == "blocked" {
 			return errors.New("unreadable directory")
 		}
 		return original(root, name, mode)

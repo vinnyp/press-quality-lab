@@ -141,6 +141,8 @@ child=$!; while test ! -f ../ready; do sleep 0.01; done; echo "$child"; exit 0`,
 		t.Fatalf("late write: %v", err)
 	}
 }
+
+// QH12: portable offline process boundary.
 func TestOfflineSourceEnvironment(t *testing.T) {
 	t.Setenv("SYNTH_FOREIGN_OFFLINE", "private")
 	t.Setenv("XDG_SYNTH_FOREIGN", "private")
@@ -437,8 +439,9 @@ func TestOfflineSourceRefusalIncomplete(t *testing.T) {
 	}
 }
 
-func TestOfflineSourceHomeUnreadable(t *testing.T) {
-	s, key, spec := offlineTestSource(t, "mkdir locked; chmod 000 locked", "")
+// QH25: a locked child is readable after the parent-relative mode reset.
+func TestOfflineSourceModeReset(t *testing.T) {
+	s, key, spec := offlineTestSource(t, "mkdir locked; printf value > locked/data; chmod 000 locked", "")
 	t.Cleanup(func() {
 		if err := os.Chmod(filepath.Join(spec.HomePath, "locked"), 0700); err != nil {
 			t.Error(err)
@@ -446,8 +449,8 @@ func TestOfflineSourceHomeUnreadable(t *testing.T) {
 	})
 	offlineTestControls(t, s)
 	got := offlineTestRun(t, s, key, spec)
-	if !got.Details.Home.Unreadable {
-		t.Fatalf("unreadable %+v", got.Details.Home)
+	if got.Details.Home.Unreadable || len(got.Details.Home.Changes) != 2 || got.Details.Home.Changes[1].Path != "locked/data" || got.Details.Home.Changes[1].Change != "created" {
+		t.Fatalf("mode reset %+v", got.Details.Home)
 	}
 }
 

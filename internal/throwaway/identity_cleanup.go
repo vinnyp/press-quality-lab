@@ -11,7 +11,7 @@ import (
 // The directory descriptor pins the original workspace through replacements;
 // recovery can never write into a symlink's destination.
 func removeEntry(parent *os.Root, name string, b *budget) (err error) {
-	root, openErr := parent.OpenRoot(name)
+	root, openErr := openHomeRoot(parent, name)
 	if openErr != nil {
 		return removeWalkEntry(parent, name, b)
 	}

@@ -967,5 +967,10 @@
     "sha256": "1b159a8783aa71537eeec4066346f999c1a5e1b4b1e88bb8d25ecdc9b884aa1b",
     "imports": [],
     "literals": []
+  },
+  "u12_start_log.go": {
+    "sha256": "47a6b504f957cc1172674ed732835ac81d803eae77b2a220a673158f3ca1ab52",
+    "imports": [],
+    "literals": []
   }
 }

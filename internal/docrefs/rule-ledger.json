@@ -2471,6 +2471,30 @@
         "file": "internal/record/action_cause_test.go",
         "function": "TestActionCause"
       }
+    ],
+    "QH12": [
+      {
+        "kind": "test",
+        "file": "internal/unconfined/offline_test.go",
+        "function": "TestOfflineEnvironment"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_source_test.go",
+        "function": "TestOfflineSourceEnvironment"
+      }
+    ],
+    "QH13": [
+      {
+        "kind": "test",
+        "file": "internal/unconfined/unconfined_test.go",
+        "function": "TestStartSession"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_safety_test.go",
+        "function": "TestOfflineSafety"
+      }
     ]
   }
 }

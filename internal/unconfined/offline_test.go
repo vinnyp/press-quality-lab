@@ -15,6 +15,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
+// QH12: portable offline process boundary.
 func TestOfflineEnvironment(t *testing.T) {
 	t.Setenv("FOREIGN_OFFLINE", "must_not_escape")
 	home := t.TempDir()

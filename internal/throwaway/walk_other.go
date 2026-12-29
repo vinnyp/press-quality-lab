@@ -30,7 +30,7 @@ func removeWalkEntry(parent *os.Root, name string, b *budget) (err error) {
 		if err = restoreMode(parent, name); err != nil {
 			return err
 		}
-		root, openErr := parent.OpenRoot(name)
+		root, openErr := openHomeRoot(parent, name)
 		if errors.Is(openErr, os.ErrNotExist) {
 			return nil
 		}

@@ -60,7 +60,7 @@ func (b *budget) check(entry bool) error {
 	}
 	return nil
 }
-func restoreMode(root *os.Root, name string) error { return root.Chmod(name, 0700) }
+func restoreMode(root *os.Root, name string) error { return chmodHomeEntry(root, name, 0700) }
 func (w *Workspace) remove(b *budget) (err error) {
 	defer func() {
 		if err != nil {

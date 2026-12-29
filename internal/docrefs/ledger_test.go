@@ -352,6 +352,11 @@ func proofExists(root, cases, id string, p ruleProof) bool {
 }
 
 func ledgerProblems(root, cases string, rules map[string]bool, mapping map[string][]ruleProof, pending map[string]bool) []string {
+	return ledgerProblemsWithPolicy(root, cases, rules, mapping, pending, false)
+}
+
+// portable applies only to the current collection; sealed evidence policy stays intact.
+func ledgerProblemsWithPolicy(root, cases string, rules map[string]bool, mapping map[string][]ruleProof, pending map[string]bool, portable bool) []string {
 	var problems []string
 	gr15 := gr15Rules(cases)
 	for id := range rules {
@@ -363,12 +368,16 @@ func ledgerProblems(root, cases string, rules map[string]bool, mapping map[strin
 			problems = append(problems, id+": mapped and listed")
 		}
 		if gr15[id] && !pending[id] {
+			kind := "macos_evidence"
+			if portable && (id == "QH12" || id == "QH13") {
+				kind = "test"
+			}
 			evidence := false
 			for _, p := range proofs {
-				evidence = evidence || (p.Kind == "macos_evidence" && proofExists(root, cases, id, p))
+				evidence = evidence || (p.Kind == kind && proofExists(root, cases, id, p))
 			}
 			if !evidence {
-				problems = append(problems, id+": macos_evidence required")
+				problems = append(problems, id+": "+kind+" required")
 			}
 		}
 		for _, p := range proofs {
@@ -440,7 +449,7 @@ func TestRuleLedger(t *testing.T) {
 	if len(pending)+len(ledger.Rules) != len(rules) {
 		t.Fatal("ledger must account for every active rule")
 	}
-	if ps := ledgerProblems(root, string(cases), rules, ledger.Rules, pending); len(ps) != 0 {
+	if ps := ledgerProblemsWithPolicy(root, string(cases), rules, ledger.Rules, pending, true); len(ps) != 0 {
 		t.Fatalf("%v", ps)
 	}
 }
@@ -750,5 +759,28 @@ func TestSteeringLedgerRules(t *testing.T) {
 	}
 	if proofExists(root, "", "QH8", proof) {
 		t.Fatal("steering case satisfied conformance proof")
+	}
+}
+
+// QH12 QH13: portable current proofs do not relax the sealed evidence policy.
+func TestCurrentPortableProofPolicy(t *testing.T) {
+	root := t.TempDir()
+	for _, id := range []string{"QH12", "QH13"} {
+		source := "package fixture\nimport \"testing\"\n// " + id + "\nfunc TestProof(t *testing.T) {}\n"
+		if err := os.WriteFile(filepath.Join(root, "proof_test.go"), []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cases := "and the cases do not cite them:\n\n- " + id + ": rule\n"
+		rules := map[string]bool{id: true}
+		mapping := map[string][]ruleProof{id: {{Kind: "test", File: "proof_test.go", Function: "TestProof"}}}
+		if got := ledgerProblemsWithPolicy(root, cases, rules, mapping, nil, true); len(got) != 0 {
+			t.Fatal(got)
+		}
+		if got := ledgerProblems(root, cases, rules, mapping, nil); !reflect.DeepEqual(got, []string{id + ": macos_evidence required"}) {
+			t.Fatal(got)
+		}
+		if got := ledgerProblemsWithPolicy(root, cases, rules, nil, nil, true); !reflect.DeepEqual(got, []string{id + ": neither mapped nor listed", id + ": test required"}) {
+			t.Fatal(got)
+		}
 	}
 }
