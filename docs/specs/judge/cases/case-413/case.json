@@ -20,20 +20,37 @@
       "xpass": 0
     },
     "stale_markers": [],
+    "checks": {
+      "lo": {
+        "result": "not_run",
+        "rule": "C0",
+        "reason": "remote"
+      },
+      "bad": {
+        "result": "failed_expected",
+        "rule": "C5",
+        "reason": null
+      }
+    },
     "dimensions": {
-      "side-effect-integrity": {
+      "output-conformance": {
+        "state": "XFAIL",
+        "rule": "D5",
+        "reason": null
+      },
+      "flag-conformance": {
         "state": "NOT-CHECKED",
         "rule": "D7a",
         "reason": "remote"
       },
-      "pii-secret-hygiene": {
-        "state": "XFAIL",
-        "rule": "D5",
+      "bounding": {
+        "state": "N/A",
+        "rule": "D2",
         "reason": null
       }
     },
     "groups": {
-      "Safety": {
+      "Conformance": {
         "state": "KNOWN-DEFECT",
         "rule": "G4"
       }

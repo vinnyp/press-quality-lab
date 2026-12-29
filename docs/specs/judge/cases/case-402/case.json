@@ -33,14 +33,14 @@
       }
     },
     "dimensions": {
-      "idempotency": {
+      "robustness": {
         "state": "XFAIL",
         "rule": "D5",
         "reason": null
       }
     },
     "groups": {
-      "Safety": {
+      "Operability": {
         "state": "KNOWN-DEFECT",
         "rule": "G4"
       }

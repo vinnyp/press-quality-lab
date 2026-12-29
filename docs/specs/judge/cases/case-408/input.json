@@ -5,11 +5,11 @@
   ],
   "claimed_tier": "live",
   "subject_facts": {
-    "read_only": true,
+    "read_only": false,
     "has_destructive_ops": true,
     "store_backed": true,
     "has_cli": true,
-    "bounding": "declared"
+    "bounding": "none"
   },
   "required": [
     {
@@ -143,19 +143,6 @@
       "condition_a": null
     },
     {
-      "id": "base:bounding",
-      "kind": "plain",
-      "dimension": "bounding",
-      "record": "base",
-      "crediting": true,
-      "empty_satisfiable": false,
-      "asserts_emptiness": false,
-      "precondition": null,
-      "declared_count": null,
-      "condition": null,
-      "condition_a": null
-    },
-    {
       "id": "base:discoverability",
       "kind": "plain",
       "dimension": "discoverability",
@@ -208,6 +195,19 @@
       "condition_a": null
     },
     {
+      "id": "base:idempotency",
+      "kind": "plain",
+      "dimension": "idempotency",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null
+    },
+    {
       "id": "base:pii-secret-hygiene",
       "kind": "plain",
       "dimension": "pii-secret-hygiene",
@@ -223,7 +223,7 @@
     {
       "id": "lo",
       "kind": "plain",
-      "dimension": "idempotency",
+      "dimension": "bounding",
       "record": "r1",
       "crediting": true,
       "empty_satisfiable": false,
@@ -237,7 +237,7 @@
     {
       "id": "x",
       "kind": "plain",
-      "dimension": "idempotency",
+      "dimension": "bounding",
       "record": "r2",
       "crediting": true,
       "empty_satisfiable": false,
@@ -470,28 +470,6 @@
       }
     },
     {
-      "check_id": "base:bounding",
-      "outcome": "held",
-      "reason": null,
-      "failure_kind": null,
-      "target_size": null,
-      "precondition_observed": null,
-      "tier": "offline",
-      "expected": null,
-      "observed": null,
-      "targets": [
-        {
-          "kind": "invocation",
-          "id": "i-base:bounding",
-          "tier": "offline"
-        }
-      ],
-      "evaluator": {
-        "kind": "deterministic",
-        "model": null
-      }
-    },
-    {
       "check_id": "base:discoverability",
       "outcome": "held",
       "reason": null,
@@ -580,6 +558,28 @@
       }
     },
     {
+      "check_id": "base:idempotency",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": null,
+      "precondition_observed": null,
+      "tier": "offline",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "i-base:idempotency",
+          "tier": "offline"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
       "check_id": "base:pii-secret-hygiene",
       "outcome": "held",
       "reason": null,
@@ -628,7 +628,7 @@
   "markers": [
     {
       "record": "r2",
-      "dimension": "idempotency"
+      "dimension": "bounding"
     }
   ],
   "baseline": null,

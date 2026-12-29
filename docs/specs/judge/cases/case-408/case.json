@@ -34,10 +34,16 @@
       }
     },
     "dimensions": {
-      "idempotency": {
+      "bounding": {
         "state": "XFAIL",
         "rule": "D5",
         "reason": null
+      }
+    },
+    "groups": {
+      "Conformance": {
+        "state": "KNOWN-DEFECT",
+        "rule": "G4"
       }
     }
   }
