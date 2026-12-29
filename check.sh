@@ -97,6 +97,7 @@ step current-judge-controls "test current judge check controls"
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_current_judge.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-judge-switch.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_judge_switch.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_baseline_switch.py
 }
 
 check_current_judge_kit() {

@@ -16,7 +16,7 @@ import (
 )
 
 func TestU10CarriedStanding(t *testing.T) {
-	// QL4, QR5: two successive anchors preserve unmeasured entries from 1.1.
+	// QR5: successive offline anchors retain no legacy standings.
 	old := baselineFixture(t)
 	old["baseline_version"], old["spec_version"] = "1.1", "1.1"
 	standings := strictjson.Object{}
@@ -27,16 +27,17 @@ func TestU10CarriedStanding(t *testing.T) {
 	old["standings"] = standings
 	output := strictjson.Object{"anchor": strictjson.Object{"baseline": old["baseline"]}, "rulebook_version": "1.0", "checks": strictjson.Array{}}
 	for range 2 {
-		next, e := buildBaseline(old, plan.Plan{}, output, "/synthetic/subject.json", strings.Repeat("a", 64), time.Now(), Result{})
+		next, e := buildBaseline(old, plan.Plan{}, output, "/synthetic/subject.json", strings.Repeat("a", 64), time.Now(), baseline20Result(t))
 		if e != nil {
 			t.Fatal(e)
 		}
-		if next["baseline_version"] != kitpath.Version || next["lane"] != "offline" || len(subjectObject(next["live_preimages"])) != 0 {
+		if next["baseline_version"] != "2.0" || next["lane"] != "offline" || len(subjectObject(next["live_preimages"])) != 0 {
 			t.Fatal(next)
 		}
-		if !reflect.DeepEqual(next["standings"], standings) {
-			t.Fatalf("standing changed: %s", strictjson.Write(next["standings"]))
+		if _, present := next["standings"]; present {
+			t.Fatal("offline standings retained")
 		}
+
 		old = next
 	}
 }

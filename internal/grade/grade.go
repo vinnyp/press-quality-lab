@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/signal"
 	"reflect"
-	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -83,6 +82,8 @@ type LiveHomeGuard interface {
 type Dependencies struct {
 	// Rules describes the embedded rules before subject access.
 	Rules func() (ruleset.Result, error)
+	// OfflineForeignBaseline prints QR22's message before the refusal.
+	OfflineForeignBaseline func(Planned) error
 	// OfflineApproval runs after the pre-check, before source construction or controls.
 	OfflineApproval func(Planned) error
 	// approvalNonce is retained across store opens until the approval row reads it.
@@ -149,13 +150,7 @@ func UserIDs() (int, int) { return os.Getuid(), os.Geteuid() }
 
 func defaults(d Dependencies) Dependencies {
 	if d.Rules == nil {
-		d.Rules = func() (ruleset.Result, error) {
-			info, _ := debug.ReadBuildInfo()
-			if info == nil {
-				info = &debug.BuildInfo{}
-			}
-			return ruleset.Describe(*info)
-		}
+		d.Rules = ruleset.Current
 	}
 	if d.Now == nil {
 		d.Now = time.Now
@@ -688,8 +683,17 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return 2, err
 		}
 	}
-	// QR22 foreign-baseline handling belongs here, after every baseline has
-	// been read and before planning, host facts, or the approval question.
+	foreign := ""
+	if !o.Mode.IsLive() && chosen != nil {
+		foreign, err = foreignBaseline(chosen, rules)
+		if err != nil {
+			return 70, err
+		}
+		if foreign != "" && o.Anchor {
+			chosen, retired, accepted = nil, strictjson.Array{}, strictjson.Array{}
+			result.ForeignBaseline = foreign
+		}
+	}
 	fixed := in.Input
 	fixed.Mode = o.Mode
 	fixed.Baseline, fixed.Anchor = false, false
@@ -698,6 +702,15 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		return 70, err
 	}
 	result.Listed = listedFacts(p, o.Mode, s, nil, d.Masker)
+	if foreign != "" && !o.Anchor {
+		result.Refusal = strictjson.Object{"rule": "QR22", "cause": foreign}
+		if d.OfflineForeignBaseline != nil {
+			if err := d.OfflineForeignBaseline(Planned{Subject: s, Plan: p}); err != nil {
+				return 70, err
+			}
+		}
+		return 2, failure(2, "QR22", foreign)
+	}
 	if o.Mode.IsLive() {
 		for _, note := range omissionNotes(p) {
 			notes = append(notes, d.Masker.Mask(note))
@@ -711,7 +724,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		hostValue.BinaryCommit = d.BinaryCommit()
 	}
 	host := hostValue.recordFields()
-	result = Result{Rules: result.Rules, Offline: result.Offline, Listed: result.Listed, Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
+	result = Result{Rules: result.Rules, Offline: result.Offline, ForeignBaseline: result.ForeignBaseline, Listed: result.Listed, Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
 	if o.Mode.IsLive() {
 		result.Mode = gradeMode(o.Mode)
 		result.Standing = Standing{Standing: "none"}
@@ -888,7 +901,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 		live := result.Live
 		recovery := result.recovery
-		result = Result{Rules: result.Rules, Offline: result.Offline, Listed: listedFacts(p, o.Mode, s, checks, d.Masker), Steering: result.Steering, recovery: recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		result = Result{Rules: result.Rules, Offline: result.Offline, ForeignBaseline: result.ForeignBaseline, Listed: listedFacts(p, o.Mode, s, checks, d.Masker), Steering: result.Steering, recovery: recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
 		if o.Mode.IsLive() {
 			result.Standing.Standing = "none"
 		}
@@ -938,7 +951,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if err != nil {
 			return 70, err
 		}
-		result = Result{Rules: result.Rules, Offline: result.Offline, Listed: result.Listed, Steering: result.Steering, recovery: result.recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		result = Result{Rules: result.Rules, Offline: result.Offline, ForeignBaseline: result.ForeignBaseline, Listed: result.Listed, Steering: result.Steering, recovery: result.recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
 		if o.Mode.IsLive() {
 			result.Standing.Standing = "none"
 		}

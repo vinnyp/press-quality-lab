@@ -23,7 +23,7 @@ import (
 )
 
 func TestMeasuredEntryStanding(t *testing.T) {
-	// QR5 enumerates four measured results; every field comes from this grade.
+	// QR5: offline baselines omit standings for measured and unmeasured entries.
 	for _, status := range []string{"held_crediting", "held_non_crediting", "failed", "failed_expected", "out_of_scope"} {
 		t.Run(status, func(t *testing.T) {
 			old := baselineFixture(t)
@@ -31,19 +31,18 @@ func TestMeasuredEntryStanding(t *testing.T) {
 			id := stringValue(subjectObject(entries[0])["check_id"])
 			old["baseline"] = strictjson.Object{"entries": strictjson.Array{entries[0]}}
 			output := strictjson.Object{"rulebook_version": "1.0", "anchor": strictjson.Object{"baseline": old["baseline"]}, "checks": strictjson.Array{strictjson.Object{"id": id, "result": status}}}
-			a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
-			result := Result{Host: HostFromSystem(mapObject("release", "BUILD", "arm64")), Standing: Standing{Standing: "named", Promotions: []PromotionRef{{a, strings.Repeat("c", 40), "FIRST", "arm64"}, {b, strings.Repeat("d", 40), "SECOND", "arm64"}}}}
+			result := baseline20Result(t)
 			doc, err := buildBaseline(old, plan.Plan{}, output, "/synthetic/subject.json", strings.Repeat("0", 64), time.Now(), result)
 			if err != nil {
 				t.Fatal(err)
 			}
-			var want any = strictjson.Object{"standing": "named", "os_version": "release", "os_build": "BUILD", "arch": "arm64", "promotions": strictjson.Array{strictjson.Object{"evidence_sha256": a, "tested_commit": strings.Repeat("c", 40), "build": "FIRST", "arch": "arm64"}, strictjson.Object{"evidence_sha256": b, "tested_commit": strings.Repeat("d", 40), "build": "SECOND", "arch": "arm64"}}}
-			if status == "out_of_scope" {
-				want = "made_under_1_0"
+			if _, present := doc["standings"]; present {
+				t.Fatal("offline standings", doc)
 			}
-			if !reflect.DeepEqual(subjectObject(doc["standings"]), strictjson.Object{id: want}) {
-				t.Fatalf("standings %s", strictjson.Write(doc["standings"]))
+			if doc["rules"] == nil {
+				t.Fatal("missing rules")
 			}
+
 		})
 	}
 }
@@ -65,7 +64,7 @@ func TestFlaggedRollupPrecedence(t *testing.T) {
 func TestNoComparisonStanding(t *testing.T) {
 	// QE23: even a nonempty baseline has no displayed standing when B1 decides none.
 	o, d, _ := fixture(t)
-	doc := baselineFixture(t)
+	doc := baseline20Fixture(t)
 	root := filepath.Join(t.TempDir(), "store")
 	canonical, err := physicalSubjectPath(o.SubjectFile)
 	if err != nil {
@@ -210,13 +209,7 @@ func TestRejectedStandingEscaped(t *testing.T) {
 func TestJudgeReceivesOnlyBaseline(t *testing.T) {
 	// QR5: assert the actual bytes reaching both judge calls, rather than a helper's value.
 	o, d, _ := fixture(t)
-	doc := baselineFixture(t)
-	doc["baseline_version"], doc["spec_version"] = "1.1", "1.1"
-	standings := strictjson.Object{}
-	for _, v := range subjectArray(subjectObject(doc["baseline"])["entries"]) {
-		standings[stringValue(subjectObject(v)["check_id"])] = strictjson.Object{"standing": "flagged", "os_version": "release", "os_build": nil, "arch": nil, "promotions": strictjson.Array{}}
-	}
-	doc["standings"] = standings
+	doc := baseline20Fixture(t)
 	root := filepath.Join(t.TempDir(), "store")
 	canonical, err := physicalSubjectPath(o.SubjectFile)
 	if err != nil {

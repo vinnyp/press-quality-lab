@@ -19,6 +19,7 @@ type Standing struct {
 type Result struct {
 	Rules             *ruleset.Result
 	Offline           strictjson.Object
+	ForeignBaseline   string
 	Listed            strictjson.Object
 	recovery          store.Recovery
 	Steering          strictjson.Object

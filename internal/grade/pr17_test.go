@@ -52,7 +52,7 @@ func TestPR17Calendar(t *testing.T) {
 	for _, stored := range []bool{false, true} {
 		o, d, _ := fixture(t)
 		root := filepath.Join(t.TempDir(), "store")
-		doc := baselineFixture(t)
+		doc := baseline20Fixture(t)
 		doc["created_at"] = "2026-99-99T99:99:99Z"
 		canonical, err := physicalSubjectPath(o.SubjectFile)
 		if err != nil {
@@ -84,11 +84,11 @@ func TestPR17X11Attribution(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				storeFixture(t, root, canonical, baselineFixture(t))
+				storeFixture(t, root, canonical, baseline20Fixture(t))
 			}
 			if name == "Named" {
 				path := filepath.Join(t.TempDir(), "baseline.json")
-				if err := os.WriteFile(path, strictjson.Write(baselineFixture(t)), 0600); err != nil {
+				if err := os.WriteFile(path, strictjson.Write(baseline20Fixture(t)), 0600); err != nil {
 					t.Fatal(err)
 				}
 				o.Baseline = path
@@ -294,7 +294,7 @@ func TestPR17JudgeInputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc := baselineFixture(t)
+	doc := baseline20Fixture(t)
 	storeFixture(t, root, canonical, doc)
 	d.ReadStoreRoot = func() (string, error) { return root, nil }
 	d.StoreRoot = func() (string, error) { return root, nil }

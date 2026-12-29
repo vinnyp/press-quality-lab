@@ -43,3 +43,5 @@ def check(root=Path('.')):
 
 if __name__ == '__main__':
     print(f'{check()} cases preserve sealed expectations apart from judge version')
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name('check-baseline-switch.py')), run_name='__main__')

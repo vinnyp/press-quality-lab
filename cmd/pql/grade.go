@@ -120,6 +120,14 @@ func executeCollection(o commandOptions, anchor bool) error {
 		}
 	}
 	d := collectionDependencies(o)
+	d.OfflineForeignBaseline = func(p grade.Planned) error {
+		diagnostic := o.Diagnostic
+		if diagnostic == nil {
+			diagnostic = io.Discard
+		}
+		_, err := io.WriteString(diagnostic, offlineForeignBaselineMessage(offlineEdits(p))+"\n")
+		return err
+	}
 	if o.Result != nil {
 		d.Result = o.Result
 	}

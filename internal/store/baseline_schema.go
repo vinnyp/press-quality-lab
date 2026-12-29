@@ -21,6 +21,8 @@ const MaxInteger int64 = 9007199254740991
 // and rulebook §12 carries out-of-scope entries forward.
 const BaselineByteLimit = 2048*(64<<10) + (16 << 20)
 
+var approvedNamePattern = regexp.MustCompile(`^rules-[1-9][0-9]*$`)
+
 var hashPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 var datePattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
 
@@ -274,6 +276,9 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 	if o["baseline_version"] == "1.5" {
 		schema = baseline15Shape
 	}
+	if o["baseline_version"] == "2.0" {
+		schema = newBaseline20Shape(o["lane"] == "offline")
+	}
 	if !schema.valid(o) || o["baseline_version"] != o["spec_version"] {
 		if schema.invalidPlaceholder(o) {
 			return nil, "QS5"
@@ -283,7 +288,7 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 			if o["baseline_version"] == "1.4" {
 				preimages = dictionary(preimage14Shape())
 			}
-			if o["baseline_version"] == "1.5" {
+			if o["baseline_version"] == "1.5" || o["baseline_version"] == "2.0" {
 				preimages = dictionary(preimage15Shape())
 			}
 			preimages.pattern = hashPattern
@@ -293,10 +298,10 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 		}
 		return nil, "QE4"
 	}
-	if (o["baseline_version"] == "1.1" || o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3" || o["baseline_version"] == "1.4" || o["baseline_version"] == "1.5") && !validStandings(o) {
+	if (o["baseline_version"] == "1.1" || o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3" || o["baseline_version"] == "1.4" || (o["baseline_version"] == "1.5" || o["baseline_version"] == "2.0" && o["lane"] != "offline")) && !validStandings(o) {
 		return nil, "QE4"
 	}
-	if (o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3" || o["baseline_version"] == "1.4" || o["baseline_version"] == "1.5") && !validLane(o) {
+	if (o["baseline_version"] == "1.2" || o["baseline_version"] == "1.3" || o["baseline_version"] == "1.4" || o["baseline_version"] == "1.5" || o["baseline_version"] == "2.0") && !validLane(o) {
 		return nil, "QE4"
 	}
 	for _, v := range obj(o["preimages"]) {
@@ -304,7 +309,7 @@ func ParseBaseline(data []byte) (strictjson.Object, string) {
 		if o["baseline_version"] == "1.4" {
 			valid = validParameters14(obj(v))
 		}
-		if o["baseline_version"] == "1.5" {
+		if o["baseline_version"] == "1.5" || o["baseline_version"] == "2.0" {
 			valid = validParameters15(obj(v))
 		}
 		if !valid {
