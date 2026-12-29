@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 )
@@ -104,6 +105,15 @@ func conversion(root, id string) (map[string][]byte, error) {
 	if c.ID != id || c.Input.Mode != "offline" {
 		return nil, fmt.Errorf("case identity or mode differs")
 	}
+	if c.Kind == "judge-checked" {
+		var sealedInput map[string]any
+		if err := caseassembly.Read(filepath.Join(source, "input.json"), &sealedInput); err != nil {
+			return nil, err
+		}
+		if err := realTierCompatible(sealedInput, c.Expect); err != nil {
+			return nil, err
+		}
+	}
 	completed, input, err := caseassembly.OfflineOracle(root, source, c)
 	if err != nil {
 		return nil, fmt.Errorf("expectation: %w", err)
@@ -164,6 +174,9 @@ func conversion(root, id string) (map[string][]byte, error) {
 			return nil, fmt.Errorf("expect.%s unavailable", name)
 		}
 		expect[name] = value
+	}
+	if err := neutralRuleDigests(expect); err != nil {
+		return nil, err
 	}
 	var document map[string]any
 	if err := decode(files["case.json"], &document); err != nil {
@@ -227,6 +240,21 @@ func conversion(root, id string) (map[string][]byte, error) {
 	}
 	files["case.json"], err = encode(document)
 	return files, err
+}
+
+// neutralRuleDigests writes the zeros that live cases hold. QE19: the runner
+// computes the three digests, so an edit to a rule must not change a case.
+func neutralRuleDigests(expect map[string]any) error {
+	report, _ := expect["report"].(map[string]any)
+	rules, _ := report["rules"].(map[string]any)
+	for _, name := range []string{"judge", "conformance", "steering"} {
+		entry, ok := rules[name].(map[string]any)
+		if !ok {
+			return fmt.Errorf("expect.report.rules.%s unavailable", name)
+		}
+		entry["digest"] = strings.Repeat("0", 64)
+	}
+	return nil
 }
 
 func decode(b []byte, v any) error {
@@ -420,5 +448,29 @@ func currentRules(root, id string, document, expect map[string]any) error {
 		}
 	}
 
+	return nil
+}
+
+// Claimed tier governs N1, trial selection, and prompt/comparison tiers.
+// Replacing it cannot preserve a sealed expectation that depends on it.
+func realTierCompatible(input, expect map[string]any) error {
+	output, _ := expect["judge_output"].(map[string]any)
+	anchor, _ := output["anchor"].(map[string]any)
+	dependent := anchor["reason"] == "test_run" || anchor["rule"] == "N1"
+	if input["claimed_tier"] == "scripted" {
+		dependent = dependent || input["request"] == "anchor"
+		if trials, ok := input["trials"].([]any); ok {
+			dependent = dependent || len(trials) > 0
+		}
+		if required, ok := input["required"].([]any); ok {
+			for _, value := range required {
+				row, _ := value.(map[string]any)
+				dependent = dependent || row["kind"] == "prompt" || row["kind"] == "comparison"
+			}
+		}
+	}
+	if dependent {
+		return fmt.Errorf("sealed input or output depends on claimed tier scripted; a real run claims live (judge N1/section 4a); cannot preserve expectation")
+	}
 	return nil
 }

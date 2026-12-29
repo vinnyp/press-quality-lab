@@ -64,6 +64,8 @@ class RecorderTest(unittest.TestCase):
             changed = self.document()
             mutate(changed['invocations'][0]['run'])
             self.assertTrue(C['check_behaviour2'](changed))
+            if changed['invocations'][0]['run']['leak_scan']['leaks']:
+                self.assertIn('unstarted program has a result', C['check_behaviour2'](changed))
         compare = runpy.run_path(str(ROOT / 'scripts/compare_recordings.py'))
         old = dict(run, markers={'could_not_start': True})
         old['end'] = {'kind': 'exit', 'code': 71}
@@ -450,9 +452,22 @@ for index, value in enumerate(forms):
                 self.assertEqual(run['home_changes'], [])
         self.assertEqual(C['check'](self.output), [])
 
+    def test_only_planted_invocations_are_scanned(self):
+        self.write("import os\nfrom pathlib import Path\nos.write(1,b'x' * (1 << 20))\nPath('large').write_bytes(b'x' * (16 << 20))")
+        self.assertEqual(self.record(), 0)
+        document = self.document()
+        run = document['invocations'][0]['run']
+        self.assertEqual(run['leak_scan'], {'bound_reached': False, 'leaks': []})
+        self.assertEqual(C['check_behaviour2'](document), [])
+        for field, value in [('bound_reached', True), ('leaks', [{'place': 'stdout', 'encoding': 'plain'}])]:
+            changed = copy.deepcopy(document)
+            changed['invocations'][0]['run']['leak_scan'][field] = value
+            self.assertIn('non-planted invocation has a leak scan result', C['check_behaviour2'](changed))
+
     def test_source_mutants_are_caught(self):
         source = (ROOT / 'scripts/record.py').read_text()
         rows = [
+            ("    if canary:\n        bound = any(count >= STREAM_LIMIT for count in counts)", "    if True:\n        bound = any(count >= STREAM_LIMIT for count in counts)", 'test_only_planted_invocations_are_scanned'),
             ("return {'kind': 'could_not_start'}, [b'', b''], [0, 0]", "raise", 'test_could_not_start_and_shell_reserved_exit_codes'),
             (".replace('{SEED}', str(inputs / 'seed'))", "", 'test_computation_expands_templates_and_captures_bytes'),
             (".replace('{SUBJECT_DIR}', str(inputs))", "", 'test_computation_expands_templates_and_captures_bytes'),
@@ -499,6 +514,7 @@ for index, value in enumerate(forms):
     def test_checker_source_mutants_are_caught(self):
         source = (ROOT / 'scripts/check-recordings.py').read_text()
         rows = [
+            ("if key['home'] != 'planted' and (run['leak_scan']['bound_reached'] or run['leak_scan']['leaks']):", "if False:", 'test_only_planted_invocations_are_scanned'),
             ("if run['end']['kind'] == 'could_not_start' and (run['leak_scan']['leaks'] or run['printed_value'] is not None):", 'if False:', 'test_could_not_start_and_shell_reserved_exit_codes'),
             ('if not validator.is_valid(document):', 'if False:', 'test_schema_and_format_mutations'),
             ("or RECORDER['digest'](raw) != stream['sha256']", '', 'test_schema_and_format_mutations'),

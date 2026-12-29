@@ -939,12 +939,6 @@ func TestRealCases(t *testing.T) {
 		t.Fatal(err)
 	}
 	assets := filepath.Join(kit, "subjects")
-	if override := os.Getenv("PQL_REAL_CASE_ASSETS"); override != "" {
-		if !filepath.IsAbs(override) {
-			t.Fatal("PQL_REAL_CASE_ASSETS must be absolute")
-		}
-		assets = override
-	}
 	buildRoot := t.TempDir()
 	released := filepath.Join(buildRoot, "pql")
 	realCaseBuild(t, root, released, "", "./cmd/pql")
@@ -1064,8 +1058,8 @@ func TestRealCases(t *testing.T) {
 		seconds += r.Released + r.Noted
 		budget += 2 * r.Budget
 	}
-	scale := 294.0 / float64(max(1, evaluated))
-	summary := map[string]any{"wall_seconds": time.Since(start).Seconds(), "build_seconds": buildSeconds, "offline_directories": len(ids), "selected_ids": selected, "evaluated": evaluated, "processors": runtime.NumCPU(), "cases": rows, "projection_294": map[string]any{"valid": evaluated == len(rows) && evaluated > 0, "method": "sample mix; summed case seconds divided by processors, plus fixed build time; budget wait estimated from noted calls in both passes", "growing_work_seconds": max(0, seconds-budget) * scale, "budget_wait_seconds": budget * scale, "ideal_parallel_wall_seconds": buildSeconds + seconds*scale/float64(runtime.NumCPU()), "serial_wall_seconds": buildSeconds + seconds*scale}}
+	scale := 293.0 / float64(max(1, evaluated))
+	summary := map[string]any{"wall_seconds": time.Since(start).Seconds(), "build_seconds": buildSeconds, "offline_directories": len(ids), "selected_ids": selected, "evaluated": evaluated, "processors": runtime.NumCPU(), "cases": rows, "projection_293": map[string]any{"valid": evaluated == len(rows) && evaluated > 0, "method": "sample mix; summed case seconds divided by processors, plus fixed build time; budget wait estimated from noted calls in both passes", "growing_work_seconds": max(0, seconds-budget) * scale, "budget_wait_seconds": budget * scale, "ideal_parallel_wall_seconds": buildSeconds + seconds*scale/float64(runtime.NumCPU()), "serial_wall_seconds": buildSeconds + seconds*scale}}
 	raw := []byte(realCaseJSON(summary))
 	if path := os.Getenv("PQL_REAL_CASE_SUMMARY"); path != "" {
 		realCaseWrite(t, path, append(raw, '\n'), 0600)

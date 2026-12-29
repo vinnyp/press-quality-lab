@@ -16,7 +16,7 @@ from referencing import Registry, Resource
 ROOT = Path(__file__).resolve().parents[1]
 CURRENT = ROOT / 'docs/specs/conformance'
 IDS = ('001', '002', '010', '018', '019', '023', '024', '030', '031', '041',
-       '051', '055', '071', '072', '143', '172', '177', '781', '893', '910')
+       '051', '055', '072', '143', '172', '177', '781', '893', '910')
 CASES = tuple('case-' + value for value in IDS)
 
 
@@ -84,6 +84,15 @@ class ConverterTest(unittest.TestCase):
         result = self.invoke('--out', destination, 'case-715', succeeds=False)
         self.assertIn('case-715: subject_file_version cannot be converted', result.stderr)
         self.assertFalse((destination / 'case-715').exists())
+
+    def test_rule_digests_are_neutral(self):
+        """QE19: the runner fills the digests, so a rule edit changes no case."""
+        for path in sorted((CURRENT / 'cases').glob('*/case.json')):
+            case = json.loads(path.read_text())
+            if case['input']['mode'] == 'offline':
+                rules = case['expect']['report']['rules']
+                for name in ('judge', 'conformance', 'steering'):
+                    self.assertEqual(rules[name]['digest'], '0' * 64, case['id'])
 
     def test_reproducible_and_checked_in(self):
         other = self.base / 'repeat'

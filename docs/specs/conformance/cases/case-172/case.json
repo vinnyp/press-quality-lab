@@ -87,16 +87,16 @@
         "approved": null,
         "commit": "unknown",
         "conformance": {
-          "digest": "65b62fccbfeef75f207871129903fe19ca20a87da686354cc2efc26b89e43b8c",
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000",
           "version": "2.0"
         },
         "judge": {
-          "digest": "c22fc95bd32447b596528bab93b9b20d42f9123c70230f5c6272f6bce5e3c4e8",
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000",
           "version": "1.1"
         },
         "reason": "unknown_commit",
         "steering": {
-          "digest": "b412f960f1e1e52f9c7796a099fa0c6d2b33396647caf228b478dad6f6352360",
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000",
           "version": "1.3"
         }
       }

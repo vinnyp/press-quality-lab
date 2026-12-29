@@ -129,6 +129,8 @@ func CompleteOfflineFormat(c *Case, subject, preimages map[string]any, baselines
 		}
 	}
 	if collected {
+		compared, comparison := offlineCompared(subject)
+		offline["compared"] = compared
 		if foreign {
 			offline["foreign_baseline"] = "baseline_confined"
 		}
@@ -155,9 +157,8 @@ func CompleteOfflineFormat(c *Case, subject, preimages map[string]any, baselines
 			"This grade ran without confinement. The subject and its computations ran with your privileges, in temporary homes set by environment only.",
 			"Network use was not checked, and a result may depend on the network.",
 			"Files outside the temporary homes and the compared places were not watched.",
-			"Nothing in your real home was compared.",
+			comparison,
 		}
-		// Scripted sealed fixtures never inspect the real home (QH34).
 		if len(oracleArray(oracleObject(subject["live"])["config_paths"])) > 0 {
 			if _, present := subject["config_paths"]; !present {
 				statements = append(statements, "The list live.config_paths was not used. To compare those paths offline, list them in config_paths at the root of the file.")
@@ -279,4 +280,22 @@ func OfflineReportProjection(report map[string]any) map[string]any {
 		delete(row, "remote_effect_not_seen")
 	}
 	return out
+}
+
+// QH34/QE27: only declared paths are named, in file order. Store sidecars
+// and descendants are covered by their declared place, not listed separately.
+func offlineCompared(subject map[string]any) ([]any, string) {
+	paths := []any{}
+	if store, ok := subject["store"].(string); ok {
+		paths = append(paths, store)
+	}
+	paths = append(paths, oracleArray(subject["config_paths"])...)
+	if len(paths) == 0 {
+		return paths, "Nothing in your real home was compared."
+	}
+	names := make([]string, len(paths))
+	for i, path := range paths {
+		names[i] = path.(string)
+	}
+	return paths, "Compared in your real home: " + strings.Join(names, ", ") + "."
 }

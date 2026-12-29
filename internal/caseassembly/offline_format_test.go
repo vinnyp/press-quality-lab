@@ -146,3 +146,58 @@ func TestOfflineRetiredRefusalProjection(t *testing.T) {
 		t.Fatal("original changed")
 	}
 }
+
+// QH34/QE27: declarations determine compared places; an early refusal has none.
+func TestOfflineComparedPlaces(t *testing.T) {
+	for _, row := range []struct {
+		name     string
+		store    any
+		config   []any
+		refused  bool
+		want     []any
+		sentence string
+	}{
+		{"store", "data.json", nil, false, []any{"data.json"}, "Compared in your real home: data.json."},
+		{"none", nil, nil, false, []any{}, "Nothing in your real home was compared."},
+		{"config", nil, []any{"z", "a"}, false, []any{"z", "a"}, "Compared in your real home: z, a."},
+		{"both", "data.json", []any{"z", "a"}, false, []any{"data.json", "z", "a"}, "Compared in your real home: data.json, z, a."},
+		{"placeholder", map[string]any{"placeholder": "Supply the store path."}, nil, false, []any{}, "Nothing in your real home was compared."},
+		{"placeholder_config", map[string]any{"placeholder": "Supply the store path."}, []any{"z"}, false, []any{"z"}, "Compared in your real home: z."},
+		{"refused", "data.json", []any{"z"}, true, []any{}, ""},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			root := filepath.Join("..", "..", "docs", "specs", "conformance-collection-1.5", "cases", "case-001")
+			var c Case
+			var subject, preimages map[string]any
+			for name, target := range map[string]any{"case.json": &c, "subject.json": &subject, "preimages.json": &preimages} {
+				if err := Read(filepath.Join(root, name), target); err != nil {
+					t.Fatal(err)
+				}
+			}
+			c.ID = "renamed_compared_case"
+			subject["store"] = row.store
+			if row.config != nil {
+				subject["config_paths"] = row.config
+			}
+			if row.refused {
+				c.Kind = "derivation-only"
+				c.Expect["rule"] = "QA1"
+			}
+			if err := CompleteOfflineFormat(&c, subject, preimages); err != nil {
+				t.Fatal(err)
+			}
+			offline := oracleObject(c.Expect["offline_format"])
+			if !reflect.DeepEqual(offline["compared"], row.want) {
+				t.Fatalf("compared: got %v want %v", offline["compared"], row.want)
+			}
+			statements := offline["statements"]
+			if row.refused {
+				if len(oracleArray(statements)) != 0 {
+					t.Fatalf("refused statements: %v", statements)
+				}
+			} else if got := oracleArray(statements)[3]; got != row.sentence {
+				t.Fatalf("sentence: %q want %q", got, row.sentence)
+			}
+		})
+	}
+}

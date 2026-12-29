@@ -74,7 +74,9 @@ def check_behaviour2(document):
                     findings.append(name + ': stream metadata differs from kept bytes')
                 RECORDER['privacy'](raw)
                 RECORDER['privacy'](stream['head'])
-            if any(run[name]['bytes'] >= 1 << 20 for name in ('stdout', 'stderr')) and not run['leak_scan']['bound_reached']:
+            if key['home'] != 'planted' and (run['leak_scan']['bound_reached'] or run['leak_scan']['leaks']):
+                findings.append('non-planted invocation has a leak scan result')
+            if key['home'] == 'planted' and any(run[name]['bytes'] >= 1 << 20 for name in ('stdout', 'stderr')) and not run['leak_scan']['bound_reached']:
                 findings.append('stream reached scan bound')
             leak_keys = set()
             for leak in run['leak_scan']['leaks']:

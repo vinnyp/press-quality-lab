@@ -92,7 +92,14 @@ class OfflineCaseMatchTests(unittest.TestCase):
         rows = MATCH.inventory(MATCH.SEALED)['cases']
         self.assertEqual({kind: sum(r['route'] == kind for r in rows)
                           for kind in ('real', 'fault', 'reason')},
-                         {'real': 294, 'fault': 10, 'reason': 15})
+                         {'real': 293, 'fault': 10, 'reason': 16})
+
+    def test_scripted_anchor_is_reason_for_any_id(self):
+        self.case['expect']['judge_output']['anchor'] = {'reason': 'test_run', 'rule': 'N1'}
+        self.case['id'] = 'case-9999'
+        row = MATCH.route(self.case)
+        self.assertEqual(row['route'], 'reason')
+        self.assertIn('case-045', row['reason'])
 
     def test_real_rejection_keeps_invalid_subject_bytes(self):
         case = json.loads((MATCH.SEALED / 'case-129/case.json').read_text())

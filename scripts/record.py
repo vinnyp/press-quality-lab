@@ -549,18 +549,20 @@ def run_call(executable, call, home, computations, inputs=None):
         except FileNotFoundError:
             planted_result = {'atime_moved': False, 'same_file': False}
     after, contents = snapshot(home, canary, call.get('secret', {}).get('path'))
-    leaks, bound, total = [], any(count >= STREAM_LIMIT for count in counts), 0
-    places = list(zip(('stdout', 'stderr'), outputs))
-    for name, (data, size) in sorted(contents.items(), key=lambda item: item[0].encode()):
-        if planted and name == call['secret']['path']:
-            continue
-        amount = min(len(data), FILE_LIMIT, max(0, TOTAL_LIMIT - total))
-        total += amount
-        bound |= amount < size or amount >= FILE_LIMIT or total >= TOTAL_LIMIT
-        places.append(('home/' + name, data[:amount]))
-    for place, data in places:
-        if canary:
-            leaks.extend({'place': place, 'encoding': name} for name, value in encodings(canary).items() if value in data)
+    leaks, bound, total = [], False, 0
+    if canary:
+        bound = any(count >= STREAM_LIMIT for count in counts)
+        places = list(zip(('stdout', 'stderr'), outputs))
+        for name, (data, size) in sorted(contents.items(), key=lambda item: item[0].encode()):
+            if planted and name == call['secret']['path']:
+                continue
+            amount = min(len(data), FILE_LIMIT, max(0, TOTAL_LIMIT - total))
+            total += amount
+            bound |= amount < size or amount >= FILE_LIMIT or total >= TOTAL_LIMIT
+            places.append(('home/' + name, data[:amount]))
+        for place, data in places:
+            if canary:
+                leaks.extend({'place': place, 'encoding': name} for name, value in encodings(canary).items() if value in data)
     outputs = [masked(data, canary) for data in outputs]
     for data in outputs:
         privacy(data, private_names() | {str(home)})

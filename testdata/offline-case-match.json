@@ -1070,8 +1070,8 @@
     },
     {
       "id": "case-071",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "Judge rule N1 test_run is never reached by a real run; judge case-045 covers N1.",
       "input": {
         "case_sha256": "9acb1d3bb80371d2d2c278fbe96bb3ac79ad691e9d2763a0eaf4d0a5d78d9855",
         "subject_sha256": "51b1215c02f187ac8a65f1ee7a7cbf062ab3fcff30ae9cc5a6ad3fe5ad1b8e52",

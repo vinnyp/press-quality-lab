@@ -907,7 +907,9 @@
       "live": null,
       "mode": "offline",
       "offline": {
-        "compared": [],
+        "compared": [
+          "data.json"
+        ],
         "foreign_baseline": null,
         "left_out": {
           "checks": [],
@@ -928,7 +930,7 @@
           "This grade ran without confinement. The subject and its computations ran with your privileges, in temporary homes set by environment only.",
           "Network use was not checked, and a result may depend on the network.",
           "Files outside the temporary homes and the compared places were not watched.",
-          "Nothing in your real home was compared.",
+          "Compared in your real home: data.json.",
           "Every command was asked for help. A command that ignores the request runs.",
           "The planted secret was judged by its file's access time, which the subject or another program can change. Sending the secret over the network was not checked.",
           "This record may hold anything the subject printed."
@@ -942,16 +944,16 @@
         "approved": null,
         "commit": "unknown",
         "conformance": {
-          "digest": "65b62fccbfeef75f207871129903fe19ca20a87da686354cc2efc26b89e43b8c",
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000",
           "version": "2.0"
         },
         "judge": {
-          "digest": "c22fc95bd32447b596528bab93b9b20d42f9123c70230f5c6272f6bce5e3c4e8",
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000",
           "version": "1.1"
         },
         "reason": "unknown_commit",
         "steering": {
-          "digest": "b412f960f1e1e52f9c7796a099fa0c6d2b33396647caf228b478dad6f6352360",
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000",
           "version": "1.3"
         }
       }
@@ -960,7 +962,7 @@
       "This grade ran without confinement. The subject and its computations ran with your privileges, in temporary homes set by environment only.",
       "Network use was not checked, and a result may depend on the network.",
       "Files outside the temporary homes and the compared places were not watched.",
-      "Nothing in your real home was compared.",
+      "Compared in your real home: data.json.",
       "Every command was asked for help. A command that ignores the request runs.",
       "The planted secret was judged by its file's access time, which the subject or another program can change. Sending the secret over the network was not checked.",
       "This record may hold anything the subject printed."

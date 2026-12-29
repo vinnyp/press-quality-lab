@@ -57,6 +57,11 @@ def route(case):
         return {'route': 'reason', 'reason': '; '.join(retired)
                 + '; current offline collection has no such input or rule.'}
 
+    anchor = case.get('expect', {}).get('judge_output', {}).get('anchor') or {}
+    if anchor.get('reason') == 'test_run' or anchor.get('rule') == 'N1':
+        return {'route': 'reason',
+                'reason': 'Judge rule N1 test_run is never reached by a real run; judge case-045 covers N1.'}
+
     # The form, subject declarations, baseline, request and fixtures remain real
     # inputs, including invalid subjects rejected before any program is started.
     return {'route': 'real',

@@ -1,6 +1,6 @@
 # Conformance cases
 
-The 20 offline pilot conversions below are in this folder. The remaining offline
+The 19 offline pilot conversions below are in this folder. The remaining offline
 cases stay in `docs/specs/conformance-collection-1.5/` until conversion. Recording
 and real-run timing of this pilot belong to the next U13 task.
 
@@ -880,7 +880,7 @@ baseline envelope becomes 1.5 (adding its offline lane and empty live preimages)
 to meet the current schema; it remains foreign under QR22.
 The converter removes citations to retired rules, adds `expect.rule` when needed,
 and rejects an empty rule list or a `covers` tag naming an undefined rule.
-The route inventory has 294 real, 10 fault and 15 reason entries; case-963 is a
+The route inventory has 293 real, 10 fault and 16 reason entries; case-963 is a
 reason entry because resolves-home only exercised the retired macOS profile.
 
 | Case | Purpose under the current rules |
@@ -897,7 +897,6 @@ reason entry because resolves-home only exercised the retired macOS profile.
 | case-041 | Green; urfave help discovery |
 | case-051 | Not measured authored oracle predicates |
 | case-055 | Budget-ended expected-value computation |
-| case-071 | Anchor remains not measured (exit 5) |
 | case-072 | Budget-ended subject invocation |
 | case-143 | Successful anchor; exit 0 is an anchor, not a green grade |
 | case-172 | Baseline comparison request rejected before launch: sealed confined baseline is foreign (QR22) |

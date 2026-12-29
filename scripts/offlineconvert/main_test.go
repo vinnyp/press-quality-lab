@@ -54,3 +54,31 @@ func TestCurrentRules(t *testing.T) {
 		})
 	}
 }
+
+// Judge N1 and section 4a: real conversion cannot keep tier-dependent results.
+func TestRealTierCompatible(t *testing.T) {
+	for _, row := range []struct {
+		name          string
+		input, output map[string]any
+		rejected      bool
+	}{
+		{"plain", map[string]any{"claimed_tier": "scripted", "request": "grade"}, nil, false},
+		{"anchor", map[string]any{"claimed_tier": "scripted", "request": "anchor"}, nil, true},
+		{"live_anchor", map[string]any{"claimed_tier": "live", "request": "anchor"}, nil, false},
+		{"output_reason", nil, map[string]any{"anchor": map[string]any{"reason": "test_run"}}, true},
+		{"output_rule", nil, map[string]any{"anchor": map[string]any{"rule": "N1"}}, true},
+		{"trial", map[string]any{"claimed_tier": "scripted", "trials": []any{map[string]any{}}}, nil, true},
+		{"prompt", map[string]any{"claimed_tier": "scripted", "required": []any{map[string]any{"kind": "prompt"}}}, nil, true},
+		{"comparison", map[string]any{"claimed_tier": "scripted", "required": []any{map[string]any{"kind": "comparison"}}}, nil, true},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			err := realTierCompatible(row.input, map[string]any{"judge_output": row.output})
+			if (err != nil) != row.rejected {
+				t.Fatalf("got %v rejected=%v", err, row.rejected)
+			}
+			if err != nil && !strings.Contains(err.Error(), "claimed tier scripted") {
+				t.Fatal(err)
+			}
+		})
+	}
+}
