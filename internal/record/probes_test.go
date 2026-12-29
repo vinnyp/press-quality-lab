@@ -93,15 +93,13 @@ func TestProbeMaximum(t *testing.T) {
 // QE24: assertions below cover the rules named in the proof ledger.
 func TestProbeActionVariants(t *testing.T) {
 	for _, version := range []string{"1.0", "1.1", "1.2", "1.3"} {
-		for _, cause := range []string{"ordinary_run_failed", "rejection_is_success", "stream_cut", "confined_kill"} {
+		for _, cause := range []string{"ordinary_run_failed", "rejection_is_success", "stream_cut"} {
 			t.Run(version+"_"+cause, func(t *testing.T) {
 				reason := "precondition_unmet"
 				if cause == "stream_cut" {
 					reason = "harness_fault"
 				}
-				if cause == "confined_kill" {
-					reason = "network_unverifiable"
-				}
+
 				context := ActionContext{Flagged: true, ProbeChecks: map[string]plan.Check{"a": {Preimage: Object{"probe": "long_argument"}}}, ProbeResults: map[string]Resolution{"a": {Result: decide.Result{Cause: cause}}}}
 				actions, _, _ := Interim(Object{"subject_file_version": version}, Object{"checks": Array{Object{"id": "a", "reason": reason}}}, NewMasker(nil, nil), context)
 				if len(actions) != 1 {
@@ -112,7 +110,7 @@ func TestProbeActionVariants(t *testing.T) {
 				if !ok {
 					t.Fatal(entry)
 				}
-				if entry["cause"] != cause || !strings.Contains(action, "opt") || strings.Contains(action, "version 1.4") != (version != "1.3") || (cause == "confined_kill" && !strings.Contains(action, "release is not named")) {
+				if entry["cause"] != cause || !strings.Contains(action, "opt") || strings.Contains(action, "version 1.5") != (version != "1.3") {
 					t.Fatalf("%#v", entry)
 				}
 			})

@@ -186,7 +186,7 @@ func TestScorecardListsHaveReportFields(t *testing.T) {
 		{"    declared text: would remove", "refusals.checks.0.text"},
 		{"    environment names: SYNTHETIC_MODE; read-back: show --all", "refusals.checks.0.env_names refusals.checks.0.read_back.words refusals.checks.0.read_back.args"},
 		{"    seed has content: no; unconfirmed call changed the store's bytes: yes", "refusals.checks.0.seed_has_content refusals.checks.0.store_bytes_changed"},
-		{"    confirmed call: killed by the confinement: yes; removed a supplied file: no; read-back differed: no", "refusals.checks.0.confirmed_killed refusals.checks.0.confirmed_removed_file refusals.checks.0.read_back_differed"},
+		{"    confirmed call: killed: yes; removed a supplied file: no; read-back differed: no", "refusals.checks.0.confirmed_killed refusals.checks.0.confirmed_removed_file refusals.checks.0.read_back_differed"},
 		{"    held on the kill alone: yes", "refusals.checks.0.remote_effect_not_seen"},
 		{"    changed by the unconfirmed call: data.json", "refusals.checks.0.changed_paths.0"},
 		{"    The remote effect was not seen.", "~refusals.checks.0.remote_effect_not_seen"},

@@ -96,7 +96,7 @@ func renderListedRefusals(p *printer, refusals object) {
 		p.line("    declared text: " + text(check["text"]))
 		p.line("    environment names: " + words(check["env_names"]) + "; read-back: " + read)
 		p.line("    seed has content: " + answer(check["seed_has_content"]) + "; unconfirmed call changed the store's bytes: " + answer(check["store_bytes_changed"]))
-		p.line("    confirmed call: killed by the confinement: " + answer(check["confirmed_killed"]) + "; removed a supplied file: " + answer(check["confirmed_removed_file"]) + "; read-back differed: " + answer(check["read_back_differed"]))
+		p.line("    confirmed call: killed: " + answer(check["confirmed_killed"]) + "; removed a supplied file: " + answer(check["confirmed_removed_file"]) + "; read-back differed: " + answer(check["read_back_differed"]))
 		p.line("    held on the kill alone: " + answer(check["remote_effect_not_seen"]))
 		for _, path := range arr(check["changed_paths"]) {
 			p.line("    changed by the unconfirmed call: " + text(path))

@@ -10,7 +10,7 @@ func NextActions() map[string]string {
 		"precondition_unmet":   "For a generated check: discovery did not find every declared command, or could not read the help; fix the declared list or the binary. Otherwise: seed the data the check needs to exist.",
 		"empty_target":         "Seed data the check can evaluate, or declare the bound, the exit codes or the free-of-writes command the probe needs.",
 		"placeholder_unfilled": "Fill each placeholder the scorecard names, and classify each discovered command the file does not declare.",
-		"computation_failed":   "Run the computation by hand on the pristine seed and make it print exactly one JSON value within its budget, without anything its confinement refuses.",
+		"computation_failed":   "Run the computation by hand on the pristine seed and make it print exactly one JSON value within its budget.",
 		"earlier_step_failed":  "Fix the first step of the runbook that was not held.",
 		"harness_fault":        "Rerun. If it repeats, report it with the stored record: the engine or the host failed, not the subject. When a stream was cut, the output passed the 1 MiB the engine keeps.",
 		"no_evidence":          "Report it with the stored record: the engine fixed a check it did not observe.",
@@ -18,7 +18,7 @@ func NextActions() map[string]string {
 	}
 }
 
-// Cause names the closed QE12 gate and invocation causes.
+// Cause retains historical gate and invocation causes for confined callers.
 type Cause string
 
 const (
@@ -46,7 +46,8 @@ type ActionContext struct {
 	Flagged          bool
 }
 
-// GateActions is QE12's closed gate-cause table.
+// GateActions retains the historical confined gate actions.
+// Released offline grades never use these actions (QE13).
 func GateActions() map[string]string {
 	return map[string]string{
 		"not_macos":              "Grade on macOS. This version supports no other system.",
@@ -58,7 +59,8 @@ func GateActions() map[string]string {
 	}
 }
 
-// InvocationActions is QE12's closed invocation-cause table.
+// InvocationActions retains the historical confined invocation actions.
+// Released offline grades never use these actions (QE13).
 func InvocationActions() map[string]string {
 	gate := GateActions()
 	return map[string]string{

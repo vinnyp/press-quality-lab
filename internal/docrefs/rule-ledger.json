@@ -1582,11 +1582,6 @@
     "QE24": [
       {
         "kind": "test",
-        "file": "internal/record/action_cause_test.go",
-        "function": "TestActionCause"
-      },
-      {
-        "kind": "test",
         "file": "internal/record/probes_test.go",
         "function": "TestProbeActions"
       },
@@ -1653,13 +1648,13 @@
       },
       {
         "kind": "test",
-        "file": "internal/record/actions_current_test.go",
-        "function": "TestConfinedKillAction"
+        "file": "internal/scorecard/report_fields_test.go",
+        "function": "TestScorecardCausesHaveRecordFields"
       },
       {
         "kind": "test",
-        "file": "internal/scorecard/report_fields_test.go",
-        "function": "TestScorecardCausesHaveRecordFields"
+        "file": "internal/record/actions_current_test.go",
+        "function": "TestCurrentCauseTable"
       }
     ],
     "QE9": [
@@ -2461,6 +2456,20 @@
         "kind": "test",
         "file": "cmd/pql/offline_safety_test.go",
         "function": "TestOfflineSafetyRealHome"
+      }
+    ],
+    "QE12": [
+      {
+        "kind": "test",
+        "file": "internal/record/pr13_test.go",
+        "function": "TestNextActionsSealed"
+      }
+    ],
+    "QE13": [
+      {
+        "kind": "test",
+        "file": "internal/record/action_cause_test.go",
+        "function": "TestActionCause"
       }
     ]
   }

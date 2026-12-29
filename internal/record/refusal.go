@@ -21,14 +21,9 @@ func refusalAction(context ActionContext, id string) (string, string, bool) {
 	case "flag_control_inconclusive":
 		action = "The CLI ignored a made-up flag, or its usage error shows the declared text. Declare text that only the refusal or the preview prints."
 	case "confirmation_not_shown":
-		action = "The confirmed call was not seen to act, or it printed the declared text too. Declare a dummy credential in the check's environment, a read command that shows what the delete removes, or text that only the refusal prints; or write an authored check."
+		action = "The confirmed call was not seen to act, or it printed the declared text too. Declare any environment value the delete needs, a read command that shows what the delete removes, or text that only the refusal prints; or write an authored check."
 	case "stream_cut":
 		action = "The command printed more than 1 MiB, so its error could not be read in full. Make its error shorter, or write an authored check."
-	case "confined_kill":
-		action = "Cause: confined_kill. " + InvocationActions()["confined_kill"] + " The command may have gone ahead without its confirmation."
-		if context.Flagged {
-			action += " This release is not named and the kill may be the release's own."
-		}
 	default:
 		return "", "", false
 	}

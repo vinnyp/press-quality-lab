@@ -25,16 +25,11 @@ func probeAction(subject Object, context ActionContext, id string) (string, stri
 		action = "See the unknown-flag check of this command."
 	case "stream_cut":
 		action = "The command printed more than 1 MiB, so its error could not be read in full. Make its error shorter, or opt it out."
-	case "confined_kill":
-		action = "Cause: confined_kill. " + InvocationActions()["confined_kill"] + " Or opt the command out of this probe with a reason."
-		if context.Flagged {
-			action += " This release is not named and the kill may be the release's own."
-		}
 	default:
 		return "", "", false
 	}
 	if !subjectfile.VersionAtLeast(subject["subject_file_version"], "1.3") && cause != "flag_check_not_held" {
-		action += " Move the subject file to version 1.4, which allows the opt-out."
+		action += " Move the subject file to version 1.5, which allows the opt-out."
 	}
 	return cause, action, true
 }

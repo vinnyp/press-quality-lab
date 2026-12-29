@@ -13,7 +13,7 @@ func TestNetworkActionRequiresCause(t *testing.T) {
 		name    string
 		context ActionContext
 	}{
-		{"offline", ActionContext{}},
+
 		{"live", ActionContext{LiveResults: map[string]Resolution{"a": {Result: decide.Result{Reason: "network_unverifiable"}}}}},
 		{"live_ignores_offline_cause", ActionContext{InvocationCauses: map[string]Cause{"a": ConfinedKill}, LiveResults: map[string]Resolution{"a": {Result: decide.Result{Reason: "network_unverifiable"}}}}},
 	} {

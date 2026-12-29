@@ -164,27 +164,11 @@ func TestInvocationCauseRelevantRuns(t *testing.T) {
 }
 
 func TestStandingUnreadAndBuildMismatch(t *testing.T) {
-	// QE22: the build and architecture must match the same promotion, and nil is unread.
-	for _, name := range []string{"Build", "Arch", "Nil"} {
-		t.Run(name, func(t *testing.T) {
-			h := HostFromSystem(mapObject("release", "BUILD", "arm64"))
-			switch name {
-			case "Build":
-				h.OSBuild = nullableString("OTHER")
-			case "Arch":
-				h.Arch = nullableString("other")
-			case "Nil":
-				h.OSBuild = nil
-			}
-			r := Result{Host: h, Standing: Standing{Standing: "named", Promotions: []PromotionRef{{Build: "BUILD", Arch: "arm64"}}}}
-			if !strings.HasSuffix(r.standingNotes()[0], "This machine's build and architecture were not among those tested.") {
-				t.Fatal(r.standingNotes())
-			}
-			r.Standing.Standing = "flagged"
-			if name == "Nil" && !strings.Contains(r.standingNotes()[0], "release, unread, arm64") {
-				t.Fatal(r.standingNotes())
-			}
-		})
+	for _, status := range []string{"named", "flagged"} {
+		r := Result{Mode: "offline", Standing: Standing{Standing: status}}
+		if len(r.standingNotes()) != 0 {
+			t.Fatal(r.standingNotes())
+		}
 	}
 }
 

@@ -18,7 +18,7 @@ func TestInvocationFailureField(t *testing.T) {
 	d.Collect = func(p plan.Plan, _ observe.Source) ([]collect.Check, error) {
 		checks := make([]collect.Check, 0, len(p.Checks))
 		for _, ch := range p.Checks {
-			result := decide.Result{Outcome: "not_observed", Reason: "network_unverifiable", Level: 1}
+			result := decide.Result{Outcome: "not_observed", Reason: "harness_fault", Level: 1}
 			if ch.Preimage["probe"] == "bare" {
 				id = ch.ID
 				result = decide.InvocationOutcome(ch, observe.Controls{KnownFastWithin: true}, observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}})
