@@ -86,3 +86,16 @@ func removeChildren(root *os.Root, b *budget) (err error) {
 		}
 	}
 }
+
+func prepareRunCleanup(parent *os.Root, name string, expected os.FileInfo, b *budget) error {
+	info, err := parent.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || !os.SameFile(expected, info) {
+		return errHomeUnreadable
+	}
+	return nil
+}
+
+func clearOwnedCleanupDirectory(dir *os.File) error { return nil }

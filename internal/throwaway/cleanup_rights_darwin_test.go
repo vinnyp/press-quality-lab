@@ -43,7 +43,7 @@ func TestCleanupAccessRightsProduct(t *testing.T) {
 		}
 	}
 	for _, deny := range combinations {
-		for _, target := range []string{"file", "directory", "hidden", "parent_and_hidden"} {
+		for _, target := range []string{"file", "directory", "hidden", "parent_and_hidden", "run"} {
 			t.Run(strings.ReplaceAll(deny, ",", "_")+"_"+target, func(t *testing.T) {
 				base := t.TempDir()
 				w, err := Create(base)
@@ -88,6 +88,9 @@ func TestCleanupAccessRightsProduct(t *testing.T) {
 					}
 				})
 				locked := leaf
+				if target == "run" {
+					locked = w.Path()
+				}
 				if target == "directory" {
 					locked = dir
 				}
@@ -154,6 +157,9 @@ func TestCleanupSharedLockedFilePreservesOutside(t *testing.T) {
 	for _, lock := range []string{"acl", "immutable"} {
 		t.Run(lock, func(t *testing.T) {
 			base := t.TempDir()
+			if err := os.Chmod(base, 0700); err != nil {
+				t.Fatal(err)
+			}
 			w, err := Create(base)
 			if err != nil {
 				t.Fatal(err)
@@ -202,6 +208,84 @@ func TestCleanupSharedLockedFilePreservesOutside(t *testing.T) {
 			}
 			if before.Mode() != after.Mode() || before.Sys().(*syscall.Stat_t).Flags != after.Sys().(*syscall.Stat_t).Flags || !bytes.Equal(acl, cleanupACLBytes(t, outside)) {
 				t.Fatal("shared metadata changed")
+			}
+		})
+	}
+}
+
+// The caller's parent is outside the cleanup boundary even on failure and sweep.
+func TestCleanupPreservesCallerParent(t *testing.T) {
+	for _, operation := range []string{"remove", "failed", "sweep", "child", "kept", "kept_sweep"} {
+		t.Run(operation, func(t *testing.T) {
+			base := t.TempDir()
+			if err := os.Chmod(base, 0700); err != nil {
+				t.Fatal(err)
+			}
+			w, err := Create(base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				proofChmodIfPresent(t, base)
+				proofChmodIfPresent(t, w.Path())
+				if err := w.Remove(); err != nil && !errors.Is(err, os.ErrNotExist) {
+					t.Error(err)
+				}
+			})
+			if operation == "sweep" || operation == "kept_sweep" {
+				if err := w.Publish(Process{PID: 12345, StartTime: "synthetic"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if operation == "kept" || operation == "kept_sweep" {
+				if err := os.WriteFile(filepath.Join(w.Path(), "started-sets.json"), []byte("[]"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if operation == "kept" || operation == "kept_sweep" {
+				proofChmod(t, "+a", "everyone deny delete_child", w.Path())
+			}
+			if operation == "failed" {
+				proofChmod(t, "+a", "everyone deny delete_child", base)
+			}
+			proofChmod(t, "+a", "everyone allow read", base)
+			if err := unix.Chflags(base, unix.UF_HIDDEN); err != nil {
+				t.Fatal(err)
+			}
+			before, err := os.Lstat(base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			acl := cleanupACLBytes(t, base)
+			switch operation {
+			case "sweep", "kept_sweep":
+				err = Sweep(base, func(int) (string, error) { return "", os.ErrNotExist })
+			case "child":
+				var child *Workspace
+				child, err = Create(w.Path())
+				if err == nil {
+					child.parent = w
+					err = child.Remove()
+				}
+				if err == nil {
+					err = w.Remove()
+				}
+			default:
+				err = w.Remove()
+			}
+			if operation == "failed" {
+				if err == nil {
+					t.Fatal("expected parent's delete_child denial")
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			after, err := os.Lstat(base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if before.Mode() != after.Mode() || before.Sys().(*syscall.Stat_t).Flags != after.Sys().(*syscall.Stat_t).Flags || !bytes.Equal(acl, cleanupACLBytes(t, base)) {
+				t.Fatal("caller parent metadata changed")
 			}
 		})
 	}

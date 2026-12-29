@@ -65,7 +65,7 @@ func TestWholeGradeHomeProof(t *testing.T) {
 			t.Run("shared_"+fmt.Sprint(len(lock)), func(t *testing.T) { homeProofGrade(t, lock, "shared", false) })
 		}
 	}
-	for _, target := range []string{"replace-home", "replace-parent", "replace-above", "replace-run"} {
+	for _, target := range []string{"replace-home", "replace-parent", "replace-above", "replace-run", "missing-run"} {
 		for _, deleted := range []bool{false, true} {
 			t.Run(homeProofName(fmt.Sprintf("%s/deleted=%t", target, deleted)), func(t *testing.T) {
 				t.Parallel()
@@ -113,10 +113,13 @@ func homeProofGrade(t *testing.T, lock, target string, deleted bool) {
 		if target == "replace-above" {
 			parent = "$(dirname \"${HOME%/*}\")"
 		}
-		if target == "replace-run" {
+		if target == "replace-run" || target == "missing-run" {
 			parent = "$(dirname $(dirname $(dirname \"$HOME\")))"
 		}
-		action += "target=\"" + parent + "\"\nmv \"$target\" \"$target-original\"\nmkdir -p \"$HOME\"\n"
+		action += "target=\"" + parent + "\"\nmv \"$target\" \"$target-original\"\n"
+		if target != "missing-run" {
+			action += "mkdir -p \"$HOME\"\n"
+		}
 	}
 	if target == "replace-run" {
 		action += "printf replacement > \"$target/replacement\"\n"
@@ -207,7 +210,7 @@ printf value
 	if data, readErr := os.ReadFile(failureLog); readErr == nil || !os.IsNotExist(readErr) {
 		t.Fatalf("subject fixture action failed: %q %v", data, readErr)
 	}
-	if target == "replace-run" || target == "shared" {
+	if target == "replace-run" || target == "missing-run" || target == "shared" {
 		_, judgeCode := judge.Judge(strictjson.Write(saved.JudgeInput))
 		if saved.ExitCode != judgeCode {
 			t.Fatalf("stored exit=%d judge=%d", saved.ExitCode, judgeCode)

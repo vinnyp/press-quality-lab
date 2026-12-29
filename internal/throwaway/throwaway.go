@@ -34,6 +34,7 @@ type Workspace struct {
 	owner           Process
 	groups          []Process
 	closing         bool
+	removed         bool
 	PathCreated     func(string)
 }
 
@@ -59,6 +60,11 @@ func (w *Workspace) Path() string { return w.path }
 // Remove returns any incomplete cleanup as an error (QE20, errata E-11).
 // The caller must turn that error into exit 70, even after a verdict exists.
 func (w *Workspace) Remove() (err error) {
+	if w.removed {
+		if _, e := os.Lstat(w.path); errors.Is(e, os.ErrNotExist) {
+			return nil
+		}
+	}
 	if w.engineDirectory != nil {
 		defer func() { err = errors.Join(err, w.engineDirectory.Close()); w.engineDirectory = nil }()
 	}
@@ -66,6 +72,9 @@ func (w *Workspace) Remove() (err error) {
 	if w.publication != nil {
 		err = errors.Join(err, w.publication.Close())
 		w.publication = nil
+	}
+	if err == nil {
+		w.removed = true
 	}
 	return err
 }
@@ -110,18 +119,8 @@ func (w *Workspace) remove(b *budget) (err error) {
 	if w.device != 0 && !sameDevice(w.device, device) {
 		return errOtherDevice
 	}
-	if err := checkHomeDevice(parent, filepath.Base(w.path), b.device); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
+	if err := prepareRunCleanup(parent, filepath.Base(w.path), w.identity, b); err != nil {
 		return err
-	}
-	info, e := parent.Lstat(filepath.Base(w.path))
-	if e != nil {
-		return e
-	}
-	if info.IsDir() && w.identity != nil && !os.SameFile(w.identity, info) {
-		return errHomeUnreadable
 	}
 	return removeEntry(parent, filepath.Base(w.path), b, w.identity)
 }

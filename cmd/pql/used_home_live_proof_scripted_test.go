@@ -93,7 +93,7 @@ func TestWholeGradeLiveHomeProof(t *testing.T) {
 				t.Run(transport+"_combined_acl_"+fmt.Sprint(len(lock)), func(t *testing.T) { liveHomeProofGrade(t, engine, transport, lock, "folder", false) })
 			}
 		}
-		for _, target := range []string{"replace-home", "replace-parent", "replace-above", "replace-run"} {
+		for _, target := range []string{"replace-home", "replace-parent", "replace-above", "replace-run", "missing-run"} {
 			for _, deleted := range []bool{false, true} {
 				t.Run(liveProofName(fmt.Sprintf("%s/%s/deleted=%t", transport, target, deleted)), func(t *testing.T) {
 					t.Parallel()
@@ -135,7 +135,7 @@ func liveHomeProofGrade(t *testing.T, engine, transport, lock, target string, de
 			t.Fatal(err)
 		}
 		action += "outside=$(mktemp " + liveProofShellQuote(filepath.Join(outside, "inode.XXXXXX")) + ")\nprintf outside > \"$outside\"\nln \"$outside\" \"$HOME/shared\"\n" + lock + " \"$HOME/shared\"\n"
-	} else if strings.HasPrefix(target, "replace-") {
+	} else if strings.HasPrefix(target, "replace-") || target == "missing-run" {
 		parent := "$HOME"
 		if target == "replace-parent" {
 			parent = "${HOME%/*}"
@@ -143,10 +143,13 @@ func liveHomeProofGrade(t *testing.T, engine, transport, lock, target string, de
 		if target == "replace-above" {
 			parent = "$(dirname \"${HOME%/*}\")"
 		}
-		if target == "replace-run" {
+		if target == "replace-run" || target == "missing-run" {
 			parent = "$(dirname $(dirname $(dirname \"$HOME\")))"
 		}
-		action += "target=\"" + parent + "\"\nmv \"$target\" \"$target-original\"\nmkdir -p \"$HOME\"\n"
+		action += "target=\"" + parent + "\"\nmv \"$target\" \"$target-original\"\n"
+		if target != "missing-run" {
+			action += "mkdir -p \"$HOME\"\n"
+		}
 	} else {
 		action += lock + " \"" + locked + "\"\n"
 	}
@@ -266,7 +269,7 @@ printf value
 		}
 		return code, out.Bytes(), diagnostic.Bytes()
 	}
-	if target == "replace-run" || target == "shared" {
+	if target == "replace-run" || target == "missing-run" || target == "shared" {
 		args = append(args, "--record-to", filepath.Join(dir, "set"))
 	}
 	code, out, diag := run(append(append([]string{}, args...), "--plan-only"))
@@ -281,7 +284,7 @@ printf value
 	totals := liveObject(doc["totals"])
 	approval := fmt.Sprintf("%s:%v:%v:%s", digest, totals["calls"], totals["cost"], doc["nonce"])
 	code, out, diag = run(append(args, "--approve", approval))
-	if target == "replace-run" || target == "shared" {
+	if target == "replace-run" || target == "missing-run" || target == "shared" {
 		liveProofFailureReport(t, diag)
 		if code != 70 {
 			t.Fatalf("run replacement exit=%d: %s %s", code, out, diag)
@@ -289,7 +292,7 @@ printf value
 	} else if code == 70 || code == 2 || code < 0 {
 		t.Fatalf("grade: %d %s %s", code, out, diag)
 	}
-	if target == "replace-run" {
+	if target == "replace-run" || target == "missing-run" {
 		replayArgs := []string{"grade", file, "--mode", "replay", "--replay-from", filepath.Join(dir, "set"), "--json", "--seam", "account-home=" + home}
 		replayCode, replayOut, replayDiag := run(replayArgs)
 		liveProofFailureReport(t, diag)
@@ -315,7 +318,7 @@ printf value
 			t.Fatalf("home mutation actor=%q want %q", event, expectedActor)
 		}
 	}
-	if target == "replace-run" && len(events) != 2 {
+	if (target == "replace-run" || target == "missing-run") && len(events) != 2 {
 		t.Fatalf("live and replay mutation witnesses=%v", events)
 	}
 	found := 0
@@ -383,7 +386,7 @@ printf value
 		}
 		// Generated CLI probes run before authored books. Replacing their
 		// shared collection ancestor makes the entire later book unavailable.
-		if (target == "replace-above" || target == "replace-run") && (held != 0 || unavailable != 1 || earlierBlocked != 1 || freshUnavailable != 1) {
+		if (target == "replace-above" || target == "replace-run" || target == "missing-run") && (held != 0 || unavailable != 1 || earlierBlocked != 1 || freshUnavailable != 1) {
 			t.Errorf("replaced collection ancestor: held=%d unavailable=%d earlier=%d fresh=%d", held, unavailable, earlierBlocked, freshUnavailable)
 		}
 		if (target == "file" || target == "folder" || target == "replace-home" || target == "replace-parent") && held != 2 {
@@ -397,7 +400,7 @@ printf value
 		return nil
 	})
 	wantRecords := 1
-	if target == "replace-run" {
+	if target == "replace-run" || target == "missing-run" {
 		wantRecords = 2
 	}
 	if err != nil || found != wantRecords {
@@ -409,7 +412,7 @@ printf value
 		if err != nil {
 			return err
 		}
-		if target == "replace-run" && !d.IsDir() && d.Name() == "started-sets.json" {
+		if (target == "replace-run" || target == "missing-run") && !d.IsDir() && d.Name() == "started-sets.json" {
 			recordingLists++
 			data, err := os.ReadFile(p)
 			if err != nil {
@@ -431,13 +434,16 @@ printf value
 			}
 			replacementMarkers++
 		}
-		if target != "replace-run" && target != "shared" && d.IsDir() && strings.HasPrefix(d.Name(), "pql-run-") {
+		if target != "replace-run" && target != "missing-run" && target != "shared" && d.IsDir() && strings.HasPrefix(d.Name(), "pql-run-") {
 			t.Errorf("cleanup left %s", d.Name())
 		}
 		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if target == "missing-run" && recordingLists != 1 {
+		t.Errorf("missing-run recovery lists=%d want 1", recordingLists)
 	}
 	if target == "replace-run" && (replacementMarkers != 2 || recordingLists != 1) {
 		t.Errorf("replacement markers=%d want 2; recording recovery lists=%d want 1", replacementMarkers, recordingLists)

@@ -106,11 +106,6 @@ func removeAt(parent int, name string, b *budget) (err error) {
 	if err := b.check(true); err != nil {
 		return err
 	}
-	if err := clearCleanupSecurity(func(data unsafe.Pointer, size uintptr) error {
-		return setCleanupAttribute(parent, unix.ATTR_CMN_EXTENDED_SECURITY, data, size)
-	}); err != nil {
-		return err
-	}
 	// Unlink leaves without inspecting or opening them. This also handles an
 	// ACL that denies metadata; directories proceed through the guarded walk.
 	if err := unix.Unlinkat(parent, name, 0); err == nil || errors.Is(err, os.ErrNotExist) {
@@ -175,6 +170,9 @@ func removeAt(parent int, name string, b *budget) (err error) {
 	return err
 }
 func removeChildrenAt(dir *os.File, b *budget) error {
+	if err := clearOwnedCleanupDirectory(dir); err != nil {
+		return err
+	}
 	var failures error
 	for {
 		if err := b.check(false); err != nil {
@@ -196,4 +194,11 @@ func removeChildrenAt(dir *os.File, b *budget) error {
 			return readErr
 		}
 	}
+}
+
+// The caller has pinned this directory inside the cleanup boundary.
+func clearOwnedCleanupDirectory(dir *os.File) error {
+	return clearCleanupSecurity(func(data unsafe.Pointer, size uintptr) error {
+		return setCleanupAttribute(int(dir.Fd()), unix.ATTR_CMN_EXTENDED_SECURITY, data, size)
+	})
 }

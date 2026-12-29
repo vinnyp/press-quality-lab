@@ -102,10 +102,10 @@ func TestUsedHomeReplacement(t *testing.T) {
 					t.Errorf("%s accepted substituted home", name)
 				}
 			}
-			if err := w.Remove(); err != nil && kind != "workspace-directory" {
+			if err := w.Remove(); err != nil && kind != "workspace-directory" && kind != "workspace-link" {
 				t.Fatal(err)
 			}
-			if kind == "workspace-directory" {
+			if kind == "workspace-directory" || kind == "workspace-link" {
 				if err := w.Remove(); !errors.Is(err, errHomeUnreadable) {
 					t.Fatalf("replacement identity: %v", err)
 				}

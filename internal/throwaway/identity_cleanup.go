@@ -18,7 +18,12 @@ func removeEntry(parent *os.Root, name string, b *budget, expected ...os.FileInf
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	if len(expected) > 0 && expected[0] != nil {
-		actual, e := root.Stat(".")
+		f, e := root.Open(".")
+		if e != nil {
+			return e
+		}
+		actual, e := f.Stat()
+		e = errors.Join(e, f.Close())
 		if e != nil || !os.SameFile(expected[0], actual) {
 			return errors.Join(errHomeUnreadable, e)
 		}
@@ -35,6 +40,9 @@ func removeEntry(parent *os.Root, name string, b *budget, expected ...os.FileInf
 	}
 	// QL55's durable list is the sole exception to disposable run cleanup.
 	if info, e := root.Lstat("started-sets.json"); e == nil && info.Mode().IsRegular() {
+		if e := clearOwnedCleanupDirectory(dir); e != nil {
+			return e
+		}
 		entries, e := dir.ReadDir(-1)
 		if e != nil {
 			return e

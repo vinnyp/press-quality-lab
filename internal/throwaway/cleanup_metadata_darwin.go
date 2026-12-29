@@ -23,7 +23,7 @@ func cleanupStatAt(parent int, name string, b *budget) (st unix.Stat_t, err erro
 	defer func() { err = errors.Join(err, unix.Close(fd)) }()
 	// Darwin sys/attr.h: ATTR_DIR_MOUNTSTATUS and DIR_MNTSTATUS_MNTPOINT.
 	const mountStatus = 0x00000004
-	attrs := unix.Attrlist{Bitmapcount: 5, Dirattr: mountStatus, Commonattr: unix.ATTR_CMN_RETURNED_ATTRS | unix.ATTR_CMN_ERROR | unix.ATTR_CMN_NAME | unix.ATTR_CMN_DEVID | unix.ATTR_CMN_OBJTYPE | unix.ATTR_CMN_FLAGS, Fileattr: unix.ATTR_FILE_LINKCOUNT}
+	attrs := unix.Attrlist{Bitmapcount: 5, Dirattr: mountStatus, Commonattr: unix.ATTR_CMN_RETURNED_ATTRS | unix.ATTR_CMN_ERROR | unix.ATTR_CMN_NAME | unix.ATTR_CMN_DEVID | unix.ATTR_CMN_OBJTYPE | unix.ATTR_CMN_FLAGS | unix.ATTR_CMN_FILEID, Fileattr: unix.ATTR_FILE_LINKCOUNT}
 	var buffer [64 << 10]byte
 	entries := 0
 	for {
@@ -97,22 +97,48 @@ func cleanupBulkStat(row []byte, name string) (st unix.Stat_t, found bool, err e
 	st.Mode = types[kind]
 	st.Dev = int32(binary.LittleEndian.Uint32(row[36:]))
 	st.Flags = binary.LittleEndian.Uint32(row[44:])
+	extra := 0
+	if common&unix.ATTR_CMN_FILEID != 0 {
+		if len(row) < 60 {
+			return st, false, syscall.EIO
+		}
+		st.Ino = binary.LittleEndian.Uint64(row[48:])
+		extra = 8
+	}
 	if kind == 2 {
 		if binary.LittleEndian.Uint32(row[12:])&mountStatus == 0 {
 			return st, false, syscall.EACCES
 		}
-		if binary.LittleEndian.Uint32(row[48:])&1 != 0 || st.Flags&0x00800000 != 0 {
+		if binary.LittleEndian.Uint32(row[48+extra:])&1 != 0 || st.Flags&0x00800000 != 0 {
 			return st, false, errOtherDevice
 		}
 	} else {
 		if file&unix.ATTR_FILE_LINKCOUNT == 0 {
 			return st, false, syscall.EACCES
 		}
-		links := binary.LittleEndian.Uint32(row[48:])
+		links := binary.LittleEndian.Uint32(row[48+extra:])
 		if links == 0 {
 			return st, false, syscall.EIO
 		}
 		st.Nlink = uint16(min(links, 2))
 	}
 	return st, true, nil
+}
+
+// Verify identity before relaxing any metadata on the run directory itself.
+func prepareRunCleanup(parent *os.Root, name string, expected os.FileInfo, b *budget) (err error) {
+	f, err := parent.Open(".")
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	st, err := cleanupStatAt(int(f.Fd()), name, b)
+	if err != nil {
+		return err
+	}
+	original, ok := expected.Sys().(*syscall.Stat_t)
+	if !ok || st.Mode&unix.S_IFMT != unix.S_IFDIR || uint64(st.Dev) != uint64(original.Dev) || st.Ino != original.Ino {
+		return errHomeUnreadable
+	}
+	return prepareCleanupAt(int(f.Fd()), name, b)
 }
