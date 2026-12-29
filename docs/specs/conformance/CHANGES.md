@@ -51,7 +51,7 @@ Version 1.5 is the sealed folder `docs/specs/conformance-collection-1.5/`. This 
 | QE22, QE23 | The scorecard shows the rules and whether they are approved; report version 6; the order of work | The standing is gone | Every case; the rejections, in order | The baseline is read before the subject file |
 | QE25 | Two signs of the confirmed control, not three | QP21 | The refusal cases | The sign is reported when it was not seen |
 | QR1, QR4, QR5 | They stay for the host facts, the commit and live baselines' standing. Their macOS certification parts are gone | | The live cases. Test for the commit | A build with changes reports its commit |
-| QT5, QT6 | Recordings are what a run is checked against, on either system, with one run each and no confinement members; `verifier` and `host` are gone from a case, and `approve` and `calls` are new | | Test: `scripts/check-recordings.py` | An altered recording passes |
+| QT5, QT6 | Recordings are what a run is checked against, on either system, with one run each and no confinement members; `verifier` and `host` are gone from a case, and `approve` and `calls` are new. A run's end can say that the program could not start | | Test: `scripts/check-recordings.py` | An altered recording passes |
 | QL2, QL4 to QL9, QL12, QL19, QL20, QL38, QL45, QL54, QL55, QL58 to QL60 | Version numbers, and the wording that named the confinement. A 1.5 file with no `live` is refused live. The report is version 6 | | 1.5's live and replay cases, whose verdicts, checks, causes and exit codes do not change; the refused file | The refused file starts the relay |
 | `credit-and-routes.md` §1, §3 | The routes that the confinement closed are listed as open, watched or stated limits | | none: they restate other rules | none |
 
