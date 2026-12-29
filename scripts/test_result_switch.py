@@ -59,5 +59,25 @@ class ResultSwitchControls(unittest.TestCase):
         self.assertNotEqual(SWITCH.normalize_expect(before), SWITCH.normalize_expect(after))
 
 
+    def test_only_offline_cases_leave_the_sealed_comparison(self):
+        with tempfile.TemporaryDirectory(prefix='pql-offline-switch-') as temporary:
+            root = Path(temporary)
+            for folder in ('conformance', 'conformance-collection-1.5'):
+                for number, mode in ((1, 'offline'), (2, 'live')):
+                    path = root / 'docs/specs' / folder / 'cases' / f'case-{number:03}' / 'case.json'
+                    path.parent.mkdir(parents=True)
+                    path.write_text(json.dumps({'input': {'mode': mode}, 'expect': {'exit_code': 0}}))
+            live_before = root / 'docs/specs/conformance-collection-1.5/cases/case-002/case.json'
+            live_before.write_text(json.dumps({'input': {'mode': 'live', 'host': None, 'verifier': None},
+                                                'expect': {'exit_code': 0}}))
+            offline = root / 'docs/specs/conformance/cases/case-001/case.json'
+            offline.write_text(json.dumps({'input': {'mode': 'offline'}, 'expect': {'exit_code': 4}}))
+            self.assertEqual(SWITCH.check(root), 1)
+            live = root / 'docs/specs/conformance/cases/case-002/case.json'
+            live.write_text(json.dumps({'input': {'mode': 'live'}, 'expect': {'exit_code': 4}}))
+            with self.assertRaisesRegex(ValueError, 'changed beyond'):
+                SWITCH.check(root)
+
+
 if __name__ == '__main__':
     unittest.main()

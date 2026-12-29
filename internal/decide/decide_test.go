@@ -14,7 +14,7 @@ import (
 
 func corpusPlan(t *testing.T, name string) plan.Plan {
 	t.Helper()
-	root := "../../" + kitpath.Offline
+	root := "../../" + kitpath.Certified
 	b, err := os.ReadFile(filepath.Join(root, "cases", name, "subject.json"))
 	if err != nil {
 		t.Fatal(err)

@@ -69,34 +69,7 @@ func CompleteOfflineFormat(c *Case, subject, preimages map[string]any, baselines
 		return err
 	}
 	output := copyExpectedOutput(c.Expect["judge_output"])
-	// Semantic differences are already reviewed in the central inventory. Use
-	// that output only to derive the redundant summary, never as a run oracle.
-	listing, err := ReadOfflineDifferences(kitpath.Resolve(".", "."))
-	if err != nil {
-		return err
-	}
-	view := map[string]any{"judge_output": output}
 	collected := c.Kind == "judge-checked"
-	for _, entry := range listing.Cases {
-		if entry.ID != c.ID {
-			continue
-		}
-		for _, change := range entry.Differences {
-			if change.Member == "/record_present" {
-				collected = change.New == true
-			}
-			if strings.HasPrefix(change.Member, "/judge_output") {
-				parts := strings.Split(strings.TrimPrefix(change.Member, "/"), "/")
-				for i, part := range parts {
-					parts[i] = strings.ReplaceAll(strings.ReplaceAll(part, "~1", "/"), "~0", "~")
-				}
-				// Verify the old value before applying a reviewed semantic edit.
-				if err := applyOracleMember(view, parts, change); err != nil {
-					return fmt.Errorf("offline summary %s %s: %w", c.ID, change.Member, err)
-				}
-			}
-		}
-	}
 	foreign := false
 	if len(baselines) > 0 && baselines[0] != nil {
 		baseline := baselines[0]
@@ -107,7 +80,6 @@ func CompleteOfflineFormat(c *Case, subject, preimages map[string]any, baselines
 	if foreign && c.Input.Request != "anchor" {
 		collected = false
 	}
-	output = view["judge_output"]
 	offline := map[string]any{"statements": []any{}, "compared": []any{}, "foreign_baseline": nil, "left_out": nil, "unstated": []any{}, "unstated_calls": []any{}}
 	if subject != nil && (collected || !strings.HasPrefix(fmt.Sprint(c.Expect["rule"]), "QS") && !strings.HasPrefix(fmt.Sprint(c.Expect["rule"]), "QA") && !strings.HasPrefix(fmt.Sprint(c.Expect["rule"]), "QP")) {
 		data, err := json.Marshal(subject)

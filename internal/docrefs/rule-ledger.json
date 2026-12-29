@@ -125,11 +125,6 @@
         "kind": "test",
         "file": "internal/collect/discovery_test.go",
         "function": "TestDiscoveryOutcomeOrder"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/prediction_scripted_test.go",
-        "function": "TestPredictedCheckEndings"
       }
     ],
     "QO2": [
@@ -137,11 +132,6 @@
         "kind": "test",
         "file": "internal/decide/u44_test.go",
         "function": "TestCouldNotStartCodes"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/prediction_scripted_test.go",
-        "function": "TestPredictedCheckEndings"
       }
     ],
     "QO4": [
@@ -149,11 +139,6 @@
         "kind": "test",
         "file": "internal/decide/u44_test.go",
         "function": "TestBudgetControl"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/prediction_scripted_test.go",
-        "function": "TestPredictedCheckEndings"
       }
     ],
     "QP1": [
@@ -451,11 +436,6 @@
       },
       {
         "kind": "test",
-        "file": "internal/corpusrunner/runner_test.go",
-        "function": "TestCorpus"
-      },
-      {
-        "kind": "test",
         "file": "internal/grade/pr14_output_test.go",
         "function": "TestPR14JudgeAuthority"
       },
@@ -725,11 +705,6 @@
         "kind": "test",
         "file": "internal/grade/pr16b_test.go",
         "function": "TestObservedRunNotStore"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
-        "function": "TestMacOSRealCorpus_QH2_QE9_QE19"
       }
     ],
     "QA6": [
@@ -1619,10 +1594,6 @@
       },
       {
         "kind": "case",
-        "case": "case-809"
-      },
-      {
-        "kind": "case",
         "case": "case-817"
       },
       {
@@ -1662,11 +1633,6 @@
         "kind": "test",
         "file": "internal/confine/pr16_tiers_scripted_test.go",
         "function": "TestPR16RealTiers"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
-        "function": "TestMacOSRealCorpus_QH2_QE9_QE19"
       },
       {
         "kind": "test",

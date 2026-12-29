@@ -13,7 +13,7 @@ import (
 
 func TestCollectionKitExecutableModes(t *testing.T) {
 	root := kitpath.Resolve(".", ".")
-	active := filepath.Join(root, kitpath.Offline)
+	active := filepath.Join(root, kitpath.Certified)
 	t.Run("ComputationShebangs", func(t *testing.T) {
 		kits, err := os.ReadDir(filepath.Join(root, "docs/specs"))
 		if err != nil {
@@ -90,7 +90,7 @@ func TestCollectionKitExecutableModes(t *testing.T) {
 			}
 			compared++
 			if !copyInfo.Mode().IsRegular() || copyInfo.Mode().Perm()&0111 == 0 {
-				t.Errorf("%s: copied executable rule requires an executable regular file", filepath.Join(kitpath.Offline, relative))
+				t.Errorf("%s: copied executable rule requires an executable regular file", filepath.Join(kitpath.Certified, relative))
 			}
 			return nil
 		})

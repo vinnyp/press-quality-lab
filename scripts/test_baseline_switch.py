@@ -32,6 +32,9 @@ class FormatSwitchControls(unittest.TestCase):
                 current = root / 'docs/specs/conformance' / category / 'baseline.json'
                 sealed.write_text(json.dumps(before))
                 current.write_text(json.dumps(SWITCH.upgrade(before)))
+            for folder in ('conformance', 'conformance-collection-1.5'):
+                (root / 'docs/specs' / folder / 'cases/case-001/case.json').write_text(
+                    json.dumps({'input': {'mode': 'live'}}))
             self.assertEqual(SWITCH.check(root), 2)
             for category in ('examples', 'cases/case-001'):
                 current = root / 'docs/specs/conformance' / category / 'baseline.json'
@@ -42,6 +45,21 @@ class FormatSwitchControls(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'changed beyond'):
                     SWITCH.check(root)
                 current.write_text(json.dumps(good))
+            current = root / 'docs/specs/conformance/cases/case-001/baseline.json'
+            good = current.read_text()
+            changed = json.loads(good)
+            changed['baseline']['entries'][0]['check_id'] = 'offline-conversion'
+            current.write_text(json.dumps(changed))
+            for folder in ('conformance', 'conformance-collection-1.5'):
+                (root / 'docs/specs' / folder / 'cases/case-001/case.json').write_text(
+                    json.dumps({'input': {'mode': 'offline'}}))
+            self.assertEqual(SWITCH.check(root), 1)
+            for folder in ('conformance', 'conformance-collection-1.5'):
+                (root / 'docs/specs' / folder / 'cases/case-001/case.json').write_text(
+                    json.dumps({'input': {'mode': 'live'}}))
+            with self.assertRaisesRegex(ValueError, 'changed beyond'):
+                SWITCH.check(root)
+            current.write_text(good)
             schema = root / 'docs/specs/conformance/schema/recording-set.schema.json'
             changed = json.loads(schema.read_text())
             changed['$defs']['exchange']['properties']['position']['maximum'] = 1

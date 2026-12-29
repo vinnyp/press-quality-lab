@@ -16,7 +16,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/judge"
 )
 
-const offlineKit = "../../" + kitpath.Offline
+const offlineKit = "../../" + kitpath.Certified
 const currentKit = "../../" + kitpath.Current
 const currentJudge = "../../docs/specs/judge"
 

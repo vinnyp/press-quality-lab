@@ -26,15 +26,14 @@ def digest(name):
     return hashlib.sha256(name.encode("utf-8")).digest()
 
 
-def cases(directories, offline_only=True, offline_cases=None):
+def cases(directories, offline_only=True):
     """Offline cases only. A live case's form has no behaviour recording, and a
     replay case's recording set holds the live grade's outcomes, so neither can
     be exported blind; the live corpus had its own blind derivation (KTD3)."""
     return [(index, path.parent, case) for index, directory in enumerate(directories)
             for path in sorted(directory.glob("*/case.json"))
             for case in (load(path),)
-            if (not offline_only or case["input"].get("mode", "offline") == "offline")
-            and (offline_cases is None or directory != offline_cases or case["input"].get("mode", "offline") == "offline")]
+            if (not offline_only or case["input"].get("mode", "offline") == "offline")]
 
 
 def local(root, name):
@@ -45,7 +44,7 @@ def local(root, name):
 
 
 def export(args, corpus):
-    fixture_kit = getattr(args, "offline_kit", None) or args.kit
+    fixture_kit = args.kit
     out = args.out.resolve()
     if args.out.exists() or args.out.is_symlink():
         raise ValueError("--out must not exist")
@@ -89,7 +88,7 @@ def export(args, corpus):
                 destination = out / "subjects" / identifier / new
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 original.rename(destination)
-        recording = load(local(fixture_kit / "behaviour", form + ".json"))
+        recording = load(local(fixture_kit / ("recordings" if (fixture_kit / "recordings" / (form + ".json")).is_file() else "behaviour"), form + ".json"))
         recording["form"] = identifier
         write(out / "behaviour" / (identifier + ".json"), rename_references(recording))
     for number, (index, directory, case) in enumerate(sorted(corpus, key=lambda item: digest(item[2]["id"])), 1):
@@ -141,7 +140,7 @@ def strings(value):
 
 
 def check(args, corpus):
-    fixture_kit = getattr(args, "offline_kit", None) or args.kit
+    fixture_kit = args.kit
     forms = {path.name for path in (fixture_kit / "subjects").iterdir() if path.is_dir()}
     ids = set()
     for _, directory, _ in corpus:
@@ -177,6 +176,13 @@ def check(args, corpus):
                 content = path.read_bytes().decode("utf-8", errors="replace")
                 try:
                     parsed = json.loads(content)
+                    # QT5's format-2 execution end is a raw observation, not a
+                    # judge result. Exempt only that field, never another string.
+                    if section == "behaviour" and isinstance(parsed, dict) and parsed.get("behaviour_version") == "2.0":
+                        for invocation in parsed.get("invocations", []):
+                            end = invocation.get("run", {}).get("end", {})
+                            if end.get("kind") == "could_not_start":
+                                end["kind"] = None
                     values = sorted(set(strings(parsed)))
                     keys = set(object_keys(parsed))
 
@@ -207,7 +213,6 @@ def check(args, corpus):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kit", type=Path, required=True)
-    parser.add_argument("--offline-kit", type=Path)
     parser.add_argument("--cases", type=Path, action="append", required=True)
     parser.add_argument("--check", type=Path)
     parser.add_argument("--out", type=Path)
@@ -219,13 +224,7 @@ def main():
     elif args.out is None or args.map is None:
         parser.error("export requires --out and --map")
     try:
-        if args.offline_kit is not None:
-            current_cases = [case for _, _, case in cases([args.kit / "cases"], offline_only=False)]
-            remaining = cases([args.offline_kit / "cases"])
-            if not current_cases or not remaining:
-                raise ValueError("empty case collection")
-        corpus = cases(args.cases, offline_only=args.check is None,
-                       offline_cases=args.offline_kit / "cases" if args.offline_kit else None)
+        corpus = cases(args.cases, offline_only=args.check is None)
         if args.check is not None:
             return check(args, corpus)
         export(args, corpus)

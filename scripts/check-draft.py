@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
     if (active.name == "steering" or active.name.startswith("steering-collection-")) and (active / "KIT.sha256").exists():
         print("active integrity passed; steering runner runs in the cases step")
     else:
-        runner_args = (["--draft", "--offline-root", str(scripts.parent / (scripts / "offline-kitpath.txt").read_text().strip())] if active.name == "conformance" else ["--draft"]) if draft else ["--cases", "cases", "--judge", str(scripts.parent / "bin/pql") + " judge"]
+        runner_args = ["--draft"] if draft else ["--cases", "cases", "--judge", str(scripts.parent / "bin/pql") + " judge"]
         result = subprocess.run(["uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "runner.py", *runner_args], cwd=active if draft else root,
                                 env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=900, check=False)
         if result.returncode:
@@ -630,7 +630,7 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
 
 # Offline outcome controls stay with the sealed offline cases and recordings.
 # Each mutation starts with a fresh copy; production recordings stay untouched.
-offline_source = scripts.parent / (scripts / "offline-kitpath.txt").read_text().strip()
+offline_source = scripts.parent / (scripts / "certified-kitpath.txt").read_text().strip()
 outcome_source = offline_source if active.name == "conformance" else active
 with tempfile.TemporaryDirectory(prefix="pql-outcome-controls-") as temporary:
     for label in ("unchanged", "store", "failure-kind", "signal"):

@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 SCRIPTS = Path(__file__).resolve().parent
-KIT = SCRIPTS.parent / (SCRIPTS / 'offline-kitpath.txt').read_text().strip()
+KIT = SCRIPTS.parent / (SCRIPTS / 'certified-kitpath.txt').read_text().strip()
 spec = importlib.util.spec_from_file_location('case_ids', SCRIPTS / 'check-case-ids.py')
 checker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checker)
@@ -268,7 +268,7 @@ check_legacy_kit older
                 target = root / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(SCRIPTS.parent / relative, target)
-            active = root / (SCRIPTS / 'offline-kitpath.txt').read_text().strip()
+            active = root / (SCRIPTS / 'certified-kitpath.txt').read_text().strip()
             script = active / 'subjects/fixture/computations/check.sh'
             script.parent.mkdir(parents=True)
             script.write_bytes(b'#!/bin/sh\nexit 0\n')

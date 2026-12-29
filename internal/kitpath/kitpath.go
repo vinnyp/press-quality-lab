@@ -6,14 +6,12 @@ import (
 	"path/filepath"
 )
 
-// Certified keeps the certification code on this sealed folder until it is removed.
+// Certified is the sealed folder kept for old code and fixtures until they are removed.
 const Certified = "docs/specs/conformance-collection-1.5"
 const CertifiedVersion = "1.5"
 
 const Current = "docs/specs/conformance"
 
-// Offline goes away when the offline cases move to the current folder.
-const Offline = "docs/specs/conformance-collection-1.5"
 const Steering = "docs/specs/steering"
 
 // Kits lists active collection paths by family.

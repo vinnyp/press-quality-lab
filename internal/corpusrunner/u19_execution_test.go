@@ -282,7 +282,7 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 	}
 	if mode == "replay" {
 		if live["recording"] != "twin" {
-			set = filepath.Join("../../"+kitpath.Offline, "recordings", stringField(live["recording"]))
+			set = filepath.Join("../../"+kitpath.Certified, "recordings", stringField(live["recording"]))
 		}
 		args = append(args, "--replay-from", set)
 	}

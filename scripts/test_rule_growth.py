@@ -27,19 +27,6 @@ class GrowthTest(unittest.TestCase):
             with self.subTest(base=base, current=current, ledger=ledger):
                 self.assertEqual(growth.compare(base, current, ledger), expected)
 
-    def test_offline_difference_exception_is_exact(self):
-        base = 'case_1\n'
-        added = base + 'case_2\n'
-        self.assertEqual(growth.compare_pending(
-            base, added, True, 'testdata/offline-legacy-differences.json'), [])
-        for path in ('testdata/offline-legacy-differences.json.bak',
-                     'scripts/offline-legacy-differences.json',
-                     'testdata/another-differences.json',
-                     'internal/corpusrunner/pending.txt'):
-            with self.subTest(path=path):
-                self.assertEqual(growth.compare_pending(base, added, True, path),
-                                 ['pending case added: case_2'])
-
     def test_legacy_pins(self):
         self.assertEqual(growth.check_pins(''), [])
         self.assertEqual(growth.check_pins('# comment\n'), [])
@@ -74,9 +61,6 @@ class GrowthTest(unittest.TestCase):
             git('commit', '-qm', 'test: synthetic base')
             base = git('rev-parse', 'HEAD')
             env = dict(os.environ, CI='true', RULE_EVENT='pull_request', RULE_PR_BASE=base)
-            inventory = root / 'testdata/offline-legacy-differences.json'
-            inventory.parent.mkdir(parents=True, exist_ok=True)
-            inventory.write_text('{"cases": []}\n')
             result = subprocess.run([sys.executable, '-I', '-B', str(script)],
                                     cwd=root, env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)

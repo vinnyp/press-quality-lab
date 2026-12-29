@@ -11,7 +11,6 @@ STEERING_LIST = 'internal/docrefs/steering-unmapped-rules.txt'
 STEERING_LEDGER = 'internal/docrefs/steering-rule-ledger.json'
 KITS = [('conformance', LIST, LEDGER), ('steering', STEERING_LIST, STEERING_LEDGER)]
 PENDING = 'internal/corpusrunner/pending.txt'
-OFFLINE_DIFFERENCES = 'testdata/offline-legacy-differences.json'
 PINS = 'internal/kitpath/legacy-pins.txt'
 RUNNER = 'internal/corpusrunner/runner_test.go'
 
@@ -30,10 +29,6 @@ def compare(base, current, base_has_ledger):
 
 
 def compare_pending(base, current, base_has_runner, path=PENDING):
-    # U9's exact, rule-backed differences are checked by the corpus, not a
-    # pending-case allowance. U13 removes this file and this one exception.
-    if path == OFFLINE_DIFFERENCES:
-        return []
     if current is None:
         return ['pending case list removed']
     if base is None:
@@ -85,7 +80,7 @@ def main():
             previous = at_base(base, listing)
         failures = compare(previous, current, base_ledger is not None)
         problems += [(family + ': ' if family == 'steering' else '') + p for p in failures]
-    for listing in (PENDING, OFFLINE_DIFFERENCES):
+    for listing in (PENDING,):
         current = Path(listing).read_text() if Path(listing).exists() else None
         problems += compare_pending(at_base(base, listing), current,
                                     at_base(base, RUNNER) is not None, listing)

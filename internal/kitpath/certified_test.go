@@ -48,7 +48,7 @@ func TestCertificationPathsAreIndependent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, setting := range []string{"kitpath.Current", "kitpath.Offline", "kitpath.Version"} {
+		for _, setting := range []string{"kitpath.Current", "kitpath.Version"} {
 			if strings.Contains(string(data), setting) {
 				t.Errorf("%s uses grading setting %s", name, setting)
 			}

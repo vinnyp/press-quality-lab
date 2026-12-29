@@ -107,7 +107,7 @@ func TestOfflineSubjectPreservationInventory(t *testing.T) {
 	if err := Read("../../testdata/offline-subject-preserved.json", &inventory); err != nil {
 		t.Fatal(err)
 	}
-	kit := "../../" + kitpath.Offline
+	kit := "../../" + kitpath.Certified
 	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
 	if err != nil {
 		t.Fatal(err)

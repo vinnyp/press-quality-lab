@@ -107,7 +107,7 @@ func TestReplayGradeSealedSet(t *testing.T) {
 	if err := os.WriteFile(subPath, strictjson.Write(s), 0600); err != nil {
 		t.Fatal(err)
 	}
-	set, err := filepath.Abs(kitpath.Resolve(".", kitpath.Offline) + "/recordings/known-good-get")
+	set, err := filepath.Abs(kitpath.Resolve(".", kitpath.Certified) + "/recordings/known-good-get")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestReplayGradeIdentityRefusal(t *testing.T) {
 			path := replayGradeBinary(t)
 			subjectPath, home := frontHookSubject(t)
 			set := filepath.Join(t.TempDir(), "set")
-			if err := os.CopyFS(set, os.DirFS(kitpath.Resolve(".", kitpath.Offline)+"/recordings/known-good-get")); err != nil {
+			if err := os.CopyFS(set, os.DirFS(kitpath.Resolve(".", kitpath.Certified)+"/recordings/known-good-get")); err != nil {
 				t.Fatal(err)
 			}
 			factsPath := filepath.Join(set, "facts.json")
@@ -240,7 +240,7 @@ func TestReplayPlaceholderBinaryNotRefused(t *testing.T) {
 	if err := os.WriteFile(subjectPath, strictjson.Write(s), 0600); err != nil {
 		t.Fatal(err)
 	}
-	set, err := filepath.Abs(kitpath.Resolve(".", kitpath.Offline) + "/recordings/known-good-get")
+	set, err := filepath.Abs(kitpath.Resolve(".", kitpath.Certified) + "/recordings/known-good-get")
 	if err != nil {
 		t.Fatal(err)
 	}

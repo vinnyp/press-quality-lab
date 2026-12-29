@@ -75,7 +75,7 @@ func Assemble(t *testing.T, kit, source string, c Case) Layout {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if filepath.Base(filepath.Clean(kit)) == filepath.Base(kitpath.Offline) {
+	if filepath.Base(filepath.Clean(kit)) == filepath.Base(kitpath.Certified) {
 		b, err = CompleteOfflineSubject(c, b)
 		if err != nil {
 			t.Fatal(err)

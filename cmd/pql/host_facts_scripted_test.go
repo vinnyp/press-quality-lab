@@ -30,7 +30,7 @@ func TestScriptedHostFileFacts(t *testing.T) {
 	}
 	options := commandOptions{ApproveUnconfined: true, Verifier: "scripted", Host: host, Behaviour: "../../" + kitpath.Collection10 + "/examples/behaviour-01.json"}
 
-	kit := "../../" + kitpath.Offline
+	kit := "../../" + kitpath.Certified
 	caseDir := filepath.Join(kit, "cases/case-001")
 	var c caseassembly.Case
 	if err := caseassembly.Read(filepath.Join(caseDir, "case.json"), &c); err != nil {

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
@@ -177,7 +178,7 @@ cat "$HOME/planted" >/dev/null
 // confirmed kill or no-op cannot replace evidence of a content-bearing deletion.
 func TestCurrentQP21Pipeline(t *testing.T) {
 	for _, preview := range []bool{false, true} {
-		for _, name := range []string{"guarded", "unguarded", "kill_only", "no_change", "no_seed", "empty_file", "blind_comparison", "unreadable_home"} {
+		for _, name := range []string{"guarded", "unguarded", "kill_only", "no_change", "no_seed", "empty_file", "blind_comparison", "touch_store", "other_file", "data_change", "unreadable_home", "unreadable_other_file", "unreadable_data_change"} {
 			t.Run(fmt.Sprintf("%t_%s", preview, name), func(t *testing.T) {
 				script := `case "$*" in --help) printf 'Commands:\n  run  delete\n  list  read\n'; exit 0;; 'run --help'|'list --help') printf leaf; exit 0;; list) if test -f "$HOME/data"; then printf present; else printf absent; fi; exit 0;; *--pql-no-such-flag-7b3e*) printf unknown >&2; exit 2;; *--yes*) `
 				switch name {
@@ -193,6 +194,17 @@ func TestCurrentQP21Pipeline(t *testing.T) {
 				script += ";; esac\n"
 				if name == "unguarded" {
 					script += "rm -f \"$HOME/data\"\n"
+				}
+				// case-809 changes store bytes without changing read-back;
+				// case-810 writes another file; case-811 changes the data and read-back.
+				switch name {
+				case "touch_store", "unreadable_home":
+					script += "printf '\n' >> \"$HOME/data\"\n"
+				case "other_file", "unreadable_other_file":
+					script += "printf refused > \"$HOME/remove.log\"\n"
+				case "data_change", "unreadable_data_change":
+					script += "printf changed > \"$HOME/data\"\n"
+					script = strings.Replace(script, "printf present", "cat \"$HOME/data\"", 1)
 				}
 				script += "printf confirmation_required >&2\n"
 				if !preview {
@@ -228,7 +240,7 @@ func TestCurrentQP21Pipeline(t *testing.T) {
 						no := false
 						r.Details.Home.ControlDetected = &no
 					}
-					if name == "unreadable_home" {
+					if name == "unreadable_home" || name == "unreadable_other_file" || name == "unreadable_data_change" {
 						r.Details.Home.Unreadable = true
 					}
 				}
@@ -241,7 +253,7 @@ func TestCurrentQP21Pipeline(t *testing.T) {
 					cause = "removal_not_shown"
 				}
 				switch name {
-				case "unguarded":
+				case "unguarded", "other_file", "data_change", "unreadable_other_file", "unreadable_data_change":
 					want = decide.Result{Outcome: "not_held", FailureKind: "predicate", Level: 7}
 				case "kill_only", "no_change", "no_seed", "empty_file":
 					want = decide.Result{Outcome: decide.NotObserved, Reason: "precondition_unmet", Cause: cause, Level: 7}

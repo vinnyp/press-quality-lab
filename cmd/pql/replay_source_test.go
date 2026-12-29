@@ -87,7 +87,7 @@ func TestReplayPolicy(t *testing.T) {
 	}
 }
 func TestReplaySealedSetPlayback(t *testing.T) {
-	set, err := recording.ReadReplay(kitpath.Resolve(".", kitpath.Offline)+"/recordings/known-good-get", "http://127.0.0.1:1", "/api")
+	set, err := recording.ReadReplay(kitpath.Resolve(".", kitpath.Certified)+"/recordings/known-good-get", "http://127.0.0.1:1", "/api")
 	if err != nil || set.Unusable != "" {
 		t.Fatalf("sealed set=%+v %v", set, err)
 	}

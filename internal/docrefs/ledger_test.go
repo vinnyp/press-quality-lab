@@ -188,7 +188,7 @@ func proofExists(root, cases, id string, p ruleProof) bool {
 		if !regexp.MustCompile(`^case-[0-9]{3,}$`).MatchString(p.Case) {
 			return false
 		}
-		kits := []string{kitpath.Current, kitpath.Offline}
+		kits := []string{kitpath.Current}
 		if strings.HasPrefix(id, "LS") {
 			kits = []string{kitpath.Steering}
 		}
@@ -434,7 +434,7 @@ func TestRuleLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	pending := listEntries(string(data))
-	cases, err := os.ReadFile(filepath.Join(root, kitpath.Offline+"/CASES.md"))
+	cases, err := os.ReadFile(filepath.Join(root, kitpath.Certified+"/CASES.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

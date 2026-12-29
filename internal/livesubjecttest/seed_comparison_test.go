@@ -23,7 +23,7 @@ func TestSeedComparison(t *testing.T) {
 	if destination == "" {
 		t.Skip("set PQL_SEED_COMPARISON to an external report file")
 	}
-	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Offline) + "/subjects/live-forms.json")
+	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Certified) + "/subjects/live-forms.json")
 	if err != nil {
 		t.Fatal(err)
 	}

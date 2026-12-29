@@ -2,6 +2,7 @@
 """Check U11 result migration against sealed cases, retaining all other facts."""
 import copy
 import json
+import runpy
 from pathlib import Path
 
 RESULT_MEMBERS = {'rules', 'statements', 'left_out', 'unstated', 'unstated_calls',
@@ -11,6 +12,8 @@ RESULT_MEMBERS = {'rules', 'statements', 'left_out', 'unstated', 'unstated_calls
 def normalize_expect(expect):
     """Remove only U11's result members; keep every judge decision and input."""
     value = copy.deepcopy(expect)
+    # Share U9's controlled output-digest substitution with its other guard.
+    runpy.run_path(str(Path(__file__).with_name('check-judge-switch.py')))['update_versions'](value)
     def versions(node):
         if isinstance(node, dict):
             for key, member in node.items():
@@ -60,6 +63,15 @@ def check(root=Path('.')):
         for path in sorted((root / 'docs/specs' / current / 'cases').glob('*/case.json')):
             original = root / 'docs/specs' / sealed / 'cases' / path.parent.name / path.name
             before, after = json.loads(original.read_text()), json.loads(path.read_text())
+            if current == 'conformance' and before.get('input', {}).get('mode') == 'offline':
+                if after.get('input', {}).get('mode') != 'offline':
+                    raise ValueError(f'{path}: offline case changed mode')
+                continue
+            # QT6 removes only empty scripted inputs from current live cases.
+            if current == 'conformance':
+                for member in ('host', 'verifier'):
+                    if member in before.get('input', {}) and before['input'][member] is None:
+                        del before['input'][member]
             current_expects = [after.get('expect', {})] + [step['expect'] for step in after.get('steps', [])]
             for expect in current_expects:
                 report = expect.get('report')

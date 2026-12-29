@@ -131,7 +131,7 @@ func TestCheckParts(t *testing.T) {
 		t.Fatalf("check parts: script %v, workflow %v", declared, workflowParts)
 	}
 	all := listedSteps(t, "check.sh", "CHECK_PART", "all", false)
-	want := strings.Fields("gate build uv-deps current-judge-controls kit judge-cases current-judge-kit collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-legacy-kit-conformance-collection-1.3 collection-legacy-kit-conformance-collection-1.4 collection-legacy-kit-conformance-collection-1.5 collection-legacy-kit-steering-collection-1.0 collection-legacy-kit-steering-collection-1.1 collection-legacy-kit-steering-collection-1.2 current-conformance-kit current-steering-kit collection-state collection-kit collection-schemas collection-controls cases collection-draft live-coverage promotion-tests approved-tests migration-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file behaviour ids-cross-check outcomes engine-baselines corpus-schema-controls ratchet-audit-schema corpus-records export rule-growth")
+	want := strings.Fields("gate build uv-deps current-judge-controls kit judge-cases current-judge-kit collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-legacy-kit-conformance-collection-1.3 collection-legacy-kit-conformance-collection-1.4 collection-legacy-kit-conformance-collection-1.5 collection-legacy-kit-steering-collection-1.0 collection-legacy-kit-steering-collection-1.1 collection-legacy-kit-steering-collection-1.2 current-conformance-kit current-steering-kit collection-state collection-kit collection-schemas collection-controls cases collection-draft live-coverage promotion-tests approved-tests migration-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file engine-baselines corpus-schema-controls ratchet-audit-schema corpus-records export rule-growth")
 	if !reflect.DeepEqual(all, want) {
 		t.Fatalf("check inventory: got %v, want %v", all, want)
 	}
@@ -153,7 +153,7 @@ func TestCheckParts(t *testing.T) {
 		t.Fatalf("check partition: got %v, want %v", union, all)
 	}
 	first := strings.Fields("build uv-deps current-judge-controls kit judge-cases current-judge-kit collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-legacy-kit-conformance-collection-1.3 collection-legacy-kit-conformance-collection-1.4 collection-legacy-kit-conformance-collection-1.5 collection-legacy-kit-steering-collection-1.0 collection-legacy-kit-steering-collection-1.1 collection-legacy-kit-steering-collection-1.2 current-conformance-kit current-steering-kit collection-state collection-kit collection-schemas collection-controls cases approved-tests")
-	second := strings.Fields("build uv-deps collection-state collection-draft live-coverage promotion-tests migration-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file behaviour ids-cross-check outcomes engine-baselines corpus-schema-controls ratchet-audit-schema export rule-growth")
+	second := strings.Fields("build uv-deps collection-state collection-draft live-coverage promotion-tests migration-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file engine-baselines corpus-schema-controls ratchet-audit-schema export rule-growth")
 	seen := map[string]int{}
 	for i, part := range []string{"kits-1", "kits-2"} {
 		steps := listedSteps(t, "check.sh", "CHECK_PART", part, true)
@@ -260,7 +260,7 @@ func TestCheckCorpusDefaultArguments(t *testing.T) {
 	}
 	for _, row := range []struct{ marker, want string }{
 		{" PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES=", "--offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m"},
-		{" PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py", "--offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit kit --offline-kit root/offline --offline-differences root/testdata/offline-legacy-differences.json --pending internal/corpusrunner/pending.txt --copies copies/conformance"},
+		{" PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py", "--offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit kit --pending internal/corpusrunner/pending.txt --copies copies/conformance"},
 	} {
 		var line string
 		for _, candidate := range strings.Split(string(data), "\n") {
@@ -273,7 +273,7 @@ func TestCheckCorpusDefaultArguments(t *testing.T) {
 		}
 		// Run the actual command with empty optional arrays, as all and corpus do.
 		// The stand-in prints arguments without building or validating anything.
-		script := "selection=(); shard=(); corpus_copies=copies; COLLECTION_KIT=kit; ROOT=root; OFFLINE_KIT_PATH=offline; uv() { shift; printf '%s\\n' \"$@\"; }; " + line
+		script := "selection=(); shard=(); corpus_copies=copies; COLLECTION_KIT=kit; ROOT=root; uv() { shift; printf '%s\\n' \"$@\"; }; " + line
 		out, err := exec.Command("bash", "-euc", script).CombinedOutput()
 		if err != nil || !reflect.DeepEqual(strings.Fields(string(out)), strings.Fields(row.want)) {
 			t.Fatalf("default corpus arguments: %v: %s, want %s", err, out, row.want)
@@ -443,5 +443,57 @@ func TestPythonTestRunControls(t *testing.T) {
 				t.Fatalf("got %v, %v; want %v", got, err, row.want)
 			}
 		})
+	}
+}
+
+// QT6 QE19: the current conformance runner must judge offline inputs as well
+// as live/replay; its default mode intentionally selects live/replay only.
+func TestCheckCurrentCaseModes(t *testing.T) {
+	data, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := regexp.MustCompile(`(?ms)^check_collection_validation\(\) \{\n.*?^}\n`).FindString(string(data))
+	if block == "" {
+		t.Fatal("collection validation absent")
+	}
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "cases"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	script := `set -euo pipefail
+ ROOT=$1
+ kit_families=(conformance)
+ kit_paths=(.)
+ kit_roots=("$ROOT")
+ kit_drafts=(1)
+ CONFORMANCE_KIT="$ROOT"
+ step() { :; }
+ python3() { :; }
+ shasum() { :; }
+ uv() { printf '%s\n' "$*"; }
+ ` + block + "\ncheck_collection_validation\n"
+	cmd := exec.Command("bash", "-c", script, "case-modes", root)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	lines := strings.Split(string(out), "\n")
+	live, offline := 0, 0
+	for _, line := range lines {
+		if !strings.Contains(line, "runner.py --cases cases") {
+			continue
+		}
+		if !strings.Contains(line, "--judge") {
+			t.Fatal("case run lacks judge", line)
+		}
+		if strings.Contains(line, "--mode offline") {
+			offline++
+		} else {
+			live++
+		}
+	}
+	if live != 1 || offline != 1 {
+		t.Fatalf("current case modes: live=%d offline=%d: %s", live, offline, out)
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -24,7 +23,7 @@ import (
 
 func reportCase(t *testing.T, id string) (caseassembly.Case, caseassembly.Layout, []string) {
 	t.Helper()
-	kit := "../../" + kitpath.Offline
+	kit := "../../" + kitpath.Certified
 	source := filepath.Join(kit, "cases", id)
 	var c caseassembly.Case
 	if err := caseassembly.Read(filepath.Join(source, "case.json"), &c); err != nil {
@@ -38,7 +37,7 @@ func reportCase(t *testing.T, id string) (caseassembly.Case, caseassembly.Layout
 	}
 	l := caseassembly.Assemble(t, kit, source, runCase)
 	host := filepath.Join(l.Work, "host.json")
-	raw, err := json.Marshal(c.Input.Host)
+	raw, err := json.Marshal(runCase.Input.Host)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,67 +81,6 @@ func readReport(t *testing.T, diagnostic string) map[string]any {
 		t.Fatal(err)
 	}
 	return report
-}
-
-func TestReportCorpus(t *testing.T) {
-	t.Setenv("PQL_SCRIPTED_TRACE", "")
-	// QE16/QE23: real command paths for all collection exits; 64 and 2 from
-	// --named-list are exercised by TestRejectedJSONReport.
-	for _, id := range []string{"case-001", "case-010", "case-067", "case-003", "case-071", "case-100", "case-158", "case-169", "case-174", "case-177", "case-181"} {
-		t.Run(strings.ReplaceAll(id, "-", "_"), func(t *testing.T) {
-			c, _, args := reportCase(t, id)
-			var out, diagnostic bytes.Buffer
-			code := run(append(args, "--json"), strings.NewReader(""), &out, &diagnostic)
-			number, ok := c.Expect["exit_code"].(json.Number)
-			if !ok {
-				t.Fatal("invalid exit code")
-			}
-			wantCode, err := number.Int64()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if code != int(wantCode) {
-				t.Fatal(code, diagnostic.String())
-			}
-			report := readReport(t, diagnostic.String())
-			if !reflect.DeepEqual(report, c.Expect["report"]) {
-				t.Fatalf("report got %v want %v", report, c.Expect["report"])
-			}
-			if expected, ok := c.Expect["judge_output"]; ok {
-				decoder := json.NewDecoder(&out)
-				decoder.UseNumber()
-				var got any
-				if err := decoder.Decode(&got); err != nil {
-					t.Fatal(err)
-				}
-				if !reflect.DeepEqual(got, expected) {
-					t.Fatal("stdout differs from judge", got)
-				}
-				if err := decoder.Decode(&got); err != io.EOF {
-					t.Fatal("extra stdout")
-				}
-			} else if out.Len() != 0 {
-				t.Fatal("rejected run wrote stdout", out.String())
-			}
-		})
-	}
-	t.Run("EngineFault", func(t *testing.T) {
-		_, _, args := reportCase(t, "case-001")
-		old := collectionDependencies
-		collectionDependencies = func(o commandOptions) grade.Dependencies {
-			d := old(o)
-			d.IDs = func() (int, int) { return 0, 0 }
-			return d
-		}
-		var out, diagnostic bytes.Buffer
-		if code := run(append(args, "--json"), strings.NewReader(""), &out, &diagnostic); code != 70 {
-			t.Fatal(code)
-		}
-		report := readReport(t, diagnostic.String())
-		if report["host"] != "not_determined" || report["standing"] != nil || out.Len() != 0 {
-			t.Fatal(report, out.String())
-		}
-	})
 }
 
 func TestWithdrawalReportBeyond64(t *testing.T) {
@@ -215,7 +153,6 @@ func TestStandingScorecardCases(t *testing.T) {
 		{"case-181", "Anchor again."},
 		{"case-001", "Network use was not checked, and a result may depend on the network."},
 		{"case-964", "These rules are not approved: the build's commit is unknown."},
-		{"case-169", "pql grade: green (exit 0)"},
 		{"case-158", "These rules are not approved: the build's commit is unknown."},
 		{"case-174", "Anchor again."},
 	} {
@@ -242,10 +179,10 @@ func TestStandingScorecardCases(t *testing.T) {
 			if row.id == "case-001" && strings.Contains(out.String(), "self-test") {
 				t.Fatal("obsolete confinement qualification")
 			}
-			if row.id == "case-169" && strings.Contains(out.String(), "Confinement could not be verified on this machine.") {
+			if row.id == "case-001" && strings.Contains(out.String(), "Confinement could not be verified on this machine.") {
 				t.Fatal("retired gate advice survived", out.String())
 			}
-			if row.id == "case-169" {
+			if row.id == "case-001" {
 				input, ok := saved.JudgeInput.(strictjson.Object)
 				if !ok {
 					t.Fatal("missing judge input")

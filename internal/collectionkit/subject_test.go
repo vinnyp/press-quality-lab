@@ -70,7 +70,7 @@ func TestSubjectSourceDigestHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	var recording subjectRecording
-	decode(t, read(t, filepath.Join(root, kitpath.Offline, "behaviour/resolves-home.json")), &recording)
+	decode(t, read(t, filepath.Join(root, kitpath.Certified, "behaviour/resolves-home.json")), &recording)
 	for _, host := range []string{"darwin", "linux"} {
 		t.Run(host, func(t *testing.T) {
 			t.Setenv("GOOS", host)
@@ -249,7 +249,7 @@ func TestCollectionSubject(t *testing.T) {
 					testDefectSubject(t, binary, form)
 				}
 			}
-			recordingFile := filepath.Join(root, kitpath.Offline+"/behaviour", form+".json")
+			recordingFile := filepath.Join(root, kitpath.Certified+"/behaviour", form+".json")
 			b, err := os.ReadFile(recordingFile)
 			if os.IsNotExist(err) {
 				t.Fatalf("missing recording behaviour/%s.json; no recorder exists until phase 3's verifier (AGENTS.md, Checks)", form)
@@ -304,7 +304,7 @@ func TestCollectionSubject(t *testing.T) {
 				}
 				home := t.TempDir()
 				if !help {
-					subjectCopy(t, filepath.Join(root, kitpath.Offline+"/subjects", form, "seed"), home)
+					subjectCopy(t, filepath.Join(root, kitpath.Certified+"/subjects", form, "seed"), home)
 				}
 				first := entry.Confined[0]
 				// Signal and budget endings were checked by the macOS recorder when these recordings were made.

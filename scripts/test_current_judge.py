@@ -35,7 +35,7 @@ class CurrentJudgeControls(unittest.TestCase):
 
     def test_current_judge_kit_checks_schemas(self):
         text = (SCRIPTS.parent / 'check.sh').read_text()
-        functions = text[text.index('check_current_judge_kit() {'):text.index('check_current_judge_cases() {')]
+        functions = text[text.index('check_current_judge_kit() {'):text.index('check_judge_cases() {')]
         with tempfile.TemporaryDirectory(prefix='pql-current-kit-') as temporary:
             root = Path(temporary)
             kit = root / 'docs/specs/judge'
@@ -79,7 +79,7 @@ class CurrentJudgeControls(unittest.TestCase):
             stub.chmod(0o755)
             scratch = root / 'scratch'
             scratch.mkdir()
-            command = functions + '\nstep() { :; }; go() { printf "%s\n" "$*"; }; check_current_judge_cases'
+            command = functions + '\nstep() { :; }; go() { printf "%s\n" "$*"; }; check_judge_cases'
             def run():
                 return subprocess.run(['bash', '-euo', 'pipefail', '-c', command], cwd=root,
                     env=dict(os.environ, ROOT=str(root), TMPDIR=str(scratch)), capture_output=True, text=True, check=False)

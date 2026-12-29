@@ -130,7 +130,7 @@ func TestU19CheckOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(data)
-	for _, step := range []string{"kit", "collection-schemas", "outcomes", "export"} {
+	for _, step := range []string{"kit", "collection-schemas", "recording-tests", "export"} {
 		if !strings.Contains(text, "step "+step+" ") || strings.Index(text, "step rule-growth ") < strings.Index(text, "step "+step+" ") {
 			t.Errorf("rule growth precedes %s", step)
 		}

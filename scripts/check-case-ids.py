@@ -357,7 +357,7 @@ def check(cases, offline_only=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cases", type=Path, nargs="?", default=Path(__file__).resolve().parents[1] / Path(__file__).with_name("offline-kitpath.txt").read_text().strip() / "cases")
+    parser.add_argument("cases", type=Path, nargs="?", default=Path(__file__).resolve().parents[1] / Path(__file__).with_name("certified-kitpath.txt").read_text().strip() / "cases")
     parser.add_argument("--offline-only", action="store_true")
     args = parser.parse_args()
     try:

@@ -23,11 +23,11 @@ const currentHost = `{"system":{"kind":"macos","os_version":"X-test.1","os_build
 // QR1: this test checks the clause's behavior.
 func TestScriptedStanding(t *testing.T) {
 	// QR3, QT4: injected standing results and host facts survive the pipeline; changing standing leaves judge input unchanged.
-	recording, err := os.ReadFile("../../" + kitpath.Offline + "/behaviour/known-good.json")
+	recording, err := os.ReadFile("../../" + kitpath.Certified + "/behaviour/known-good.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	sourceCase := filepath.Join("../../", kitpath.Offline, "cases", "case-069")
+	sourceCase := filepath.Join("../../", kitpath.Certified, "cases", "case-069")
 	var oracleCase caseassembly.Case
 	if err := caseassembly.Read(filepath.Join(sourceCase, "case.json"), &oracleCase); err != nil {
 		t.Fatal(err)

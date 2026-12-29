@@ -70,7 +70,7 @@ func productionFixture(t *testing.T) *productionScenario {
 	}
 	// Collection 1.4 probes every command with a flag and a long argument, and `add` needs a name, so the
 	// fixture takes the 1.4 kit's own case-069 subject file, which opts `add` out of both.
-	subject, err := os.ReadFile("../../" + kitpath.Offline + "/cases/case-069/subject.json")
+	subject, err := os.ReadFile("../../" + kitpath.Certified + "/cases/case-069/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}

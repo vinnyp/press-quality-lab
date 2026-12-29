@@ -1,4 +1,4 @@
-"""Report collection 1.2 live coverage; informational unless --strict."""
+"""Report current conformance coverage; --strict enforces completeness."""
 import argparse
 import ast
 import json
@@ -39,7 +39,7 @@ def names_test(entry):
                              capture_output=True, check=True).stdout.decode().split('\0')
     go_names = set()
     for name in tracked:
-        if name.endswith('_test.go'):
+        if name.endswith('_test.go') and (ROOT / name).is_file():
             go_names.update(re.findall(r'(?m)^func\s+(Test[A-Za-z0-9_]+)\s*\(', (ROOT / name).read_text()))
     for name in names:
         if not name.startswith('scripts/'):
@@ -85,21 +85,14 @@ def entries(text):
 
 
 def uncovered(kit=KIT, specs=ROOT / 'scripts/live-cases'):
-    offline = ROOT / Path(__file__).with_name('offline-kitpath.txt').read_text().strip() if kit == KIT else None
     schema = json.loads((kit / 'schema/case.schema.json').read_text())
     pattern = schema['properties']['covers']['items']['pattern']
     tokens = {re.sub(r'\\(.)', r'\1', s) for s in pattern.removeprefix('^(?:').removesuffix(')$').split('|')}
     cases = [json.loads(p.read_text()) for p in (kit / 'cases').glob('*/case.json')]
-    if offline is not None:
-        historical = [json.loads(p.read_text()) for p in (offline / 'cases').glob('*/case.json')]
-        remaining = [c for c in historical if c['input'].get('mode') == 'offline']
-        if not cases or not remaining:
-            raise ValueError('empty case collection')
-        cases += remaining
     covered = {t for c in cases for t in c['covers']}
     live = (kit / 'live-and-replay.md').read_text()
     rules = set(re.findall(r'\*\*(QL[0-9]+)\.', live))
-    case_text = (offline / 'CASES.md').read_text() if offline is not None else (kit / 'CASES.md').read_text()
+    case_text = (kit / 'CASES.md').read_text()
     exemptions = list(entries(case_text))
     untested = [entry.split(':', 1)[0] + ': no test named'
                 for entry in exemption_entries(case_text) if not names_evidence(entry)]
@@ -107,7 +100,7 @@ def uncovered(kit=KIT, specs=ROOT / 'scripts/live-cases'):
     covered.update(t for _, listed in exemptions for t in listed if t in tokens)
     cited = {r for c in cases for r in c['rules']}
     # QT6 includes every specification file, not only the live extension.
-    for path in (offline if offline is not None else kit).glob('*.md'):
+    for path in kit.glob('*.md'):
         if path.name != 'CASES.md':
             rules.update(re.findall(r'\*\*(Q[A-Z][0-9]+)\.', path.read_text()))
     tags = set()

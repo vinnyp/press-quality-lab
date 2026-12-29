@@ -51,7 +51,7 @@ func liveInput(t *testing.T, source string, meta Object) Input {
 	}
 	root := "../../testdata/live-subject/assets"
 	if !in.Mode.IsLive() {
-		root = filepath.Join("../../", kitpath.Offline, "subjects", text(obj(meta["input"])["form"]))
+		root = filepath.Join("../../", kitpath.Current, "subjects", text(obj(meta["input"])["form"]))
 	}
 	if seed, ok := s["seed"].(string); ok {
 		base := filepath.Join(root, seed)

@@ -36,7 +36,7 @@ func additionalRun14(t *testing.T, binary string, args []string, empty bool) add
 			t.Fatal(err)
 		}
 	} else {
-		subjectCopy(t, "../../"+kitpath.Offline+"/subjects/known-good/seed", home)
+		subjectCopy(t, "../../"+kitpath.Certified+"/subjects/known-good/seed", home)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()

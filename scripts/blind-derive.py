@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-OFFLINE_KIT = ROOT / Path(__file__).with_name("offline-kitpath.txt").read_text().strip()
+OFFLINE_KIT = ROOT / Path(__file__).with_name("certified-kitpath.txt").read_text().strip()
 KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 STEERING_KIT = ROOT / Path(__file__).with_name('steering-kitpath.txt').read_text().strip()
 MISSING = '<missing>'
@@ -133,8 +133,8 @@ STEERING_README = """# Independent steering derivation
 
 Derive each answer from the kit text only:
 `@STEERING_KIT@/*.md` except `CASES.md`, its schemas,
-`testdata/live-subject/README.md`, judge 1.0's rulebook and contract, and
-collection @COLLECTION_VERSION@'s text except its `CASES.md`.
+`testdata/live-subject/README.md`, the current judge's rulebook and contract, and
+the current collection's text except its `CASES.md`.
 Never consult `oracle.py`, `runner.py`, `common.py`, either `CASES.md`, or
 any case's committed files. Use only these answer-free packets for case inputs.
 
@@ -148,8 +148,7 @@ Write answers.json in this form:
 `{"case-NNN": [{"step": 1, "path": "...", "value": null, "basis": "LSn …"}]}`.
 Use the actual derived JSON value. For an answer the text does not decide,
 use `{"value": "undecided", "basis": "…"}` in that answer's step/path row.
-""".replace("@STEERING_KIT@", STEERING_KIT.relative_to(ROOT).as_posix()).replace(
-    "@COLLECTION_VERSION@", KIT.name.removeprefix("conformance-collection-"))
+""".replace("@STEERING_KIT@", STEERING_KIT.relative_to(ROOT).as_posix())
 
 
 def steering_cases():

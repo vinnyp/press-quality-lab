@@ -25,6 +25,10 @@ def check(root=Path('.')):
         original = root / 'docs/specs' / sealed
         for category in ('cases', 'examples'):
             for path in sorted((base / category).rglob('*.json')):
+                if current == 'conformance' and category == 'cases':
+                    case_path = base / 'cases' / path.relative_to(base / 'cases').parts[0] / 'case.json'
+                    if json.loads((original / case_path.relative_to(base)).read_text()).get('input', {}).get('mode') == 'offline':
+                        continue
                 relative = path.relative_to(base)
                 additions = {'baseline-20-offline.json': 'baseline-01.json', 'baseline-20-replay.json': 'baseline-93.json'}
                 if path.name in additions:

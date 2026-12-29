@@ -66,21 +66,6 @@ class RecorderTest(unittest.TestCase):
             self.assertTrue(C['check_behaviour2'](changed))
             if changed['invocations'][0]['run']['leak_scan']['leaks']:
                 self.assertIn('unstarted program has a result', C['check_behaviour2'](changed))
-        compare = runpy.run_path(str(ROOT / 'scripts/compare_recordings.py'))
-        old = dict(run, markers={'could_not_start': True})
-        old['end'] = {'kind': 'exit', 'code': 71}
-        before = compare['projection'](old, old=True)
-        after = compare['projection'](run)
-        self.assertEqual(before['end'], after['end'])
-        delta = dict(case='synthetic', key=key(), field='end', expected={'all': {'kind':'exit','code':0,'budget':False}},
-                     mechanism='confinement', reason='historical launcher exit')
-        # Projection represents exec failure directly, without turning a real
-        # program's reserved exit codes into that end.
-        old['home_changes'] = {'changes': []}
-        before = compare['projection'](old, old=True)
-        self.assertEqual(compare['compare']('synthetic', key(), before, after, [delta])[0], [])
-        after['end'] = {'kind': 'exit', 'code': 127, 'budget': False}
-        self.assertTrue(compare['compare']('synthetic', key(), before, after, [delta])[0])
         for code in (126, 127):
             with self.subTest(code=code):
                 self.write('raise SystemExit(' + str(code) + ')')
@@ -529,24 +514,6 @@ for index, value in enumerate(forms):
             result = unittest.TestResult()
             with patch.dict(globals(), C=namespace), contextlib.redirect_stdout(io.StringIO()):
                 RecorderTest(witness).run(result)
-            self.assertTrue(result.failures or result.errors, old)
-
-    def test_start_failure_comparison_mutations(self):
-        path = ROOT / 'scripts/compare_recordings.py'
-        source = path.read_text()
-        changes = [
-            ("old and result.get('markers', {}).get('could_not_start')", 'False'),
-            ("if field == 'end' and expected == actual and isinstance(actual, dict) and actual.get('kind') == 'could_not_start':", 'if False:')]
-        original = runpy.run_path
-        for old, new in changes:
-            self.assertIn(old, source)
-            namespace = {'__file__':str(path), '__name__':'comparison_mutant'}
-            exec(compile(source.replace(old, new), '<comparison-mutant>', 'exec'), namespace)
-            def substituted(path, *args, **kwargs):
-                return namespace if str(path).endswith('/compare_recordings.py') else original(path, *args, **kwargs)
-            result = unittest.TestResult()
-            with patch.object(runpy, 'run_path', side_effect=substituted):
-                RecorderTest('test_could_not_start_and_shell_reserved_exit_codes').run(result)
             self.assertTrue(result.failures or result.errors, old)
 
     def test_cli_refuses_and_compares(self):

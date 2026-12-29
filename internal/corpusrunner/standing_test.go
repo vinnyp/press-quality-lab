@@ -14,7 +14,7 @@ func TestStoredStandingComparison(t *testing.T) {
 	fillOfflineRecordFixture(c, r.Record)
 	assertError(t, compareResult(c, in, r), "")
 	r.Record["standing"] = nil
-	assertError(t, compareResult(c, in, r), "offline differences do not match inventory: case-001")
+	assertError(t, compareResult(c, in, r), "offline record has standing")
 	for _, mode := range []string{"live", "replay"} {
 		t.Run(mode, func(t *testing.T) {
 			c, in, _, _ := fixture(t, "case-468")
@@ -39,7 +39,7 @@ func TestStoredPromotionOrder(t *testing.T) {
 	}
 	statements[0], statements[1] = statements[1], statements[0]
 	r.Record["statements"] = statements
-	assertError(t, compareResult(c, in, r), "offline differences do not match inventory: case-158")
+	assertError(t, compareResult(c, in, r), "offline metadata differs: statements")
 }
 
 func TestBaselineStandingComparison(t *testing.T) {
@@ -108,7 +108,7 @@ func TestMachineBaselineSubstitution(t *testing.T) {
 			r.Record["rules"] = rules
 			assertError(t, compareResult(c, in, r), "")
 			baseline["standings"] = map[string]any{"outside": host}
-			assertError(t, compareResult(c, in, r), "offline differences do not match inventory: case-069")
+			assertError(t, compareResult(c, in, r), "offline baseline has standings")
 		})
 	}
 }

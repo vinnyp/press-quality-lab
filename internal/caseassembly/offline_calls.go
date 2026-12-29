@@ -28,7 +28,7 @@ func oracleHelpWalk(c Case) (map[string]oracleHelp, []any, error) {
 		return help, found, nil
 	}
 	var behaviour map[string]any
-	path := filepath.Join(kitpath.Resolve(".", "."), kitpath.Offline, "behaviour", c.Input.Form+".json")
+	path := filepath.Join(kitpath.Resolve(".", "."), kitpath.Certified, "behaviour", c.Input.Form+".json")
 	if err := Read(path, &behaviour); err != nil {
 		return nil, nil, err
 	}

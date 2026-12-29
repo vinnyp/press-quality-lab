@@ -940,8 +940,8 @@ def twin_problems(cases, specs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('kit', type=Path, nargs='?', default=Path(__file__).resolve().parents[1] / Path(__file__).with_name('offline-kitpath.txt').read_text().strip())
-    parser.add_argument('cases', type=Path, nargs='?', default=Path(__file__).resolve().parents[1] / Path(__file__).with_name('offline-kitpath.txt').read_text().strip() / 'cases')
+    parser.add_argument('kit', type=Path, nargs='?', default=Path(__file__).resolve().parents[1] / Path(__file__).with_name('certified-kitpath.txt').read_text().strip())
+    parser.add_argument('cases', type=Path, nargs='?', default=Path(__file__).resolve().parents[1] / Path(__file__).with_name('certified-kitpath.txt').read_text().strip() / 'cases')
     args = parser.parse_args()
     problems = twin_problems(args.cases, Path(__file__).with_name('live-cases'))
     for problem in problems:

@@ -60,7 +60,7 @@ func TestCurrentIndependentRulesComparison(t *testing.T) {
 					target[field] = "wrong"
 				}
 				encode()
-				wantError := "offline differences do not match inventory: case-069"
+				wantError := "offline rules differ"
 				if surface == "report" {
 					wantError = "report differs"
 				}

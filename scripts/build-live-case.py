@@ -16,7 +16,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-OFFLINE_KIT = ROOT / Path(__file__).with_name("offline-kitpath.txt").read_text().strip()
+OFFLINE_KIT = ROOT / Path(__file__).with_name("certified-kitpath.txt").read_text().strip()
 KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 SPECS = ROOT / 'scripts/live-cases'
 PROFILES = ROOT / 'scripts/live-profiles'

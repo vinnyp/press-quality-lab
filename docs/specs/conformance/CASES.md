@@ -1,8 +1,12 @@
 # Conformance cases
 
-The 19 offline pilot conversions below are in this folder. The remaining offline
-cases stay in `docs/specs/conformance-collection-1.5/` until conversion. Recording
-and real-run timing of this pilot belong to the next U13 task.
+All 281 offline cases run from this folder. The match list in
+`testdata/offline-case-match.json` accounts for all 319 historical offline cases:
+281 real cases, 10 engine fault tests and 28 stated retirements. The sealed
+folder is retained only for old code and fixture tests until U15 and U16.
+`check.sh` runs current judge inputs through this folder's `runner.py` and the
+built judge, validates their schemas and exports their inputs. The real-case
+job runs the released engine and checks its calls against the recordings.
 
 Corpus: complete
 
@@ -864,23 +868,14 @@ QL70's guard and mark apply only to a replay of a set of recording version 1. A 
 | case-890 | live, rejected file | `known_good` | An empty `may_be_empty` reason: rejected, exit 2 | QS13 |  |
 
 
-## Offline pilot conversions
+## Offline conversions
 
-Generate a new case with `go run -tags scripted ./scripts/offlineconvert --out docs/specs/conformance/cases <id>`.
-The destination must not exist. Check existing bytes with the same command and
-`--check`. The converter verifies the sealed input digests in
-`testdata/offline-case-match.json`, accepts only the `real` route, and uses the
-independent expectations in `internal/caseassembly/` and the reviewed differences
-in `testdata/offline-legacy-differences.json`. It runs neither the engine nor the
-subject. Subject declarations are completed to version 1.5 unless the case tests
-a rejection or older-version compatibility; those subjects retain their bytes. QE9's real target tiers replace
-the scripted tiers; QE19's machine and build facts remain independently
-substitutable by the later runner. Descriptive evidence members retain sealed
-values; QE19 does not compare their content. Baseline files retain their original versions and bytes. QE1 reads versions
-1.0 and 1.1 outside the current schema; QR22 refuses a confined baseline before
-collection. Each converted baseline is validated against its own version's schema.
-The converter removes citations to retired rules, adds `expect.rule` when needed,
-and rejects an empty rule list or a `covers` tag naming an undefined rule.
+Conversion is complete. The migration converter and temporary difference
+inventory have been removed. Baseline files retain their original versions and
+bytes; QR22 refuses a confined baseline before collection. Every case with a
+judge input is checked by the current runner and built judge, and the real-case
+tests compare the engine's observations and calls with the current expectations
+and recordings.
 The route inventory has 281 real, 10 fault and 28 reason entries; case-963 is a
 reason entry because resolves-home only exercised the retired macOS profile.
 Case-947 is a reason entry because QS1 now accepts its version 1.5; turning

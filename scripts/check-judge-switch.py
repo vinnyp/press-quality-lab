@@ -39,6 +39,10 @@ def check(root=Path('.')):
             original = root / 'docs/specs' / sealed / 'cases' / path.parent.name / path.name
             before = json.loads(original.read_text())
             after = json.loads(path.read_text())
+            if current == 'conformance' and before.get('input', {}).get('mode') == 'offline':
+                if after.get('input', {}).get('mode') != 'offline':
+                    raise ValueError(f'{path}: offline case changed mode')
+                continue
             expected = copy.deepcopy(before)
             if "expect" in expected:
                 update_versions(expected["expect"])

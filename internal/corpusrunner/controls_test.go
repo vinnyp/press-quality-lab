@@ -14,7 +14,6 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
 func read(t *testing.T, path string, v any) {
@@ -25,14 +24,6 @@ func read(t *testing.T, path string, v any) {
 }
 func fixture(t *testing.T, id string) (caseassembly.Case, map[string]any, map[string]any, map[string]any) {
 	t.Helper()
-	current := "../../" + kitpath.Current
-	_, err := os.Stat(filepath.Join(current, "cases", id, "case.json"))
-	if err == nil {
-		return fixtureAt(t, current, id)
-	}
-	if !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
 	return fixtureAt(t, offlineKit, id)
 }
 func fixtureAt(t *testing.T, kit, id string) (caseassembly.Case, map[string]any, map[string]any, map[string]any) {
@@ -421,15 +412,6 @@ func TestReviewControls(t *testing.T) {
 	t.Run("zero_trace", func(t *testing.T) {
 		c, in, s, p := fixture(t, "case-001")
 		assertError(t, checkTrace(c, s, in, p, trace{}), "trace not read")
-	})
-	t.Run("real_pending", func(t *testing.T) {
-		assertError(t, realPending("synthetic-renamed", map[string]bool{"synthetic-renamed": true}, "offline"), "")
-		assertError(t, realPending("case-069", nil, ""), "")
-		assertError(t, realPending("case-070", nil, ""), "")
-		assertError(t, realPending("case-143", map[string]bool{"case-143": true}, ""), "real-verifier pending membership differs: case-143")
-		assertError(t, realPending("case-143", nil, ""), "")
-		assertError(t, realPending("case-069", map[string]bool{"case-069": true}, ""), "real-verifier pending membership differs: case-069")
-		assertError(t, realPending("case-070", map[string]bool{"case-070": true}, ""), "real-verifier pending membership differs: case-070")
 	})
 	t.Run("top_level_extra", func(t *testing.T) {
 		_, want, _, _ := fixture(t, "case-001")

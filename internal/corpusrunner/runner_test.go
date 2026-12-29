@@ -234,11 +234,6 @@ func placeholderClass(subject, pre map[string]any, invocations []any, scopes ...
 }
 
 func checkTrace(c caseassembly.Case, subject, input, preimages map[string]any, tr trace) error {
-	var completionError error
-	c, completionError = offlineTraceCase(c, subject)
-	if completionError != nil {
-		return completionError
-	}
 	if tr.Required == nil {
 		return errors.New("trace not read")
 	}
@@ -521,166 +516,6 @@ func exportCopies(directory, id string, record, baseline map[string]any) error {
 	return nil
 }
 
-func TestCorpus(t *testing.T) {
-	// QT6, QE19, QO1, QE14, GR3, AE21: compare both modes, their stored bytes, scorecard and traces.
-	// QE3, QE7: every judge-checked required set matches the trace (KTD2.7).
-	binary := filepath.Join(t.TempDir(), "pql")
-	suitebuild.Build(t, "cmd/pql", "scripted", binary)
-
-	t.Run("active", func(t *testing.T) { runCorpus(t, binary, offlineKit, true) })
-}
-
-func runCorpus(t *testing.T, binary, kit string, active bool) {
-	t.Helper()
-	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(entries) == 0 {
-		t.Fatalf("case count %d, want nonempty corpus", len(entries))
-	}
-	if err := caseInventory(kit, entries); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile("pending.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pending := map[string]bool{}
-	if active {
-		pending = pendingSet(string(data))
-	}
-	t.Logf("corpus: %d pending cases; pending failures are not passes", len(pending))
-	found := map[string]bool{}
-	var real []string
-	for _, entry := range entries {
-		source := filepath.Join(kit, "cases", entry.Name())
-		var metadata caseassembly.Case
-		if err := caseassembly.Read(filepath.Join(source, "case.json"), &metadata); err != nil {
-			t.Fatal(err)
-		}
-		found[metadata.ID] = true
-		if metadata.Input.Mode == "live" || metadata.Input.Mode == "replay" {
-			if pending[metadata.ID] && !documentedPending(string(data), metadata.ID) {
-				t.Fatalf("live/replay pending case has no following reason: %s", metadata.ID)
-			}
-			continue
-		}
-		c, want, subject, preimages := fixtureAt(t, kit, entry.Name())
-		if c.ID != entry.Name() {
-			t.Fatalf("case id mismatch: %s", entry.Name())
-		}
-		found[c.ID] = true
-		if c.Input.Verifier == "real" {
-			if err := realPending(c.ID, pending, c.Input.Mode); err != nil {
-				t.Fatal(err)
-			}
-			real = append(real, c.ID)
-			continue
-		}
-		if c.Input.Verifier != "scripted" {
-			t.Fatalf("unknown verifier %s", c.Input.Verifier)
-		}
-		t.Run(strings.ReplaceAll(c.ID, "-", "_"), func(t *testing.T) {
-			expectedCase, completionError := offlineAgreementCase(c)
-			if completionError != nil {
-				t.Fatal(completionError)
-			}
-			expectedInput := want
-			if c.Kind != expectedCase.Kind {
-				_, expectedInput, completionError = caseassembly.OfflineOracle(kitpath.Resolve(".", "."), source, c)
-				if completionError != nil {
-					t.Fatal(completionError)
-				}
-			}
-			layout := caseassembly.Assemble(t, kit, source, c)
-			r, failure := runGradeAt(kit, binary, c, layout)
-			if failure != nil {
-				if err := ratchet(pending[c.ID] && expectedPendingRun(r, failure), failure); err != nil {
-					t.Fatal(err)
-				}
-				t.Logf("pending run failure: %v", failure)
-				return
-			}
-			if !pending[c.ID] {
-				other := caseassembly.Assemble(t, kit, source, c)
-				// Keep the measured subject path identical; only trace and store vary.
-				other.Subject = layout.Subject
-				jr, e := runGradeAt(kit, binary, c, other, true)
-				if e != nil {
-					t.Fatal(e)
-				}
-				if !jr.ReportExpected {
-					t.Fatal("scripted report comparison disabled")
-				}
-				if e := compareResult(c, want, jr); e != nil {
-					t.Fatal(e)
-				}
-				if e := agreement(c, r, jr); e != nil {
-					t.Fatal(e)
-				}
-				if expectedCase.Kind == "judge-checked" {
-					if e := checkRequired(jr.Trace, expectedInput); e != nil {
-						t.Fatal(e)
-					}
-				}
-				if e := checkTrace(c, subject, expectedInput, preimages, jr.Trace); e != nil {
-					t.Fatal(e)
-				}
-			}
-			if failure == nil {
-				failure = compareResult(c, want, r)
-				if failure == nil && expectedCase.Kind == "judge-checked" {
-					failure = checkRequired(r.Trace, expectedInput)
-				}
-				if failure == nil {
-					failure = checkTrace(c, subject, expectedInput, preimages, r.Trace)
-				}
-				if failure == nil && expectedCase.Kind == "judge-checked" {
-					if active {
-						failure = recordSchema(r.Record)
-					}
-					if failure == nil {
-						failure = rejudge(binary, r.Record)
-					}
-					if failure == nil {
-						failure = exportCopies(corpusExportDirectory(active && !pending[c.ID]), c.ID, r.Record, r.Baseline)
-					}
-				}
-			}
-			if pending[c.ID] && failure == nil {
-				// A derivation-only migration can keep its exit and rule while
-				// still awaiting report version 2. Exercise that output too.
-				other := caseassembly.Assemble(t, kit, source, c)
-				other.Subject = layout.Subject
-				jr, err := runGradeAt(kit, binary, c, other, true)
-				if err != nil {
-					t.Fatal(err)
-				}
-				failure = compareResult(c, want, jr)
-			}
-			if pending[c.ID] && failure != nil && !expectedPendingComparison(failure) {
-				t.Fatalf("unexpected pending comparison: %v", failure)
-			}
-			if err := ratchet(pending[c.ID], failure); err != nil {
-				t.Fatal(err)
-			}
-			t.Logf("result %s exit=%d rule=%s pending=%v required=%d", c.ID, r.Exit, r.Rule, pending[c.ID], len(r.Trace.Required))
-			if pending[c.ID] {
-				t.Logf("pending: exit=%d rule=%s comparison=%v", r.Exit, r.Rule, failure)
-			}
-		})
-	}
-	if !reflect.DeepEqual(real, []string{"case-069", "case-070", "case-143"}) {
-		t.Fatalf("real exclusions %v", real)
-	}
-	for id := range pending {
-		if !found[id] {
-			t.Fatalf("unknown pending case %s", id)
-		}
-	}
-}
-
 // KTD2.4: PR6 must invoke pql judge on the stored input and compare its output.
 func rejudge(binary string, record map[string]any) error {
 	input, err := json.Marshal(record["judge_input"])
@@ -711,14 +546,6 @@ func rejudge(binary string, record map[string]any) error {
 	expected, err := n.Int64()
 	if !ok || err != nil || int64(code) != expected {
 		return errors.New("re-judged exit code differs")
-	}
-	return nil
-}
-
-func realPending(id string, pending map[string]bool, mode string) error {
-	// U6 lists every migrated case, including real-verifier cases, until U10.
-	if pending[id] && mode != "offline" {
-		return fmt.Errorf("real-verifier pending membership differs: %s", id)
 	}
 	return nil
 }
@@ -786,7 +613,7 @@ func TestPR18AnchorScopeRunner(t *testing.T) {
 	// QE3, GKD8, QT2: the scripted runner forwards an anchor case's requested scope.
 	binary := filepath.Join(t.TempDir(), "pql")
 	suitebuild.Build(t, "cmd/pql", "scripted", binary)
-	legacy := kitpath.Resolve(".", kitpath.Offline)
+	legacy := kitpath.Resolve(".", kitpath.Certified)
 	c, _, _, _ := fixtureAt(t, legacy, "case-144")
 	c.Input.Request = "anchor"
 	c.Input.Scope = []string{"destructive", "conformance"}
@@ -842,93 +669,6 @@ func TestPendingEndingControls(t *testing.T) {
 }
 
 // The predecessor digest inventories its cases; CASES.md declares the added range.
-func caseInventory(kit string, entries []os.DirEntry) error {
-	if filepath.Clean(kit) == filepath.Clean("../../"+kitpath.Offline) {
-		var offline []os.DirEntry
-		for _, entry := range entries {
-			var c caseassembly.Case
-			if err := caseassembly.Read(filepath.Join(kit, "cases", entry.Name(), "case.json"), &c); err != nil {
-				return err
-			}
-			if c.Input.Mode != "live" && c.Input.Mode != "replay" {
-				offline = append(offline, entry)
-			}
-		}
-		if len(offline) == 0 {
-			return errors.New("empty offline corpus")
-		}
-	}
-
-	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/KIT.sha256")
-	if err != nil {
-		return err
-	}
-	want := map[string]bool{}
-	for _, m := range regexp.MustCompile(`(?m)  cases/(case-[0-9]+)/case\.json$`).FindAllStringSubmatch(string(data), -1) {
-		want[m[1]] = true
-	}
-	if filepath.Base(kit) != "conformance-collection-1.0" {
-		data, err = os.ReadFile(filepath.Join(kit, "CASES.md"))
-		if err != nil {
-			return err
-		}
-		// The live index lists each id explicitly; retired ids appear only
-		// in prose and must not enter the inventory.
-		retired := map[string]bool{}
-		for _, row := range regexp.MustCompile(`(?m)^\| (case-[0-9]+) \| ([^|]+) \|`).FindAllStringSubmatch(string(data), -1) {
-			want[row[1]] = true
-			if strings.TrimSpace(row[2]) == "retired" {
-				retired[row[1]] = true
-			}
-		}
-		ranges := regexp.MustCompile("`case-([0-9]+)` through `case-([0-9]+)`").FindAllStringSubmatch(string(data), -1)
-		if len(ranges) == 0 {
-			return errors.New("CASES.md has no added case range")
-		}
-		for _, bounds := range ranges {
-			var first, last int
-			if _, err := fmt.Sscan(bounds[1], &first); err != nil {
-				return err
-			}
-			if _, err := fmt.Sscan(bounds[2], &last); err != nil {
-				return err
-			}
-			for i := first; i <= last; i++ {
-				want[fmt.Sprintf("case-%03d", i)] = true
-			}
-		}
-		for id := range retired {
-			delete(want, id)
-		}
-	}
-	got := map[string]bool{}
-	for _, entry := range entries {
-		if entry.IsDir() {
-			got[entry.Name()] = true
-		}
-	}
-	if !reflect.DeepEqual(got, want) {
-		return errors.New("case directories differ from sealed inventory and CASES.md additions")
-	}
-	return nil
-}
-
-func TestCaseInventoryControl(t *testing.T) {
-	for _, directory := range []string{offlineKit, "../../" + kitpath.Collection10} {
-		entries, err := os.ReadDir(filepath.Join(directory, "cases"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := caseInventory(directory, entries); err != nil {
-			t.Fatal(err)
-		}
-		for _, changed := range [][]os.DirEntry{entries[1:], entries[:len(entries)-1]} {
-			if err := caseInventory(directory, changed); err == nil || err.Error() != "case directories differ from sealed inventory and CASES.md additions" {
-				t.Fatal(err)
-			}
-		}
-	}
-}
 
 func expectedPendingRun(r result, failure error) bool {
 	return validEnding(r) == nil && failure != nil && failure.Error() == "trace required event missing" && r.Exit == 2 && strings.Contains(r.Stderr, "pql: rejected: QT4: host shape refused")

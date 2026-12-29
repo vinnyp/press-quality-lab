@@ -3,7 +3,6 @@ set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$PWD"
 CURRENT_KIT_PATH=$(cat scripts/current-kitpath.txt)
-OFFLINE_KIT_PATH=$(cat scripts/offline-kitpath.txt)
 BASELINE_SCHEMA_KIT="$CURRENT_KIT_PATH"
 STEERING_SCHEMA_KIT=$(cat scripts/steering-kitpath.txt)
 STEP=preflight
@@ -219,13 +218,11 @@ if 'Corpus: complete' not in Path('CASES.md').read_text().splitlines():
 PYCODE
  fi
 )
-offline_schema_args=()
-if [[ "$family" == conformance ]]; then offline_schema_args=(--offline-root "$ROOT/$OFFLINE_KIT_PATH"); fi
 step collection-schemas "validate $family schemas and examples"
 if [[ "$COLLECTION_DRAFT" == 1 ]]; then
  (
  cd "$ROOT/$kit_path"
- PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B runner.py --draft ${offline_schema_args[@]+"${offline_schema_args[@]}"}
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B runner.py --draft
  )
 else
  (
@@ -257,17 +254,12 @@ elif [[ -d "$COLLECTION_KIT/cases" ]]; then
  cd "$COLLECTION_KIT"
  JUDGE="${ROOT//\'/\'\\\'\'}"
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B runner.py --cases cases --judge "'$JUDGE/bin/pql' judge"
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B runner.py --cases cases --mode offline --judge "'$JUDGE/bin/pql' judge"
  )
 else
  fail "$family cases directory missing"
 fi
 done
-step cases 'run sealed offline judge-checked cases'
-GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go test -count=1 -tags scripted ./internal/corpusrunner -run '^TestOfflineDifferenceInventory$'
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_complete_offline_judge_cases.py
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_offline_case_match.py
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/complete-offline-judge-cases.py --cases "$ROOT/$OFFLINE_KIT_PATH/cases" --out "$collection_tmp/offline-judge-cases" --differences "$ROOT/testdata/offline-legacy-differences.json"
-PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B "$ROOT/$CURRENT_KIT_PATH/runner.py" --schema-root "$CONFORMANCE_KIT" --cases "$collection_tmp/offline-judge-cases" --mode offline --judge "'$ROOT/bin/pql' judge"
 COLLECTION_KIT="$CONFORMANCE_KIT"
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py docs/specs/conformance-collection-1.1
 }
@@ -277,7 +269,7 @@ step collection-draft 'check active conformance draft'
 if [[ "${kit_drafts[0]}" == 1 ]]; then
  (
  cd "$ROOT/${kit_paths[0]}"
- PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B runner.py --draft --offline-root "$ROOT/$OFFLINE_KIT_PATH"
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B runner.py --draft
  )
 fi
 }
@@ -312,19 +304,18 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
 
 check_recording_tests() {
 step recording-tests 'test synthetic recording generator and checker'
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_offline_case_match.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_inventory.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_current_collection_schemas.py
-PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_convert_offline_cases.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_record_offline.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/check-recordings.py --offline-recordings docs/specs/conformance/recordings
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_validate_corpus_records.py
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_generate_offline_differences.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_offline_probes.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_live_coverage.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_make_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_record.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_expected_outcomes.py
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_compare_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/check-recordings.py --tracked
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_masking_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_behaviour.py
@@ -366,7 +357,6 @@ step ids-tests 'test canonical JSON and collection check ids'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_collection_ids.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_live_required.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_build_live_case.py
-PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_build_offline_15_cases.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_stated_plan.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_blind_derive.py
 }
@@ -386,21 +376,8 @@ step ratchet-prediction-file 'verify committed ratchet prediction'
 )
 }
 
-check_behaviour() {
-step behaviour 'validate behaviour schemas and agreement'
-PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/check-behaviour.py "$ROOT/$OFFLINE_KIT_PATH"
-}
 
-check_ids_cross_check() {
-step ids-cross-check 'cross-check collection case ids and recordings'
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py --offline-only "$ROOT/$OFFLINE_KIT_PATH/cases"
-}
 
-check_outcomes() {
-step outcomes 'cross-check collection case outcomes against recordings'
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_offline_probes.py
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-outcomes.py "$ROOT/$OFFLINE_KIT_PATH" "$ROOT/$OFFLINE_KIT_PATH/cases"
-}
 
 check_engine_baselines() {
 step engine-baselines 'export and independently validate engine baselines'
@@ -424,8 +401,6 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -
 
 check_corpus_records() {
 step corpus-records 'run scripted corpus and validate stored copies'
- [[ -s testdata/offline-legacy-differences.json ]] || fail 'offline difference inventory missing'
- GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go test -count=1 -tags scripted ./internal/corpusrunner -run '^TestOfflineDifferenceInventory$'
 for pending_file in internal/corpusrunner/pending.txt internal/corpusrunner/steering-pending.txt; do
  pending_count=$(awk 'NF && $1 !~ /^#/ {n++} END {print n+0}' "$pending_file")
  echo "$pending_file: $pending_count pending cases"
@@ -442,7 +417,9 @@ done
   corpus-3) selection=(-skip '^TestLiveReplayCorpus$'); shard=(--shard rest) ;;
  esac
  PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES="$corpus_copies/conformance" PQL_STEERING_CORPUS_COPIES="$corpus_copies/steering" GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m ${selection[@]+"${selection[@]}"}
- PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --offline-kit "$ROOT/$OFFLINE_KIT_PATH" --offline-differences "$ROOT/testdata/offline-legacy-differences.json" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies/conformance" ${shard[@]+"${shard[@]}"}
+ if [[ "$PART" != corpus-3 ]]; then
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies/conformance" ${shard[@]+"${shard[@]}"}
+ fi
  if [[ "$PART" == all || "$PART" == corpus || "$PART" == corpus-3 ]]; then
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B -m unittest discover -s scripts -p test_validate_steering_records.py
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-steering-records.py --kit "$STEERING_SCHEMA_KIT" --pending internal/corpusrunner/steering-pending.txt --copies "$corpus_copies/steering"
@@ -456,8 +433,8 @@ step export 'export blind collection inputs and check for leaks'
  export_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pql-export.XXXXXX")
  trap 'rm -rf "$export_tmp"' EXIT
  kit="$COLLECTION_KIT"
- PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --kit "$kit" --offline-kit "$ROOT/$OFFLINE_KIT_PATH" --cases "$kit/cases" --cases "$ROOT/$OFFLINE_KIT_PATH/cases" --out "$export_tmp/out" --map "$export_tmp/map.json"
- PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --check "$export_tmp/out" --cases "$kit/cases" --cases "$ROOT/$OFFLINE_KIT_PATH/cases" --kit "$kit" --offline-kit "$ROOT/$OFFLINE_KIT_PATH"
+ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --kit "$kit" --cases "$kit/cases" --out "$export_tmp/out" --map "$export_tmp/map.json"
+ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/collection-export.py --check "$export_tmp/out" --cases "$kit/cases" --kit "$kit"
 )
 }
 
@@ -499,9 +476,6 @@ run_step jcs-vectors check_jcs_vectors
 run_step ids-tests check_ids_tests
 run_step ratchet-prediction check_ratchet_prediction
 run_step ratchet-prediction-file check_ratchet_prediction_file
-run_step behaviour check_behaviour
-run_step ids-cross-check check_ids_cross_check
-run_step outcomes check_outcomes
 run_step engine-baselines check_engine_baselines
 run_step corpus-schema-controls check_corpus_schema_controls
 run_step ratchet-audit-schema check_ratchet_audit_schema

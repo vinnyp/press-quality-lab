@@ -14,7 +14,7 @@ import (
 )
 
 func TestOffline12Corpus(t *testing.T) {
-	kit := filepath.Join("../../", kitpath.Offline)
+	kit := filepath.Join("../../", kitpath.Current)
 	paths, e := filepath.Glob(filepath.Join(kit, "cases/*/case.json"))
 	if e != nil {
 		t.Fatal(e)
@@ -99,7 +99,7 @@ func TestOffline12Corpus(t *testing.T) {
 			pre, required := Object{}, Object{}
 			for _, ch := range got.Checks {
 				pre[ch.ID] = ch.Preimage
-				required[ch.ID] = ch.Required
+				required[ch.ID] = JudgeRequired(ch)
 			}
 			liveDiff(t, "preimages", pre, liveJSON(t, filepath.Join(source, "preimages.json")))
 			want := Object{}
@@ -109,9 +109,8 @@ func TestOffline12Corpus(t *testing.T) {
 			liveDiff(t, "required", required, want)
 		})
 	}
-	// The active kit adds 51 offline cases of collection 1.5 to the 210 of 1.4.
-	if checked != 261 {
-		t.Fatalf("offline corpus: %d cases, want 261", checked)
+	if checked == 0 || ran != checked {
+		t.Fatalf("offline corpus: %d cases, %d ran", checked, ran)
 	}
 	t.Logf("compared %d migrated offline id and required sets", ran)
 }

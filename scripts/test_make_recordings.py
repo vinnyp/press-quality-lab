@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / (Path(__file__).with_name('offline-kitpath.txt').read_text().strip())
+KIT = ROOT / (Path(__file__).with_name('certified-kitpath.txt').read_text().strip())
 ORACLE = runpy.run_path(str(ROOT / 'scripts/make-recordings.py'))
 
 

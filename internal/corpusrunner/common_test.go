@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-const offlineKit = "../../" + kitpath.Offline
+const offlineKit = "../../" + kitpath.Certified
 
 func object(v any) map[string]any {
 	m, ok := v.(map[string]any)

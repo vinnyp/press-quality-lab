@@ -54,7 +54,7 @@ func (s *offlineSlowControl) RunControl() (time.Duration, int, error) {
 
 // QT8 QP11
 func TestOfflineFaults(t *testing.T) {
-	for _, fault := range []string{"slow_control", "changed_copy", "blind_comparison", "read_not_moved", "unreadable_home"} {
+	for _, fault := range []string{"slow_control", "slow_control_completed", "group_left", "changed_copy", "blind_comparison", "read_not_moved", "unreadable_home"} {
 		t.Run(fault, func(t *testing.T) {
 			for _, inject := range []bool{false, true} {
 				t.Run(map[bool]string{false: "control", true: "fault"}[inject], func(t *testing.T) {
@@ -79,6 +79,17 @@ func TestOfflineFaults(t *testing.T) {
 							want = decide.Result{Outcome: decide.NotObserved, Reason: "harness_fault", Level: 7}
 						} else {
 							wrapped.control = func(c *observe.Controls) { c.KnownFastWithin = true }
+						}
+					case "slow_control_completed":
+						// QH24/QO4: a slow control cannot invalidate a completed call.
+						if inject {
+							wrapped.control = func(c *observe.Controls) { c.KnownFastWithin = false }
+						}
+					case "group_left":
+						// QH23: a group that could not be ended is a harness fault.
+						if inject {
+							wrapped.run = func(r *observe.Run) { r.GroupLeft = true }
+							want = decide.Result{Outcome: decide.NotObserved, Reason: "harness_fault", Level: 7}
 						}
 					case "changed_copy":
 						// QH8: changed-copy facts enter the actual decision path.

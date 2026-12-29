@@ -11,18 +11,12 @@ def pending_entries(pending):
             if line.strip() and not line.strip().startswith('#')}
 
 
-def expected_cases(cases, pending, shard=None, offline_cases=None, offline_differences=None):
+def expected_cases(cases, pending, shard=None):
     excluded = pending_entries(pending)
     expected = set()
     found = set()
     documents = {}
     directories = sorted(cases.iterdir())
-    if offline_cases is not None:
-        offline = [p for p in sorted(offline_cases.iterdir())
-                   if json.loads((p / 'case.json').read_text())['input'].get('mode') == 'offline']
-        if not directories or not offline:
-            raise ValueError('empty case collection')
-        directories += offline
     for directory in directories:
         case = json.loads((directory / 'case.json').read_text())
         if case['id'] != directory.name:
@@ -31,29 +25,9 @@ def expected_cases(cases, pending, shard=None, offline_cases=None, offline_diffe
             raise ValueError('overlapping case id: ' + case['id'])
         found.add(case['id'])
         documents[case['id']] = case
-        if (case['kind'] == 'judge-checked' and (case['input']['verifier'] == 'scripted'
-                    or case['input'].get('mode') in ('live', 'replay'))
+        if (case['kind'] == 'judge-checked' and case['input'].get('mode') in ('live', 'replay')
                 and case['id'] not in excluded):
             expected.add(case['id'])
-    if offline_differences is not None:
-        inventory = json.loads(offline_differences.read_text())
-        listed = set()
-        for entry in inventory['cases']:
-            name = entry['id']
-            if name in listed:
-                raise ValueError('duplicate offline difference case: ' + name)
-            listed.add(name)
-            if name not in documents:
-                raise ValueError('unknown offline difference case: ' + name)
-            case = documents[name]
-            if case['input'].get('mode') != 'offline' or 'steering' in case['input'].get('scope', []):
-                raise ValueError('non-offline case in difference inventory: ' + name)
-            if not entry['differences'] or any(not change.get('rules') for change in entry['differences']):
-                raise ValueError('offline difference entry has no rule: ' + name)
-            if any(change['member'] == '/record_present' and change['new_present']
-                   and change['new'] is True for change in entry['differences']):
-                if name not in excluded:
-                    expected.add(name)
     if excluded - found:
         raise ValueError('unknown pending cases')
     if shard is None:
@@ -79,9 +53,9 @@ def expected_cases(cases, pending, shard=None, offline_cases=None, offline_diffe
     return selected
 
 
-def validate(kit, cases, pending, copies, shard=None, offline_cases=None, offline_differences=None):
+def validate(kit, cases, pending, copies, shard=None):
     # Import only in validation, so count controls run with plain isolated Python.
-    expected = expected_cases(cases, pending, shard, offline_cases, offline_differences)
+    expected = expected_cases(cases, pending, shard)
     wanted = {name + '.record.json' for name in expected}
     actual = {p.name for p in copies.iterdir()}
     # Baselines are validated only when a real path stores one.
@@ -91,9 +65,7 @@ def validate(kit, cases, pending, copies, shard=None, offline_cases=None, offlin
         raise ValueError('export file set differs: missing=' + repr(sorted(wanted - actual))
                          + ' extra=' + repr(sorted(actual - wanted)))
     if not expected:
-        count = len(pending_entries(pending))
-        print(f'nothing to validate: {count} pending')
-        return
+        raise ValueError('empty corpus part')
     import jsonschema
     from referencing import Registry, Resource
     # Resolve only resources in the sealed schema directory; never fetch refs.
@@ -123,13 +95,11 @@ def validate(kit, cases, pending, copies, shard=None, offline_cases=None, offlin
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--kit', type=Path, required=True)
-    parser.add_argument('--offline-kit', type=Path)
-    parser.add_argument('--offline-differences', type=Path)
     parser.add_argument('--pending', type=Path, required=True)
     parser.add_argument('--copies', type=Path, required=True)
     parser.add_argument('--shard', choices=('live-a', 'live-b', 'rest'))
     args = parser.parse_args()
-    validate(args.kit, args.kit / 'cases', args.pending, args.copies, args.shard, args.offline_kit / 'cases' if args.offline_kit else None, args.offline_differences)
+    validate(args.kit, args.kit / 'cases', args.pending, args.copies, args.shard)
 
 
 if __name__ == '__main__':
