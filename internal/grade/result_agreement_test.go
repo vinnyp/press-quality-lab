@@ -106,6 +106,7 @@ func TestResultFactsAgree(t *testing.T) {
 	}
 }
 
+// QO5
 func TestCrashSignalNamedBesideCheck(t *testing.T) {
 	// QE28 QO5: the predicate's failed check keeps the signal in its display copy.
 	display := record.EvidenceCopy{}

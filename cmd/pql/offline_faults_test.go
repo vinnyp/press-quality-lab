@@ -52,6 +52,7 @@ func (s *offlineSlowControl) RunControl() (time.Duration, int, error) {
 	return time.Millisecond, 0, nil
 }
 
+// QT8 QP11
 func TestOfflineFaults(t *testing.T) {
 	for _, fault := range []string{"slow_control", "changed_copy", "blind_comparison", "read_not_moved", "unreadable_home"} {
 		t.Run(fault, func(t *testing.T) {

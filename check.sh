@@ -265,6 +265,7 @@ done
 step cases 'run sealed offline judge-checked cases'
 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go test -count=1 -tags scripted ./internal/corpusrunner -run '^TestOfflineDifferenceInventory$'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_complete_offline_judge_cases.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_offline_case_match.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/complete-offline-judge-cases.py --cases "$ROOT/$OFFLINE_KIT_PATH/cases" --out "$collection_tmp/offline-judge-cases" --differences "$ROOT/testdata/offline-legacy-differences.json"
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B "$ROOT/$CURRENT_KIT_PATH/runner.py" --schema-root "$CONFORMANCE_KIT" --cases "$collection_tmp/offline-judge-cases" --mode offline --judge "'$ROOT/bin/pql' judge"
 COLLECTION_KIT="$CONFORMANCE_KIT"

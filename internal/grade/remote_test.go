@@ -10,6 +10,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QO8
 func TestOfflineLeftOutReachesJudgeWithoutEvidence(t *testing.T) {
 	o, d, saved := fixture(t)
 	o.JSON = true

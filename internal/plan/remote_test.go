@@ -27,6 +27,7 @@ func remoteRunbook(t *testing.T, second, third any) Plan {
 	return p
 }
 
+// QO8
 func TestRemoteRunbookMarks(t *testing.T) {
 	for _, r := range []struct {
 		name             string
@@ -58,6 +59,7 @@ func TestRemoteRunbookMarks(t *testing.T) {
 	}
 }
 
+// QO8 QP20
 func TestRemoteRefusalAndSecretMarks(t *testing.T) {
 	for _, unstated := range []bool{false, true} {
 		t.Run(map[bool]string{false: "remote", true: "unstated wins"}[unstated], func(t *testing.T) {
@@ -87,6 +89,7 @@ func TestRemoteRefusalAndSecretMarks(t *testing.T) {
 }
 
 // QE3: help cannot change exclusions fixed from the file before collection.
+// QO8
 func TestHelpKeepsFileExclusion(t *testing.T) {
 	p := remoteRunbook(t, true, false)
 	// Help makes an earlier call unstated. The already excluded suffix stays excluded.

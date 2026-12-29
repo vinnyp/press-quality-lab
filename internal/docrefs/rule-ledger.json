@@ -3103,6 +3103,150 @@
         "file": "cmd/pql/current_ql_test.go",
         "function": "TestCurrentQLMissingLive"
       }
+    ],
+    "QP11": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQP11Pipeline"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_faults_test.go",
+        "function": "TestOfflineFaults"
+      }
+    ],
+    "QP14": [
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- QP14: each limit it states is something the engine cannot observe, so no recording can show it. `TestSourceEOFRead`."
+      }
+    ],
+    "QP20": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQP21Pipeline"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteRefusalStarts"
+      },
+      {
+        "kind": "test",
+        "file": "internal/observe/refusal_seed_test.go",
+        "function": "TestRefusalSeedWithoutStoreSharedMemory"
+      }
+    ],
+    "QO5": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQO5ExternalKill"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_decision_test.go",
+        "function": "TestOfflineOutputDecision"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_agreement_test.go",
+        "function": "TestCrashSignalNamedBesideCheck"
+      }
+    ],
+    "QO8": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQO8PlaceholderPrefix"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteStarts"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineGuardWithoutPlanningRule"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteRunbookStarts"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteRefusalStarts"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineSharedProbeStarts"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineGuardGradeExit"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRefusalConfirmationSubcommandStarts"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/remote_test.go",
+        "function": "TestRemoteRunbookMarks"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/remote_test.go",
+        "function": "TestRemoteRefusalAndSecretMarks"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/remote_test.go",
+        "function": "TestHelpKeepsFileExclusion"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/remote_test.go",
+        "function": "TestOfflineLeftOutReachesJudgeWithoutEvidence"
+      }
+    ],
+    "QT8": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQP11Pipeline"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQP21Pipeline"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQT8ComparedPlace"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_faults_test.go",
+        "function": "TestOfflineFaults"
+      }
+    ],
+    "QP21": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQP21Pipeline"
+      }
     ]
   }
 }

@@ -88,6 +88,7 @@ func assertRemoteStarts(t *testing.T, log string, want []string) {
 }
 
 // QS6 QS14 QS15
+// QO8
 func TestOfflineRemoteStarts(t *testing.T) {
 	for _, r := range []struct {
 		name, listing      string
@@ -156,6 +157,7 @@ func mustRemoteStrings(t *testing.T, a plan.Array) []string {
 	return s
 }
 
+// QO8
 func TestOfflineGuardWithoutPlanningRule(t *testing.T) {
 	s, log := remoteStartSource(t, "Commands:\n  purge  (hidden) purge\n", 0)
 	p := remoteStartPlan(t, s, plan.Array{"records", "purge", "42"}, false, true, nil)
@@ -199,6 +201,7 @@ func selectRemoteChecks(p plan.Plan, keep func(plan.Check) bool) plan.Plan {
 	return p
 }
 
+// QO8
 func TestOfflineRemoteRunbookStarts(t *testing.T) {
 	for _, third := range []any{false, nil} {
 		t.Run(fmt.Sprint(third), func(t *testing.T) {
@@ -238,6 +241,7 @@ func TestOfflineRemoteRunbookStarts(t *testing.T) {
 	}
 }
 
+// QO8 QP20
 func TestOfflineRemoteRefusalStarts(t *testing.T) {
 	for _, unstated := range []bool{false, true} {
 		t.Run(fmt.Sprint(unstated), func(t *testing.T) {
@@ -275,6 +279,7 @@ func TestOfflineRemoteRefusalStarts(t *testing.T) {
 	}
 }
 
+// QO8
 func TestOfflineSharedProbeStarts(t *testing.T) {
 	for _, injected := range []bool{false, true} {
 		t.Run(fmt.Sprint(injected), func(t *testing.T) {
@@ -311,6 +316,7 @@ func TestOfflineSharedProbeStarts(t *testing.T) {
 	}
 }
 
+// QO8
 func TestOfflineGuardGradeExit(t *testing.T) {
 	s, log := remoteStartSource(t, "Commands:\n  purge  (hidden) purge\n", 0)
 	sub, parseErr := subject.Parse([]byte(pipelineSubject))
@@ -407,6 +413,7 @@ func TestOfflineComputationStartsApart(t *testing.T) {
 	}
 }
 
+// QO8 QP20
 func TestOfflineRefusalConfirmationSubcommandStarts(t *testing.T) {
 	s, log := remoteStartSource(t, "Commands:\n  purge  (hidden) purge\n", 0)
 	_ = remoteStartPlan(t, s, plan.Array{"records"}, false, true, nil)
