@@ -203,6 +203,8 @@ These rules turn one invocation of the subject into an outcome for the check it 
 10. the rules below for each invocation;
 11. the probe's or the predicate's own rules.
 
+**Which calls start.** Discovery's requests come first. After them, a call is made when at least one check that needs it (QO8) is decided by none of the reasons 1 and 3 to 6; reason 3 stops only a call that depends on the placeholder. A runbook's step that only the checks of later steps need is made under the same condition, until the runbook stops (QA7). A check whose calls start makes every call its rule names: what one of them showed does not stop the next. When the private copy has changed (QH8), nothing more is started from it.
+
 A computation is started only for a check that none of the reasons 1 and 3 to 7 decides.
 
 QS5's override of an otherwise held check comes last of all.
