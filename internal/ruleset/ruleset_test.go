@@ -1,0 +1,306 @@
+package ruleset
+
+import (
+	"encoding/json"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"runtime/debug"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/vinnyp/press-quality-lab/docs/specs"
+)
+
+func cleanInfo(commit string) debug.BuildInfo {
+	return debug.BuildInfo{Settings: []debug.BuildSetting{{Key: "vcs.revision", Value: commit}, {Key: "vcs.modified", Value: "false"}}}
+}
+
+func copyRules(t *testing.T) fstest.MapFS {
+	t.Helper()
+	files := fstest.MapFS{}
+	err := fs.WalkDir(specs.Files(), ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		data, err := fs.ReadFile(specs.Files(), path)
+		if err != nil {
+			return err
+		}
+		files[path] = &fstest.MapFile{Data: data}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+func approvedBytes(t *testing.T, result Result, names ...string) []byte {
+	t.Helper()
+	rows := []any{}
+	for _, name := range names {
+		rows = append(rows, map[string]any{"name": name, "judge": result.Judge, "conformance": result.Conformance, "steering": result.Steering})
+	}
+	data, err := json.Marshal(map[string]any{"approved": rows})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func answer(t *testing.T, files fs.FS, list []byte, info debug.BuildInfo) Result {
+	t.Helper()
+	got, err := describe(files, list, info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestApproval(t *testing.T) {
+	files := copyRules(t)
+	info := cleanInfo(strings.Repeat("a", 40))
+	draft := answer(t, files, []byte(`{"approved":[]}`), info)
+	if draft.Name != nil || draft.Reason == nil || *draft.Reason != "no_match" || draft.Commit != strings.Repeat("a", 40) {
+		t.Fatalf("draft: %+v", draft)
+	}
+	list := approvedBytes(t, draft, "rules-1")
+	for _, row := range []struct {
+		name     string
+		mutate   func(fstest.MapFS)
+		approved bool
+	}{
+		{"unchanged", func(fstest.MapFS) {}, true},
+		{"rule", func(f fstest.MapFS) {
+			f["judge/rulebook.md"].Data = append([]byte("changed\n"), f["judge/rulebook.md"].Data...)
+		}, false},
+		{"schema", func(f fstest.MapFS) {
+			f["judge/schema/judge-input.schema.json"] = &fstest.MapFile{Data: []byte(`{"changed":true}`)}
+		}, false},
+		{"case", func(f fstest.MapFS) { f["judge/cases/new.json"] = &fstest.MapFile{Data: []byte(`{}`)} }, true},
+		{"changes", func(f fstest.MapFS) { f["judge/CHANGES.md"] = &fstest.MapFile{Data: []byte("new changes")} }, true},
+		{"case_index", func(f fstest.MapFS) { f["judge/CASES.md"] = &fstest.MapFile{Data: []byte("new cases")} }, true},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			modified := copyRules(t)
+			row.mutate(modified)
+			got := answer(t, modified, list, info)
+			if row.approved {
+				if got.Name == nil || *got.Name != "rules-1" || got.Reason != nil {
+					t.Fatalf("approval: %+v", got)
+				}
+				if got.Judge != draft.Judge || got.Conformance != draft.Conformance || got.Steering != draft.Steering {
+					t.Fatal("non-rule changed digest")
+				}
+			} else if got.Name != nil || got.Reason == nil || *got.Reason != "no_match" {
+				t.Fatalf("changed rules: %+v", got)
+			}
+		})
+	}
+	t.Run("engine_only", func(t *testing.T) {
+		got := answer(t, files, list, cleanInfo(strings.Repeat("b", 40)))
+		if got.Name == nil || *got.Name != "rules-1" || got.Commit != strings.Repeat("b", 40) || got.Reason != nil {
+			t.Fatalf("engine fix: %+v", got)
+		}
+	})
+	t.Run("modified", func(t *testing.T) {
+		dirty := info
+		dirty.Settings = append([]debug.BuildSetting(nil), info.Settings...)
+		dirty.Settings[1].Value = "true"
+		got := answer(t, files, list, dirty)
+		if got.Commit != "unknown" || got.Name != nil || got.Reason == nil || *got.Reason != "unknown_commit" {
+			t.Fatalf("dirty: %+v", got)
+		}
+	})
+	t.Run("no_vcs", func(t *testing.T) {
+		got := answer(t, files, list, debug.BuildInfo{})
+		if got.Commit != "unknown" || got.Name != nil || got.Reason == nil || *got.Reason != "unknown_commit" {
+			t.Fatalf("no vcs: %+v", got)
+		}
+	})
+	t.Run("last_match", func(t *testing.T) {
+		got := answer(t, files, approvedBytes(t, draft, "rules-1", "rules-2"), info)
+		if got.Name == nil || *got.Name != "rules-2" || got.Reason != nil {
+			t.Fatalf("last match: %+v", got)
+		}
+	})
+}
+
+func TestBinaryCommit(t *testing.T) {
+	for _, revision := range []string{strings.Repeat("a", 39), strings.Repeat("a", 41), strings.Repeat("A", 40), strings.Repeat("g", 40), strings.Repeat("a", 40) + "\n"} {
+		if got := BinaryCommit(cleanInfo(revision)); got != "unknown" {
+			t.Errorf("revision %q: %s", revision, got)
+		}
+	}
+	for _, settings := range [][]debug.BuildSetting{nil, {{Key: "vcs.revision", Value: strings.Repeat("a", 40)}}, {{Key: "vcs.modified", Value: "false"}}} {
+		if got := BinaryCommit(debug.BuildInfo{Settings: settings}); got != "unknown" {
+			t.Errorf("settings: %s", got)
+		}
+	}
+}
+
+func TestInvalidList(t *testing.T) {
+	files := copyRules(t)
+	info := cleanInfo(strings.Repeat("a", 40))
+	valid := answer(t, files, []byte(`{"approved":[]}`), info)
+	list := approvedBytes(t, valid, "rules-1")
+	if _, err := readList(list); err != nil {
+		t.Fatal(err)
+	}
+	rows := map[string]string{
+		"not_json": "{", "null": "null", "array": "[]", "missing": "{}", "null_list": `{"approved":null}`,
+		"unknown_root": `{"approved":[],"other":true}`, "duplicate_member": `{"approved":[],"approved":[]}`,
+		"repeated_name": string(approvedBytes(t, valid, "rules-1", "rules-1")),
+		"name":          strings.Replace(string(list), "rules-1", "rules-0", 1),
+		"version":       strings.Replace(string(list), `"1.1"`, `"01.1"`, 1),
+		"digest":        strings.Replace(string(list), valid.Judge.Digest, strings.Repeat("A", 64), 1),
+		"unknown_entry": strings.Replace(string(list), `"name":`, `"other":true,"name":`, 1),
+		"unknown_spec":  strings.Replace(string(list), `"digest":`, `"other":true,"digest":`, 1),
+		"missing_spec":  strings.Replace(string(list), `"judge":`, `"other":`, 1),
+		"null_spec":     strings.Replace(string(list), `"judge":{`, `"judge":null,"other":{`, 1),
+	}
+	for name, data := range rows {
+		t.Run(name, func(t *testing.T) {
+			_, err := describe(files, []byte(data), debug.BuildInfo{})
+			if err == nil || !strings.Contains(err.Error(), "invalid approved list") {
+				t.Fatalf("invalid list must fault before unknown commit: %v", err)
+			}
+		})
+	}
+	many := []string{}
+	for i := 1; i <= 1025; i++ {
+		var one map[string]any
+		if err := json.Unmarshal(list, &one); err != nil {
+			t.Fatal(err)
+		}
+		row := one["approved"].([]any)[0].(map[string]any)
+		row["name"] = "rules-" + strings.Repeat("1", i)
+		b, err := json.Marshal(row)
+		if err != nil {
+			t.Fatal(err)
+		}
+		many = append(many, string(b))
+	}
+	if _, err := readList([]byte(`{"approved":[` + strings.Join(many, ",") + `]}`)); err == nil {
+		t.Fatal("accepted 1025 entries")
+	}
+}
+
+func TestVersionsAndPythonDigest(t *testing.T) {
+	got, err := Describe(cleanInfo(strings.Repeat("a", 40)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []struct{ path, label, version string }{
+		{"judge/rulebook.md", "Rulebook", JudgeVersion}, {"conformance/collection-rules.md", "Specification", ConformanceVersion}, {"steering/steering-rules.md", "Specification", SteeringVersion},
+	} {
+		data, err := fs.ReadFile(specs.Files(), row.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		match := regexp.MustCompile(`\*\*` + row.label + ` version:\*\* ` + "`([^`]+)`").FindSubmatch(data)
+		if len(match) != 2 || string(match[1]) != row.version {
+			t.Fatalf("version mismatch: %s %s", row.path, row.version)
+		}
+	}
+	cmd := exec.Command("uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "../../scripts/check-approved.py", "--digests")
+	data, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("Python digest: %v: %s", err, data)
+	}
+	var identities map[string]Specification
+	if err := json.Unmarshal(data, &identities); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]Specification{"judge": got.Judge, "conformance": got.Conformance, "steering": got.Steering}
+	if !reflect.DeepEqual(identities, want) {
+		t.Fatalf("independent Python digest differs: got %v want %v", identities, want)
+	}
+}
+
+func TestApprovalLifecycle(t *testing.T) {
+	out, err := exec.Command("sh", "-c", `set -eu; p=$(mktemp -d "${TMPDIR:-/tmp}/pql-ruleset.XXXXXX"); test -n "$p"; printf "%s" "$p"`).CombinedOutput()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := string(out)
+	if !filepath.IsAbs(dir) || dir == "" {
+		t.Fatal("scratch repository path is not absolute")
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Error(err)
+		}
+	})
+	files := copyRules(t)
+	for name, f := range files {
+		path := filepath.Join(dir, "docs/specs", name)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, f.Data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=Synthetic", "-c", "user.email=synthetic@users.noreply.github.com"}, args...)...)
+		data, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, data)
+		}
+		return strings.TrimSpace(string(data))
+	}
+	commit := func() { t.Helper(); git("add", "."); git("commit", "--quiet", "-m", "test: synthetic rules lifecycle") }
+	check := func(want string) {
+		t.Helper()
+		cmd := exec.Command("uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "../../scripts/check-approved.py", "--root", dir)
+		data, err := cmd.CombinedOutput()
+		if err != nil || strings.TrimSpace(string(data)) != want {
+			t.Fatalf("checker: %v: %s", err, data)
+		}
+	}
+	git("init", "--quiet")
+	commit()
+	initial := git("rev-parse", "HEAD")
+	draft := answer(t, files, files["approved.json"].Data, cleanInfo(initial))
+	if draft.Name != nil || draft.Reason == nil || *draft.Reason != "no_match" {
+		t.Fatalf("draft: %+v", draft)
+	}
+	check("nothing approved yet")
+	git("tag", "rules-1")
+	tagged := answer(t, files, files["approved.json"].Data, cleanInfo(initial))
+	if tagged.Name != nil || tagged.Reason == nil || *tagged.Reason != "no_match" {
+		t.Fatalf("tag itself must remain draft: %+v", tagged)
+	}
+	check("nothing approved yet")
+	list := approvedBytes(t, draft, "rules-1")
+	if err := os.WriteFile(filepath.Join(dir, "docs/specs/approved.json"), list, 0600); err != nil {
+		t.Fatal(err)
+	}
+	commit()
+	approvedCommit := git("rev-parse", "HEAD")
+	approved := answer(t, files, list, cleanInfo(approvedCommit))
+	if approved.Name == nil || *approved.Name != "rules-1" || approved.Commit != approvedCommit || approved.Reason != nil {
+		t.Fatalf("approved entry: %+v", approved)
+	}
+	check("checked 1 approved set(s)")
+	if err := os.WriteFile(filepath.Join(dir, "engine.txt"), []byte("engine fix\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	commit()
+	engineCommit := git("rev-parse", "HEAD")
+	fixed := answer(t, files, list, cleanInfo(engineCommit))
+	if fixed.Name == nil || *fixed.Name != "rules-1" || fixed.Reason != nil || fixed.Commit != engineCommit || engineCommit == approvedCommit {
+		t.Fatalf("engine fix: %+v", fixed)
+	}
+	check("checked 1 approved set(s)")
+}

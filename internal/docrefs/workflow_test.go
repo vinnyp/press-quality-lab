@@ -316,6 +316,9 @@ func ciWorkflowProblems(text string) []string {
 			problems = append(problems, "job run "+job)
 		}
 	}
+	if strings.Count(strings.Join(fields["job.cases-part.body"], "\n"), "          fetch-depth: 0") != 1 {
+		problems = append(problems, "cases checkout tags")
+	}
 	// The race job is advisory: nothing requires it, and it must still fail red.
 	raceBody := strings.Join(fields["job.race.body"], "\n") + "\n"
 	if !equal("job.race.needs") || strings.Count(raceBody, raceSteps) != 1 {
@@ -484,6 +487,7 @@ func TestCIWorkflowControls(t *testing.T) {
 		{"real_runs_step_if", "      - run: go mod download\n      - run: go test -tags 'scripted real_runs'", "      - run: go mod download\n        if: false\n      - run: go test -tags 'scripted real_runs'", "step if real-runs"},
 		{"gate command", `GATE_PART="${{ matrix.part }}" ./gate.sh`, "true", "job run gate-part"},
 		{"cases_command", `CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh`, "true", "job run cases-part"},
+		{"cases_tags_absent", "          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-go@", "          fetch-depth: 1\n          persist-credentials: false\n      - uses: actions/setup-go@", "cases checkout tags"},
 		{"cases_matrix_part_absent", "part: [kits-1, kits-2,", "part: [kits-1,", "job strategy cases-part"},
 		{"matrix_part_absent", "part: [lint, test,", "part: [lint,", "job strategy gate-part"},
 		{"gate_fail_fast", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: false", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: true", "job strategy gate-part"},

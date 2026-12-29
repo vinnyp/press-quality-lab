@@ -159,6 +159,8 @@ github.com/vinnyp/press-quality-lab/internal/livecapture
 github.com/vinnyp/press-quality-lab/internal/recording
 github.com/vinnyp/press-quality-lab/internal/kitpath
 embed
+github.com/vinnyp/press-quality-lab/docs/specs
+github.com/vinnyp/press-quality-lab/internal/ruleset
 github.com/vinnyp/press-quality-lab/named
 github.com/vinnyp/press-quality-lab/internal/standing
 compress/flate

@@ -20,7 +20,7 @@ run_step() {
    gate) [[ "$PART" == all && "${CHECK_SKIP_GATE:-0}" != 1 ]] || return 0 ;;
    build|collection-state|uv-deps) ;; # Shared prerequisites for kits and corpus.
    corpus-records) [[ "$PART" == all || "$PART" == corpus* ]] || return 0 ;;
-   kit|judge-cases|current-judge-controls|current-judge-kit|current-judge-cases|collection-legacy-kit-*|collection-validation) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
+   kit|judge-cases|current-judge-controls|current-judge-kit|current-judge-cases|collection-legacy-kit-*|collection-validation|approved-tests) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
    *) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-2 ]] || return 0 ;;
  esac
  if [[ "$LIST_STEPS" == 1 && "$name" == collection-validation ]]; then
@@ -277,6 +277,12 @@ step promotion-tests 'test promotion validation and conformance fixtures'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_promotion.py
 }
 
+check_approved_tests() {
+step approved-tests 'check approved rules and test approval validation'
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/check-approved.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_approved.py
+}
+
 check_migration_tests() {
 step migration-tests 'test collection migration and gate controls'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_migrate_collection.py
@@ -448,6 +454,7 @@ run_step collection-validation check_collection_validation
 run_step collection-draft check_collection_draft
 run_step live-coverage check_live_coverage
 run_step promotion-tests check_promotion_tests
+run_step approved-tests check_approved_tests
 run_step migration-tests check_migration_tests
 run_step recording-tests check_recording_tests
 run_step steering-captures check_steering_captures

@@ -353,7 +353,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/gateway/server_process_test.go":          "5d86e5e4d5826e1e221b28c09a3a836627518a92770ede1e46a4d83a3549a714",
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
 	"internal/docrefs/u19_guards_test.go":              "65820ef02eeb046fd3a5028f4fa4ef15695ca653ce393d04e3cf14edf99591f3",
-	"internal/docrefs/parts_test.go":                   "526e2ee74043d301823886c0fcfddf2c20c376364a14e8846afaf4e071e5fe6f",
+	"internal/docrefs/parts_test.go":                   "a93060aba45f4d7dbde181d9b0117221c44a97d937dff407ee9f2a01916791f8",
 	"cmd/pql/u19h_test.go":                             "ea3a1a19866c7ac1e2afaa52154cd733939e7e0df10c5fd264c71683f2872a04",
 	"internal/corpusrunner/u19_execution_test.go":      "0ec754d6c38cee01eb154153ebccd0e153b9ff1238aad5bfa3d720f729fd26c7",
 	"cmd/pql/u18_release_fixture_test.go":              "69c90437a1cc9de57a0ac41bd5230fbd96a9b7bf1efe48b2fcbcb9f78768e4a2",
@@ -438,6 +438,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/races_test.go":                 "80294b7b84968e95d0f1e5ec9f256efa5611c84845017885c6745d1a16ba334a",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
 	"cmd/pql/claude_compat_test.go":                    "692fa306f70a04b1eb8a9a60637218b46918ba5ccd95780d28e950864dce1d5d",
+	"internal/ruleset/ruleset_test.go":                 "8389e468134d3b2063a5b333c41600e867387aec716798e773ee34d38809ce2f",
 }
 
 func processTestDigest(data []byte) (string, bool, error) {
