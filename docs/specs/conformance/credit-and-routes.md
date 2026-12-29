@@ -170,7 +170,7 @@ For the canary's alphabet (QP10), `base64` and `base64url` give the same text, a
 
 ## 5. Help formats discovery reads
 
-A **section heading** is a line that starts with no space and is one of these:
+A line ends at a line feed and at nothing else, so a carriage return is part of its line. A **section heading** is a line that starts with no space and is one of these:
 
 | Generator | Heading |
 |---|---|
