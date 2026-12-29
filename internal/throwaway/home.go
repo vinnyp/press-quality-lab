@@ -123,6 +123,7 @@ func openHomeFile(root *os.Root, name string) (homeFile, error) {
 
 func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry, err error) {
 	b := budget{remaining: h.entryLimit, deadline: h.now().Add(MaxWalkDuration), now: h.now}
+	listedDirectories := map[string]bool{}
 	var walk func(*os.Root, string, int) error
 	walk = func(parent *os.Root, prefix string, depth int) (err error) {
 		if depth > MaxHomeDepth {
@@ -160,6 +161,7 @@ func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry,
 		if err := f.Close(); err != nil {
 			return errors.Join(errHomeUnreadable, err)
 		}
+		listedDirectories[prefix] = true
 		if h.listed != nil {
 			h.listed(prefix)
 		}
@@ -193,6 +195,7 @@ func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry,
 			}
 			full := path.Join(prefix, name)
 			entries = append(entries, HomeEntry{Path: full, Kind: kind, Size: info.Size(), Info: info})
+			entryIndex := len(entries) - 1
 			if e := checkInspectionDevice(parent, name, h); e != nil {
 				entries[len(entries)-1].Unreadable = true
 				unreadable = errHomeUnreadable
@@ -203,16 +206,22 @@ func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry,
 			}
 			if reset {
 				if e := h.chmod(parent, name, 0700); e != nil {
+					entries[entryIndex].Unreadable = true
 					unreadable = errHomeUnreadable
 					continue
 				}
 			}
 			child, e := h.openRoot(parent, name)
 			if e != nil {
+				entries[entryIndex].Unreadable = true
 				unreadable = errHomeUnreadable
 				continue
 			}
 			e = walk(child, full, depth+1)
+			// A failed descendant does not make this directory unreadable.
+			if e != nil && !homeBound(e) && !listedDirectories[full] {
+				entries[entryIndex].Unreadable = true
+			}
 			e = errors.Join(e, child.Close())
 			if homeBound(e) {
 				return errors.Join(unreadable, e)
@@ -247,7 +256,7 @@ func snapshotHomeKnown(home string, hooks homeHooks, knownName, knownDigest stri
 	root, err := hooks.root(home)
 	if err != nil {
 		out.Unreadable = true
-		out.Incomplete = true
+		out.WalkFailed = true
 		return out, nil
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
@@ -256,7 +265,8 @@ func snapshotHomeKnown(home string, hooks homeHooks, knownName, knownDigest stri
 	out.Entries, err = homeNamesWith(root, true, hooks)
 	if err != nil {
 		out.Unreadable = true
-		out.Incomplete = true
+		out.Incomplete = homeBound(err)
+		out.WalkFailed = true
 		err = nil
 	}
 	deadline := hooks.now().Add(MaxWalkDuration)
@@ -349,8 +359,9 @@ func compareHomes(before, after HomeSnapshot, offline bool) (changes []HomeDelta
 		}
 	}
 	removalVisible := homeRemovalReader(after)
+	unfinished := before.Incomplete || after.Incomplete || !offline && (before.WalkFailed || after.WalkFailed)
 	for _, e := range before.Entries {
-		if !seen[e.Path] && !before.Incomplete && !after.Incomplete && (!offline || removalVisible(e.Path)) {
+		if !seen[e.Path] && !unfinished && (!offline || removalVisible(e.Path)) {
 			changes = append(changes, HomeDelta{e.Path, e.Kind, "removed", ""})
 		}
 	}

@@ -49,13 +49,13 @@ func TestRefusalPartialInspection(t *testing.T) {
 	for _, change := range changes {
 		names = append(names, change.Path)
 	}
-	if !unreadable || !after.Incomplete || !reflect.DeepEqual(names, []string{"data", "log"}) {
+	if !unreadable || after.Incomplete || !reflect.DeepEqual(names, []string{"data", "log", "removed"}) {
 		t.Fatalf("changes %+v unreadable %v snapshot %+v", changes, unreadable, after)
 	}
 	// QH25: the complete earlier inspection proves creation even though the
-	// later inspection is unfinished. It still cannot prove the removal.
+	// later inspection has an unreadable directory. The unrelated removal counts.
 	store, fault := CompareHomes(before, after)
-	if !fault || len(store) != 2 || store[0].Path != "data" || store[1].Path != "log" || store[1].Change != "created" {
+	if !fault || len(store) != 3 || store[0].Path != "data" || store[1].Path != "log" || store[1].Change != "created" {
 		t.Fatalf("store comparison: %+v fault %v", store, fault)
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
-	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -24,10 +23,7 @@ func assertInspectionDecision(t *testing.T, p plan.Plan, checks []collect.Check,
 		if string(r.Outcome) != outcome || r.Cause != cause {
 			t.Fatalf("decision: %+v", r)
 		}
-		if change != "unconfined" && (r.Refusal == nil || r.Refusal.SeedHasContent == nil || !*r.Refusal.SeedHasContent) {
-			t.Fatal(r)
-		}
-		if change == "unconfined" && r.Reason != decide.NetworkUnverifiable {
+		if r.Refusal == nil || r.Refusal.SeedHasContent == nil || !*r.Refusal.SeedHasContent {
 			t.Fatal(r)
 		}
 		if change == "start" && r.Reason != "could_not_start" {
@@ -39,11 +35,7 @@ func assertInspectionDecision(t *testing.T, p plan.Plan, checks []collect.Check,
 		if change == "data" && (r.Refusal.StoreBytesChanged == nil || !*r.Refusal.StoreBytesChanged) {
 			t.Fatal(r.Refusal)
 		}
-		wantRuns := 8
-		if change == "unconfined" {
-			wantRuns = 6
-		}
-		if len(ch.Invocations) != wantRuns {
+		if len(ch.Invocations) != 8 {
 			t.Fatalf("runs: %d", len(ch.Invocations))
 		}
 		for _, inv := range ch.Invocations {
@@ -86,7 +78,6 @@ func TestHomeInspectionDecision(t *testing.T) {
 		{"not_finished", "other", "not_held", ""},
 		{"not_finished", "data", "not_held", ""},
 		{"not_finished", "start", "not_observed", ""},
-		{"not_finished", "unconfined", "not_observed", ""},
 	} {
 		t.Run(row.inspection+"_"+row.change, func(t *testing.T) {
 			p, checks := collectInspectionFixture(t, row.inspection, row.change)

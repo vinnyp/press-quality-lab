@@ -74,7 +74,7 @@ func TestUsedHomeReplacement(t *testing.T) {
 				}
 			}
 			snap, err := SnapshotHome(home, w)
-			if err != nil || !snap.Unreadable || !snap.Incomplete || len(snap.Entries) != 0 {
+			if err != nil || !snap.Unreadable || snap.Incomplete || len(snap.Entries) != 0 {
 				t.Fatalf("snapshot: %+v %v", snap, err)
 			}
 			scan, err := ScanHome(home, "", []ScanForm{{"plain", "synthetic-secret"}}, nil, nil, false, w)
