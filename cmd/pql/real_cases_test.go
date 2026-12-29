@@ -217,8 +217,39 @@ func realCasePart(ids []string, raw string) ([]string, error) {
 			out = append(out, id)
 		}
 	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("part %d/%d selects no cases", part, total)
+	}
 	return out, nil
 }
+
+// The route manifest supplies the population independently of case directories.
+func realCaseCoverage(routes map[string]string, directories, pending []string) []string {
+	problems := []string{}
+	counts := map[string]int{}
+	previous := ""
+	for _, id := range pending {
+		if id <= previous {
+			problems = append(problems, id+" pending list is not strictly sorted")
+		}
+		previous = id
+		if routes[id] != "real" {
+			problems = append(problems, id+" pending case is not routed real")
+		}
+		counts[id]++
+	}
+	for _, id := range directories {
+		counts[id]++
+	}
+	for id, route := range routes {
+		if route == "real" && counts[id] != 1 {
+			problems = append(problems, fmt.Sprintf("%s real coverage expected 1 actual %d", id, counts[id]))
+		}
+	}
+	slices.Sort(problems)
+	return problems
+}
+
 func realCaseEnvironment(replacements map[string]string) []string {
 	out := []string{}
 	for _, pair := range os.Environ() {
@@ -934,6 +965,39 @@ func TestRealCases(t *testing.T) {
 		t.Fatal("no offline case directories")
 	}
 	slices.Sort(ids)
+	var manifest struct {
+		Cases []struct {
+			ID    string `json:"id"`
+			Route string `json:"route"`
+		} `json:"cases"`
+	}
+	if err := realCaseRead(filepath.Join(root, "testdata/offline-case-match.json"), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	routes := map[string]string{}
+	for _, row := range manifest.Cases {
+		if _, exists := routes[row.ID]; exists {
+			t.Fatal("duplicate route", row.ID)
+		}
+		routes[row.ID] = row.Route
+	}
+	pendingBytes, err := os.ReadFile(filepath.Join(root, "testdata/offline-cases-pending.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending := []string{}
+	if len(pendingBytes) > 0 {
+		if pendingBytes[len(pendingBytes)-1] != '\n' {
+			t.Fatal("pending list must end with newline")
+		}
+		pending = strings.Split(strings.TrimSuffix(string(pendingBytes), "\n"), "\n")
+	}
+	for _, problem := range realCaseCoverage(routes, ids, pending) {
+		t.Error(problem)
+	}
+	if t.Failed() {
+		t.FailNow()
+	}
 	selected, err := realCasePart(ids, os.Getenv("PQL_REAL_CASE_PART"))
 	if err != nil {
 		t.Fatal(err)
@@ -1049,17 +1113,23 @@ func TestRealCases(t *testing.T) {
 	}
 	seconds, budget := 0.0, 0.0
 	evaluated := 0
+	evaluatedIDs := []string{}
 	for _, r := range rows {
 		if r.Released <= 0 || r.Noted <= 0 {
 			t.Errorf("%s result not evaluated twice", r.ID)
 		} else {
 			evaluated++
+			evaluatedIDs = append(evaluatedIDs, r.ID)
 		}
 		seconds += r.Released + r.Noted
 		budget += 2 * r.Budget
 	}
 	scale := 293.0 / float64(max(1, evaluated))
-	summary := map[string]any{"wall_seconds": time.Since(start).Seconds(), "build_seconds": buildSeconds, "offline_directories": len(ids), "selected_ids": selected, "evaluated": evaluated, "processors": runtime.NumCPU(), "cases": rows, "projection_293": map[string]any{"valid": evaluated == len(rows) && evaluated > 0, "method": "sample mix; summed case seconds divided by processors, plus fixed build time; budget wait estimated from noted calls in both passes", "growing_work_seconds": max(0, seconds-budget) * scale, "budget_wait_seconds": budget * scale, "ideal_parallel_wall_seconds": buildSeconds + seconds*scale/float64(runtime.NumCPU()), "serial_wall_seconds": buildSeconds + seconds*scale}}
+	part, parts := 1, 1
+	if rawPart := os.Getenv("PQL_REAL_CASE_PART"); rawPart != "" {
+		_, _ = fmt.Sscanf(rawPart, "%d/%d", &part, &parts)
+	}
+	summary := map[string]any{"part": part, "parts": parts, "evaluated_ids": evaluatedIDs, "wall_seconds": time.Since(start).Seconds(), "build_seconds": buildSeconds, "offline_directories": len(ids), "selected_ids": selected, "evaluated": evaluated, "processors": runtime.NumCPU(), "cases": rows, "projection_293": map[string]any{"valid": evaluated == len(rows) && evaluated > 0, "method": "sample mix; summed case seconds divided by processors, plus fixed build time; budget wait estimated from noted calls in both passes", "growing_work_seconds": max(0, seconds-budget) * scale, "budget_wait_seconds": budget * scale, "ideal_parallel_wall_seconds": buildSeconds + seconds*scale/float64(runtime.NumCPU()), "serial_wall_seconds": buildSeconds + seconds*scale}}
 	raw := []byte(realCaseJSON(summary))
 	if path := os.Getenv("PQL_REAL_CASE_SUMMARY"); path != "" {
 		realCaseWrite(t, path, append(raw, '\n'), 0600)
@@ -1168,5 +1238,31 @@ func TestRealCasesRawSerialization(t *testing.T) {
 	change := realCaseObject(realCaseArray(got["home_changes"])[0])
 	if change["sha256"] != fmt.Sprintf("%x", sha256.Sum256([]byte(masked))) {
 		t.Fatal("home content digest was not normalized", change)
+	}
+}
+
+func TestRealCasesCoverage(t *testing.T) {
+	routes := map[string]string{"a": "real", "b": "real", "c": "reason"}
+	if p := realCaseCoverage(routes, []string{"a"}, []string{"b"}); len(p) != 0 {
+		t.Fatal(p)
+	}
+	for _, tc := range []struct {
+		name          string
+		dirs, pending []string
+	}{
+		{"missing", nil, []string{"b"}},
+		{"both", []string{"a", "b"}, []string{"b"}},
+		{"not-real", []string{"a"}, []string{"b", "c"}},
+		{"duplicate", []string{"a"}, []string{"b", "b"}},
+		{"unsorted", nil, []string{"b", "a"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if p := realCaseCoverage(routes, tc.dirs, tc.pending); len(p) == 0 {
+				t.Fatal("invalid coverage accepted")
+			}
+		})
+	}
+	if _, err := realCasePart([]string{"a"}, "2/2"); err == nil {
+		t.Fatal("empty part accepted")
 	}
 }
