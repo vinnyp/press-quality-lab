@@ -88,7 +88,7 @@ The owner approved this text without reading it. These are the points where the 
 11. **Rules that name old errata** still take them, but only for clauses carried over unchanged.
 12. **A setup step with no required check never stops its runbook,** however it ended. That is QA9's rule from before: a later step is judged on its own run.
 13. **A placeholder in one step of a runbook** decides the checks of that step and of every later one (QO8).
-14. **An ordinary folder in the home's place** is still the home (QH25). The subject may change what its home holds in any case, and the comparison sees what is there. Only a link, a mounted disk, or no folder at all makes it unreadable.
+14. **An ordinary folder in the home's place** is still the home (QH25). The subject may change what its home holds in any case, and the comparison sees what is there. The same holds for a folder in the place of the one that holds the home. A folder replaced further up is one of the engine's own, so the engine can no longer vouch for the home and the check is not measured. A link, a mounted disk, or no folder at all also makes the home unreadable.
 
 ## Cases that leave
 
