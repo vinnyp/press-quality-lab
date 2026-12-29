@@ -120,7 +120,7 @@ func preflight(root string, scale int, caller []string, deps dependencies) (o ou
 	if err != nil || version != "go"+strings.TrimSpace(string(pin)) {
 		return o, fmt.Errorf("pin: Go version mismatch or unavailable")
 	}
-	data, err := os.ReadFile(filepath.Join(root, kitpath.Active, "suite/manifest.json"))
+	data, err := os.ReadFile(filepath.Join(root, kitpath.Certified, "suite/manifest.json"))
 	if err != nil {
 		o.check("manifest", err)
 		return o, nil

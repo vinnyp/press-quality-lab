@@ -226,5 +226,5 @@ func (l List) WithdrawalNote(entries map[string]BaselineStanding) []string {
 
 // matchesVersion applies QR2's active version and manifest requirements.
 func matchesVersion(e Entry) bool {
-	return e.SpecVersion == kitpath.Version && e.ManifestSHA256 == ActiveManifestSHA256
+	return e.SpecVersion == kitpath.CertifiedVersion && e.ManifestSHA256 == ActiveManifestSHA256
 }

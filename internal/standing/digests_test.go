@@ -14,7 +14,7 @@ import (
 
 // QR17: code-checkable part of the rule.
 func TestKitDigests(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(kitpath.Resolve(".", kitpath.Active), "suite/manifest.json"))
+	data, err := os.ReadFile(filepath.Join(kitpath.Resolve(".", kitpath.Certified), "suite/manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

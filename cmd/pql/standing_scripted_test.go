@@ -12,7 +12,7 @@ import (
 
 func expectedXStanding() string { return "named" }
 func expectedListIdentity() grade.ListIdentity {
-	b, err := os.ReadFile("../../" + kitpath.Active + "/named/corpus-list.jsonl")
+	b, err := os.ReadFile("../../" + kitpath.Certified + "/named/corpus-list.jsonl")
 	if err != nil {
 		panic(err)
 	}

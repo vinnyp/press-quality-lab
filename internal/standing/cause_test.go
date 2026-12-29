@@ -109,7 +109,7 @@ func conditionsName(i, j int) string { return string(rune('A'+i)) + " before " +
 
 // QE12: this test checks the clause's behavior.
 func TestGateCauseTable(t *testing.T) {
-	data, e := os.ReadFile(filepath.Join(kitpath.Resolve(".", kitpath.Active), "collection-contract.md"))
+	data, e := os.ReadFile(filepath.Join(kitpath.Resolve(".", kitpath.Certified), "collection-contract.md"))
 	if e != nil {
 		t.Fatal(e)
 	}

@@ -184,7 +184,7 @@ func suiteGoProblems(data []byte) ([]string, error) {
 // QR10: this test checks the clause's behavior.
 func TestSuiteBuildBoundary(t *testing.T) {
 	root := moduleRoot(t)
-	data, err := os.ReadFile(filepath.Join(root, kitpath.Active+"/suite/manifest.json"))
+	data, err := os.ReadFile(filepath.Join(root, kitpath.Certified+"/suite/manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +288,7 @@ func TestSuiteBuildExemptionsOutsideManifest(t *testing.T) {
 		t.Fatalf("exemptions=%v want=%v", suiteBuildExemptions, expected)
 	}
 
-	data, err := os.ReadFile("../../" + kitpath.Active + "/suite/manifest.json")
+	data, err := os.ReadFile("../../" + kitpath.Certified + "/suite/manifest.json")
 	if err != nil {
 		t.Fatal(err)
 	}

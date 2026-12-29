@@ -8,7 +8,7 @@ import (
 )
 
 func TestCorpusListCopy(t *testing.T) {
-	want, err := os.ReadFile("../../" + kitpath.Active + "/named/corpus-list.jsonl")
+	want, err := os.ReadFile("../../" + kitpath.Certified + "/named/corpus-list.jsonl")
 	if err != nil {
 		t.Fatal(err)
 	}

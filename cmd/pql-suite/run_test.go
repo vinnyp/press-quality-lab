@@ -19,15 +19,15 @@ func evidenceFixture(t *testing.T) (string, *outcome, runDependencies) {
 	t.Helper()
 	root := t.TempDir()
 	for _, name := range []string{"promotion-log.schema.json", "named-list.schema.json"} {
-		data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "schema", name))
+		data, err := os.ReadFile(filepath.Join("../..", kitpath.Certified, "schema", name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		writeFile(t, root, kitpath.Active+"/schema/"+name, string(data))
+		writeFile(t, root, kitpath.Certified+"/schema/"+name, string(data))
 	}
 	writeFile(t, root, ".go-version", "1.27.4\n")
 	writeFile(t, root, "scripts/suite-requirements.txt", "synthetic requirements\n")
-	writeFile(t, root, kitpath.Active+"/census/catalog.json", `{"catalog_version":"1","source":"synthetic","entries":[{"operation":"socket-option-get","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}}]}`)
+	writeFile(t, root, kitpath.Certified+"/census/catalog.json", `{"catalog_version":"1","source":"synthetic","entries":[{"operation":"socket-option-get","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}}]}`)
 	o := &outcome{Manifest: manifest{Budgets: []budget{{Name: "test_run_timeout", Kind: "fixed", Seconds: "1800"}}, Roles: []role{{Name: runnerRole, Packages: []string{"cmd/pql-suite"}, TagSets: [][]string{{}}}, {Name: "test", Packages: []string{"internal/confine"}, TagSets: [][]string{{"macos_evidence"}}}}, Tests: []suiteTest{{ID: "confinement-census", Package: "internal/confine", Test: "TestConfinementCensus", Role: "test", Runs: 25}}}, Tests: []testResult{{ID: "confinement-census", Result: "not_evaluated"}}, TestedCommit: strings.Repeat("a", 40), ManifestSHA256: strings.Repeat("b", 64), SubjectSHA256: strings.Repeat("c", 64), ComputationSHA256: strings.Repeat("d", 64), TreeClean: true}
 	deps := runDependencies{
 		Host: func([]string) (hostFacts, error) { return hostFacts{"X-test.1", "TEST1", "arm64"}, nil },
@@ -94,7 +94,7 @@ func TestSuiteEvidence(t *testing.T) {
 	if err := json.Unmarshal(data, &log); err != nil {
 		t.Fatal(err)
 	}
-	if log["spec_version"] != kitpath.Version {
+	if log["spec_version"] != kitpath.CertifiedVersion {
 		t.Fatalf("log version: %v", log["spec_version"])
 	}
 	for _, field := range []string{"host", "binaries", "tests", "budget_scale"} {
@@ -107,7 +107,7 @@ func TestSuiteEvidence(t *testing.T) {
 			t.Fatal("environment value in log")
 		}
 	}
-	schema, err := os.ReadFile(filepath.Join(root, kitpath.Active, "schema/promotion-log.schema.json"))
+	schema, err := os.ReadFile(filepath.Join(root, kitpath.Certified, "schema/promotion-log.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestSuiteEvidence(t *testing.T) {
 	if err := json.Unmarshal(entryData, &entry); err != nil {
 		t.Fatal(err)
 	}
-	if entry["spec_version"] != kitpath.Version {
+	if entry["spec_version"] != kitpath.CertifiedVersion {
 		t.Fatalf("entry version: %v", entry["spec_version"])
 	}
 	if entry["evidence_sha256"] != fmt.Sprintf("%x", sha256.Sum256(data)) {
@@ -461,7 +461,7 @@ func TestManifestRunCounts(t *testing.T) {
 
 // QR9, QR11: this test checks the clause's behavior.
 func TestLogRunCountSchema(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "schema/promotion-log.schema.json"))
+	data, err := os.ReadFile(filepath.Join("../..", kitpath.Certified, "schema/promotion-log.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -554,7 +554,7 @@ func TestCensusCaptureUsesID(t *testing.T) {
 // QH31, QR11: this test checks the clause's behavior.
 func TestCensusUnknownCatalogOrder(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
-	writeFile(t, root, kitpath.Active+"/census/catalog.json", `{"catalog_version":"1","source":"synthetic","entries":[{"operation":"socket-option-get","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}},{"operation":"socket-option-set","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}}]}`)
+	writeFile(t, root, kitpath.Certified+"/census/catalog.json", `{"catalog_version":"1","source":"synthetic","entries":[{"operation":"socket-option-get","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}},{"operation":"socket-option-set","subject":{"named_by_profile":false,"accepted":"refused"},"computation":{"named_by_profile":false,"accepted":"refused"}}]}`)
 	deps.Run = func(_, _, _, test string, _ []string, _ time.Duration) ([]byte, error) {
 		var data []byte
 		for _, operation := range []string{"socket-option-set", "socket-option-get", "socket-option-set"} {

@@ -6,6 +6,10 @@ import (
 	"path/filepath"
 )
 
+// Certified keeps the certification code on this sealed folder until it is removed.
+const Certified = "docs/specs/conformance-collection-1.5"
+const CertifiedVersion = "1.5"
+
 const Active = "docs/specs/conformance-collection-1.5"
 const Steering = "docs/specs/steering-collection-1.2"
 

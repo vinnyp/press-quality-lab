@@ -62,7 +62,7 @@ func TestManifestPatterns(t *testing.T) {
 }
 // QR9: this test checks the clause's behavior.
 func TestPublishedManifest(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(kitpath.Resolve(".", kitpath.Active), "suite/manifest.json"))
+	data, err := os.ReadFile(filepath.Join(kitpath.Resolve(".", kitpath.Certified), "suite/manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestDirectoryPathWithoutSlash(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := repo(t)
-	writeFile(t, root, kitpath.Active+"/suite/manifest.json", string(encoded(t, m)))
+	writeFile(t, root, kitpath.Certified+"/suite/manifest.json", string(encoded(t, m)))
 	result, err := preflight(root, 1, os.Environ(), testDependencies())
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +113,7 @@ func TestPackageDirectory(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			writeFile(t, root, kitpath.Active+"/suite/manifest.json", string(encoded(t, m)))
+			writeFile(t, root, kitpath.Certified+"/suite/manifest.json", string(encoded(t, m)))
 			o, err := preflight(root, 1, os.Environ(), testDependencies())
 			if err != nil {
 				t.Fatal(err)
@@ -168,7 +168,7 @@ func TestSubtreeDirectory(t *testing.T) {
 	root := repo(t)
 	m := fixtureManifest(t)
 	m["tested_paths"] = []any{"pkg/", ".go-version", "other/"}
-	writeFile(t, root, kitpath.Active+"/suite/manifest.json", string(encoded(t, m)))
+	writeFile(t, root, kitpath.Certified+"/suite/manifest.json", string(encoded(t, m)))
 	writeFile(t, root, "other/value", "value")
 	gitTest(t, root, "add", ".")
 	gitTest(t, root, "commit", "--quiet", "-m", "test: synthetic subtree")

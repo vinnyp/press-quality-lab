@@ -32,7 +32,7 @@ func reportCase(t *testing.T, id string) (caseassembly.Case, caseassembly.Layout
 		t.Fatal(err)
 	}
 	// Pin the report format until U18; standing still identifies the active list.
-	listing, err := os.ReadFile("../../" + kitpath.Active + "/named/corpus-list.jsonl")
+	listing, err := os.ReadFile("../../" + kitpath.Certified + "/named/corpus-list.jsonl")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,7 +14,7 @@ import (
 
 func corpusBytes(t *testing.T) []byte {
 	t.Helper()
-	b, e := os.ReadFile(filepath.Join(kitpath.Resolve(".", kitpath.Active), "named/corpus-list.jsonl"))
+	b, e := os.ReadFile(filepath.Join(kitpath.Resolve(".", kitpath.Certified), "named/corpus-list.jsonl"))
 	if e != nil {
 		t.Fatal(e)
 	}
