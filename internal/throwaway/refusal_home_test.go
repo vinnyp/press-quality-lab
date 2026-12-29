@@ -52,9 +52,11 @@ func TestRefusalPartialInspection(t *testing.T) {
 	if !unreadable || !after.Incomplete || !reflect.DeepEqual(names, []string{"data", "log", "removed"}) {
 		t.Fatalf("changes %+v unreadable %v snapshot %+v", changes, unreadable, after)
 	}
-	old, _ := CompareHomes(before, after)
-	if len(old) != 1 || old[0].Path != "data" {
-		t.Fatalf("store comparator changed: %+v", old)
+	// QH25: the complete earlier inspection proves creation even though the
+	// later inspection is unfinished. It still cannot prove the removal.
+	store, fault := CompareHomes(before, after)
+	if !fault || len(store) != 2 || store[0].Path != "data" || store[1].Path != "log" || store[1].Change != "created" {
+		t.Fatalf("store comparison: %+v fault %v", store, fault)
 	}
 }
 

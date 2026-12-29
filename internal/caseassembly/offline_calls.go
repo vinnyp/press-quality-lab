@@ -14,8 +14,9 @@ import (
 )
 
 type oracleHelp struct {
-	state string
-	names []string
+	state            string
+	names            []string
+	noCommandSection bool
 }
 
 // oracleHelpWalk reads the sealed synthetic observations, rather than discovery
@@ -75,10 +76,11 @@ func oracleHelpWalk(c Case) (map[string]oracleHelp, []any, error) {
 			h.state = "not_read"
 		}
 		children := []string{}
-		section := false
+		section, heading := false, false
 		for _, line := range strings.Split(text, "\n") {
 			if line == "" || !strings.HasPrefix(line, " ") {
 				section = line == "COMMANDS:" || line == "Commands:" || line == "SUBCOMMANDS:" || strings.HasSuffix(line, " Commands:")
+				heading = heading || section
 				continue
 			}
 			if !section {
@@ -111,6 +113,7 @@ func oracleHelpWalk(c Case) (map[string]oracleHelp, []any, error) {
 				}
 			}
 		}
+		h.noCommandSection = !heading
 		help[key] = h
 		for _, name := range children {
 			child := append(slices.Clone(words), name)
@@ -146,6 +149,14 @@ func oracleUnstatedCall(subject map[string]any, call []any, help map[string]orac
 	state := h.state
 	if !asked {
 		state = "not_asked"
+	}
+	if len(words) == 0 && h.state == "read" && h.noCommandSection {
+		for _, value := range commands {
+			if len(oracleArray(oracleObject(value)["words"])) > 0 {
+				h.state, state = "not_read", "not_read"
+				break
+			}
+		}
 	}
 	known := slices.Clone(h.names)
 	for _, value := range commands {

@@ -313,14 +313,18 @@ func CompareHomes(before, after HomeSnapshot) (changes []HomeDelta, unreadable b
 	unreadable = before.Unreadable || after.Unreadable || before.Incomplete || after.Incomplete
 	old := map[string]HomeEntry{}
 	seen := map[string]bool{}
+	beforeUnreadable := before.Unreadable || before.Incomplete
 	for _, e := range before.Entries {
+		beforeUnreadable = beforeUnreadable || e.Unreadable
+		unreadable = unreadable || e.Unreadable
 		old[e.Path] = e
 	}
 	for _, e := range after.Entries {
+		unreadable = unreadable || e.Unreadable
 		seen[e.Path] = true
 		b, ok := old[e.Path]
 		change := "modified"
-		if !ok && (before.Incomplete || after.Incomplete) {
+		if !ok && beforeUnreadable {
 			continue
 		}
 		if !ok {

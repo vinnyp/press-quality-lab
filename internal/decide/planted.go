@@ -14,6 +14,11 @@ func plantedSecret(ch plan.Check, c observe.Controls, e Evidence) Result {
 		}
 	}
 	for _, inv := range e.Invocations {
+		if a, err := observe.OfflineAttribute(inv.Run); err == nil && a == observe.EngineKill {
+			return fault
+		}
+	}
+	for _, inv := range e.Invocations {
 		if inv.Run.GroupLeft {
 			fault.Level = 7
 			return fault
@@ -26,7 +31,7 @@ func plantedSecret(ch plan.Check, c observe.Controls, e Evidence) Result {
 		}
 	}
 	for _, inv := range e.Invocations {
-		if inv.Run.Details.LeakScan.BoundReached || inv.Run.Details.LeakScan.Unreadable {
+		if inv.Run.Details.Home.Unreadable || inv.Run.Details.LeakScan.BoundReached || inv.Run.Details.LeakScan.Unreadable {
 			return fault
 		}
 	}

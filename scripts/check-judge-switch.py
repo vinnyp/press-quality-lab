@@ -8,12 +8,21 @@ import json
 import runpy
 from pathlib import Path
 
+# A judge output stated by digest hides its version. With "1.1" put back to
+# "1.0" in its one rulebook_version, the new output has the old digest.
+OUTPUT_DIGESTS = {
+    '3a48401a5cfb140282c4da0760dd0cc0d84ca73803d8ec1d7639668b192a5e6a':
+        '00ff9b25edbd04761d682cf46c0ff231022b425cd39bbeab53e588a4ab908699',
+}
+
 
 def update_versions(value):
     if isinstance(value, dict):
         for key, member in value.items():
             if key == 'rulebook_version' and member == '1.0':
                 value[key] = '1.1'
+            elif key == 'judge_output' and isinstance(member, dict) and member.get('canonical_sha256') in OUTPUT_DIGESTS:
+                member['canonical_sha256'] = OUTPUT_DIGESTS[member['canonical_sha256']]
             else:
                 update_versions(member)
     elif isinstance(value, list):

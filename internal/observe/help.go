@@ -92,7 +92,8 @@ func HelpCut(run Run) bool {
 
 // StatementHelp records the reading status independently of names retained by QS15.
 func StatementHelp(run Run) subject.CallHelp {
-	h := subject.CallHelp{State: "failed", Names: HelpStatementNames(run)}
+	_, section := HelpCommands(run)
+	h := subject.CallHelp{State: "failed", Names: HelpStatementNames(run), NoCommandSection: !section}
 	if run.StdoutCut || run.StderrCut {
 		h.State = "cut"
 	} else if !run.Markers.CouldNotStart && !run.CopyChanged && !run.End.EngineKilled && run.End.Signal == 0 && run.End.SignalName == "" && run.End.Code == 0 && run.StdoutSeen+run.StderrSeen > 0 {

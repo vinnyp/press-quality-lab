@@ -62,5 +62,17 @@ class JudgeSwitchControls(unittest.TestCase):
             check(empty, {'mode': 'replay'}, ('steering', 'steering-collection-1.2'))
 
 
+    def test_only_the_stated_output_digest_changes(self):
+        (old, new), = SWITCH.OUTPUT_DIGESTS.items()
+        for member, before, after, passes in (
+                ('judge_output', old, new, True), ('judge_output', old, old, False),
+                ('judge_output', 'b' * 64, new, False), ('judge_input', old, new, False)):
+            expect = {'expect': {member: {'canonical_sha256': before, 'bytes': 1}}}
+            changed = {'expect': {member: {'canonical_sha256': after, 'bytes': 1}}}
+            SWITCH.update_versions(expect)
+            with self.subTest(member=member, before=before[:4], after=after[:4]):
+                self.assertEqual(expect == changed, passes)
+
+
 if __name__ == '__main__':
     unittest.main()

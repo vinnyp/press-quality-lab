@@ -167,7 +167,7 @@ def check(args, corpus):
         elif isinstance(value, list):
             for item in value:
                 properties(item)
-    properties(load(args.kit / "schema/behaviour.schema.json"))
+    properties(load(fixture_kit / "schema/behaviour.schema.json"))
     findings = []
     for section in ("cases", "behaviour", "subjects"):
         for path in sorted((args.check / section).rglob("*")):

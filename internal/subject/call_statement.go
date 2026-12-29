@@ -20,6 +20,8 @@ const (
 type CallHelp struct {
 	State string
 	Names []string
+	// NoCommandSection records QD5 for an actual help request.
+	NoCommandSection bool
 }
 type HelpStatements map[string]CallHelp
 
@@ -61,6 +63,14 @@ func callStatement(s File, call strictjson.Array, help HelpStatements, fileOnly 
 	h := help[HelpStatementKey(words)]
 	if h.State == "" {
 		h.State = "not_asked"
+	}
+	if !fileOnly && len(words) == 0 && h.State == "read" && h.NoCommandSection {
+		for _, value := range arr(s["commands"]) {
+			if len(arr(obj(value)["words"])) > 0 {
+				h.State = "failed"
+				break
+			}
+		}
 	}
 	result := CallStatement{Statement: Local, Command: words, Call: append(strictjson.Array{}, call...), Help: h.State}
 	if command != nil {

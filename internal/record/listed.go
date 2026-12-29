@@ -59,18 +59,18 @@ func listedProbes(p plan.Plan, sub Object, results map[string]Resolution) Object
 	for _, ch := range p.Checks {
 		resolution, decided := results[ch.ID]
 		r := resolution.Result
-		if probe, ok := ch.Preimage["probe"].(string); ok && !decided {
+		if probe, ok := ch.Preimage["probe"].(string); ok && !decided && !ch.Remote.LeftOut {
 			undecided[probe] = true
 		}
 		switch ch.Preimage["probe"] {
 		case "unknown_flag":
 			unknown++
-			if r.Outcome == decide.NotObserved {
+			if !ch.Remote.LeftOut && r.Outcome == decide.NotObserved {
 				unknownMissing++
 			}
 		case "long_argument":
 			long++
-			if r.Outcome == decide.NotObserved {
+			if !ch.Remote.LeftOut && r.Outcome == decide.NotObserved {
 				longMissing++
 			}
 		}
