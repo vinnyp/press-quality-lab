@@ -1,0 +1,69 @@
+{
+  "id": "case-482",
+  "rules": [
+    "C6",
+    "D1",
+    "V1",
+    "V2"
+  ],
+  "side": "red",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 1,
+    "verdict": {
+      "token": "FAILED",
+      "sub_label": null,
+      "plain": "red"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "checks": {
+      "x": {
+        "result": "failed",
+        "rule": "C6",
+        "reason": null
+      },
+      "base:availability": {
+        "result": "held_crediting",
+        "rule": "C7",
+        "reason": null
+      },
+      "base:robustness": {
+        "result": "not_run",
+        "rule": "C0",
+        "reason": "remote"
+      }
+    },
+    "dimensions": {
+      "execution": {
+        "state": "RED",
+        "rule": "D1",
+        "reason": null
+      },
+      "availability": {
+        "state": "GREEN",
+        "rule": "D7",
+        "reason": null
+      },
+      "discoverability": {
+        "state": "GREEN",
+        "rule": "D7",
+        "reason": null
+      },
+      "robustness": {
+        "state": "NOT-CHECKED",
+        "rule": "D7a",
+        "reason": "remote"
+      }
+    },
+    "groups": {
+      "Operability": {
+        "state": "RED",
+        "rule": "G2"
+      }
+    }
+  }
+}

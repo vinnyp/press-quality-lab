@@ -1,0 +1,76 @@
+{
+  "id": "case-484",
+  "rules": [
+    "C5",
+    "D5",
+    "E3",
+    "R1",
+    "V1",
+    "V2"
+  ],
+  "side": "red",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 1,
+    "verdict": {
+      "token": "FAILED",
+      "sub_label": null,
+      "plain": "red"
+    },
+    "counts": {
+      "xfail": 1,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "checks": {
+      "x": {
+        "result": "failed_expected",
+        "rule": "C5",
+        "reason": null
+      }
+    },
+    "dimensions": {
+      "execution": {
+        "state": "XFAIL",
+        "rule": "D5",
+        "reason": null
+      },
+      "availability": {
+        "state": "GREEN",
+        "rule": "D7",
+        "reason": null
+      },
+      "discoverability": {
+        "state": "GREEN",
+        "rule": "D7",
+        "reason": null
+      },
+      "robustness": {
+        "state": "NOT-CHECKED",
+        "rule": "D7a",
+        "reason": "remote"
+      }
+    },
+    "groups": {
+      "Operability": {
+        "state": "KNOWN-DEFECT",
+        "rule": "G4"
+      }
+    },
+    "comparison": {
+      "result": "regressed",
+      "rule": "R1",
+      "next_action": null,
+      "entries": {
+        "x": {
+          "class": "regressed",
+          "rule": "E3"
+        },
+        "base:availability": {
+          "class": "same",
+          "rule": "E5"
+        }
+      }
+    }
+  }
+}

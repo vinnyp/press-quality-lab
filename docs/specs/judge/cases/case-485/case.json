@@ -1,0 +1,82 @@
+{
+  "id": "case-485",
+  "rules": [
+    "P3",
+    "K4",
+    "V4",
+    "N7"
+  ],
+  "side": "anchored",
+  "expect": {
+    "outcome": "anchored",
+    "exit_code": 0,
+    "own_verdict": {
+      "token": "PASSED",
+      "sub_label": null,
+      "plain": "green"
+    },
+    "anchor": {
+      "result": "anchored",
+      "rule": "N7",
+      "reason": null,
+      "checks": [],
+      "baseline": {
+        "base:execution": {
+          "result": "held",
+          "kind": "plain",
+          "dimension": "execution",
+          "tier": "offline",
+          "rulebook_version": "1.1",
+          "condition": null,
+          "k": null,
+          "n": null
+        },
+        "p1": {
+          "result": "held",
+          "kind": "prompt",
+          "dimension": "steering",
+          "tier": "live",
+          "rulebook_version": "1.1",
+          "condition": "c1",
+          "k": 16,
+          "n": 16
+        },
+        "cmp": {
+          "result": "held",
+          "kind": "comparison",
+          "dimension": "tool-description-efficacy",
+          "tier": "live",
+          "rulebook_version": "1.1",
+          "condition": null,
+          "k": null,
+          "n": null
+        }
+      },
+      "baseline_count": 19,
+      "replaced": {}
+    },
+    "checks": {
+      "p1": {
+        "result": "held_crediting",
+        "rule": "P3"
+      },
+      "cmp": {
+        "result": "held_crediting",
+        "rule": "K4",
+        "detail": "improved"
+      }
+    },
+    "dimensions": {
+      "steering": {
+        "state": "GREEN",
+        "rule": "D7",
+        "reason": null
+      },
+      "tool-description-efficacy": {
+        "state": "GREEN",
+        "rule": "D7",
+        "reason": null
+      }
+    }
+  }
+}
