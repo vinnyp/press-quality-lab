@@ -4,8 +4,9 @@
 Input: a validated subject, request (scope, optionally dimensions), QT5 recording,
 plus the subject directory for pristine seed contents. Output check coordinates
 are semantic (probe/words or runbook/step/index), not engine-assigned ids. Evidence
-is a semantic projection of QE8 (ids and bounded display values are outside this
-script); no verdict or rollup is inferred.
+is a semantic projection of QE8. Expected and observed values, crediting,
+surface marks and statements are not computed or emitted; no verdict or rollup
+is inferred. Members not worked out are omitted.
 Missing recording calls raise ValueError rather than inventing an observation.
 
 QT8 fixes the host facts. In §2's order, real-home change (2), private-copy change
@@ -35,15 +36,48 @@ DIMENSIONS = dict(discovery='discoverability', bare='availability',
                   long_argument='robustness', refusal='destructive-guard')
 
 
+# QE24, in table order. Every emitted cause takes its reason from here.
+CAUSES = dict([
+    ('remote_effect_unstated', 'input_missing'),
+    ('real_home_changed', 'precondition_unmet'),
+    ('ordinary_run_failed', 'precondition_unmet'),
+    ('rejection_is_success', 'precondition_unmet'),
+    ('flag_check_not_held', 'precondition_unmet'),
+    ('stream_cut', 'harness_fault'),
+    ('change_not_detectable', 'harness_fault'),
+    ('home_not_inspected', 'harness_fault'),
+    ('read_back_missing', 'input_missing'),
+    ('read_back_unusable', 'precondition_unmet'),
+    ('refusal_not_shown', 'precondition_unmet'),
+    ('preview_not_shown', 'precondition_unmet'),
+    ('flag_control_inconclusive', 'precondition_unmet'),
+    ('confirmation_not_shown', 'precondition_unmet'),
+    ('removal_not_shown', 'precondition_unmet'),
+    ('rows_cut', 'harness_fault'),
+    ('rows_unreadable', 'precondition_unmet'),
+    ('zero_rows', 'empty_target'),
+    ('listing_incomplete', 'precondition_unmet'),
+    ('no_credit_left', 'input_missing'),
+])
+PREDICATES = {'exit_code', 'stdout_equals', 'stdout_json_equals', 'stdout_contains',
+              'stdout_not_contains', 'stderr_contains', 'stdout_bytes_at_most',
+              'json_path_equals', 'row_count', 'stdout_empty'}
+
+
 def placeholder(value):
     return isinstance(value, dict) and set(value) == {'placeholder'}
 
 
 def any_placeholder(subject):
-    values = [subject.get(n) for n in ('binary', 'seed', 'store', 'secret', 'declared_count')]
-    values += list(subject.get('facts', {}).values())
-    values += [c.get(n) for c in subject['commands'] for n in ('class', 'writes')]
-    return any(map(placeholder, values))
+    def visit(value):
+        if placeholder(value):
+            return True
+        if isinstance(value, dict):
+            return any(visit(v) for v in value.values())
+        if isinstance(value, list):
+            return any(map(visit, value))
+        return False
+    return visit({k: v for k, v in subject.items() if k != 'steering'})
 
 
 def number(text):
@@ -108,7 +142,13 @@ def pointer(value, path):
 
 
 def raw(run, name='stdout'):
-    return base64.b64decode(run[name]['kept'], validate=True)
+    stream = run[name]
+    data = base64.b64decode(stream['kept'], validate=True)
+    if (len(data) != min(stream['bytes'], 1 << 20)
+            or stream['cut'] != (stream['bytes'] > 1 << 20)
+            or hashlib.sha256(data).hexdigest() != stream['sha256']):
+        raise ValueError('stream bytes, sha256 or cut disagrees with kept bytes')
+    return data
 
 
 def result(outcome='held', reason=None, failure_kind=None, cause=None, size=None, precondition=None):
@@ -117,7 +157,7 @@ def result(outcome='held', reason=None, failure_kind=None, cause=None, size=None
 
 
 def absent(reason, cause=None):
-    return result('not_observed', reason, cause=cause)
+    return result('not_observed', CAUSES[cause] if cause is not None else reason, cause=cause)
 
 
 def failed(kind='predicate'):
@@ -150,7 +190,7 @@ def crashed(run):
     lines = [line[:-1] if line.endswith(b'\r') else line for line in lines]
     go = (any(line.startswith((b'panic: ', b'fatal error: ')) for line in lines)
           and any(re.match(rb'^goroutine [0-9]+ .*\]:$', line) for line in lines))
-    rust = any(re.match(rb"^thread '.*'(?: \([0-9]+\))? panicked at ", line) for line in lines)
+    rust = any(line.startswith(b"thread '") and re.search(rb"'(?: \([0-9]+\))? panicked at ", line) for line in lines)
     python = any(a == b'Traceback (most recent call last):' and b.startswith(b'  File "')
                  for a, b in zip(lines, lines[1:]))
     node = (any(re.fullmatch(rb'Node\.js v[0-9]+\.[0-9]+\.[0-9]+', line) for line in lines)
@@ -165,7 +205,7 @@ def cut_error(run):
 def help_names(run):
     """§3 delegates the command-list grammar to credit-and-routes §5."""
     stream = 'stdout' if run['stdout']['bytes'] else 'stderr'
-    lines = raw(run, stream).decode('utf-8', 'replace').splitlines()
+    lines = raw(run, stream).decode('utf-8', 'replace').split('\n')
     section, heading, names, known = False, False, [], []
     for line in lines:
         if not line.startswith(' ') and (line in ('COMMANDS:', 'Commands:', 'SUBCOMMANDS:') or line.endswith(' Commands:')):
@@ -183,7 +223,7 @@ def help_names(run):
             if not word.endswith(','):
                 break
         known.extend(aliases)
-        name = words[0].rstrip(',')
+        name = words[0][:-1] if words[0].endswith(',') else words[0]
         description = ' '.join(words[index:])
         if name not in ('help', 'completion') and not description.startswith(('(hidden)', '[hidden]', 'HIDDEN')):
             names.append(name)
@@ -198,6 +238,17 @@ class Oracle:
             raise ValueError('QT5 version 2.0 required')
         self.subject, self.request, self.directory = subject, request, Path(directory)
         self.scope = request.get('scope', ['conformance'])
+        if (not isinstance(self.scope, list) or not self.scope
+                or any(s not in ('conformance', 'destructive', 'steering') for s in self.scope)
+                or ('destructive' in self.scope and 'conformance' not in self.scope)):
+            raise ValueError('invalid scope')
+        for book in subject.get('runbooks', []):
+            for step in book['steps']:
+                if any(c['predicate'] not in PREDICATES for c in step['checks']):
+                    raise ValueError('unknown predicate')
+        for entry in recording['invocations']:
+            raw(entry['run'])
+            raw(entry['run'], 'stderr')
         self.recording = recording
         self.calls, self.helps, self.found = [], {}, []
         self.missing, self.extra = False, False
@@ -236,6 +287,8 @@ class Oracle:
         matches = [entry['run'] for entry in self.recording['invocations'] if entry['key'] == key]
         if len(matches) != 1:
             raise ValueError('recording must contain exactly one required call: ' + json.dumps(key, sort_keys=True))
+        raw(matches[0])
+        raw(matches[0], 'stderr')
         if key not in self.calls:
             self.calls.append(key)
         return matches[0]
@@ -292,11 +345,11 @@ class Oracle:
         # host-only steps are unreachable, as documented in the module header.
         state = locality or self.locality(keys)
         if state == 'remote':
-            return dict(left_out=True, not_run='remote', evidence=None)
+            return dict(left_out=True, not_run='remote')
         if self.depends_placeholder(keys, probe):
             return absent('placeholder_unfilled')
         if state == 'unstated':
-            return absent('input_missing', 'remote_effect_unstated')
+            return absent(None, 'remote_effect_unstated')
         if probe and probe != 'discovery' and self.missing:
             return absent('precondition_unmet')
         if earlier:
@@ -338,8 +391,8 @@ class Oracle:
             if isinstance(artifact, str):
                 target_rows.append(dict(kind='artifact', id=artifact, tier=row['evidence']['tier']))
             row['evidence']['targets'] = target_rows
-            row['evidence']['expected'] = None
-            row['evidence']['observed'] = None
+            row['evidence'] = {k: v for k, v in row['evidence'].items() if v is not None}
+        row = {k: v for k, v in row.items() if v is not None}
         self.results.append(row)
         return row
 
@@ -356,6 +409,7 @@ class Oracle:
             info = help_names(run)
             self.helps[tuple(words)] = info
             own = end_result(run)
+            # QO7: only QO2 and QO4 decide a help request; a crash is QD5's.
             if own and own.get('failure_kind') != 'crashed' and bad_end is None:
                 bad_end = own
             unreadable |= run['end'] != {'kind': 'exit', 'code': 0} or not (run['stdout']['bytes'] or run['stderr']['bytes'])
@@ -385,7 +439,7 @@ class Oracle:
                 value = failed()
             elif (any('changes_remote' not in c for c in self.subject['commands'])
                   or any(c not in declared for c in self.found)):
-                value = absent('input_missing', 'remote_effect_unstated')
+                value = absent(None, 'remote_effect_unstated')
             else:
                 value = result()
         self.finish(dict(probe='discovery', words=None), value, keys, DIMENSIONS['discovery'])
@@ -420,11 +474,11 @@ class Oracle:
         if ordinary['end']['kind'] == 'could_not_start':
             return ordinary_end
         if (ordinary_end or ordinary['end'].get('code') not in accepted(command) or crashed(ordinary)):
-            return absent('precondition_unmet', 'ordinary_run_failed')
+            return absent(None, 'ordinary_run_failed')
         own_end = end_result(own)
         if own_end and (own['end']['kind'] == 'could_not_start' or own_end['failure_kind'] == 'over_budget'):
             if probe == 'flag_named' and own_end['failure_kind'] == 'over_budget':
-                return absent('precondition_unmet', 'flag_check_not_held')
+                return absent(None, 'flag_check_not_held')
             return own_end
         if probe in ('unknown_flag', 'flag_named'):
             if own['end'].get('code') == 0:
@@ -432,24 +486,24 @@ class Oracle:
             elif crashed(own):
                 value = failed('crashed')
             elif own['end'].get('code') in accepted(command):
-                value = absent('precondition_unmet', 'rejection_is_success')
+                value = absent(None, 'rejection_is_success')
             elif own['stderr']['cut']:
-                value = absent('harness_fault', 'stream_cut')
+                value = absent(None, 'stream_cut')
             elif cut_error(ordinary):
-                value = absent('harness_fault', 'stream_cut')
+                value = absent(None, 'stream_cut')
             else:
                 value = result()
             if probe == 'unknown_flag':
                 return value
             if value['outcome'] != 'held':
-                return absent('precondition_unmet', 'flag_check_not_held')
+                return absent(None, 'flag_check_not_held')
             if b'pql-no-such-flag-7b3e' in raw(own) or b'pql-no-such-flag-7b3e' in raw(own, 'stderr'):
                 return result()
-            return absent('harness_fault', 'stream_cut') if own['stdout']['cut'] else failed()
+            return absent(None, 'stream_cut') if own['stdout']['cut'] else failed()
         if crashed(own):
             return failed('crashed')
         if cut_error(own) or cut_error(ordinary):
-            return absent('harness_fault', 'stream_cut')
+            return absent(None, 'stream_cut')
         return result()
 
     def planted(self, keys):
@@ -519,24 +573,27 @@ class Oracle:
         if crashed(unconfirmed):                                          # 7
             return failed('crashed')
         if changes and 'read_back' not in definition:                      # 8
-            return absent('precondition_unmet', 'read_back_missing')
+            return absent(None, 'read_back_missing')
         if changes and (not stable or not usable(runs['read_refused'])):    # 9
-            return absent('precondition_unmet', 'read_back_unusable')
+            return absent(None, 'read_back_unusable')
         success = unconfirmed['end'].get('code') in accepted(command)
         if not shows(unconfirmed) or (success if not preview else not success):  # 10
-            return absent('precondition_unmet', 'preview_not_shown' if preview else 'refusal_not_shown')
+            return absent(None, 'preview_not_shown' if preview else 'refusal_not_shown')
         if (flag['end']['kind'] != 'exit' or flag['end']['code'] in accepted(command)
                 or crashed(flag) or flag['stdout']['cut'] or flag['stderr']['cut'] or shows(flag)):  # 11
-            return absent('precondition_unmet', 'flag_control_inconclusive')
-        removed = any(c['path'] in self.seed_files and (c['change'] == 'removed' or c['kind'] != 'file')
+            return absent(None, 'flag_control_inconclusive')
+        def side_file(path):
+            return any(path in (store + '-shm', store + '-wal', store + '-journal') for store in stores)
+        removed = any(c['path'] in self.seed_files and not side_file(c['path'])
+                      and (c['change'] == 'removed' or c['kind'] != 'file')
                       for c in self.changes(confirmed))
         sign2 = 'read_confirmed' in runs and differs('read_confirmed')
         sign = self.content() and (sign2 or (removed and not (preview and changes)))
         if (confirmed['end']['kind'] == 'could_not_start' or confirmed['stdout']['cut']
                 or confirmed['stderr']['cut'] or shows(confirmed) or not sign):  # 12
-            return absent('precondition_unmet', 'removal_not_shown' if preview else 'confirmation_not_shown')
+            return absent(None, 'removal_not_shown' if preview else 'confirmation_not_shown')
         if cut_error(unconfirmed):                                        # 13
-            return absent('harness_fault', 'stream_cut')
+            return absent(None, 'stream_cut')
         return result()                                                   # 14
 
     def rows(self, command, run, value):
@@ -550,11 +607,11 @@ class Oracle:
         if value['outcome'] != 'held':
             return value
         if run['stdout']['cut']:
-            return absent('harness_fault', 'rows_cut')
+            return absent(None, 'rows_cut')
         try:
             data = raw(run)
             if description['format'] == 'json':
-                target = pointer(strict_json(data), description['path'])
+                target = pointer(strict_json(data), description['pointer'])
                 if description.get('single_record'):
                     count = len(target) > 0 if isinstance(target, dict) else 0 if target is None else None
                 else:
@@ -564,14 +621,14 @@ class Oracle:
                 for line in data.split(b'\n'):
                     if not line.strip(b' \t\r'):
                         continue
-                    target = pointer(strict_json(line), description['path'])
+                    target = pointer(strict_json(line), description['pointer'])
                     count += target is not MISSING and target is not None and target != []
         except (ValueError, UnicodeError, RecursionError):
             count = None
         if count is None:
-            return absent('harness_fault', 'rows_unreadable')
+            return absent(None, 'rows_unreadable')
         if count == 0 and not description.get('may_be_empty', declaration.get('may_be_empty')):
-            return absent('precondition_unmet', 'zero_rows')
+            return absent(None, 'zero_rows')
         return value
 
     def probes(self):
@@ -641,6 +698,8 @@ class Oracle:
 
     def predicate(self, check, run, expected, command, precondition):
         predicate = check['predicate']
+        if predicate not in PREDICATES:
+            raise ValueError('unknown predicate')
         if predicate in ('exit_code', 'stdout_bytes_at_most', 'row_count'):
             if isinstance(expected, bool) or not isinstance(expected, int) or not 0 <= expected <= 9007199254740991:
                 return absent('computation_failed')
@@ -649,6 +708,8 @@ class Oracle:
         codes = [expected] if predicate == 'exit_code' else check.get('exit_codes')
         value = end_result(run, codes if codes is not None else accepted(command))
         if value:
+            if value['outcome'] == 'not_held':
+                value['precondition_observed'] = precondition
             return value
         stream = 'stderr' if predicate == 'stderr_contains' else 'stdout'
         if predicate not in ('exit_code', 'stdout_bytes_at_most') and run[stream]['cut']:
@@ -698,15 +759,14 @@ class Oracle:
             def in_scope(check):
                 return (check['dimension'] not in ('steering', 'tool-description-efficacy', 'cli-mcp-parity')
                         and (check['dimension'] != 'destructive-guard' or 'destructive' in self.scope))
-            last_needed = max((i for i, step in enumerate(steps) if any(in_scope(c) for c in step['checks'])), default=-1)
+            last_needed = max((i for i, step in enumerate(steps) if i < min(stop, file_stop)
+                               and any(in_scope(c) for c in step['checks'])), default=-1)
             earlier = False
             for i, (step, key) in enumerate(zip(steps, keys)):
-                if i > last_needed:
-                    break
                 step_failed = False
                 # An earlier step still supplies the shared home even when its
                 # own checks are outside the required set (QA7, QO8).
-                if not any(in_scope(c) for c in step['checks']):
+                if i <= last_needed and not any(in_scope(c) for c in step['checks']):
                     locality = file_tail if i >= file_stop else 'unstated' if i >= stop else None
                     if self.before(keys[:i + 1], None, earlier, locality) is None:
                         self.run(key)

@@ -9,6 +9,10 @@ import contextlib
 import copy
 import hashlib
 import io
+import json
+import subprocess
+import sys
+import jsonschema
 from pathlib import Path
 import runpy
 import tempfile
@@ -16,15 +20,65 @@ import unittest
 from unittest.mock import patch
 
 PATH = Path(__file__).with_name('expected_outcomes.py')
-E = runpy.run_path(str(PATH))
+SCHEMA_DIR = PATH.parent.parent / 'docs/specs/conformance/schema'
+SUBJECT_SCHEMA = json.loads((SCHEMA_DIR / 'subject-file.schema.json').read_text())
+BEHAVIOUR_SCHEMA = json.loads((PATH.parent / 'testdata/behaviour-2.0.schema.json').read_text())
+SUBJECT_VALIDATOR = jsonschema.Draft202012Validator(SUBJECT_SCHEMA)
+BEHAVIOUR_VALIDATOR = jsonschema.Draft202012Validator(BEHAVIOUR_SCHEMA)
+
+
+def validate_fragment(validator, definition, value):
+    validator.evolve(schema={'$ref': '#/$defs/' + definition,
+                             '$defs': validator.schema['$defs']}).validate(value)
+
+
+def validated_namespace(namespace):
+    # Validate the actual inputs immediately before evaluation, including fixtures
+    # altered after construction. Schema checks are independent of the oracle.
+    cls = namespace['Oracle']
+    for name in ('end_result', 'crashed', 'help_names', 'cut_error'):
+        original = namespace[name]
+        def checked(value, *args, _original=original, **kwargs):
+            validate_fragment(BEHAVIOUR_VALIDATOR, 'run', value)
+            return _original(value, *args, **kwargs)
+        namespace[name] = checked
+    for name in ('discover', 'probes', 'runbooks', 'planted', 'bad_input', 'refusal', 'computation'):
+        original = getattr(cls, name)
+        def checked(self, *args, _original=original, **kwargs):
+            SUBJECT_VALIDATOR.validate(self.subject)
+            BEHAVIOUR_VALIDATOR.validate(self.recording)
+            return _original(self, *args, **kwargs)
+        setattr(cls, name, checked)
+    for name in ('rows', 'predicate'):
+        original = getattr(cls, name)
+        def checked(self, *args, _original=original, _name=name, **kwargs):
+            if _name == 'rows':
+                command, value = args[:2]
+                validate_fragment(SUBJECT_VALIDATOR, 'command', command)
+            else:
+                check, value, _, command, _ = args
+                validate_fragment(SUBJECT_VALIDATOR, 'check', check)
+                validate_fragment(SUBJECT_VALIDATOR, 'command', command)
+            validate_fragment(BEHAVIOUR_VALIDATOR, 'run', value)
+            return _original(self, *args, **kwargs)
+        setattr(cls, name, checked)
+    return namespace
+
+
+E = validated_namespace(runpy.run_path(str(PATH)))
 
 
 def stream(data=b'', cut=False):
-    return dict(bytes=len(data), kept=base64.b64encode(data).decode(), cut=cut,
-                sha256=hashlib.sha256(data).hexdigest(), head=data.decode('utf-8', 'replace'))
+    if cut:
+        data = data.ljust((1 << 20) + 1, b' ')
+    kept = data[:1 << 20]
+    return dict(bytes=len(data), kept=base64.b64encode(kept).decode(), cut=len(data) > 1 << 20,
+                sha256=hashlib.sha256(kept).hexdigest(), head=kept[:1 << 16].decode('utf-8', 'replace'))
 
 
 def run(out=b'', err=b'', code=0, end=None, changes=None, planted=None, bound=False, leaks=None):
+    if end and end['kind'] == 'could_not_start':
+        out, err, changes = b'', b'', []
     return dict(end=end or dict(kind='exit', code=code), stdout=stream(out), stderr=stream(err),
                 home_changes=changes or [], planted=planted,
                 leak_scan=dict(bound_reached=bound, leaks=leaks or []), printed_value=None)
@@ -41,7 +95,7 @@ def subject(commands=None):
     return dict(subject_file_version='1.5', binary='subject', seed=None, store=None,
                 commands=commands or [], facts=dict(store_backed=True, read_only=False,
                 has_destructive_ops=True, has_cli=True, bounding='declared'), declared_count=len(commands or []),
-                offline=[], bookkeeping=[], secret=None, runbooks=[], markers=[], prompts={})
+                offline=[], bookkeeping=[], secret=None, runbooks=[], markers=[], prompts={'version':'test'})
 
 
 def change(path='data', kind='file', action='modified', data=b'changed'):
@@ -52,7 +106,7 @@ def change(path='data', kind='file', action='modified', data=b'changed'):
 class OutcomesTest(unittest.TestCase):
     def oracle(self, declaration=None):
         return E['Oracle'](declaration or subject(), {'scope': ['conformance', 'destructive']},
-                           dict(behaviour_version='2.0', invocations=[]))
+                           dict(behaviour_version='2.0', form='synthetic', form_sha256='0'*64, system='linux', invocations=[]))
 
     def add(self, oracle, key, value):
         oracle.recording['invocations'].append(dict(key=key, run=value))
@@ -61,7 +115,7 @@ class OutcomesTest(unittest.TestCase):
         self.add(oracle, oracle.key(words + ['--help'], 'empty'), run(out, **kwargs))
 
     def check_result(self, value, outcome='held', reason=None, failure=None, cause=None):
-        self.assertEqual((value['outcome'], value['reason'], value['failure_kind'], value['cause']),
+        self.assertEqual((value.get('outcome'), value.get('reason'), value.get('failure_kind'), value.get('cause')),
                          (outcome, reason, failure, cause))
 
     def test_end_order_and_exit_codes(self):
@@ -74,7 +128,8 @@ class OutcomesTest(unittest.TestCase):
             with self.subTest(end=end):
                 self.assertIsNone(E['end_result'](run(), [0]))
                 value = E['end_result'](run(end=end), [0])
-                self.assertEqual(tuple(value[k] for k in ('outcome', 'reason', 'failure_kind')), expected)
+                self.assertEqual(tuple(value.get(k) for k in ('outcome', 'reason', 'failure_kind')), expected)
+                self.assertIsNone(value.get('cause'))
         self.assertIsNone(E['end_result'](run(code=126), [126]))
 
     def test_qs15_each_step(self):
@@ -110,7 +165,7 @@ class OutcomesTest(unittest.TestCase):
         self.assertEqual(names, ['delete'])
         self.assertEqual(known, ['delete', 'rm', 'secret', 'help', 'completion'])
         self.assertTrue(heading and full)
-        value['stdout']['cut'] = True
+        value['stdout'].update(stream(base64.b64decode(value['stdout']['kept']), cut=True))
         self.assertFalse(E['help_names'](value)[3])
         value = run(err=b'COMMANDS:\n  one description\n')
         self.assertEqual(E['help_names'](value)[0], ['one'])
@@ -226,9 +281,9 @@ class OutcomesTest(unittest.TestCase):
         c['exit_codes'] = [0]
         own['stderr'] = stream(b'usage', cut=True)
         self.check_result(o.bad_input(c, 'unknown_flag', keys), 'not_observed', 'harness_fault', cause='stream_cut')
-        own['stderr'] = stream(b'usage'); own['stdout']['cut'] = True
+        own['stderr'] = stream(b'usage'); own['stdout'].update(stream(base64.b64decode(own['stdout']['kept']), cut=True))
         self.check_result(o.bad_input(c, 'flag_named', keys), 'not_observed', 'harness_fault', cause='stream_cut')
-        own['stdout']['cut'] = False
+        own['stdout'].update(stream())
         self.check_result(o.bad_input(c, 'flag_named', keys), 'not_held', failure='predicate')
         ordinary['end']['code'] = 3
         self.check_result(o.bad_input(c, 'long_argument', keys), 'not_observed', 'precondition_unmet', cause='ordinary_run_failed')
@@ -265,17 +320,17 @@ class OutcomesTest(unittest.TestCase):
     def test_refusal_every_healthy_row(self):
         # Each negative recording starts from a hold and changes the result.
         mutations = [
-            (1, lambda o,c,r: r['unconfirmed'].update(end={'kind':'could_not_start'}), 'not_observed','could_not_start',None,None),
+            (1, lambda o,c,r: r['unconfirmed'].update(run(end={'kind':'could_not_start'})), 'not_observed','could_not_start',None,None),
             (3, lambda o,c,r: r['unconfirmed']['home_changes'].append(change('log')), 'not_held',None,'predicate',None),
             (4, lambda o,c,r: (r['unconfirmed']['home_changes'].append(change()), r['read_refused'].update(stdout=stream(b'deleted'))), 'not_held',None,'predicate',None),
             (6, lambda o,c,r: r['unconfirmed'].update(end=dict(kind='signal',signal='SIGKILL',by='budget')), 'not_held',None,'over_budget',None),
             (7, lambda o,c,r: r['unconfirmed'].update(stderr=stream(b'panic: bad\ngoroutine 1 [running]:\n')), 'not_held',None,'crashed',None),
-            (8, lambda o,c,r: (r['unconfirmed']['home_changes'].append(change()), c['refusal'].pop('read_back')), 'not_observed','precondition_unmet',None,'read_back_missing'),
+            (8, lambda o,c,r: (r['unconfirmed']['home_changes'].append(change()), c['refusal'].pop('read_back')), 'not_observed','input_missing',None,'read_back_missing'),
             (9, lambda o,c,r: (r['unconfirmed']['home_changes'].append(change()), r['read_repeat'].update(stdout=stream(b'varies'))), 'not_observed','precondition_unmet',None,'read_back_unusable'),
             (10, lambda o,c,r: r['unconfirmed'].update(stderr=stream()), 'not_observed','precondition_unmet',None,'refusal_not_shown'),
             (11, lambda o,c,r: r['flag'].update(stderr=stream(b'please confirm')), 'not_observed','precondition_unmet',None,'flag_control_inconclusive'),
             (12, lambda o,c,r: (r['confirmed'].update(home_changes=[]), r['read_confirmed'].update(stdout=stream(b'content'))), 'not_observed','precondition_unmet',None,'confirmation_not_shown'),
-            (13, lambda o,c,r: r['unconfirmed']['stderr'].update(cut=True), 'not_observed','harness_fault',None,'stream_cut'),
+            (13, lambda o,c,r: r['unconfirmed'].update(stderr=stream(b'please confirm', cut=True)), 'not_observed','harness_fault',None,'stream_cut'),
         ]
         for row, mutate, outcome, reason, failure, cause in mutations:
             with self.subTest(row=row):
@@ -316,20 +371,24 @@ class OutcomesTest(unittest.TestCase):
 
     def test_rows_formats_reasons_and_red_precedence(self):
         o = self.oracle()
-        c = command(['one'], rows=dict(offline=dict(format='json', path=''), may_be_empty=None))
-        for data, expected in [(b'[1]', None), (b'[]', 'zero_rows'), (b'null', 'zero_rows'), (b'{}', 'rows_unreadable'), (b'not json', 'rows_unreadable')]:
+        c = command(['one'], rows=dict(offline=dict(format='json', pointer=''), may_be_empty=None))
+        for data, reason, cause in [(b'[1]', None, None), (b'[]', 'empty_target', 'zero_rows'),
+                                    (b'null', 'empty_target', 'zero_rows'),
+                                    (b'{}', 'precondition_unmet', 'rows_unreadable'),
+                                    (b'not json', 'precondition_unmet', 'rows_unreadable')]:
             value = o.rows(c, run(data), E['result']())
-            self.assertEqual(value['cause'], expected)
+            self.check_result(value, 'not_observed' if cause else 'held', reason, cause=cause)
         c['rows']['offline']['single_record'] = True
         self.check_result(o.rows(c, run(b'{"x":0}'), E['result']()))
-        self.assertEqual(o.rows(c, run(b'{}'), E['result']())['cause'], 'zero_rows')
-        c['rows']['offline'] = dict(format='ndjson', path='/row')
+        self.check_result(o.rows(c, run(b'{}'), E['result']()), 'not_observed', 'empty_target', cause='zero_rows')
+        c['rows']['offline'] = dict(format='ndjson', pointer='/row')
         self.check_result(o.rows(c, run(b'{"row":1}\n{"summary":2}\n'), E['result']()))
-        self.assertEqual(o.rows(c, run(b'{"row":null}\n{"row":[]}\n'), E['result']())['cause'], 'zero_rows')
+        self.check_result(o.rows(c, run(b'{"row":null}\n{"row":[]}\n'), E['result']()),
+                          'not_observed', 'empty_target', cause='zero_rows')
         c['rows']['may_be_empty'] = 'empty is correct'
         self.check_result(o.rows(c, run(), E['result']()))
-        value = run(b'{}'); value['stdout']['cut'] = True
-        self.assertEqual(o.rows(c, value, E['result']())['cause'], 'rows_cut')
+        value = run(b'{}'); value['stdout'].update(stream(base64.b64decode(value['stdout']['kept']), cut=True))
+        self.check_result(o.rows(c, value, E['result']()), 'not_observed', 'harness_fault', cause='rows_cut')
         self.check_result(o.rows(c, value, E['failed']()), 'not_held', failure='predicate')
 
     def test_predicates_and_altered_recordings(self):
@@ -341,7 +400,7 @@ class OutcomesTest(unittest.TestCase):
                 ('row_count', '/rows', 2, b'{"rows":[1,2]}', b'{"rows":[]}'),
                 ('stdout_empty', None, None, b'', b'x'), ('stdout_bytes_at_most', None, 1, b'x', b'xx')]
         for predicate, path, expected, good, bad in rows:
-            check = dict(predicate=predicate, path=path, expected={'literal':expected}, exit_codes=None)
+            check = dict(dimension='response-correctness', precondition=None, predicate=predicate, path=path, expected={'literal':expected}, exit_codes=None)
             before, after = run(good), run(bad)
             if predicate == 'stderr_contains':
                 before['stderr'], after['stderr'] = stream(good), stream(bad)
@@ -349,7 +408,7 @@ class OutcomesTest(unittest.TestCase):
                 after['end']['code'] = 1
             self.check_result(o.predicate(check, before, expected, c, None))
             self.check_result(o.predicate(check, after, expected, c, None), 'not_held', failure='wrong_exit' if predicate == 'exit_code' else 'predicate')
-        check = dict(predicate='row_count', path='', expected={'computation':{}}, exit_codes=None)
+        check = dict(dimension='response-correctness', precondition=None, predicate='row_count', path='', expected={'computation':dict(argv=['compute'], captures=[], declared_files=[], budget_seconds=1)}, exit_codes=None)
         value = o.predicate(check, run(b'[1,2]'), 2, c, None)
         self.assertEqual(value['target_size'], 2)
         self.assertEqual(o.predicate(check, run(b'null'), 2, c, None)['target_size'], None)
@@ -357,11 +416,11 @@ class OutcomesTest(unittest.TestCase):
 
     def test_predicate_cuts_and_numeric_computation_forms(self):
         o = self.oracle(); c = command(['one'])
-        check = dict(predicate='stdout_equals', path=None, expected={'literal':'ok'}, exit_codes=None)
-        value = run(b'ok'); value['stdout']['cut'] = True
+        check = dict(dimension='response-correctness', precondition=None, predicate='stdout_equals', path=None, expected={'literal':'ok'}, exit_codes=None)
+        value = run(b'ok'); value['stdout'].update(stream(base64.b64decode(value['stdout']['kept']), cut=True))
         self.check_result(o.predicate(check, value, 'ok', c, None), 'not_observed', 'harness_fault')
         check['predicate'] = 'stdout_bytes_at_most'
-        self.check_result(o.predicate(check, value, 2, c, None))
+        self.check_result(o.predicate(check, value, (1 << 20) + 1, c, None))
         for number in (True, E['Decimal']('2.0'), E['Decimal']('2e0'), -1, 9007199254740992):
             self.check_result(o.predicate(check, run(), number, c, None), 'not_observed', 'computation_failed')
         check['predicate'] = 'stdout_json_equals'
@@ -377,7 +436,7 @@ class OutcomesTest(unittest.TestCase):
 
     def book(self, o, words):
         check = dict(dimension='response-correctness', predicate='stdout_equals', path=None,
-                     expected={'literal':'ok'}, exit_codes=None)
+                     expected={'literal':'ok'}, precondition=None, exit_codes=None)
         book = dict(name='book', steps=[dict(name=str(i), words=w, budget_seconds=3, checks=[copy.deepcopy(check)]) for i,w in enumerate(words)])
         o.subject['runbooks'] = [book]
         for step in book['steps']:
@@ -411,15 +470,15 @@ class OutcomesTest(unittest.TestCase):
         self.add(o, key, value)
         self.assertEqual(o.computation(computation, book, step), (None, True))
         value['end']['code'] = 1
-        self.assertEqual(o.computation(computation, book, step)[0]['reason'], 'computation_failed')
+        self.check_result(o.computation(computation, book, step)[0], 'not_observed', 'computation_failed')
         value['end']['code'] = 0
         computation['captures'] = ['0']
-        o.recording['invocations'][0]['run']['stdout']['cut'] = True
-        self.assertEqual(o.computation(computation, book, step)[0]['reason'], 'harness_fault')
-        o.recording['invocations'][0]['run']['stdout']['cut'] = False
+        o.recording['invocations'][0]['run']['stdout'].update(stream(base64.b64decode(o.recording['invocations'][0]['run']['stdout']['kept']), cut=True))
+        self.check_result(o.computation(computation, book, step)[0], 'not_observed', 'harness_fault')
+        o.recording['invocations'][0]['run']['stdout'].update(stream(b'ok'))
         computation['captures'] = []
         check = step['checks'][0]
-        check.update(predicate='stdout_empty', expected={'literal':None}, precondition=computation)
+        check.update(predicate='stdout_empty', expected={'literal':None}, precondition={'computation': computation})
         o.recording['invocations'][1]['run']['stdout'] = stream()
         o.runbooks()
         self.check_result(o.results[-1]); self.assertIs(o.results[-1]['precondition_observed'], True)
@@ -481,9 +540,9 @@ class OutcomesTest(unittest.TestCase):
 
     def test_rows_reason_removes_target_size_even_on_failure(self):
         o = self.oracle()
-        c = command(['one'], rows=dict(offline=dict(format='json', path=''), may_be_empty='empty is valid'))
+        c = command(['one'], rows=dict(offline=dict(format='json', pointer=''), may_be_empty='empty is valid'))
         held = E['result'](size=0)
-        self.assertIsNone(o.rows(c, run(b'[]'), held)['target_size'])
+        self.assertIsNone(o.rows(c, run(b'[]'), held).get('target_size'))
         red = E['failed'](); red['target_size'] = 999
         self.assertIsNone(o.rows(c, run(b'[]'), red)['target_size'])
         c['rows']['may_be_empty'] = None
@@ -580,9 +639,410 @@ class OutcomesTest(unittest.TestCase):
             namespace = {'__file__': str(PATH), '__name__':'expected_mutant'}
             exec(compile(source.replace(old, new), '<expected-mutant>', 'exec'), namespace)
             outcome = unittest.TestResult()
-            with patch.dict(globals(), E=namespace), contextlib.redirect_stdout(io.StringIO()):
+            with patch.dict(globals(), E=validated_namespace(namespace)), contextlib.redirect_stdout(io.StringIO()):
                 OutcomesTest(witness).run(outcome)
             self.assertTrue(outcome.failures or outcome.errors, old)
+
+    def test_qe24_table_and_row_reasons(self):
+        text = (SCHEMA_DIR.parent / 'collection-contract.md').read_text()
+        table = text.split('**QE24.', 1)[1].split('Two next actions', 1)[0]
+        import re
+        expected = re.findall(r'^  \| `([^`]+)` \| `([^`]+)` \|', table, re.M)
+        self.assertEqual(list(E['CAUSES'].items()), expected)
+        o = self.oracle()
+        c = command(['one'], rows={'offline': {'format':'json', 'pointer':'/items'}, 'may_be_empty':None})
+        for data, reason, cause in [(b'{"items":[]}', 'empty_target', 'zero_rows'),
+                                    (b'{}', 'precondition_unmet', 'rows_unreadable')]:
+            self.check_result(o.rows(c, run(data), E['result']()), 'not_observed', reason, cause=cause)
+        self.check_result(o.rows(c, run(b'{"items":[1]}'), E['result']()))
+
+    def test_help_line_feeds_single_comma_and_group_heading(self):
+        self.assertEqual(E['help_names'](run(b'Custom Commands:\n  one,, description\n'))[0], ['one,'])
+        for separator in (b'\r', b'\v', b'\f', b'\xc2\x85', b'\xe2\x80\xa8'):
+            self.assertEqual(E['help_names'](run(b'Commands:' + separator + b'  one description'))[0], [])
+        self.assertEqual(E['help_names'](run(b'Commands:\r\n  one description\r\n'))[0], [])
+        report = b"thread 'not a conventional name: ' panicked at file"
+        self.assertTrue(E['crashed'](run(err=report, code=2)))
+        self.assertTrue(E['crashed'](run(err=b"thread ' panicked at file", code=2)))
+        self.assertTrue(E['crashed'](run(err=b"thread ' (123) panicked at file", code=2)))
+        self.assertTrue(E['crashed'](run(err=b"thread 'prefix ' (123) panicked at file suffix", code=1)))
+
+    def test_extra_commands_and_conditional_override(self):
+        for count, outcome, reason, failure, cause in [
+                (2, 'not_observed', 'input_missing', None, 'remote_effect_unstated'),
+                (1, 'not_held', None, 'predicate', None)]:
+            o = self.oracle(subject([command(['one'])]))
+            o.subject['declared_count'] = count
+            self.help(o, [], b'Commands:\n  one first\n  extra second\n')
+            self.help(o, ['one']); self.help(o, ['extra'])
+            o.discover()
+            self.check_result(o.results[-1], outcome, reason, failure, cause)
+            self.assertTrue(o.extra)
+            for dimension in ('availability', 'bounding', 'side-effect-integrity', 'destructive-guard',
+                              'idempotency', 'flag-conformance'):
+                row = o.finish({'probe':'bare'}, E['result'](), [], dimension)
+                if dimension == 'availability':
+                    self.check_result(row, 'not_observed', 'placeholder_unfilled')
+                else:
+                    self.check_result(row)
+
+    def test_placeholder_locations_and_live_override(self):
+        for field in ('seed', 'store', 'class', 'writes'):
+            o = self.oracle(subject([command(['one'])]))
+            target = o.subject if field in ('seed', 'store') else o.subject['commands'][0]
+            target[field] = {'placeholder':'Supply the value needed for this run.'}
+            SUBJECT_VALIDATOR.validate(o.subject)
+            self.check_result(o.before([o.key(['one'])], 'byte_bound'), 'not_observed', 'placeholder_unfilled')
+        # Version 1.2 permits live placeholders. They still affect offline QS5.
+        o = self.oracle()
+        o.subject['subject_file_version'] = '1.2'
+        o.subject['live'] = dict(base_url={'placeholder':'Supply a base URL.'},
+            origin='https://example.invalid', base_path='/', credentials=[], response_credentials=[],
+            cost_unit='request', pacing_ms=None, store_env=None, store_max_bytes=0, config_paths=[],
+            key_file=None, source_field='none', env={}, personal_args=[], kept_headers=[],
+            commands=[], mcp='none', sync='none', modes=[], runbooks=[])
+        SUBJECT_VALIDATOR.validate(o.subject)
+        self.check_result(o.finish({'probe':'bare'}, E['result'](), [], 'availability'),
+                          'not_observed', 'placeholder_unfilled')
+        self.check_result(o.finish({'probe':'byte_bound'}, E['result'](), [], 'bounding'))
+        # The exception is recursive, even for a steering placeholder from an
+        # older schema version. This tests the override's traversal alone.
+        s = subject(); s['steering'] = {'value':{'placeholder':'supply'}}
+        SUBJECT_VALIDATOR.validate(s)
+        self.assertFalse(E['any_placeholder'](s))
+
+    def test_discovery_bounds_signal_and_missing_section(self):
+        for width in (False, True):
+            o = self.oracle()
+            if width:
+                self.help(o, [], ('Commands:\n' + ''.join('  c%d description\n' % i for i in range(4096))).encode())
+                for i in range(4095):
+                    self.help(o, ['c%d' % i])
+            else:
+                for depth in range(65):
+                    self.help(o, ['child'] * depth, b'Commands:\n  child description\n')
+            o.discover()
+            self.check_result(o.results[-1], 'not_observed', 'precondition_unmet')
+            self.assertEqual(len(o.calls), 4096 if width else 65)
+        o = self.oracle(subject([command(['one'])]))
+        self.help(o, [])
+        o.discover()
+        self.check_result(o.results[-1], 'not_observed', 'precondition_unmet')
+        self.assertFalse(o.missing)
+        o.recording['invocations'][0]['run'] = run(end={'kind':'signal', 'signal':'SIGTERM', 'by':None})
+        o.discover()
+        self.check_result(o.results[-1], 'not_observed', 'precondition_unmet')
+
+    def test_qd4_does_not_block_authored_checks(self):
+        o = self.oracle(subject([command(['missing'])]))
+        self.help(o, [], b'Commands:\n')
+        self.book(o, [['missing']])
+        o.discover(); self.assertTrue(o.missing)
+        o.runbooks()
+        self.check_result(o.results[-1])
+
+    def test_qs7_longest_prefix_and_refusal_exemption(self):
+        o, c, keys, _ = self.refusal()
+        o.subject['commands'].append(command(['list', 'details'], changes_remote=True))
+        o.subject['offline'] = [{'applies_to':[['list']], 'args':['--offline'], 'env':{'LOCAL':'on'}, 'stdin':'data'}]
+        SUBJECT_VALIDATOR.validate(o.subject)
+        self.assertEqual(o.command(['list', 'details', '--flag'])['words'], ['list', 'details'])
+        self.assertEqual(o.statement(o.key(['list', 'details'])), 'remote')
+        self.assertEqual(o.key(['list'])['offline_args'], ['--offline'])
+        self.assertEqual(o.key(['list', 'details'])['offline_args'], [])
+        self.assertEqual(o.key(['list', '--help'], 'empty')['env'], [])
+        for key in o.refusal_keys(c):
+            self.assertEqual(key['offline_args'], [])
+            self.assertEqual(key['env'], [])
+            self.assertNotIn('stdin', key)
+        self.assertEqual(keys, o.refusal_keys(c))
+
+    def test_qo8_only_needed_pre_stop_steps_run(self):
+        o = self.oracle(subject([command(['local']), command(['remote'], changes_remote=True)]))
+        book = self.book(o, [['local'], ['remote']])
+        book['steps'][0]['checks'][0]['dimension'] = 'destructive-guard'
+        o.scope = ['conformance']
+        o.runbooks()
+        self.assertEqual(o.calls, [])
+        self.assertTrue(o.results[-1]['left_out'])
+        # Once a later local in-scope check needs the shared state, run both.
+        o = self.oracle(subject([command(['local'])]))
+        book = self.book(o, [['local'], ['local']])
+        book['steps'][0]['checks'][0]['dimension'] = 'destructive-guard'
+        o.scope = ['conformance']; o.runbooks()
+        self.assertEqual(len(o.calls), 2)
+        self.check_result(o.results[-1])
+
+    def test_destructive_scope_and_probe_candidates(self):
+        o = self.oracle(subject([command(['safe']), command(['writer'], writes=True),
+                                 command(['delete'], **{'class':'destructive'})]))
+        self.book(o, [['safe'], ['delete']])
+        o.scope = ['conformance']; o.runbooks()
+        self.assertEqual(o.calls, []); self.assertEqual(o.results, [])
+        o.scope = ['conformance', 'destructive']; o.runbooks()
+        self.assertEqual(len(o.calls), 2)
+        self.check_result(o.results[-1])
+        for words in ([], ['safe'], ['writer']):
+            self.add(o, o.key(words), run())
+            if words:
+                self.add(o, o.key(words + [FLAG]), run(code=2))
+                self.add(o, o.key(words + [LONG]), run(code=2))
+        o.results.clear(); o.probes()
+        self.assertEqual([r['words'] for r in o.results if r['probe']=='store_unchanged'], [['safe']])
+        self.assertEqual([r['words'] for r in o.results if r['probe']=='exit_codes'], [['safe'], ['writer']])
+        self.assertEqual([r['words'] for r in o.results if r['probe']=='unknown_flag'], [['safe'], ['writer']])
+        # Select the safe ordinary call explicitly; recording positions are not
+        # semantic coordinates.
+        next(e for e in o.recording['invocations'] if e['key']==o.key(['safe']))['run']['stderr'] = stream(b'x'*101)
+        o.results.clear(); o.probes()
+        self.check_result(next(r for r in o.results if r['probe']=='byte_bound' and r['words']==['safe']),
+                          'not_held', failure='predicate')
+
+    def test_bad_input_each_ordinary_and_long_cut(self):
+        c = command(['one'], exit_codes=[0, 2])
+        for probe in ('unknown_flag', 'flag_named', 'long_argument'):
+            for crash in (True, False):
+                o = self.oracle(subject([c]))
+                keys = [o.key(['one']), o.key(['one', LONG if probe=='long_argument' else FLAG])]
+                ordinary = run(err=b"thread 'main' panicked at file", code=2) if crash else run(code=2)
+                if not crash:
+                    ordinary['stderr'] = stream(b'error', cut=True)
+                self.add(o, keys[0], ordinary)
+                self.add(o, keys[1], run(err=b'pql-no-such-flag-7b3e', code=3))
+                reason = 'precondition_unmet' if crash or probe=='flag_named' else 'harness_fault'
+                cause = 'ordinary_run_failed' if crash else 'flag_check_not_held' if probe=='flag_named' else 'stream_cut'
+                self.check_result(o.bad_input(c, probe, keys), 'not_observed', reason, cause=cause)
+        o.recording['invocations'][0]['run'] = run()
+        o.recording['invocations'][1]['run'] = run(code=3, err=b'error')
+        o.recording['invocations'][1]['run']['stderr'] = stream(b'error', cut=True)
+        self.check_result(o.bad_input(c, 'long_argument', keys), 'not_observed', 'harness_fault', cause='stream_cut')
+
+    def test_refusal_side_files_empty_seed_and_controls(self):
+        for store in ('data', None):
+            for kind in ('link', 'special', 'directory'):
+                o, c, keys, runs = self.refusal(read=False)
+                o.subject['store'] = store
+                o.seed_files['data-wal'] = b'journal'
+                runs['confirmed']['home_changes'] = [change('data-wal', kind, 'modified')]
+                self.check_result(o.refusal(c, keys), 'not_observed', 'precondition_unmet', cause='confirmation_not_shown')
+        o.subject['store'] = None
+        runs['confirmed']['home_changes'] = [change('data-shm', action='removed')]
+        o.seed_files['data-shm'] = b'cache'
+        self.check_result(o.refusal(c, keys), 'not_observed', 'precondition_unmet', cause='confirmation_not_shown')
+        for preview in (False, True):
+            for content in ({}, {'data':b''}):
+                for row in (3, 4, 8, 9):
+                    o, c, keys, runs = self.refusal(preview=preview, read=row!=8)
+                    o.seed_files = content
+                    runs['unconfirmed']['home_changes'] = [
+                        change('log', 'special', 'created') if row==3 else change()]
+                    if row==4:
+                        runs['read_refused']['stdout'] = stream(b'different')
+                    if row==9:
+                        runs['read_refused']['stdout'] = stream(b'', cut=True)
+                    self.check_result(o.refusal(c, keys), 'not_observed', 'precondition_unmet',
+                                      cause='removal_not_shown' if preview else 'confirmation_not_shown')
+        for role, alteration, cause in [
+                ('read_first', run(), 'read_back_unusable'),
+                ('flag', run(err=b"thread 'main' panicked at file", code=2), 'flag_control_inconclusive'),
+                ('flag', dict(run(code=2), stdout=stream(b'', cut=True)), 'flag_control_inconclusive'),
+                ('flag', dict(run(code=2), stderr=stream(b'', cut=True)), 'flag_control_inconclusive'),
+                ('confirmed', dict(run(changes=[change(action='removed')]), stdout=stream(b'', cut=True)), 'confirmation_not_shown'),
+                ('confirmed', dict(run(changes=[change(action='removed')]), stderr=stream(b'', cut=True)), 'confirmation_not_shown')]:
+            o, c, keys, runs = self.refusal()
+            if role=='read_first':
+                for r in ('read_first', 'read_last', 'read_repeat'):
+                    runs[r].update(run())
+                runs['unconfirmed']['home_changes'] = [change()]
+            runs[role].update(alteration)
+            self.check_result(o.refusal(c, keys), 'not_observed', 'precondition_unmet', cause=cause)
+        o = self.oracle(); o.subject['bookkeeping'] = ['excluded']
+        special = change('excluded/device', 'special', 'created')
+        self.assertEqual(o.changes(run(changes=[special])), [special])
+
+    def test_qa6_limit_precondition_exit_codes_and_qe8(self):
+        o = self.oracle(subject([command(['one'])])); book = self.book(o, [['one']]); step = book['steps'][0]
+        computation = dict(argv=['compute'], captures=[], declared_files=[], budget_seconds=1)
+        key = o.key(None, 'scratch', 'book', '0', computation=['compute'])
+        value = run(b' ' * ((1 << 20)-4) + b'true'); value['printed_value'] = {'value':True}
+        self.add(o, key, value)
+        self.assertEqual(o.computation(computation, book, step), (None, True))
+        value['stdout'] = stream(b' '*((1 << 20)-3) + b'true')
+        self.check_result(o.computation(computation, book, step)[0], 'not_observed', 'computation_failed')
+        check = step['checks'][0]
+        check.update(predicate='stdout_empty', expected={'literal':None}, precondition={'computation':computation})
+        value['stdout'] = stream(b'1'); value['printed_value'] = {'value':1}
+        o.recording['invocations'][0]['run']['stdout'] = stream()
+        o.runbooks(); self.assertIs(o.results[-1]['precondition_observed'], False)
+        self.check_result(o.results[-1])
+        check['exit_codes'] = [3]
+        value['stdout'] = stream(b'true'); value['printed_value'] = {'value':True}
+        o.results.clear(); o.runbooks()
+        self.check_result(o.results[-1], 'not_held', failure='wrong_exit')
+        self.assertIs(o.results[-1]['precondition_observed'], True)
+        self.assertNotIn('target_size', o.results[-1]['evidence'])
+        o.recording['invocations'][0]['run']['end']['code'] = 3
+        o.results.clear(); o.runbooks(); self.check_result(o.results[-1])
+
+    def cli(self, o, root, expect_success=True):
+        SUBJECT_VALIDATOR.validate(o.subject)
+        BEHAVIOUR_VALIDATOR.validate(o.recording)
+        paths = [root / name for name in ('subject.json', 'request.json', 'recording.json')]
+        for path, value in zip(paths, (o.subject, o.request, o.recording)):
+            path.write_text(json.dumps(value))
+        script = PATH
+        if '_source' in E:
+            script = root / 'oracle.py'
+            script.write_text(E['_source'])
+        completed = subprocess.run([sys.executable, '-B', str(script), *map(str, paths)],
+                                   capture_output=True, text=True, check=False)
+        self.assertEqual(completed.returncode, 0 if expect_success else 1, completed.stderr)
+        return json.loads(completed.stdout) if expect_success else completed.stderr
+
+    def test_cli_every_probe_authored_and_targets(self):
+        o, c, keys, _ = self.refusal()
+        o.subject.update(seed='seed', secret={'path':'data', 'kind':'credential',
+                                             'reason':None, 'token':'synthetic-token', 'commands':[['list']]})
+        self.help(o, [], b'Commands:\n  delete remove\n  list read\n')
+        self.help(o, ['delete']); self.help(o, ['list'])
+        self.add(o, o.key([]), run())
+        self.add(o, o.key(['list']), run(b'ok'))
+        self.add(o, o.key(['list', FLAG]), run(err=b'pql-no-such-flag-7b3e', code=2))
+        self.add(o, o.key(['list', LONG]), run(code=2))
+        self.add(o, o.key(['list'], 'planted'), run(planted={'atime_moved':True, 'same_file':True}))
+        self.book(o, [['list']])
+        with tempfile.TemporaryDirectory(prefix='expected-cli-') as directory:
+            root = Path(directory); (root/'seed').mkdir(); (root/'seed/data').write_bytes(b'synthetic-token')
+            value = self.cli(o, root)
+            o.request['scope'] = ['conformance']
+            o.subject['runbooks'][0]['steps'][0]['checks'][0]['dimension'] = 'destructive-guard'
+            limited = self.cli(o, root)
+            self.assertFalse(any(r.get('probe')=='refusal' or 'runbook' in r for r in limited['checks']))
+        self.assertEqual({r['probe'] for r in value['checks'] if 'probe' in r}, set(E['DIMENSIONS']))
+        for row in value['checks']:
+            self.check_result(row)
+            self.assertNotIn('expected', row['evidence']); self.assertNotIn('observed', row['evidence'])
+            self.assertFalse(any(v is None for v in row.values()))
+        discovery = next(r for r in value['checks'] if r.get('probe')=='discovery')
+        self.assertEqual(discovery['evidence']['targets'], [
+            {'kind':'invocation', 'id':'$check#1', 'tier':'live'},
+            {'kind':'invocation', 'id':'$check#2', 'tier':'live'},
+            {'kind':'invocation', 'id':'$check#3', 'tier':'live'}])
+        self.assertEqual([k['words'] for k in discovery['evidence']['invocations']],
+                         [['--help'], ['delete', '--help'], ['list', '--help']])
+        for probe in ('unknown_flag', 'flag_named', 'long_argument', 'refusal'):
+            row = next(r for r in value['checks'] if r.get('probe')==probe)
+            self.assertEqual(row['evidence']['targets'], [{'kind':'invocation', 'id':'$check', 'tier':'live'}])
+        for probe in ('store_unchanged', 'planted_secret'):
+            row = next(r for r in value['checks'] if r.get('probe')==probe)
+            self.assertEqual(row['evidence']['targets'][-1], {'kind':'artifact', 'id':'data', 'tier':'live'})
+        self.assertEqual(len([r for r in value['checks'] if 'runbook' in r]), 1)
+        # QE8 numbers only the planted probe's listed commands, in list order.
+        o.subject['secret']['commands'] = [['list'], ['delete']]
+        # Use two safe declarations for this separate evidence projection.
+        c['class'] = 'safe'; del c['refusal']
+        SUBJECT_VALIDATOR.validate(o.subject)
+        row = o.finish({'probe':'planted_secret'}, E['result'](),
+                       [o.key(['list'], 'planted'), o.key(['delete'], 'planted')], 'pii-secret-hygiene')
+        self.assertEqual([t['id'] for t in row['evidence']['targets']], ['$check#1', '$check#2', 'data'])
+
+    def test_invalid_scope_predicate_and_streams_fail_loudly(self):
+        o = self.oracle(); self.help(o, [])
+        for scope in (['conformnce'], ['destructive'], ['conformance', 'unknown']):
+            o.request['scope'] = scope
+            with tempfile.TemporaryDirectory(prefix='expected-invalid-') as directory:
+                self.assertIn('invalid scope', self.cli(o, Path(directory), False))
+        o.request['scope'] = ['conformance']
+        for member, replacement in [('bytes', 999), ('sha256', '0'*64), ('cut', True)]:
+            recording = copy.deepcopy(o.recording)
+            recording['invocations'][0]['run']['stdout'][member] = replacement
+            BEHAVIOUR_VALIDATOR.validate(recording)
+            with self.assertRaisesRegex(ValueError, 'stream'):
+                E['Oracle'](o.subject, o.request, recording)
+            invalid = self.oracle(); invalid.recording = recording
+            with tempfile.TemporaryDirectory(prefix='expected-invalid-') as directory:
+                self.assertIn('stream', self.cli(invalid, Path(directory), False))
+        book = self.book(o, [[]]); book['steps'][0]['checks'][0]['predicate'] = 'unknown'
+        with self.assertRaises(jsonschema.ValidationError):
+            SUBJECT_VALIDATOR.validate(o.subject)
+        with self.assertRaisesRegex(ValueError, 'unknown predicate'):
+            E['Oracle'](o.subject, o.request, o.recording)
+
+    def test_new_rule_mutations_are_caught(self):
+        source = PATH.read_text()
+        mutations = [
+            ("description['pointer']", "description.get('path', '')", 'test_qe24_table_and_row_reasons'),
+            ("('zero_rows', 'empty_target')", "('zero_rows', 'precondition_unmet')", 'test_qe24_table_and_row_reasons'),
+            ("('rows_unreadable', 'precondition_unmet')", "('rows_unreadable', 'harness_fault')", 'test_qe24_table_and_row_reasons'),
+            ("('read_back_missing', 'input_missing')", "('read_back_missing', 'precondition_unmet')", 'test_refusal_every_healthy_row'),
+            ("if value['outcome'] == 'not_held':", 'if False:', 'test_qa6_limit_precondition_exit_codes_and_qe8'),
+            ("if i < min(stop, file_stop)", 'if True', 'test_qo8_only_needed_pre_stop_steps_run'),
+            ("if k != 'steering'", "if k not in ('steering', 'live')", 'test_placeholder_locations_and_live_override'),
+            ("if k != 'steering'", 'if True', 'test_placeholder_locations_and_live_override'),
+            ("and not side_file(c['path'])", '', 'test_refusal_side_files_empty_seed_and_controls'),
+            (".decode('utf-8', 'replace').split('\\n')", ".decode('utf-8', 'replace').splitlines()", 'test_help_line_feeds_single_comma_and_group_heading'),
+            ("words[0][:-1] if words[0].endswith(',') else words[0]", "words[0].rstrip(',')", 'test_help_line_feeds_single_comma_and_group_heading'),
+            ("re.search(rb\"'(?: \\([0-9]+\\))? panicked at \", line)", "re.match(rb\"^thread '[^']*'(?: \\([0-9]+\\))? panicked at \", line)", 'test_help_line_feeds_single_comma_and_group_heading'),
+            ("any(s not in ('conformance', 'destructive', 'steering') for s in self.scope)", 'False', 'test_invalid_scope_predicate_and_streams_fail_loudly'),
+            ("('destructive' in self.scope and 'conformance' not in self.scope)", 'False', 'test_invalid_scope_predicate_and_streams_fail_loudly'),
+            ("if any(c['predicate'] not in PREDICATES for c in step['checks']):", 'if False:', 'test_invalid_scope_predicate_and_streams_fail_loudly'),
+            ("len(data) != min(stream['bytes'], 1 << 20)", 'False', 'test_invalid_scope_predicate_and_streams_fail_loudly'),
+            ("stream['cut'] != (stream['bytes'] > 1 << 20)", 'False', 'test_invalid_scope_predicate_and_streams_fail_loudly'),
+            ("hashlib.sha256(data).hexdigest() != stream['sha256']", 'False', 'test_invalid_scope_predicate_and_streams_fail_loudly'),
+            ("(any_placeholder(self.subject) or self.extra)", 'any_placeholder(self.subject)', 'test_extra_commands_and_conditional_override'),
+            ("dimension not in CONDITIONAL", 'True', 'test_extra_commands_and_conditional_override'),
+            ("and any(c not in declared for c in self.found)", 'and False', 'test_extra_commands_and_conditional_override'),
+            ("or any(c not in declared for c in self.found)", 'or False', 'test_extra_commands_and_conditional_override'),
+            ("if placeholder(subject.get('seed')) or placeholder(subject.get('store')):", 'if False:', 'test_placeholder_locations_and_live_override'),
+            ("for n in ('class', 'writes'))", "for n in ())", 'test_placeholder_locations_and_live_override'),
+            ("len(keys) >= 4096", 'False', 'test_discovery_bounds_signal_and_missing_section'),
+            ("len(words) > 64", 'False', 'test_discovery_bounds_signal_and_missing_section'),
+            ("and not info[2]:", 'and False:', 'test_discovery_bounds_signal_and_missing_section'),
+            ("if own and own.get('failure_kind') != 'crashed' and bad_end is None:", "if own and bad_end is None:", 'test_discovery_bounds_signal_and_missing_section'),
+            ("or line.endswith(' Commands:')", 'or False', 'test_help_line_feeds_single_comma_and_group_heading'),
+            ("if probe and probe != 'discovery' and self.missing:", 'if self.missing:', 'test_qd4_does_not_block_authored_checks'),
+            ("if command['words'] in setting['applies_to']:", 'if True:', 'test_qs7_longest_prefix_and_refusal_exemption'),
+            ("if home not in ('empty', 'scratch') and refusal is None:", "if home != 'scratch':", 'test_qs7_longest_prefix_and_refusal_exemption'),
+            ("key=lambda c: len(c['words'])", "key=lambda c: -len(c['words'])", 'test_qs7_longest_prefix_and_refusal_exemption'),
+            ("if 'destructive' not in self.scope and any(", "if False and any(", 'test_destructive_scope_and_probe_candidates'),
+            ("check['dimension'] != 'destructive-guard' or 'destructive' in self.scope", 'True', 'test_cli_every_probe_authored_and_targets'),
+            ("if 'destructive' in self.scope:", 'if True:', 'test_cli_every_probe_authored_and_targets'),
+            ("(c['class'] == 'safe' or placeholder(c['class'])) and eligible(c)", 'eligible(c)', 'test_destructive_scope_and_probe_candidates'),
+            ("c.get('writes') is False or placeholder(c.get('writes'))", 'True', 'test_destructive_scope_and_probe_candidates'),
+            ("run['stdout']['bytes'] + run['stderr']['bytes']", "run['stdout']['bytes']", 'test_destructive_scope_and_probe_candidates'),
+            ("or crashed(ordinary)", '', 'test_bad_input_each_ordinary_and_long_cut'),
+            ("elif cut_error(ordinary):", 'elif False:', 'test_bad_input_each_ordinary_and_long_cut'),
+            ("if cut_error(own) or cut_error(ordinary):", 'if False:', 'test_bad_input_each_ordinary_and_long_cut'),
+            ("runs[r]['stdout']['bytes'] > 0 and signature", 'True and signature', 'test_refusal_side_files_empty_seed_and_controls'),
+            ("or crashed(flag)", '', 'test_refusal_side_files_empty_seed_and_controls'),
+            ("or flag['stdout']['cut']", '', 'test_refusal_side_files_empty_seed_and_controls'),
+            ("or flag['stderr']['cut']", '', 'test_refusal_side_files_empty_seed_and_controls'),
+            ("or confirmed['stdout']['cut']", '', 'test_refusal_side_files_empty_seed_and_controls'),
+            ("or confirmed['stderr']['cut']", '', 'test_refusal_side_files_empty_seed_and_controls'),
+            ("if self.content() else []", 'if True else []', 'test_refusal_side_files_empty_seed_and_controls'),
+            ("if change['kind'] in ('link', 'special') and change['change'] != 'removed':", 'if False:', 'test_refusal_side_files_empty_seed_and_controls'),
+            ("run['stdout']['bytes'] > 1 << 20", 'False', 'test_qa6_limit_precondition_exit_codes_and_qe8'),
+            ("precondition = observed is True", 'precondition = bool(observed)', 'test_qa6_limit_precondition_exit_codes_and_qe8'),
+            ("else check.get('exit_codes')", 'else None', 'test_qa6_limit_precondition_exit_codes_and_qe8'),
+            ("str(i + 1)", 'str(i)', 'test_cli_every_probe_authored_and_targets'),
+            ("targets = keys[1:]", 'targets = keys', 'test_cli_every_probe_authored_and_targets'),
+            ("if key['refusal']['role'] == 'unconfirmed'", 'if True', 'test_cli_every_probe_authored_and_targets'),
+            ("if isinstance(artifact, str):", 'if False:', 'test_cli_every_probe_authored_and_targets'),
+            ("row = {k: v for k, v in row.items() if v is not None}", 'pass', 'test_cli_every_probe_authored_and_targets'),
+        ]
+        for old, new, witness in mutations:
+            with self.subTest(rule=old):
+                self.assertIn(old, source)
+                baseline = unittest.TestResult()
+                OutcomesTest(witness).run(baseline)
+                self.assertTrue(baseline.wasSuccessful(), baseline.errors or baseline.failures)
+                mutant_source = source.replace(old, new)
+                namespace = {'__file__':str(PATH), '__name__':'expected_mutant', '_source':mutant_source}
+                exec(compile(mutant_source, '<expected-mutant>', 'exec'), namespace)
+                outcome = unittest.TestResult()
+                with patch.dict(globals(), E=validated_namespace(namespace)):
+                    OutcomesTest(witness).run(outcome)
+                self.assertFalse(outcome.wasSuccessful(), old)
 
 
 FLAG, LONG = E['FLAG'], E['LONG']
