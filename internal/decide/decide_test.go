@@ -23,6 +23,10 @@ func corpusPlan(t *testing.T, name string) plan.Plan {
 	if parseErr != nil {
 		t.Fatal(parseErr)
 	}
+	s["subject_file_version"] = "1.5"
+	for _, v := range array(s["commands"]) {
+		object(v)["changes_remote"] = false
+	}
 	in := plan.Input{Subject: s, Scopes: []rulebook.Scope{rulebook.ConformanceScope}, Files: map[string][]byte{}}
 	// The corpus subject names computation files; their contents affect ids only.
 	err = filepath.WalkDir(filepath.Join(root, "subjects", "known-good", "computations"), func(p string, d os.DirEntry, err error) error {

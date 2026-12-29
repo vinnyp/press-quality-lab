@@ -307,6 +307,10 @@ func TestDefaultHomeOptions(t *testing.T) {
 	}}
 	s, ch := homeFixture(t, f)
 	ch.Subject["runbooks"] = plan.Array{}
+	ch.Subject["subject_file_version"] = "1.5"
+	for _, v := range discoveryArray(ch.Subject["commands"]) {
+		discoveryObject(v)["changes_remote"] = false
+	}
 	ch.Keys = []plan.Object{homeKey("seed")}
 	ch.Preimage["parameters"] = plan.Object{"exit_codes": nil}
 	ch.Preimage["earlier"] = plan.Array{}

@@ -14,6 +14,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
@@ -77,6 +78,15 @@ func TestPR16SeedRelink(t *testing.T) {
 			if !bytes.Contains(data, []byte(`"seed": "seed_alias"`)) {
 				t.Fatal("seed fixture replacement missed")
 			}
+			converted, parseErr := subject.Parse(data)
+			if parseErr != nil {
+				t.Fatal(parseErr)
+			}
+			converted["subject_file_version"] = "1.5"
+			for _, value := range converted["commands"].(strictjson.Array) {
+				value.(strictjson.Object)["changes_remote"] = false
+			}
+			data = strictjson.Write(converted)
 			if err := os.WriteFile(file, data, 0600); err != nil {
 				t.Fatal(err)
 			}

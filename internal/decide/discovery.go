@@ -6,10 +6,12 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/subject"
 )
 
 // Discovery contains facts accumulated by the walk, shared by generated checks.
 type Discovery struct {
+	Help            subject.HelpStatements
 	Ran             bool
 	FoundCount      int
 	DeclaredFound   []bool
@@ -132,6 +134,21 @@ func discoveryLevel8(ch plan.Check, d *Discovery) Result {
 	}
 	if !strictjson.EqualJSON(count, strictjson.Number(strconv.Itoa(d.FoundCount))) {
 		return Result{Level: 8, Outcome: "not_held", FailureKind: "predicate"}
+	}
+	if !ch.Mode.IsLive() {
+		// A command that was found and counted but never declared has no statement.
+		unstated := d.Undeclared
+		for _, v := range array(ch.Subject["commands"]) {
+			c := object(v)
+			if ch.Subject["subject_file_version"] != "1.5" {
+				unstated = true
+			} else if _, present := c["changes_remote"]; !present {
+				unstated = true
+			}
+		}
+		if unstated {
+			return Result{Level: 8, Outcome: NotObserved, Reason: "input_missing", Cause: "remote_effect_unstated"}
+		}
 	}
 	return Result{Level: 8, Outcome: "held"}
 }

@@ -147,6 +147,9 @@ func leftoverGroup(ch plan.Check, e Evidence) Result {
 		return Result{}
 	}
 	runs := append([]observe.Invocation(nil), e.Invocations...)
+	if ch.Preimage["probe"] == "discovery" && e.Discovery != nil {
+		runs = append(runs, e.Discovery.Invocations...)
+	}
 	if e.Refusal != nil {
 		for _, inv := range refusalRuns(e.Refusal) {
 			if inv != nil {

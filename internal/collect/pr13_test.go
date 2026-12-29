@@ -12,6 +12,10 @@ import (
 
 func authoredPlan(t *testing.T, sub plan.Object, scopes []rulebook.Scope) plan.Plan {
 	t.Helper()
+	sub["subject_file_version"] = "1.5"
+	for _, v := range discoveryArray(sub["commands"]) {
+		discoveryObject(v)["changes_remote"] = false
+	}
 	p, err := plan.Build(plan.Input{Subject: sub, Scopes: scopes})
 	if err != nil {
 		t.Fatal(err)

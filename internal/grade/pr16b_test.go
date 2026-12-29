@@ -14,6 +14,10 @@ func TestObservedRunNotStore(t *testing.T) {
 	// QA1: distinctive seeded store bytes never replace the source's stdout.
 	o, d, saved := fixture(t)
 	s := inputSubject(t)
+	s["subject_file_version"] = "1.5"
+	for _, v := range subjectArray(s["commands"]) {
+		subjectObject(v)["changes_remote"] = false
+	}
 	s["seed"] = "seed"
 	s["store"] = "data"
 	subjectObject(s["facts"])["store_backed"] = true

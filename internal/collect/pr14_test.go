@@ -25,7 +25,14 @@ func TestPR14DiscoveryBounds(t *testing.T) {
 		{"DepthAfterTrim", 4200, 65, false, true, 65},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			ch := discoveryCheck("c0")
+			names := []string{"c0"}
+			if !row.request && !row.deep {
+				// QD3: every found command is declared, so none lacks a statement.
+				for i := 1; i < row.width; i++ {
+					names = append(names, fmt.Sprintf("c%d", i))
+				}
+			}
+			ch := discoveryCheck(names...)
 			ch.Subject["declared_count"] = strictjson.Number(fmt.Sprint(row.width + row.depth))
 			result, d, s := resolveWalk(t, ch, func(w plan.Array) observe.Run {
 				if len(w) == 0 && row.width > 0 {

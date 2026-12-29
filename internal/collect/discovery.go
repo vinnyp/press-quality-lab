@@ -8,10 +8,11 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
+	"github.com/vinnyp/press-quality-lab/internal/subject"
 )
 
 func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rulebook.Scope) (*decide.Discovery, []plan.Object, error) {
-	d := &decide.Discovery{}
+	d := &decide.Discovery{Help: subject.HelpStatements{}}
 	keys := []plan.Object{plan.DiscoveryKey(plan.Array{})}
 	if ch.Mode.IsLive() {
 		keys = []plan.Object{plan.ProbeKey("discovery", nil, plan.Array{"--help"}, 1)}
@@ -132,6 +133,9 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 			return nil, nil, err
 		}
 		keys = append(keys, key)
+		if !ch.Mode.IsLive() && (len(words) == 0 || nodes[current].declared != nil && len(nodes[current].declared.indexes) > 0) {
+			d.Help[subject.HelpStatementKey(words)] = observe.StatementHelp(run)
+		}
 		retained := run
 		// PR11's Darwin capture must hash while streaming if the record needs a help's sha256.
 		retained.BytesDropped = !retained.CopyChanged

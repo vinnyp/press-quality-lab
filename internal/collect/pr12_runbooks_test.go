@@ -28,7 +28,7 @@ func loopStep(name string, checks ...plan.Object) plan.Object {
 }
 func loopPlan(t *testing.T, steps plan.Array, offline ...plan.Object) plan.Plan {
 	t.Helper()
-	s := plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{}, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}}}, "runbooks": plan.Array{plan.Object{"name": "book", "steps": steps}}, "offline": plan.Array{}}
+	s := plan.Object{"subject_file_version": "1.5", "commands": plan.Array{plan.Object{"words": plan.Array{}, "changes_remote": false, "takes_arguments": true, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}}}, "runbooks": plan.Array{plan.Object{"name": "book", "steps": steps}}, "offline": plan.Array{}}
 	for _, setting := range offline {
 		s["offline"] = append(discoveryArray(s["offline"]), setting)
 	}

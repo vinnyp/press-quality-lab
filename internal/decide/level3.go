@@ -6,6 +6,11 @@ import (
 )
 
 func level3(ch plan.Check, c observe.Controls, e Evidence) Result {
+	if !ch.Mode.IsLive() {
+		if r := offlineStatement(ch, c, e); r.Level != 0 {
+			return r
+		}
+	}
 	_, known := ch.Preimage["probe"]
 	if !known {
 		panic("QE2: preimage lacks probe")

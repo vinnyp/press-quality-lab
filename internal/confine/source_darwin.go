@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
@@ -15,6 +17,7 @@ import (
 // The resolver supplies planned argv, literal environment and computation paths;
 // homes, controls and before-snapshots always come from collect's Spec.
 type Source struct {
+	callGuard             observe.OfflineCallGuard
 	controls              *observe.Controls
 	copies, controlCopies *Copies
 	workspace             *throwaway.Workspace
@@ -55,6 +58,16 @@ func (s *Source) observe(key observe.Key, spec observe.Spec) (result observe.Run
 	inv, err := s.resolve(key, spec)
 	if err != nil {
 		return observe.Run{}, err
+	}
+	if e := s.callGuard.Check(key, spec, plan.Array(toAny(inv.Words))); e != nil {
+		return observe.Run{}, &grade.Error{Code: 70, Rule: "QO8", Cause: e.Error()}
+	}
+	if !inv.Computation {
+		defer func() {
+			if err == nil {
+				s.callGuard.Remember(key, spec, plan.Array(toAny(inv.Words)), result)
+			}
+		}()
 	}
 	if inv.Paths.PlantedDirs != nil {
 		return observe.Run{}, fmt.Errorf("resolver supplied planted directories")

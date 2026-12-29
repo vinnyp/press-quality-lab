@@ -133,10 +133,10 @@ github.com/vinnyp/press-quality-lab/internal/strictjson
 github.com/vinnyp/press-quality-lab/internal/jcs
 github.com/vinnyp/press-quality-lab/internal/credentialtext
 github.com/vinnyp/press-quality-lab/internal/livemask
+github.com/vinnyp/press-quality-lab/internal/subject
 github.com/vinnyp/press-quality-lab/internal/observe
 github.com/vinnyp/press-quality-lab/internal/rulebook
 github.com/vinnyp/press-quality-lab/internal/steering
-github.com/vinnyp/press-quality-lab/internal/subject
 github.com/vinnyp/press-quality-lab/internal/plan
 github.com/vinnyp/press-quality-lab/internal/decide
 golang.org/x/sys/unix

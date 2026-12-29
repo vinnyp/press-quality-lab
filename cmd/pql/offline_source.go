@@ -28,6 +28,7 @@ type offlineInvocation struct {
 // offlineSource is deliberately unconnected to the released command's builder.
 // Controls report unconfined measurements, without claiming a sandbox proof.
 type offlineSource struct {
+	callGuard       observe.OfflineCallGuard
 	snapshots       map[string]observe.CopySnapshot
 	resolver        offlineResolver
 	workspace       *throwaway.Workspace
@@ -44,6 +45,7 @@ func newOfflineSource(p grade.Planned, w *throwaway.Workspace) (*offlineSource, 
 		return nil, offlineResolverFault("workspace required")
 	}
 	s := &offlineSource{workspace: w, copies: map[string]throwaway.LiveCopy{}, snapshots: map[string]observe.CopySnapshot{}, process: unconfined.Source{Workspace: w}, readCalibration: w.CalibrateRead}
+	s.callGuard.Subject = p.Subject
 	s.resolver = offlineResolver{Planned: p, Subject: offlineInvocation{Executable: p.Binary.Path}}
 	stage := func(executable grade.Executable) error {
 		if existing, ok := s.copies[executable.Path]; ok {
@@ -154,6 +156,16 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 	inv, err := s.resolver.Resolve(key, spec)
 	if err != nil {
 		return run, err
+	}
+	if e := s.callGuard.Check(key, spec, offlinePlanArray(inv.Words)); e != nil {
+		return run, &grade.Error{Code: 70, Rule: "QO8", Cause: e.Error()}
+	}
+	if !inv.Computation {
+		defer func() {
+			if err == nil {
+				s.callGuard.Remember(key, spec, offlinePlanArray(inv.Words), run)
+			}
+		}()
 	}
 	if inv.Executable == "" {
 		return run, offlineResolverFault("subject has no private copy")

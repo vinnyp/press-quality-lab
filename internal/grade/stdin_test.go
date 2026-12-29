@@ -47,7 +47,10 @@ func TestDeclaredStdinPublication(t *testing.T) {
 			if parseErr != nil {
 				t.Fatal(parseErr)
 			}
-			sub["subject_file_version"] = "1.4"
+			sub["subject_file_version"] = "1.5"
+			for _, v := range subjectArray(sub["commands"]) {
+				subjectObject(v)["changes_remote"] = false
+			}
 			sub["offline"] = strictjson.Array{strictjson.Object{"applies_to": strictjson.Array{strictjson.Array{}}, "args": strictjson.Array{}, "env": strictjson.Object{}, "stdin": "declared-input\n"}}
 			if err := os.WriteFile(o.SubjectFile, strictjson.Write(sub), 0600); err != nil {
 				t.Fatal(err)

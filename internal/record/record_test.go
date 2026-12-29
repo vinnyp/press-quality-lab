@@ -14,7 +14,6 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/decide"
-	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -123,7 +122,8 @@ func TestCase004(t *testing.T) {
 	p.Checks = legacy
 	results := map[string]Resolution{}
 	for _, ch := range p.Checks {
-		results[ch.ID] = Resolution{Result: decide.Resolve(ch, observe.Controls{ConfinementApplied: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}}, decide.Evidence{})}
+		// The sealed record's own decision: offline grades no longer make it.
+		results[ch.ID] = Resolution{Result: decide.Result{Level: 1, Outcome: decide.NotObserved, Reason: decide.NetworkUnverifiable}}
 	}
 	doc, _, err := Build(Input{Plan: p, Results: results, Request: "grade", Scope: Array{"conformance"}, SubjectFacts: assertType[Object](t, s["facts"]), Markers: assertType[Array](t, s["markers"]), Scripted: true})
 	if err != nil {

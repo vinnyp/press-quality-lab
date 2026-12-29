@@ -40,9 +40,9 @@ func discoveryCheck(commands ...string) plan.Check {
 		for _, word := range strings.Fields(s) {
 			w = append(w, word)
 		}
-		cs = append(cs, plan.Object{"words": w})
+		cs = append(cs, plan.Object{"words": w, "changes_remote": false})
 	}
-	return plan.Check{ID: "discovery", Subject: plan.Object{"commands": cs, "declared_count": strictjson.Number(fmt.Sprint(len(commands)))}, Preimage: plan.Object{"probe": "discovery", "dimension": "discoverability", "expected": nil, "earlier": plan.Array{}}, Keys: []plan.Object{plan.DiscoveryKey(plan.Array{})}}
+	return plan.Check{ID: "discovery", Subject: plan.Object{"subject_file_version": "1.5", "commands": cs, "declared_count": strictjson.Number(fmt.Sprint(len(commands)))}, Preimage: plan.Object{"probe": "discovery", "dimension": "discoverability", "expected": nil, "earlier": plan.Array{}}, Keys: []plan.Object{plan.DiscoveryKey(plan.Array{})}}
 }
 func resolveWalk(t *testing.T, ch plan.Check, serve func(plan.Array) observe.Run) (decide.Result, *decide.Discovery, *helpSource) {
 	t.Helper()

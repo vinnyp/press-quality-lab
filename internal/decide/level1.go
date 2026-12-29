@@ -6,8 +6,8 @@ import (
 )
 
 func level1(ch plan.Check, c observe.Controls, e Evidence) Result {
-	// Offline order reserves steps 1, 2 and 4 for exclusion, real-home
-	// changes and calls without a statement (later units).
+	// Step 1 is handled before collection; step 2 is reserved for the
+	// real-home guard. Step 4 runs after level2 in offlineStatement.
 	return Result{}
 }
 
