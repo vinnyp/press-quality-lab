@@ -39,7 +39,10 @@ func sharedOffline(t *testing.T, form string) string {
 		t.Fatal(err)
 	}
 	value, _ := offlineBuilds.LoadOrStore(form, &offlineBuild{})
-	build := value.(*offlineBuild)
+	build, ok := value.(*offlineBuild)
+	if !ok {
+		t.Fatal("shared offline build has the wrong type", form)
+	}
 	build.once.Do(func() {
 		binary := BuildOffline(t, form)
 		info, err := os.Stat(binary)
