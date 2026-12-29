@@ -1,0 +1,39 @@
+{
+  "id": "case-427",
+  "rules": [
+    "E1",
+    "E3",
+    "R1",
+    "V1"
+  ],
+  "side": "red",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 1,
+    "verdict": {
+      "token": "FAILED",
+      "sub_label": null,
+      "plain": "red"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "comparison": {
+      "result": "regressed",
+      "rule": "R1",
+      "next_action": null,
+      "entries": {
+        "base:response-correctness": {
+          "class": "missing",
+          "rule": "E1"
+        },
+        "base:execution": {
+          "class": "regressed",
+          "rule": "E3"
+        }
+      }
+    }
+  }
+}

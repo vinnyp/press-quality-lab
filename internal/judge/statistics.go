@@ -111,7 +111,7 @@ func promptOutput(id string, s score, count int64) object {
 		decision(o, Failed, P4, nil)
 	case P5:
 		decision(o, Unobserved, P5, IntervalUndecided)
-	case X1, X2, X3, X4, X5, X6, X7, X8, X9, X10, X11, X12, C1, C2, C3, C4, C5, C6, C7, C8, D0, D1, D2, D3, D4, D5, D6, D7, D8, G1, G2, G3, G4, G5, G6, K1, K2, K3, K4, B1, B2, E1, E2, E3, E4, E5, E6, E7, E8, E9, E9a, E9b, E10, E11, R1, R2, R3, N1, N2, N3, N4, N5, N6, N7:
+	case X1, X2, X3, X4, X5, X6, X7, X8, X9, X10, X11, X12, C0, C1, C2, C3, C4, C5, C6, C7, C8, D0, D1, D2, D3, D4, D5, D6, D7, D7a, D8, G1, G2, G3, G4, G5, G5a, G6, K1, K2, K3, K4, B1, B2, E1, E2, E3, E4, E5, E6, E7, E8, E9, E9a, E9b, E10, E11, R1, R2, R3, N1, N2, N3, N4, N5, N6, N7:
 		panic("non-prompt rule in pool score")
 	}
 

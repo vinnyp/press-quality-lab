@@ -1,0 +1,32 @@
+{
+  "id": "case-435",
+  "rules": [
+    "C0",
+    "N5"
+  ],
+  "side": "refused",
+  "expect": {
+    "outcome": "refused",
+    "exit_code": 5,
+    "own_verdict": {
+      "token": "PASSED",
+      "sub_label": null,
+      "plain": "green"
+    },
+    "anchor": {
+      "result": "refused",
+      "rule": "N5",
+      "reason": "unretired_check",
+      "checks": [
+        "base:response-correctness"
+      ]
+    },
+    "checks": {
+      "base:response-correctness": {
+        "result": "not_run",
+        "rule": "C0",
+        "reason": "remote"
+      }
+    }
+  }
+}

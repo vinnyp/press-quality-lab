@@ -22,6 +22,9 @@ var coverageFloors = []struct {
 	path              string
 	excludeCollisions bool
 }{
+	{"docs/specs/judge/rulebook.md", true},
+	{"docs/specs/judge/evidence-record.md", true},
+	{"docs/specs/judge/cases/*/case.json", false},
 	{"docs/specs/judge-1.0/rulebook.md", true},
 	{"docs/specs/judge-1.0/evidence-record.md", true},
 	{"docs/plans/2026-11-21-engine-plan.md", true},
@@ -173,9 +176,9 @@ func unresolved(definitions map[string]int, citations []citation) []problem {
 
 const (
 	requirements           = "docs/requirements.md"
-	requirementsDigest     = "18e691831647b93dbce05ee4a637ce663b337f1f25aba0d3c6c26ad92c923bda"
-	requirementCount       = 136
-	acceptanceExampleCount = 86
+	requirementsDigest     = "a7cd1e09d9a7fc2ffbf7ef71df83c2c87d96db9ece49100bb009a7fc5876df62"
+	requirementCount       = 143
+	acceptanceExampleCount = 90
 )
 
 var entryPattern = regexp.MustCompile(`(?m)^- (?:R|AE)[0-9]+\. .*$`)
@@ -459,5 +462,29 @@ func TestRulesOfTheCheck(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The original entries retain their own pin even when new entries are added.
+func TestOriginalRequirementsUnchanged(t *testing.T) {
+	root, err := repositoryRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, requirements))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var original []string
+	for _, entry := range entryPattern.FindAllString(string(data), -1) {
+		match := definitionPattern.FindStringSubmatch(entry)
+		prefix, n := splitID(match[1] + match[2])
+		if (prefix == "R" && n <= 136) || (prefix == "AE" && n <= 86) {
+			original = append(original, entry)
+		}
+	}
+	const originalDigest = "18e691831647b93dbce05ee4a637ce663b337f1f25aba0d3c6c26ad92c923bda"
+	if digest := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(original, "\n")))); digest != originalDigest {
+		t.Fatal("original R1 to R136 and AE1 to AE86 entries changed")
 	}
 }

@@ -42,7 +42,18 @@ func clone(v any) any {
 	return copy
 }
 func TestEverySchemaBoundary(t *testing.T) {
-	data, err := os.ReadFile("../../docs/specs/judge-1.0/schema/judge-input.schema.json")
+	for _, kit := range []struct {
+		name, path string
+		input      *shape
+	}{
+		{"Judge10", "../../docs/specs/judge-1.0/schema/judge-input.schema.json", inputShape},
+		{"Judge11", "../../docs/specs/judge/schema/judge-input.schema.json", inputShape11},
+	} {
+		testSchemaBoundary(t, kit.name, kit.path, kit.input)
+	}
+}
+func testSchemaBoundary(t *testing.T, prefix, path string, input *shape) {
+	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,12 +110,19 @@ func TestEverySchemaBoundary(t *testing.T) {
 		out := &shape{kinds: kind, nullable: isNull}
 		if props, exists := o["properties"]; exists {
 			out.fields = map[string]*shape{}
-			if o["additionalProperties"] != false || len(arr(o["required"])) != len(obj(props)) {
+			if o["additionalProperties"] != false {
 				t.Fatal("unexpected object schema")
 			}
+			required := map[string]bool{}
 			for _, key := range arr(o["required"]) {
-				k := str(key)
-				out.fields[k] = derive(obj(obj(props)[k]))
+				required[str(key)] = true
+			}
+			out.optional = map[string]bool{}
+			for k, prop := range obj(props) {
+				out.fields[k] = derive(obj(prop))
+				if !required[k] {
+					out.optional[k] = true
+				}
 			}
 		}
 		if item, exists := o["items"]; exists {
@@ -126,28 +144,31 @@ func TestEverySchemaBoundary(t *testing.T) {
 	specShape := derive(reference)
 	base := specimen(specShape)
 	// Compare schema acceptance directly: the synthetic specimen need not obey X1–X11.
-	check := func(t *testing.T, input []byte, accept bool) {
+	check := func(t *testing.T, data []byte, accept bool) {
 		t.Helper()
-		v, ok := readDocument(input, nil)
-		got := ok && valid(v, inputShape)
-		_, streaming := readDocument(input, inputShape)
+		v, ok := readDocument(data, nil)
+		got := ok && valid(v, input)
+		_, streaming := readDocument(data, input)
 		if got != accept || streaming != accept {
-			t.Fatalf("schema acceptance: tree=%v streaming=%v want=%v: %s", got, streaming, accept, input)
+			t.Fatalf("schema acceptance: tree=%v streaming=%v want=%v: %s", got, streaming, accept, data)
 		}
 	}
 	check(t, write(base), true)
 
 	type location struct {
-		path []any
-		s    *shape
+		path     []any
+		s        *shape
+		optional bool
 	}
 	locations := []location{}
 	var walk func(any, *shape, []any)
 	walk = func(v any, s *shape, path []any) {
-		locations = append(locations, location{append([]any{}, path...), s})
+		locations = append(locations, location{path: append([]any{}, path...), s: s})
 		if s.fields != nil {
 			for k, f := range s.fields {
+				before := len(locations)
 				walk(obj(v)[k], f, append(append([]any{}, path...), k))
+				locations[before].optional = s.optional[k]
 			}
 		}
 		if s.item != nil {
@@ -194,7 +215,7 @@ func TestEverySchemaBoundary(t *testing.T) {
 			}
 			return write(value)
 		}
-		name := testRowName(fmt.Sprint(loc.path))
+		name := prefix + "_" + testRowName(fmt.Sprint(loc.path))
 		for _, v := range []any{"text", true, number("0"), array{}, object{}} {
 			matches := valid(v, loc.s)
 			if !matches {
@@ -219,7 +240,7 @@ func TestEverySchemaBoundary(t *testing.T) {
 		}
 		if len(loc.path) > 0 {
 			if _, ok := loc.path[len(loc.path)-1].(string); ok {
-				t.Run(testRowName(name+" required"), func(t *testing.T) { check(t, alter(nil, true, false), false) })
+				t.Run(testRowName(name+" required"), func(t *testing.T) { check(t, alter(nil, true, false), loc.optional) })
 			}
 		}
 		if loc.s.fields != nil {

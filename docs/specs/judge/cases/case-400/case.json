@@ -1,0 +1,43 @@
+{
+  "id": "case-400",
+  "rules": [
+    "C0",
+    "C1",
+    "D4",
+    "V2"
+  ],
+  "side": "not_measured",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 4,
+    "verdict": {
+      "token": "PROVISIONAL",
+      "sub_label": "gaps",
+      "plain": "not_measured"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "checks": {
+      "lo": {
+        "result": "not_run",
+        "rule": "C0",
+        "reason": "remote"
+      },
+      "x": {
+        "result": "unobserved",
+        "rule": "C1",
+        "reason": "no_evidence"
+      }
+    },
+    "dimensions": {
+      "idempotency": {
+        "state": "HARNESS",
+        "rule": "D4",
+        "reason": null
+      }
+    }
+  }
+}

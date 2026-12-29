@@ -1,0 +1,53 @@
+{
+  "id": "case-425",
+  "rules": [
+    "E1",
+    "E2",
+    "R2",
+    "V2"
+  ],
+  "side": "not_measured",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 4,
+    "verdict": {
+      "token": "PROVISIONAL",
+      "sub_label": "gaps",
+      "plain": "not_measured"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "checks": {
+      "base:response-correctness": {
+        "result": "not_run",
+        "rule": "C0",
+        "reason": "remote"
+      }
+    },
+    "dimensions": {
+      "response-correctness": {
+        "state": "NOT-CHECKED",
+        "rule": "D7a",
+        "reason": "remote"
+      }
+    },
+    "comparison": {
+      "result": "not_measured",
+      "rule": "R2",
+      "next_action": "re_anchor",
+      "entries": {
+        "base:response-correctness": {
+          "class": "missing",
+          "rule": "E1"
+        },
+        "base:execution": {
+          "class": "same",
+          "rule": "E5"
+        }
+      }
+    }
+  }
+}

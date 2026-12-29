@@ -1,0 +1,17 @@
+{
+  "id": "case-442",
+  "rules": [
+    "X11"
+  ],
+  "side": "rejected",
+  "expect": {
+    "outcome": "rejected",
+    "exit_code": 2,
+    "rejected_by": "X11",
+    "verdict": null,
+    "own_verdict": null,
+    "counts": null,
+    "comparison": null,
+    "anchor": null
+  }
+}

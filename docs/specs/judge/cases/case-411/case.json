@@ -1,0 +1,55 @@
+{
+  "id": "case-411",
+  "rules": [
+    "D7a",
+    "G5a",
+    "V4"
+  ],
+  "side": "green",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 0,
+    "verdict": {
+      "token": "PASSED",
+      "sub_label": null,
+      "plain": "green"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "dimensions": {
+      "availability": {
+        "state": "NOT-CHECKED",
+        "rule": "D7a",
+        "reason": "remote"
+      },
+      "execution": {
+        "state": "NOT-CHECKED",
+        "rule": "D7a",
+        "reason": "remote"
+      },
+      "graceful-failure": {
+        "state": "NOT-CHECKED",
+        "rule": "D7a",
+        "reason": "remote"
+      },
+      "robustness": {
+        "state": "NOT-CHECKED",
+        "rule": "D7a",
+        "reason": "remote"
+      }
+    },
+    "groups": {
+      "Operability": {
+        "state": "NOT-CHECKED",
+        "rule": "G5a"
+      },
+      "Correctness": {
+        "state": "GREEN",
+        "rule": "G5"
+      }
+    }
+  }
+}

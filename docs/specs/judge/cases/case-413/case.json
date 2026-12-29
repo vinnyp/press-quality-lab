@@ -1,0 +1,59 @@
+{
+  "id": "case-413",
+  "rules": [
+    "D5",
+    "D7a",
+    "G4",
+    "V3"
+  ],
+  "side": "known_defect",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 3,
+    "verdict": {
+      "token": "PROVISIONAL",
+      "sub_label": "known-defects",
+      "plain": "known_defect"
+    },
+    "counts": {
+      "xfail": 1,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "checks": {
+      "lo": {
+        "result": "not_run",
+        "rule": "C0",
+        "reason": "remote"
+      },
+      "bad": {
+        "result": "failed_expected",
+        "rule": "C5",
+        "reason": null
+      }
+    },
+    "dimensions": {
+      "output-conformance": {
+        "state": "XFAIL",
+        "rule": "D5",
+        "reason": null
+      },
+      "flag-conformance": {
+        "state": "NOT-CHECKED",
+        "rule": "D7a",
+        "reason": "remote"
+      },
+      "bounding": {
+        "state": "N/A",
+        "rule": "D2",
+        "reason": null
+      }
+    },
+    "groups": {
+      "Conformance": {
+        "state": "KNOWN-DEFECT",
+        "rule": "G4"
+      }
+    }
+  }
+}

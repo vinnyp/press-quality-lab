@@ -1,0 +1,37 @@
+{
+  "id": "case-396",
+  "rules": [
+    "D0",
+    "V2",
+    "V4"
+  ],
+  "side": "green",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 0,
+    "verdict": {
+      "token": "PASSED",
+      "sub_label": null,
+      "plain": "green"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "checks": {
+      "dg": {
+        "result": "out_of_scope",
+        "rule": null,
+        "reason": null
+      }
+    },
+    "dimensions": {
+      "destructive-guard": {
+        "state": "OUT-OF-SCOPE",
+        "rule": "D0",
+        "reason": "scope_not_requested"
+      }
+    }
+  }
+}

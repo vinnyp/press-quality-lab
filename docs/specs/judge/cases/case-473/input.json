@@ -1,0 +1,357 @@
+{
+  "request": "grade",
+  "scope": [
+    "conformance"
+  ],
+  "claimed_tier": "live",
+  "subject_facts": {
+    "read_only": false,
+    "has_destructive_ops": true,
+    "store_backed": true,
+    "has_cli": true,
+    "bounding": "declared"
+  },
+  "required": [
+    {
+      "id": "base:availability",
+      "kind": "plain",
+      "dimension": "availability",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "surface": true,
+      "not_run": null
+    },
+    {
+      "id": "base:execution",
+      "kind": "plain",
+      "dimension": "execution",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:graceful-failure",
+      "kind": "plain",
+      "dimension": "graceful-failure",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:robustness",
+      "kind": "plain",
+      "dimension": "robustness",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:response-correctness",
+      "kind": "plain",
+      "dimension": "response-correctness",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:determinism",
+      "kind": "plain",
+      "dimension": "determinism",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:provenance-honesty",
+      "kind": "plain",
+      "dimension": "provenance-honesty",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:completeness-signaling",
+      "kind": "plain",
+      "dimension": "completeness-signaling",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:output-conformance",
+      "kind": "plain",
+      "dimension": "output-conformance",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:flag-conformance",
+      "kind": "plain",
+      "dimension": "flag-conformance",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:bounding",
+      "kind": "plain",
+      "dimension": "bounding",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:discoverability",
+      "kind": "plain",
+      "dimension": "discoverability",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "surface": true,
+      "not_run": null
+    },
+    {
+      "id": "base:error-message-quality",
+      "kind": "plain",
+      "dimension": "error-message-quality",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:token-economy",
+      "kind": "plain",
+      "dimension": "token-economy",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:side-effect-integrity",
+      "kind": "plain",
+      "dimension": "side-effect-integrity",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:idempotency",
+      "kind": "plain",
+      "dimension": "idempotency",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "base:pii-secret-hygiene",
+      "kind": "plain",
+      "dimension": "pii-secret-hygiene",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote",
+      "surface": false
+    },
+    {
+      "id": "real",
+      "kind": "plain",
+      "dimension": "execution",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null
+    }
+  ],
+  "evidence": [
+    {
+      "check_id": "base:availability",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": null,
+      "precondition_observed": null,
+      "tier": "offline",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "i-base:availability",
+          "tier": "offline"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
+      "check_id": "base:discoverability",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": null,
+      "precondition_observed": null,
+      "tier": "offline",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "i-base:discoverability",
+          "tier": "offline"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
+      "check_id": "real",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": null,
+      "precondition_observed": null,
+      "tier": "offline",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "i-real",
+          "tier": "offline"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    }
+  ],
+  "trials": [],
+  "markers": [],
+  "baseline": null,
+  "retired": [],
+  "accepted_regressions": []
+}

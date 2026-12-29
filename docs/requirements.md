@@ -365,6 +365,18 @@ flowchart TB
 - R133. Steering collection specification 1.2 pairs with collection 1.5 and is sealed with it. It accepts existing steering declarations unchanged, and stored trials keep counting. Every value of its price table is checked against the provider's published figures on the day of the seal.
 - R134. Before the seal, each new rule is tried on the tool that showed the need for it, offline or in replay, and the engine reproduces every public and private case. Each new outcome has a case.
 
+**Simpler grading: the judge**
+
+These entries came with judge specification 1.1. Each replaces the entry, or the part of an entry, that it names. The replaced entry keeps its number and wording above.
+
+- R137. A required check that was left out because a command it needs is declared to change data in a remote service has a result of its own: not run, with that reason. It is not "not measured", it is never green, and it does not by itself keep a run from being green. This replaces the part of R7 that gives one meaning to everything not observed.
+- R138. A dimension is green only when every required check feeding it that was run was observed and held, and at least one of them could make it green. A dimension that applies to the subject, with nothing red, not measured or known as a defect and no such check held, is not checked when a check that could have made it green was left out. A run is green only when no dimension in scope is red, not measured, uncovered or a known defect, and at least one is green. When any check in scope was left out, at least one green dimension must also rest on a check of the program itself that is more than a request for help or a bare run the author did not declare. Without one the run is not measured. Steering does not count for this. This replaces R8.
+- R139. Below the level of a run, a dimension or a dimension group that is not checked has its own plain word, "not checked". A run still has only the four outcomes of R20. This replaces the part of R20 that maps every state onto those four.
+- R140. An author can also take a check out of a grade by declaring a command remote. That is decided from the declaration alone, before collection. The scorecard and the record list each such check, and evidence for one is refused. This adds a visible mechanism to those R21 allows.
+- R141. In a dimension or a group, red, not measured, known defect and green each outrank not checked, and what was left out is listed alongside. Not checked outranks not applicable in a group, and a dimension is uncovered only when no check that could have made it green was left out. This adds to R23 and limits AE28.
+- R142. Observations of a check are compared when the judge's version states that it compares entries of the version each was judged under, and their tiers match. A check in the baseline that is now left out is missing, and an anchor must name it as retired. This replaces the part of R25 that asks for matching rulebook versions, limits AE31 to versions that are not compared, and adds to R25 and R26.
+- R143. A condition covers the version of the rules for trials and prompts, not the version of the whole rulebook, so trials keep counting while those rules stay the same. This replaces the last item of the list in R31.
+
 ### Acceptance Examples
 
 - AE1. **Covers R7, R8.** Given a conformance subject where one required check passes and two required checks cannot run because the harness failed, when it is graded, then the affected dimension, its dimension group and the run are all not-measured and the two checks are named.
@@ -454,6 +466,10 @@ flowchart TB
 - AE84. **Covers R133.** Given a trial store written under steering 1.1, when it is read under 1.2, then its trials count.
 - AE85. **Covers R135.** Given a confined program that resolves a path in its home, when it runs, then it is answered, and the same program is killed under the 1.4 profile. When it lists a directory above its home other than the root, resolves a directory beside its home, asks `statfs` about the root or an unrelated volume, or reads the list of mounted volumes, then it is killed.
 - AE86. **Covers R136.** Given a promotion recorded under the earlier profile, when its release is graded under 1.5, then the release is flagged and every verdict is unchanged.
+- AE87. **Covers R137, R138, R140.** Given a grade with destructive checks requested, whose only delete check was left out as remote, when the judge decides it, then that dimension is not checked with the reason, and the grade can still be green.
+- AE88. **Covers R138.** Given a grade in which every check that would use the program was left out as remote, when the judge decides it, then the grade is not green, although its help checks and its steering held.
+- AE89. **Covers R142.** Given a baseline with a check that held, when the command it needs is declared remote, then the check is listed as missing and the grade is not green; when a new baseline is anchored without naming the check as retired, then it is refused.
+- AE90. **Covers R142, R143.** Given a live baseline and steering trials stored under judge 1.0, when they are used under 1.1, then the baseline compares and the trials count.
 
 ### Success Criteria
 

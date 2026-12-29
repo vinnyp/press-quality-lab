@@ -24,6 +24,7 @@ type pool struct {
 	errors         int64
 }
 type request struct {
+	version  rulesVersion
 	input    object
 	checks   []object
 	byID     map[string]object
@@ -129,11 +130,17 @@ func (r *request) earlyRejection() Rule {
 			return X2
 		}
 	}
+	leftOut := map[string]bool{}
+	for _, c := range r.checks {
+		if r.leftOut(c) {
+			leftOut[str(c["id"])] = true
+		}
+	}
 	seen := map[string]bool{}
 	for _, v := range arr(r.input["evidence"]) {
 		e := obj(v)
 		id := str(e["check_id"])
-		if seen[id] || (enum[EvidenceOutcome](e["outcome"]) == NotObserved) != (e["reason"] != nil) {
+		if leftOut[id] || seen[id] || (enum[EvidenceOutcome](e["outcome"]) == NotObserved) != (e["reason"] != nil) {
 			return X3
 		}
 		seen[id] = true
@@ -151,7 +158,7 @@ func (r *request) earlyRejection() Rule {
 	}
 	for _, c := range r.checks {
 		kind := enum[Kind](c["kind"])
-		if boolean(c["empty_satisfiable"]) && boolean(c["asserts_emptiness"]) || boolean(c["asserts_emptiness"]) && c["precondition"] == nil || kind != Plain && !boolean(c["crediting"]) || kind != Prompt && (c["declared_count"] != nil || c["condition"] != nil || c["condition_a"] != nil) {
+		if kind != Plain && (r.leftOut(c) || boolean(c["surface"])) || boolean(c["empty_satisfiable"]) && boolean(c["asserts_emptiness"]) || boolean(c["asserts_emptiness"]) && c["precondition"] == nil || kind != Plain && !boolean(c["crediting"]) || kind != Prompt && (c["declared_count"] != nil || c["condition"] != nil || c["condition_a"] != nil) {
 			return X5
 		}
 	}
@@ -256,7 +263,7 @@ func (r *request) lateRejection() Rule {
 		return X10
 	}
 	for _, v := range arr(r.input["retired"]) {
-		if r.byID[str(v)] != nil {
+		if c := r.byID[str(v)]; c != nil && !r.leftOut(c) {
 			return X11
 		}
 	}

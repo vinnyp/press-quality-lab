@@ -1,0 +1,18 @@
+{
+  "id": "case-469",
+  "rules": [
+    "X5",
+    "X11"
+  ],
+  "side": "rejected",
+  "expect": {
+    "outcome": "rejected",
+    "exit_code": 2,
+    "rejected_by": "X5",
+    "verdict": null,
+    "own_verdict": null,
+    "counts": null,
+    "comparison": null,
+    "anchor": null
+  }
+}

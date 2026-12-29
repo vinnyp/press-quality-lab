@@ -6,7 +6,7 @@ func failed(result CheckResult) bool {
 	switch result {
 	case Failed, FailedExpected:
 		return true
-	case Unobserved, HeldCrediting, HeldNonCrediting, OutOfScope:
+	case NotRun, Unobserved, HeldCrediting, HeldNonCrediting, OutOfScope:
 		return false
 	}
 	panic("unknown check result")
@@ -15,7 +15,7 @@ func held(result CheckResult) bool {
 	switch result {
 	case HeldCrediting, HeldNonCrediting:
 		return true
-	case Unobserved, Failed, FailedExpected, OutOfScope:
+	case NotRun, Unobserved, Failed, FailedExpected, OutOfScope:
 		return false
 	}
 	panic("unknown check result")
@@ -45,13 +45,13 @@ func (r *request) classify(e, c, o object) (EntryClass, Rule) {
 	if o != nil {
 		result = enum[CheckResult](o["result"])
 	}
-	if !prompt && (c == nil || result == Unobserved) {
+	if !prompt && (c == nil || (result == Unobserved || result == NotRun)) {
 		return Missing, E1
 	}
-	if prompt && (c == nil || enum[Kind](c["kind"]) == Prompt && (o["rule"] == P0 || o["rule"] == P1) || enum[Kind](c["kind"]) != Prompt && result == Unobserved) {
+	if prompt && (c == nil || enum[Kind](c["kind"]) == Prompt && (o["rule"] == P0 || o["rule"] == P1) || enum[Kind](c["kind"]) != Prompt && (result == Unobserved || result == NotRun)) {
 		return Missing, E6
 	}
-	if str(e["rulebook_version"]) != "1.0" || enum[Tier](e["tier"]) != enum[Tier](r.storedTier(c)) || enum[Kind](e["kind"]) != enum[Kind](c["kind"]) || enum[Dimension](e["dimension"]) != enum[Dimension](c["dimension"]) {
+	if !r.comparable(str(e["rulebook_version"])) || enum[Tier](e["tier"]) != enum[Tier](r.storedTier(c)) || enum[Kind](e["kind"]) != enum[Kind](c["kind"]) || enum[Dimension](e["dimension"]) != enum[Dimension](c["dimension"]) {
 		if prompt {
 			return NotCompared, E7
 		}
@@ -221,7 +221,7 @@ func (r *request) anchor(own object, states map[DimensionStatus]bool, checks arr
 	for _, v := range r.baseline() {
 		e := obj(v)
 		id := str(e["check_id"])
-		if r.inScope[enum[Dimension](e["dimension"])] && r.byID[id] == nil && !retired[id] {
+		if r.inScope[enum[Dimension](e["dimension"])] && (r.byID[id] == nil || r.leftOut(r.byID[id])) && !retired[id] {
 			absent = append(absent, id)
 		}
 	}
@@ -259,7 +259,7 @@ func (r *request) anchor(own object, states map[DimensionStatus]bool, checks arr
 		if failed(result) {
 			stored = BaselineFailed
 		}
-		e := object{"check_id": c["id"], "kind": c["kind"], "dimension": c["dimension"], "result": stored, "rulebook_version": "1.0", "tier": r.storedTier(c), "condition": nil, "k": nil, "n": nil}
+		e := object{"check_id": c["id"], "kind": c["kind"], "dimension": c["dimension"], "result": stored, "rulebook_version": string(r.version), "tier": r.storedTier(c), "condition": nil, "k": nil, "n": nil}
 		if enum[Kind](c["kind"]) == Prompt {
 			e["condition"] = c["condition"]
 			e["k"] = o["k"]

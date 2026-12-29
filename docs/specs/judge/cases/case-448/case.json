@@ -1,0 +1,25 @@
+{
+  "id": "case-448",
+  "rules": [
+    "N5",
+    "N6"
+  ],
+  "side": "refused",
+  "expect": {
+    "outcome": "refused",
+    "exit_code": 5,
+    "own_verdict": {
+      "token": "PROVISIONAL",
+      "sub_label": "known-defects",
+      "plain": "known_defect"
+    },
+    "anchor": {
+      "result": "refused",
+      "rule": "N5",
+      "reason": "unretired_check",
+      "checks": [
+        "base:response-correctness"
+      ]
+    }
+  }
+}

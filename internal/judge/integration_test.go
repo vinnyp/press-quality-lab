@@ -12,26 +12,37 @@ import (
 )
 
 func TestPublishedInputsNeverDefect(t *testing.T) {
-	inputs, err := filepath.Glob("../../docs/specs/judge-1.0/cases/*/input.json")
-	if err != nil {
-		t.Fatal(err)
+	for _, kit := range []struct {
+		name, path string
+		judge      func([]byte) ([]byte, int)
+	}{
+		{"Judge10", "../../docs/specs/judge-1.0/cases/*/input.json", Judge},
+		{"Judge11", "../../docs/specs/judge/cases/*/input.json", Judge11},
+	} {
+		t.Run(kit.name, func(t *testing.T) {
+			inputs, err := filepath.Glob(kit.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (kit.name == "Judge10" && len(inputs) != 383) || (kit.name == "Judge11" && len(inputs) < 488) {
+				t.Fatalf("unexpected case count %d", len(inputs))
+			}
+			for _, path := range inputs {
+				data, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				out, code, defect := Safe(kit.judge, data)
+				if defect != nil {
+					t.Fatalf("%s: %v", path, defect)
+				}
+				if len(out) == 0 || code < 0 || code > 5 {
+					t.Fatalf("%s: no verdict document", path)
+				}
+			}
+		})
 	}
-	if len(inputs) != 383 {
-		t.Fatalf("case count %d", len(inputs))
-	}
-	for _, path := range inputs {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		out, code, defect := Safe(Judge, data)
-		if defect != nil {
-			t.Fatalf("%s: %v", path, defect)
-		}
-		if len(out) == 0 || code < 0 || code > 5 {
-			t.Fatalf("%s: no verdict document", path)
-		}
-	}
+
 }
 func TestInputOrderAndUnusedFields(t *testing.T) {
 	f := conformanceFixture()

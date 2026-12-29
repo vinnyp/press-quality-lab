@@ -1,0 +1,661 @@
+{
+  "request": "grade",
+  "scope": [
+    "conformance",
+    "steering"
+  ],
+  "claimed_tier": "live",
+  "subject_facts": {
+    "read_only": false,
+    "has_destructive_ops": true,
+    "store_backed": true,
+    "has_cli": true,
+    "bounding": "declared"
+  },
+  "required": [
+    {
+      "id": "base:availability",
+      "kind": "plain",
+      "dimension": "availability",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "surface": true
+    },
+    {
+      "id": "base:execution",
+      "kind": "plain",
+      "dimension": "execution",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null
+    },
+    {
+      "id": "base:graceful-failure",
+      "kind": "plain",
+      "dimension": "graceful-failure",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "base:robustness",
+      "kind": "plain",
+      "dimension": "robustness",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "base:response-correctness",
+      "kind": "plain",
+      "dimension": "response-correctness",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "base:determinism",
+      "kind": "plain",
+      "dimension": "determinism",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "base:provenance-honesty",
+      "kind": "plain",
+      "dimension": "provenance-honesty",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "base:completeness-signaling",
+      "kind": "plain",
+      "dimension": "completeness-signaling",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "base:output-conformance",
+      "kind": "plain",
+      "dimension": "output-conformance",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "base:flag-conformance",
+      "kind": "plain",
+      "dimension": "flag-conformance",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "base:bounding",
+      "kind": "plain",
+      "dimension": "bounding",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "base:discoverability",
+      "kind": "plain",
+      "dimension": "discoverability",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "surface": true
+    },
+    {
+      "id": "base:error-message-quality",
+      "kind": "plain",
+      "dimension": "error-message-quality",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "base:token-economy",
+      "kind": "plain",
+      "dimension": "token-economy",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "base:side-effect-integrity",
+      "kind": "plain",
+      "dimension": "side-effect-integrity",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "base:idempotency",
+      "kind": "plain",
+      "dimension": "idempotency",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "base:pii-secret-hygiene",
+      "kind": "plain",
+      "dimension": "pii-secret-hygiene",
+      "record": "base",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": null,
+      "condition": null,
+      "condition_a": null,
+      "not_run": "remote"
+    },
+    {
+      "id": "p1",
+      "kind": "prompt",
+      "dimension": "steering",
+      "record": null,
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": 16,
+      "condition": "c1",
+      "condition_a": null
+    }
+  ],
+  "evidence": [
+    {
+      "check_id": "base:availability",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": null,
+      "precondition_observed": null,
+      "tier": "offline",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "i-base:availability",
+          "tier": "offline"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
+      "check_id": "base:discoverability",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": null,
+      "precondition_observed": null,
+      "tier": "offline",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "i-base:discoverability",
+          "tier": "offline"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    },
+    {
+      "check_id": "base:execution",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null,
+      "target_size": null,
+      "precondition_observed": null,
+      "tier": "offline",
+      "expected": null,
+      "observed": null,
+      "targets": [
+        {
+          "kind": "invocation",
+          "id": "i-base:availability",
+          "tier": "offline"
+        }
+      ],
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      }
+    }
+  ],
+  "trials": [
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 0,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 1,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 2,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 3,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 4,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 5,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 6,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 7,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 8,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 9,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 10,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 11,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 12,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 13,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 14,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    },
+    {
+      "check_id": "p1",
+      "arm": null,
+      "condition": "c1",
+      "trial_index": 15,
+      "declared_count": 16,
+      "outcome": "held",
+      "errored": false,
+      "tier": "live",
+      "model": "m1",
+      "sampling": {
+        "temperature": 0
+      },
+      "framing": "f1",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "grade": null
+    }
+  ],
+  "markers": [],
+  "baseline": null,
+  "retired": [],
+  "accepted_regressions": []
+}

@@ -1,0 +1,43 @@
+{
+  "id": "case-405",
+  "rules": [
+    "C0",
+    "C8",
+    "D8",
+    "V2"
+  ],
+  "side": "not_measured",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 4,
+    "verdict": {
+      "token": "PROVISIONAL",
+      "sub_label": "gaps",
+      "plain": "not_measured"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "checks": {
+      "lo": {
+        "result": "not_run",
+        "rule": "C0",
+        "reason": "remote"
+      },
+      "x": {
+        "result": "held_non_crediting",
+        "rule": "C8",
+        "reason": null
+      }
+    },
+    "dimensions": {
+      "idempotency": {
+        "state": "UNCOVERED",
+        "rule": "D8",
+        "reason": null
+      }
+    }
+  }
+}

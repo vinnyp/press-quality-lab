@@ -1,0 +1,80 @@
+{
+  "id": "case-481",
+  "rules": [
+    "E2",
+    "R2",
+    "V2"
+  ],
+  "side": "not_measured",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 4,
+    "verdict": {
+      "token": "PROVISIONAL",
+      "sub_label": "gaps",
+      "plain": "not_measured"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "checks": {
+      "base:response-correctness": {
+        "result": "out_of_scope",
+        "rule": null,
+        "reason": null
+      },
+      "other:response-correctness": {
+        "result": "held_crediting",
+        "rule": "C7",
+        "reason": null
+      }
+    },
+    "dimensions": {
+      "response-correctness": {
+        "state": "GREEN",
+        "rule": "D7",
+        "reason": null
+      },
+      "destructive-guard": {
+        "state": "OUT-OF-SCOPE",
+        "rule": "D0",
+        "reason": "scope_not_requested"
+      }
+    },
+    "comparison": {
+      "result": "not_measured",
+      "rule": "R2",
+      "next_action": "re_anchor",
+      "entries": {
+        "base:response-correctness": {
+          "class": "not_compared",
+          "rule": "E2"
+        },
+        "base:execution": {
+          "class": "same",
+          "rule": "E5"
+        }
+      },
+      "new": [
+        "base:availability",
+        "base:bounding",
+        "base:completeness-signaling",
+        "base:determinism",
+        "base:discoverability",
+        "base:error-message-quality",
+        "base:flag-conformance",
+        "base:graceful-failure",
+        "base:idempotency",
+        "base:output-conformance",
+        "base:pii-secret-hygiene",
+        "base:provenance-honesty",
+        "base:robustness",
+        "base:side-effect-integrity",
+        "base:token-economy",
+        "other:response-correctness"
+      ]
+    }
+  }
+}

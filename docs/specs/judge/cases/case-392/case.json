@@ -1,0 +1,39 @@
+{
+  "id": "case-392",
+  "rules": [
+    "D6",
+    "V2"
+  ],
+  "side": "not_measured",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 4,
+    "verdict": {
+      "token": "PROVISIONAL",
+      "sub_label": "gaps",
+      "plain": "not_measured"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 1
+    },
+    "stale_markers": [
+      {
+        "record": "base",
+        "dimension": "availability"
+      }
+    ],
+    "dimensions": {
+      "availability": {
+        "state": "XPASS",
+        "rule": "D6",
+        "reason": null
+      },
+      "discoverability": {
+        "state": "GREEN",
+        "rule": "D7",
+        "reason": null
+      }
+    }
+  }
+}
