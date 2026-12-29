@@ -31,8 +31,20 @@ type OfflineObservation struct {
 
 var offlineGeneratedCauses = strings.Fields("ordinary_run_failed rejection_is_success flag_check_not_held stream_cut change_not_detectable home_not_inspected read_back_missing read_back_unusable refusal_not_shown flag_control_inconclusive confirmation_not_shown rows_cut rows_unreadable zero_rows listing_incomplete no_credit_left remote_effect_unstated real_home_changed")
 
-func oracleObject(v any) map[string]any { m, _ := v.(map[string]any); return m }
-func oracleArray(v any) []any           { a, _ := v.([]any); return a }
+func oracleObject(v any) map[string]any {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	return m
+}
+func oracleArray(v any) []any {
+	a, ok := v.([]any)
+	if !ok {
+		return nil
+	}
+	return a
+}
 
 // OfflineComparisonDocuments projects exactly the fields the corpus compares.
 // Input arrays are unordered; output and report arrays keep their order.
@@ -50,13 +62,13 @@ func OfflineComparisonDocuments(c Case, input map[string]any, r OfflineObservati
 	expected["additional_invocations"] = []any{}
 	allowed := map[string]bool{}
 	for _, key := range c.Invocations {
-		raw, _ := json.Marshal(key)
+		raw := oracleJSON(key)
 		allowed[string(raw)] = true
 	}
 	extras := []any{}
 	seen := map[string]bool{}
 	for _, key := range r.Served {
-		raw, _ := json.Marshal(key)
+		raw := oracleJSON(key)
 		spelling := string(raw)
 		if !allowed[spelling] && !seen[spelling] {
 			extras = append(extras, key)
@@ -64,8 +76,8 @@ func OfflineComparisonDocuments(c Case, input map[string]any, r OfflineObservati
 		}
 	}
 	slices.SortFunc(extras, func(a, b any) int {
-		aa, _ := json.Marshal(a)
-		bb, _ := json.Marshal(b)
+		aa := oracleJSON(a)
+		bb := oracleJSON(b)
 		return strings.Compare(string(aa), string(bb))
 	})
 	actual["additional_invocations"] = extras
@@ -78,7 +90,7 @@ func OfflineComparisonDocuments(c Case, input map[string]any, r OfflineObservati
 	for _, value := range oracleArray(r.Record["next_actions"]) {
 		v := oracleObject(value)
 		id := fmt.Sprint(v["check_id"])
-		cause, _ := v["cause"].(string)
+		cause := oracleString(v["cause"])
 		_, named := expectedCauses[id]
 		if named || slices.Contains(offlineGeneratedCauses, cause) {
 			actualCauses[id] = v["cause"]
@@ -199,8 +211,8 @@ func unorderedOracle(v any) any {
 			out[i] = unorderedOracle(e)
 		}
 		slices.SortFunc(out, func(a, b any) int {
-			aa, _ := json.Marshal(a)
-			bb, _ := json.Marshal(b)
+			aa := oracleJSON(a)
+			bb := oracleJSON(b)
 			return strings.Compare(string(aa), string(bb))
 		})
 		return out
@@ -257,4 +269,24 @@ func OfflineDocumentDifferences(expected, actual map[string]any) []OfflineDiffer
 	walk("", expected, actual, true, true)
 	slices.SortFunc(out, func(a, b OfflineDifference) int { return strings.Compare(a.Member, b.Member) })
 	return out
+}
+
+// oracleString reads an optional string; absent or differently typed values
+// retain the empty fallback used by these historical corpus projections.
+func oracleString(value any) string {
+	text, ok := value.(string)
+	if !ok {
+		return ""
+	}
+	return text
+}
+
+// oracleJSON encodes JSON fixture values. A value outside the JSON domain is
+// a corpus defect and must stop comparison rather than compare empty bytes.
+func oracleJSON(value any) []byte {
+	data, err := json.Marshal(value)
+	if err != nil {
+		panic(fmt.Sprintf("encode corpus JSON: %v", err))
+	}
+	return data
 }

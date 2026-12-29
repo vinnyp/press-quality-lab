@@ -140,7 +140,7 @@ func TestOfflineActionMaskAndHome(t *testing.T) {
 		t.Fatal(actions)
 	}
 	remote := object(actions[0])
-	if remote["cause"] != "remote_effect_unstated" || !strings.Contains(remote["action"].(string), `\n`) || strings.Contains(remote["action"].(string), secret) || strings.Contains(remote["action"].(string), "synthetic") {
+	if remote["cause"] != "remote_effect_unstated" || !strings.Contains(requireFixtureType[string](t, remote["action"]), `\n`) || strings.Contains(requireFixtureType[string](t, remote["action"]), secret) || strings.Contains(requireFixtureType[string](t, remote["action"]), "synthetic") {
 		t.Fatal(remote)
 	}
 	for _, value := range actions[1:] {

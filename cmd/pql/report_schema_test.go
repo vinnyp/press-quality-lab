@@ -311,11 +311,11 @@ func TestReportSchemaRefusals(t *testing.T) {
 			case "Extra":
 				value["extra"] = nil
 			case "Host":
-				value["host"].(map[string]any)["os_version"] = strings.Repeat("a", 33)
+				requireFixtureType[map[string]any](t, value["host"])["os_version"] = strings.Repeat("a", 33)
 			case "Version":
 				value["report_version"] = "5"
 			case "OfflineExtra":
-				value["offline"].(map[string]any)["extra"] = true
+				requireFixtureType[map[string]any](t, value["offline"])["extra"] = true
 			case "MissingOffline":
 				delete(value, "offline")
 			}

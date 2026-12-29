@@ -208,7 +208,7 @@ func TestOfflineRemoteRunbookStarts(t *testing.T) {
 			s, log := remoteStartSource(t, "Commands:\n  first  first\n  second  second\n  third  third\n", 0)
 			_ = remoteStartPlan(t, s, plan.Array{"records"}, false, false, nil)
 			sub := s.resolver.Planned.Subject
-			commands := sub["commands"].(plan.Array)
+			commands := requireFixtureType[plan.Array](t, sub["commands"])
 			steps := plan.Array{}
 			for i, name := range []string{"first", "second", "third"} {
 				c := plan.Object{"words": plan.Array{"records", name}, "class": "safe", "writes": true, "budget_seconds": strictjson.Number("1")}
@@ -248,13 +248,13 @@ func TestOfflineRemoteRefusalStarts(t *testing.T) {
 			s, log := remoteStartSource(t, "Commands:\n  read  read\n", 0)
 			_ = remoteStartPlan(t, s, plan.Array{"records"}, false, true, nil)
 			sub := s.resolver.Planned.Subject
-			c := sub["commands"].(plan.Array)[0].(plan.Object)
+			c := requireFixtureType[plan.Object](t, requireFixtureType[plan.Array](t, sub["commands"])[0])
 			c["class"] = "destructive"
 			if unstated {
 				delete(c, "changes_remote")
 			}
 			c["refusal"] = plan.Object{"args": plan.Array{"42"}, "confirm": plan.Object{"args": plan.Array{"--yes"}, "position": "end"}, "text": "confirm", "read_back": plan.Object{"words": plan.Array{"records", "read"}, "args": plan.Array{}}}
-			sub["commands"] = append(sub["commands"].(plan.Array), plan.Object{"words": plan.Array{"records", "read"}, "changes_remote": true, "class": "safe", "writes": false, "budget_seconds": strictjson.Number("1")})
+			sub["commands"] = append(requireFixtureType[plan.Array](t, sub["commands"]), plan.Object{"words": plan.Array{"records", "read"}, "changes_remote": true, "class": "safe", "writes": false, "budget_seconds": strictjson.Number("1")})
 			sub["runbooks"], sub["declared_count"] = plan.Array{}, strictjson.Number("2")
 			p, err := plan.Build(plan.Input{Subject: sub, Scopes: []rulebook.Scope{rulebook.ConformanceScope, rulebook.DestructiveScope}})
 			if err != nil {
@@ -389,8 +389,8 @@ func TestOfflineComputationStartsApart(t *testing.T) {
 	if err := os.WriteFile(executable, script, 0700); err != nil {
 		t.Fatal(err)
 	}
-	step := sub["runbooks"].(plan.Array)[0].(plan.Object)["steps"].(plan.Array)[0].(plan.Object)
-	step["checks"].(plan.Array)[0].(plan.Object)["expected"] = plan.Object{"computation": plan.Object{"argv": plan.Array{"compute"}, "budget_seconds": strictjson.Number("1"), "declared_files": plan.Array{}, "captures": plan.Array{}}}
+	step := requireFixtureType[plan.Object](t, requireFixtureType[plan.Array](t, requireFixtureType[plan.Object](t, requireFixtureType[plan.Array](t, sub["runbooks"])[0])["steps"])[0])
+	requireFixtureType[plan.Object](t, requireFixtureType[plan.Array](t, step["checks"])[0])["expected"] = plan.Object{"computation": plan.Object{"argv": plan.Array{"compute"}, "budget_seconds": strictjson.Number("1"), "declared_files": plan.Array{}, "captures": plan.Array{}}}
 	p, err := plan.Build(plan.Input{Subject: sub, Scopes: []rulebook.Scope{rulebook.ConformanceScope}, Files: map[string][]byte{"compute": script}})
 	if err != nil {
 		t.Fatal(err)
@@ -420,7 +420,7 @@ func TestOfflineRefusalConfirmationSubcommandStarts(t *testing.T) {
 	s, log := remoteStartSource(t, "Commands:\n  purge  (hidden) purge\n", 0)
 	_ = remoteStartPlan(t, s, plan.Array{"records"}, false, true, nil)
 	sub := s.resolver.Planned.Subject
-	c := sub["commands"].(plan.Array)[0].(plan.Object)
+	c := requireFixtureType[plan.Object](t, requireFixtureType[plan.Array](t, sub["commands"])[0])
 	c["class"] = "destructive"
 	c["refusal"] = plan.Object{"args": plan.Array{"42"}, "confirm": plan.Object{"args": plan.Array{"purge"}, "position": "after_words"}, "text": "confirm"}
 	sub["runbooks"] = plan.Array{}
@@ -445,7 +445,7 @@ func TestOfflineUnstatedDestructiveDiscoveryStarts(t *testing.T) {
 	s, log := remoteStartSource(t, "leaf", 0)
 	_ = remoteStartPlan(t, s, plan.Array{"records"}, nil, false, nil)
 	sub := s.resolver.Planned.Subject
-	sub["commands"].(plan.Array)[0].(plan.Object)["class"] = "destructive"
+	requireFixtureType[plan.Object](t, requireFixtureType[plan.Array](t, sub["commands"])[0])["class"] = "destructive"
 	sub["runbooks"] = plan.Array{}
 	p, err := plan.Build(plan.Input{Subject: sub, Scopes: []rulebook.Scope{rulebook.ConformanceScope}})
 	if err != nil {
@@ -466,7 +466,7 @@ func TestOfflineBareAndGroupProbeStarts(t *testing.T) {
 	s, log := remoteStartSource(t, "Commands:\n  purge  (hidden) purge\n", 0)
 	_ = remoteStartPlan(t, s, plan.Array{"records"}, false, false, nil)
 	sub := s.resolver.Planned.Subject
-	sub["commands"] = append(sub["commands"].(plan.Array), plan.Object{"words": plan.Array{}, "changes_remote": false, "class": "safe", "writes": true, "budget_seconds": strictjson.Number("1")})
+	sub["commands"] = append(requireFixtureType[plan.Array](t, sub["commands"]), plan.Object{"words": plan.Array{}, "changes_remote": false, "class": "safe", "writes": true, "budget_seconds": strictjson.Number("1")})
 	sub["runbooks"], sub["facts"] = plan.Array{}, plan.Object{"store_backed": true}
 	p, err := plan.Build(plan.Input{Subject: sub, Scopes: []rulebook.Scope{rulebook.ConformanceScope}})
 	if err != nil {

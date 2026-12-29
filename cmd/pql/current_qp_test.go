@@ -232,7 +232,10 @@ func TestCurrentQP21Pipeline(t *testing.T) {
 				p := currentProbePlan(t, s, sub, seed, "refusal")
 				wrapped := &currentProbeSource{Source: s}
 				wrapped.fault = func(k observe.Key, r *observe.Run) {
-					role, _ := k["refusal"].(plan.Object)
+					role, ok := k["refusal"].(plan.Object)
+					if !ok {
+						return
+					}
 					if role["role"] != "unconfirmed" {
 						return
 					}
@@ -269,7 +272,7 @@ func TestCurrentQP21Pipeline(t *testing.T) {
 				homes := map[string]bool{}
 				for i, k := range wrapped.keys {
 					if r, ok := k["refusal"].(plan.Object); ok {
-						roles = append(roles, r["role"].(string))
+						roles = append(roles, requireFixtureType[string](t, r["role"]))
 						homes[wrapped.homes[i]] = true
 					}
 				}
@@ -309,11 +312,11 @@ func TestCurrentQO8PlaceholderPrefix(t *testing.T) {
 	sub := s.resolver.Planned.Subject
 	blocked := currentProbeCommand("blocked")
 	blocked["writes"] = plan.Object{"placeholder": "supply whether the command writes"}
-	sub["commands"] = append(sub["commands"].(plan.Array), blocked)
+	sub["commands"] = append(requireFixtureType[plan.Array](t, sub["commands"]), blocked)
 	sub["declared_count"] = strictjson.Number("2")
-	steps := sub["runbooks"].(plan.Array)[0].(plan.Object)["steps"].(plan.Array)
+	steps := requireFixtureType[plan.Array](t, requireFixtureType[plan.Object](t, requireFixtureType[plan.Array](t, sub["runbooks"])[0])["steps"])
 	steps = append(steps, plan.Object{"name": "later", "words": plan.Array{"blocked"}, "budget_seconds": strictjson.Number("1"), "checks": plan.Array{plan.Object{"dimension": "execution", "predicate": "stdout_equals", "expected": plan.Object{"literal": "value"}}}})
-	sub["runbooks"].(plan.Array)[0].(plan.Object)["steps"] = steps
+	requireFixtureType[plan.Object](t, requireFixtureType[plan.Array](t, sub["runbooks"])[0])["steps"] = steps
 	p, err := plan.Build(plan.Input{Subject: sub, Scopes: []rulebook.Scope{rulebook.ConformanceScope}})
 	if err != nil {
 		t.Fatal(err)
@@ -392,13 +395,13 @@ func TestCurrentQT8ComparedPlace(t *testing.T) {
 			if err != nil || code == 70 || saved.JudgeInput == nil {
 				t.Fatalf("code %d err %v output %s", code, err, out.String())
 			}
-			evidence := saved.JudgeInput.(strictjson.Object)["evidence"].(strictjson.Array)
+			evidence := requireFixtureType[strictjson.Array](t, requireFixtureType[strictjson.Object](t, saved.JudgeInput)["evidence"])
 			if len(evidence) == 0 {
 				t.Fatal("no evidence")
 			}
 			held := 0
 			for _, value := range evidence {
-				ev := value.(strictjson.Object)
+				ev := requireFixtureType[strictjson.Object](t, value)
 				if ev["outcome"] == "held" {
 					held++
 				}

@@ -106,7 +106,7 @@ func TestResultRulesSurfaces(t *testing.T) {
 					t.Fatal("record/report statement mismatch")
 				}
 				for _, statement := range statements {
-					if !strings.Contains(card.String(), statement.(string)+"\n") {
+					if !strings.Contains(card.String(), requireFixtureType[string](t, statement)+"\n") {
 						t.Fatal("scorecard lost statement", statement)
 					}
 				}

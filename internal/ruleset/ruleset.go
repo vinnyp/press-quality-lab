@@ -137,8 +137,8 @@ func readList(data []byte) ([]entry, error) {
 	names := map[string]bool{}
 	for _, row := range rows {
 		o, ok := row.(strictjson.Object)
-		name, _ := o["name"].(string)
-		if !ok || len(o) != 4 || !namePattern.MatchString(name) {
+		name, nameOK := o["name"].(string)
+		if !ok || !nameOK || len(o) != 4 || !namePattern.MatchString(name) {
 			return nil, fmt.Errorf("invalid approved list: entry shape or name")
 		}
 		if names[name] {
@@ -148,9 +148,9 @@ func readList(data []byte) ([]entry, error) {
 		e := entry{name: name}
 		for i, key := range []string{"judge", "conformance", "steering"} {
 			s, ok := o[key].(strictjson.Object)
-			version, _ := s["version"].(string)
-			digest, _ := s["digest"].(string)
-			if !ok || len(s) != 2 || !versionPattern.MatchString(version) || !digestPattern.MatchString(digest) {
+			version, versionOK := s["version"].(string)
+			digest, digestOK := s["digest"].(string)
+			if !ok || !versionOK || !digestOK || len(s) != 2 || !versionPattern.MatchString(version) || !digestPattern.MatchString(digest) {
 				return nil, fmt.Errorf("invalid approved list: %s version or digest", key)
 			}
 			e.rules[i] = Specification{Version: version, Digest: digest}

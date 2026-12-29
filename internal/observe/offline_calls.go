@@ -17,9 +17,9 @@ func discoveryCall(key Key, spec Spec, words strictjson.Array) bool {
 	if spec.Preimage["probe"] != "discovery" || key["computation"] != nil || key["refusal"] != nil || key["home"] != "empty" || len(words) == 0 || words[len(words)-1] != "--help" {
 		return false
 	}
-	args, _ := key["offline_args"].(strictjson.Array)
-	env, _ := key["env"].(strictjson.Array)
-	return len(args) == 0 && len(env) == 0
+	args, argsOK := key["offline_args"].(strictjson.Array)
+	env, envOK := key["env"].(strictjson.Array)
+	return argsOK && envOK && len(args) == 0 && len(env) == 0
 }
 
 // Check exempts only discovery's own exact request, never an authored --help.

@@ -73,8 +73,8 @@ func CompleteOfflineFormat(c *Case, subject, preimages map[string]any, baselines
 	foreign := false
 	if len(baselines) > 0 && baselines[0] != nil {
 		baseline := baselines[0]
-		lane, _ := baseline["lane"].(string)
-		version, _ := baseline["baseline_version"].(string)
+		lane := oracleString(baseline["lane"])
+		version := oracleString(baseline["baseline_version"])
 		foreign = (lane == "" || lane == "offline") && version != "2.0"
 	}
 	if foreign && c.Input.Request != "anchor" {
@@ -139,7 +139,7 @@ func CompleteOfflineFormat(c *Case, subject, preimages map[string]any, baselines
 		statements = append(statements, "Every command was asked for help. A command that ignores the request runs.")
 		for _, value := range oracleArray(oracleObject(output)["checks"]) {
 			ch := oracleObject(value)
-			id, _ := ch["id"].(string)
+			id := oracleString(ch["id"])
 			if oracleObject(preimages[id])["probe"] == "planted_secret" && (ch["result"] == "held_crediting" || ch["result"] == "held_non_crediting") {
 				statements = append(statements, "The planted secret was judged by its file's access time, which the subject or another program can change. Sending the secret over the network was not checked.")
 				break
@@ -231,7 +231,7 @@ func SubstituteOfflineRules(c *Case, rules map[string]any) {
 	if c.Input.Mode != "offline" || rules == nil {
 		return
 	}
-	c.Expect = copyExpectedOutput(c.Expect).(map[string]any)
+	c.Expect = oracleObject(copyExpectedOutput(c.Expect))
 	c.Expect["rules"] = copyExpectedOutput(rules)
 	if report := oracleObject(c.Expect["report"]); report != nil && report["rules"] != nil {
 		report["rules"] = copyExpectedOutput(rules)
@@ -245,7 +245,7 @@ func OfflineReportProjection(report map[string]any) map[string]any {
 	if report == nil {
 		return nil
 	}
-	out := copyExpectedOutput(report).(map[string]any)
+	out := oracleObject(copyExpectedOutput(report))
 	for _, value := range oracleArray(oracleObject(oracleObject(out["listed"])["refusals"])["checks"]) {
 		row := oracleObject(value)
 		delete(row, "confirmed_killed")
@@ -267,7 +267,7 @@ func offlineCompared(subject map[string]any) ([]any, string) {
 	}
 	names := make([]string, len(paths))
 	for i, path := range paths {
-		names[i] = path.(string)
+		names[i] = oracleString(path)
 	}
 	return paths, "Compared in your real home: " + strings.Join(names, ", ") + "."
 }

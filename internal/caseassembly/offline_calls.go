@@ -63,7 +63,7 @@ func oracleHelpWalk(c Case) (map[string]oracleHelp, []any, error) {
 		if fmt.Sprint(stdout["bytes"]) == "0" {
 			stream = stderr
 		}
-		text, _ := stream["head"].(string)
+		text := oracleString(stream["head"])
 		if encoded, ok := stream["kept"].(string); ok {
 			if data, err := base64.StdEncoding.DecodeString(encoded); err == nil {
 				text = string(data)
@@ -163,13 +163,13 @@ func oracleUnstatedCall(subject map[string]any, call []any, help map[string]orac
 	for _, value := range commands {
 		prefix := oracleArray(oracleObject(value)["words"])
 		if len(prefix) > len(words) && slices.Equal(prefix[:len(words)], words) {
-			name, _ := prefix[len(words)].(string)
+			name := oracleString(prefix[len(words)])
 			known = append(known, name)
 		}
 	}
 	var matched any
 	for _, arg := range rest {
-		word, _ := arg.(string)
+		word := oracleString(arg)
 		if slices.Contains(known, word) {
 			matched = word
 			break
@@ -178,7 +178,7 @@ func oracleUnstatedCall(subject map[string]any, call []any, help map[string]orac
 	if matched == nil {
 		flags := true
 		for _, arg := range rest {
-			word, _ := arg.(string)
+			word := oracleString(arg)
 			flags = flags && strings.HasPrefix(word, "-")
 		}
 		if flags || h.state == "read" && len(h.names) == 0 || command["takes_arguments"] == true && (h.state == "read" || !asked) {
@@ -200,7 +200,7 @@ func oracleUnstatedCalls(subject, preimages map[string]any, help map[string]orac
 		pre := oracleObject(preimages[id])
 		calls := []any{}
 		for _, earlier := range oracleArray(pre["earlier"]) {
-			key, _ := earlier.(string)
+			key := oracleString(earlier)
 			prior := oracleObject(preimages[key])
 			if words, ok := prior["words"].([]any); ok {
 				calls = append(calls, append(slices.Clone(words), oracleArray(prior["offline_args"])...))

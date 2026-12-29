@@ -88,15 +88,15 @@ func TestOfflineOutputBaselineVersion(t *testing.T) {
 	if err := CompleteOfflineExpectation(&c, input, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	output := c.Expect["judge_output"].(map[string]any)
-	entries := output["anchor"].(map[string]any)["baseline"].(map[string]any)["entries"].([]any)
-	if entries[0].(map[string]any)["rulebook_version"] != "1.1" {
+	output := requireFixtureType[map[string]any](t, c.Expect["judge_output"])
+	entries := requireFixtureType[[]any](t, requireFixtureType[map[string]any](t, requireFixtureType[map[string]any](t, output["anchor"])["baseline"])["entries"])
+	if requireFixtureType[map[string]any](t, entries[0])["rulebook_version"] != "1.1" {
 		t.Fatal("new output baseline entry version not completed")
 	}
-	if entries[1].(map[string]any)["rulebook_version"] != "1.0" {
+	if requireFixtureType[map[string]any](t, entries[1])["rulebook_version"] != "1.0" {
 		t.Fatal("N7 carried entry changed")
 	}
-	if baseline["entries"].([]any)[0].(map[string]any)["rulebook_version"] != "1.0" {
+	if requireFixtureType[map[string]any](t, requireFixtureType[[]any](t, baseline["entries"])[0])["rulebook_version"] != "1.0" {
 		t.Fatal("input baseline version changed")
 	}
 }

@@ -930,7 +930,11 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if !o.Mode.IsLive() {
 			statements := offlineStatements(offlineHomeFacts, checks)
 			for i, v := range statements {
-				statements[i] = d.Masker.Mask(v.(string))
+				text, ok := v.(string)
+				if !ok {
+					return 70, failure(70, "QE16", "offline statement is not text")
+				}
+				statements[i] = d.Masker.Mask(text)
 			}
 			result.Offline = emptyOffline()
 			result.Offline["statements"] = statements

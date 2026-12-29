@@ -167,7 +167,7 @@ func (o startedOracle) authored(pre, key, run map[string]any) (bool, []any, erro
 		}
 		actual := startedPlainJSON(parsed)
 		if pre["predicate"] != "stdout_json_equals" {
-			path, _ := pre["path"].(string)
+			path := oracleString(pre["path"])
 			var ok bool
 			actual, ok = startedPointer(actual, path)
 			if !ok {

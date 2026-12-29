@@ -99,7 +99,7 @@ func TestOfflineGradeCauseBoundary(t *testing.T) {
 				wantCount++
 				count := 0
 				for _, value := range saved.NextActions {
-					a := value.(plan.Object)
+					a := requireFixtureType[plan.Object](t, value)
 					if a["check_id"] != ch.Plan.ID {
 						continue
 					}
@@ -107,7 +107,7 @@ func TestOfflineGradeCauseBoundary(t *testing.T) {
 					if a["cause"] != want {
 						t.Fatal(a)
 					}
-					action := a["action"].(string)
+					action := requireFixtureType[string](t, a["action"])
 					if strings.Count(out.String(), "  next action: "+grade.Escape(action)) < 1 {
 						t.Fatalf("missing action: %s", out.String())
 					}

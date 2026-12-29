@@ -83,8 +83,8 @@ func TestPR16SeedRelink(t *testing.T) {
 				t.Fatal(parseErr)
 			}
 			converted["subject_file_version"] = "1.5"
-			for _, value := range converted["commands"].(strictjson.Array) {
-				value.(strictjson.Object)["changes_remote"] = false
+			for _, value := range requireFixtureType[strictjson.Array](t, converted["commands"]) {
+				requireFixtureType[strictjson.Object](t, value)["changes_remote"] = false
 			}
 			data = strictjson.Write(converted)
 			if err := os.WriteFile(file, data, 0600); err != nil {

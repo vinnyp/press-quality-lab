@@ -23,7 +23,7 @@ func PreserveOfflineSubject(c Case) bool {
 	if fmt.Sprint(c.Expect["exit_code"]) != "2" {
 		return false
 	}
-	rule, _ := c.Expect["rule"].(string)
+	rule := oracleString(c.Expect["rule"])
 	return strings.HasPrefix(rule, "QS") || strings.HasPrefix(rule, "QP") || strings.HasPrefix(rule, "QA")
 }
 
@@ -45,7 +45,7 @@ func CompleteOfflineSubject(c Case, data []byte) ([]byte, error) {
 		return nil, fmt.Errorf("offline subject is not an object")
 	}
 	subject["subject_file_version"] = "1.5"
-	commands, _ := subject["commands"].([]any)
+	commands := oracleArray(subject["commands"])
 	for _, value := range commands {
 		command, ok := value.(map[string]any)
 		if !ok {
@@ -59,7 +59,7 @@ func CompleteOfflineSubject(c Case, data []byte) ([]byte, error) {
 		var chosen map[string]any
 		longest := -1
 		for _, value := range commands {
-			command := value.(map[string]any)
+			command := oracleObject(value)
 			prefix, ok := command["words"].([]any)
 			if ok && len(prefix) > longest && len(words) >= len(prefix) && slices.Equal(words[:len(prefix)], prefix) {
 				chosen, longest = command, len(prefix)

@@ -37,9 +37,9 @@ func TestScriptedStanding(t *testing.T) {
 		t.Fatal(err)
 	}
 	expectedEvidence := map[string]map[string]any{}
-	for _, value := range expectedInput["evidence"].([]any) {
-		entry := value.(map[string]any)
-		expectedEvidence[entry["check_id"].(string)] = entry
+	for _, value := range requireFixtureType[[]any](t, expectedInput["evidence"]) {
+		entry := requireFixtureType[map[string]any](t, value)
+		expectedEvidence[requireFixtureType[string](t, entry["check_id"])] = entry
 	}
 	var namedInput strictjson.Object
 	for _, row := range []struct {

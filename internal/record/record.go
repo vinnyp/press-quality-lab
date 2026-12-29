@@ -186,7 +186,10 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 	display = EvidenceCopy{}
 	for _, v := range evidence {
 		e := object(v)
-		id := e["check_id"].(string)
+		id, ok := e["check_id"].(string)
+		if !ok {
+			return nil, nil, fmt.Errorf("evidence check_id is not text")
+		}
 		display[id] = EvidenceValues{Expected: cloneValue(e["expected"]), Observed: cloneValue(e["observed"])}
 	}
 	if err := bound(doc, evidence); err != nil {

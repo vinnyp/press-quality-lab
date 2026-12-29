@@ -312,7 +312,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/safety_mount_worker_darwin_test.go": "d5b2de2fd5b6050f3f86a24974222b37d9db482ec996fba911b28bca6927c099",
 	"cmd/pql/safety_approval_worker_test.go":                "22924dc2e52ed3dcf4afdf85d6b7294dae6a9ba39969ae3bb0d573f7ad811452",
 
-	"cmd/pql/offline_released_test.go":                     "7b50c7dd28059d583ef7f4d7d7ebe3000e7ac89903d996968d48fe804bce19b2",
+	"cmd/pql/offline_released_test.go":                     "093fb9bd71872716b0562e94b3aa2218606c8035189e89546428e326f50ca0da",
 	"internal/subject/version15_test.go":                   "3aa3c32483f28364af0cb13ad7b602f0dde9bd3f64589854bc3add8a599cc3c6",
 	"cmd/pql/offline_decision_test.go":                     "2b8cf180ab93cb0f723a1167c2f342a0fceb80aef00772ec7509d21f87724129",
 	"cmd/pql/offline_faults_test.go":                       "db83ae5e69b94c16858aa69f52f245c0de8ef49026e89d42f506f91eff2832e2",
@@ -435,7 +435,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/main_test.go":                             "1ff394d6cd06d4ebe1aa86ba0abfb6c1498b08550e5bdb7140501c37bd29ebe7",
 	"cmd/pql/pipeline_test.go":                         "1cc5fa363b0c3bc7662cc4e4baaaecc049acf54cfca463c99115c138771f51af",
 	"internal/collectionkit/subject_test.go":           "8073c8ae187b6c82a86999225df966091a65c1aeb606276634b7de1250514da8",
-	"internal/corpusrunner/controls_test.go":           "e47d4a379f15a2eb7e025b24cc5dcaae6a1678aafa79cecc9852678a52d855bf",
+	"internal/corpusrunner/controls_test.go":           "04a68bb6baae9ab8b5f3b5f35b72f714e26d2f337e5d000cc5436f06fd450443",
 	"internal/corpusrunner/fakeclaude_test.go":         "f0c6abd9c6b42ad578cf2845ca4f5a143525c87d3ea9dc187c1006fa5138c1bc",
 	"internal/corpusrunner/placeholders_test.go":       "b1f6465e2b04c10dd94ed279f4741ece6c44ba755c951400017e017bcfd05434",
 	"internal/corpusrunner/runner_test.go":             "ee91b42b832b39f5a9b0a84a5927838644eb5d9f488fb1c388141f1414473c86",
@@ -453,7 +453,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/races_test.go":                 "0993871355230184ab18f3816a179412e97f5524a4bdee0899583e07d43a2fec",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
 	"cmd/pql/claude_compat_test.go":                    "692fa306f70a04b1eb8a9a60637218b46918ba5ccd95780d28e950864dce1d5d",
-	"internal/ruleset/ruleset_test.go":                 "47e4ca18c269ad0c22aa77cf36819e5e6abca6f9ba74ffb084d8412ebc9889ce",
+	"internal/ruleset/ruleset_test.go":                 "80c63accd88a252f45c11558b59f1f14fff020e661ce4a7574d694f89260d878",
 }
 
 func processTestDigest(data []byte) (string, bool, error) {

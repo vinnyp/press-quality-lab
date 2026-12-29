@@ -37,7 +37,7 @@ func TestOfflineFormatExactComparison(t *testing.T) {
 					target = record
 					fields = []string{"record_version", "spec_version", "rules", "statements", "left_out", "unstated", "unstated_calls"}
 				case "report":
-					target = r.Report.(map[string]any)
+					target = requireFixtureType[map[string]any](t, r.Report)
 					fields = []string{"report_version", "rules", "offline"}
 				case "baseline":
 					target = baseline

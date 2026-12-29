@@ -78,7 +78,10 @@ func TestOfflineStartedBadInputCallsSurviveFailedControl(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	discovery, _ := OfflineDiscoveryCalls(c, s, b)
+	discovery, err := OfflineDiscoveryCalls(c, s, b)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := CompareOfflineStartedCalls(append(discovery, ordinary, flag, long), got); err != nil {
 		t.Fatal(err)
 	}
@@ -401,7 +404,10 @@ func TestOfflineStartedPlantedCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	discovery, _ := OfflineDiscoveryCalls(c, s, b)
+	discovery, err := OfflineDiscoveryCalls(c, s, b)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := CompareOfflineStartedCalls(append(discovery, first, second), got); err != nil {
 		t.Fatal(err)
 	}

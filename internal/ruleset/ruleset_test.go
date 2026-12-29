@@ -184,7 +184,7 @@ func TestInvalidList(t *testing.T) {
 		if err := json.Unmarshal(list, &one); err != nil {
 			t.Fatal(err)
 		}
-		row := one["approved"].([]any)[0].(map[string]any)
+		row := requireFixtureType[map[string]any](t, requireFixtureType[[]any](t, one["approved"])[0])
 		row["name"] = "rules-" + strings.Repeat("1", i)
 		b, err := json.Marshal(row)
 		if err != nil {
@@ -365,7 +365,7 @@ func TestApprovalLifecycle(t *testing.T) {
 	if err := json.Unmarshal(list, &listing); err != nil {
 		t.Fatal(err)
 	}
-	listing.Approved[0]["judge"].(map[string]any)["digest"] = strings.Repeat("a", 64)
+	requireFixtureType[map[string]any](t, listing.Approved[0]["judge"])["digest"] = strings.Repeat("a", 64)
 	changed, err := json.Marshal(listing)
 	if err != nil {
 		t.Fatal(err)

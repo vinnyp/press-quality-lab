@@ -157,8 +157,12 @@ func (r Record) Document() strictjson.Object {
 		for _, key := range []string{"statements", "left_out", "unstated", "unstated_calls"} {
 			doc[key] = r.Offline[key]
 			if key != "left_out" {
-				values, _ := r.Offline[key].(strictjson.Array)
-				doc[key] = nonnil(values)
+				values, ok := r.Offline[key].(strictjson.Array)
+				if ok {
+					doc[key] = nonnil(values)
+				} else {
+					doc[key] = strictjson.Array{}
+				}
 			}
 		}
 	}

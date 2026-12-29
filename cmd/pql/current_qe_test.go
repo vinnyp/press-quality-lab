@@ -123,7 +123,7 @@ func TestCurrentRemovedFlags(t *testing.T) {
 			if !ok {
 				t.Fatal(diagnostic.String())
 			}
-			report, _ = value.(strictjson.Object)
+			report = requireFixtureType[strictjson.Object](t, value)
 			if report["report_version"] != "6" || report["rules"] != nil || report["host"] != "not_determined" {
 				t.Fatal(report)
 			}
@@ -142,8 +142,8 @@ func TestCurrentForeignRefusalEdits(t *testing.T) {
 		t.Fatal(parseErr)
 	}
 	sub["binary"] = "tool"
-	commands := sub["commands"].(strictjson.Array)
-	delete(commands[0].(strictjson.Object), "changes_remote")
+	commands := requireFixtureType[strictjson.Array](t, sub["commands"])
+	delete(requireFixtureType[strictjson.Object](t, commands[0]), "changes_remote")
 	file := filepath.Join(filepath.Dir(s.resolver.Subject.Executable), "subject.json")
 	if err := os.WriteFile(file, strictjson.Write(sub), 0600); err != nil {
 		t.Fatal(err)
@@ -226,7 +226,7 @@ func TestCurrentDestructiveWarningPlan(t *testing.T) {
 		t.Fatal(parseErr)
 	}
 	sub["binary"], sub["declared_count"] = "tool", strictjson.Number("4")
-	sub["facts"].(strictjson.Object)["has_destructive_ops"] = true
+	requireFixtureType[strictjson.Object](t, sub["facts"])["has_destructive_ops"] = true
 	commands, books := strictjson.Array{}, strictjson.Array{}
 	for _, name := range []string{"local", "remote", "unstated", "outside"} {
 		c := strictjson.Object{"words": strictjson.Array{name}, "class": "destructive", "writes": true, "exit_codes": nil, "byte_bound": nil, "budget_seconds": strictjson.Number("1")}

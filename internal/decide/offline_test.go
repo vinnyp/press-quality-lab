@@ -116,7 +116,7 @@ func TestOfflineConfinementInvariant(t *testing.T) {
 	for _, probe := range probes {
 		name := "authored"
 		if probe != nil {
-			name = probe.(string)
+			name = requireFixtureType[string](t, probe)
 		}
 		t.Run(name, func(t *testing.T) {
 			ch := offlineCheck(probe)

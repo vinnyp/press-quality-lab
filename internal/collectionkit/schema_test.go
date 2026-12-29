@@ -1187,7 +1187,10 @@ func testSchemaEnums(t *testing.T, schemaKit string) {
 				ok = true
 			}
 			if !ok {
-				data, _ := json.Marshal(values)
+				data, err := json.Marshal(values)
+				if err != nil {
+					t.Fatal(err)
+				}
 				t.Errorf("unmapped enum site %s: %s", key, data)
 				continue
 			}
@@ -1195,7 +1198,10 @@ func testSchemaEnums(t *testing.T, schemaKit string) {
 				var expected []any
 				decode(t, []byte(rule.owned), &expected)
 				if !reflect.DeepEqual(values, expected) {
-					data, _ := json.Marshal(values)
+					data, err := json.Marshal(values)
+					if err != nil {
+						t.Fatal(err)
+					}
 					t.Errorf("%s kit-owned values differ: %s", key, data)
 				}
 				continue

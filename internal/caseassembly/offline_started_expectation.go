@@ -137,7 +137,7 @@ func OfflineStartedCalls(c Case, subject, input, preimages, behaviour map[string
 	}
 	required := map[string]bool{}
 	for _, v := range oracleArray(input["required"]) {
-		id, _ := oracleObject(v)["id"].(string)
+		id := oracleString(oracleObject(v)["id"])
 		required[id] = true
 	}
 	ids := slices.Sorted(func(yield func(string) bool) {
@@ -347,7 +347,7 @@ func (o startedOracle) generated(pre map[string]any) ([]any, error) {
 		if pre["probe"] == "long_argument" {
 			bad = strings.Repeat("a", 4096)
 		}
-		own := copyExpectedOutput(key).(map[string]any)
+		own := oracleObject(copyExpectedOutput(key))
 		own["words"] = append(slices.Clone(oracleArray(pre["words"])), bad)
 		return []any{key, own}, nil
 	case "planted_secret": // QP11: each listed command, even after a leak.

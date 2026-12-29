@@ -25,7 +25,7 @@ func TestU7GroupHelpDoesNotStartPurge(t *testing.T) {
 	sub := s.resolver.Planned.Subject
 	child := currentProbeCommand("records")
 	child["words"] = plan.Array{"records", "list"}
-	sub["commands"] = append(sub["commands"].(plan.Array), child)
+	sub["commands"] = append(requireFixtureType[plan.Array](t, sub["commands"]), child)
 	sub["declared_count"] = strictjson.Number("2")
 	p, err := plan.Build(plan.Input{Subject: sub, Scopes: []rulebook.Scope{"conformance"}})
 	if err != nil {

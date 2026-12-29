@@ -61,13 +61,13 @@ func TestOfflineComparedPlaceDuringGrade(t *testing.T) {
 			if err != nil || code == 70 || saved.JudgeInput == nil {
 				t.Fatalf("code %d err %v output %s", code, err, out.String())
 			}
-			evidence := saved.JudgeInput.(strictjson.Object)["evidence"].(strictjson.Array)
+			evidence := requireFixtureType[strictjson.Array](t, requireFixtureType[strictjson.Object](t, saved.JudgeInput)["evidence"])
 			if len(evidence) == 0 {
 				t.Fatal("no evidence")
 			}
 			held := 0
 			for _, value := range evidence {
-				ev := value.(strictjson.Object)
+				ev := requireFixtureType[strictjson.Object](t, value)
 				if ev["outcome"] == "held" {
 					held++
 				}
@@ -78,7 +78,7 @@ func TestOfflineComparedPlaceDuringGrade(t *testing.T) {
 			if name == "changed" {
 				changedActions := 0
 				for _, value := range saved.NextActions {
-					action := value.(strictjson.Object)
+					action := requireFixtureType[strictjson.Object](t, value)
 					if action["check_id"] == nil {
 						continue
 					}

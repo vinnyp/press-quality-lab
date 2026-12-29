@@ -61,7 +61,7 @@ func reviewOfflineUsing(t *testing.T, s *offlineSource, sub subject.File, home, 
 		},
 	}
 	scopes := []string{"conformance"}
-	if sub["facts"].(plan.Object)["has_destructive_ops"] == true {
+	if requireFixtureType[plan.Object](t, sub["facts"])["has_destructive_ops"] == true {
 		scopes = append(scopes, "destructive")
 	}
 	code, err := grade.Run(grade.Options{SubjectFile: file, Scope: scopes}, d, io.Discard)
@@ -199,13 +199,13 @@ func TestReviewQH34ResolvedHomes(t *testing.T) {
 			if err != nil || code == 70 || code == 2 {
 				t.Fatal(code, err)
 			}
-			evidence := saved.JudgeInput.(strictjson.Object)["evidence"].(strictjson.Array)
+			evidence := requireFixtureType[strictjson.Array](t, requireFixtureType[strictjson.Object](t, saved.JudgeInput)["evidence"])
 			if len(evidence) == 0 {
 				t.Fatal("no observations")
 			}
 			held := false
 			for _, v := range evidence {
-				e := v.(strictjson.Object)
+				e := requireFixtureType[strictjson.Object](t, v)
 				held = held || e["outcome"] == "held"
 				if kind == "unresolved-listed" && e["reason"] != "precondition_unmet" {
 					t.Fatal(e)
@@ -229,7 +229,7 @@ func TestReviewQO8UnusedLocalStep(t *testing.T) {
 			sub["commands"] = plan.Array{reviewCommand("list", false), reviewCommand("push", last)}
 			sub["declared_count"] = strictjson.Number("2")
 			sub["runbooks"] = plan.Array{plan.Object{"name": "book", "steps": plan.Array{reviewStep("list", plan.Object{"dimension": "destructive-guard", "predicate": "stdout_equals", "path": nil, "precondition": nil, "exit_codes": nil, "expected": plan.Object{"literal": "value"}}), reviewStep("push", reviewCheck())}}}
-			sub["runbooks"].(plan.Array)[0].(plan.Object)["steps"].(plan.Array)[0].(plan.Object)["words"] = plan.Array{"list", "--step"}
+			requireFixtureType[plan.Object](t, requireFixtureType[plan.Array](t, requireFixtureType[plan.Object](t, requireFixtureType[plan.Array](t, sub["runbooks"])[0])["steps"])[0])["words"] = plan.Array{"list", "--step"}
 			code, _, err := reviewOffline(t, s, sub, t.TempDir(), t.TempDir())
 			if err != nil || code == 70 || code == 2 {
 				t.Fatal(code, err)
@@ -260,10 +260,10 @@ func TestReviewQE28RunbookReasons(t *testing.T) {
 		t.Fatal(code, err)
 	}
 	offline := saved.Offline
-	left := offline["left_out"].(strictjson.Object)["checks"].(strictjson.Array)
+	left := requireFixtureType[strictjson.Array](t, requireFixtureType[strictjson.Object](t, offline["left_out"])["checks"])
 	seen := 0
 	for _, v := range left {
-		ch := v.(strictjson.Object)
+		ch := requireFixtureType[strictjson.Object](t, v)
 		if ch["runbook"] != "book" {
 			continue
 		}
@@ -305,7 +305,7 @@ func TestReviewQE25HomeGuardPreservesRunFacts(t *testing.T) {
  esac`
 			s, _, _ := offlineTestSource(t, script, "")
 			sub := reviewSubject(t)
-			sub["facts"].(plan.Object)["has_destructive_ops"] = true
+			requireFixtureType[plan.Object](t, sub["facts"])["has_destructive_ops"] = true
 			safe := reviewCommand("records", false)
 			safe["rows"] = plan.Object{"offline": plan.Object{"format": "json", "pointer": ""}, "may_be_empty": nil}
 			destructive := reviewCommand("delete", false)
@@ -326,19 +326,19 @@ func TestReviewQE25HomeGuardPreservesRunFacts(t *testing.T) {
 				t.Fatal(code, err)
 			}
 			doc := saved.Document()
-			listed := doc["listed"].(strictjson.Object)
-			refusals := listed["refusals"].(strictjson.Object)["checks"].(strictjson.Array)
-			if len(refusals) != 1 || refusals[0].(strictjson.Object)["confirmed_removed_file"] != true {
+			listed := requireFixtureType[strictjson.Object](t, doc["listed"])
+			refusals := requireFixtureType[strictjson.Array](t, requireFixtureType[strictjson.Object](t, listed["refusals"])["checks"])
+			if len(refusals) != 1 || requireFixtureType[strictjson.Object](t, refusals[0])["confirmed_removed_file"] != true {
 				t.Fatal("lost executed refusal facts", refusals)
 			}
-			rows := listed["rows"].(strictjson.Object)
+			rows := requireFixtureType[strictjson.Object](t, listed["rows"])
 			raw := string(strictjson.Write(rows))
 			if !strings.Contains(raw, `"rows":2`) {
 				t.Fatal("lost executed row counts", raw)
 			}
 			if changed {
-				for _, v := range saved.JudgeInput.(strictjson.Object)["evidence"].(strictjson.Array) {
-					e := v.(strictjson.Object)
+				for _, v := range requireFixtureType[strictjson.Array](t, requireFixtureType[strictjson.Object](t, saved.JudgeInput)["evidence"]) {
+					e := requireFixtureType[strictjson.Object](t, v)
 					if e["outcome"] != "not_observed" || e["reason"] != "precondition_unmet" {
 						t.Fatal("guard missing", e)
 					}
@@ -386,7 +386,7 @@ func TestReviewQE28UnstatedDependencies(t *testing.T) {
 	if err != nil || code == 70 || code == 2 || inspected != 2 {
 		t.Fatal(code, err, inspected)
 	}
-	if len(saved.Offline["unstated_calls"].(plan.Array)) != 2 {
+	if len(requireFixtureType[plan.Array](t, saved.Offline["unstated_calls"])) != 2 {
 		t.Fatal(saved.Offline)
 	}
 }

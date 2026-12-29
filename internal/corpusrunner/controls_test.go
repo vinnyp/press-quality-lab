@@ -40,7 +40,9 @@ func fixtureAt(t *testing.T, kit, id string) (caseassembly.Case, map[string]any,
 	if filepath.Clean(kit) == filepath.Clean(offlineKit) {
 		var baseline map[string]any
 		if c.Input.Baseline != nil {
-			_ = caseassembly.Read(filepath.Join(source, *c.Input.Baseline), &baseline)
+			if err := caseassembly.Read(filepath.Join(source, *c.Input.Baseline), &baseline); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if err := caseassembly.CompleteOfflineExpectation(&c, input, subject, pre, baseline); err != nil {
 			t.Fatal(err)

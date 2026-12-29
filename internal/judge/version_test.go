@@ -129,5 +129,17 @@ func compareStored(t *testing.T, path string, want, got any) {
 	}
 }
 
-func maybeObject(v any) object { o, _ := v.(object); return o }
-func maybeArray(v any) array   { a, _ := v.(array); return a }
+func maybeObject(v any) object {
+	o, ok := v.(object)
+	if !ok {
+		return nil
+	}
+	return o
+}
+func maybeArray(v any) array {
+	a, ok := v.(array)
+	if !ok {
+		return nil
+	}
+	return a
+}

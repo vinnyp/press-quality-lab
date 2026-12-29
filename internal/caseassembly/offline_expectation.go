@@ -17,33 +17,33 @@ func CompleteOfflineExpectation(c *Case, input, subject, preimages map[string]an
 		return nil
 	}
 	if output, ok := c.Expect["judge_output"].(map[string]any); ok {
-		completed := copyExpectedOutput(output).(map[string]any)
+		completed := oracleObject(copyExpectedOutput(output))
 		completed["rulebook_version"] = "1.1"
 		// Judge N7 keeps replaced out-of-scope entries unchanged. Only an
 		// entry made from this output's measured checks gets the new version.
 		fresh := map[string]bool{}
-		checks, _ := completed["checks"].([]any)
+		checks := oracleArray(completed["checks"])
 		for _, value := range checks {
-			check, _ := value.(map[string]any)
+			check := oracleObject(value)
 			switch check["result"] {
 			case "held_crediting", "held_non_crediting", "failed_expected":
-				id, _ := check["id"].(string)
+				id := oracleString(check["id"])
 				fresh[id] = true
 			}
 		}
-		anchor, _ := completed["anchor"].(map[string]any)
-		baseline, _ := anchor["baseline"].(map[string]any)
-		entries, _ := baseline["entries"].([]any)
+		anchor := oracleObject(completed["anchor"])
+		baseline := oracleObject(anchor["baseline"])
+		entries := oracleArray(baseline["entries"])
 		for _, value := range entries {
-			entry, _ := value.(map[string]any)
-			id, _ := entry["check_id"].(string)
+			entry := oracleObject(value)
+			id := oracleString(entry["check_id"])
 			if fresh[id] {
 				entry["rulebook_version"] = "1.1"
 			}
 		}
 		c.Expect["judge_output"] = completed
 	}
-	required, _ := input["required"].([]any)
+	required := oracleArray(input["required"])
 	for _, value := range required {
 		check, ok := value.(map[string]any)
 		if !ok {
@@ -52,7 +52,7 @@ func CompleteOfflineExpectation(c *Case, input, subject, preimages map[string]an
 		if check["kind"] != "plain" {
 			continue
 		}
-		id, _ := check["id"].(string)
+		id := oracleString(check["id"])
 		pre, ok := preimages[id].(map[string]any)
 		if !ok {
 			return fmt.Errorf("expected preimage missing for %s", id)
@@ -72,31 +72,31 @@ func expectedSurface(subject, pre map[string]any) bool {
 	// QE7 counts the checked call, never earlier runbook steps, computations,
 	// an ordinary bad-input control, or the confirmed refusal control.
 	calls := []any{pre["words"]}
-	words, _ := pre["words"].([]any)
+	words := oracleArray(pre["words"])
 	switch pre["probe"] {
 	case "unknown_flag", "flag_named":
 		calls = []any{append(slices.Clone(words), "--pql-no-such-flag-7b3e")}
 	case "long_argument":
 		calls = []any{append(slices.Clone(words), strings.Repeat("a", 4096))}
 	}
-	parameters, _ := pre["parameters"].(map[string]any)
+	parameters := oracleObject(pre["parameters"])
 	if pre["probe"] == "planted_secret" {
 		calls = nil
-		commands, _ := parameters["commands"].([]any)
+		commands := oracleArray(parameters["commands"])
 		for _, value := range commands {
-			command, _ := value.(map[string]any)
+			command := oracleObject(value)
 			calls = append(calls, command["words"])
 		}
 	}
 	if pre["probe"] == "refusal" {
-		words, _ := pre["words"].([]any)
-		args, _ := parameters["args"].([]any)
+		words := oracleArray(pre["words"])
+		args := oracleArray(parameters["args"])
 		calls = []any{append(slices.Clone(words), args...)}
 	}
 	if len(calls) == 0 {
 		return false
 	}
-	commands, _ := subject["commands"].([]any)
+	commands := oracleArray(subject["commands"])
 	for _, value := range calls {
 		words, ok := value.([]any)
 		if !ok {
@@ -105,7 +105,7 @@ func expectedSurface(subject, pre map[string]any) bool {
 		longest := -1
 		bareDeclared := false
 		for _, value := range commands {
-			command, _ := value.(map[string]any)
+			command := oracleObject(value)
 			prefix, ok := command["words"].([]any)
 			if !ok {
 				continue

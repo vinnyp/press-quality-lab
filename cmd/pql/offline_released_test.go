@@ -145,7 +145,7 @@ func TestReleasedOfflineGradeAndAnchor(t *testing.T) {
 					t.Fatalf("record: %s", raw)
 				}
 				input, ok := record["judge_input"].(map[string]any)
-				if !ok || len(input["evidence"].([]any)) == 0 {
+				if !ok || len(requireFixtureType[[]any](t, input["evidence"])) == 0 {
 					t.Fatalf("no recorded evidence: %s", raw)
 				}
 				return nil

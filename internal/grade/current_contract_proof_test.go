@@ -174,7 +174,7 @@ func TestCurrentRemoteRefusalListed(t *testing.T) {
 	if fault != nil {
 		t.Fatal(fault)
 	}
-	s["facts"].(strictjson.Object)["has_destructive_ops"] = true
+	requireFixtureType[strictjson.Object](t, s["facts"])["has_destructive_ops"] = true
 	s["commands"] = append(subjectArray(s["commands"]), strictjson.Object{"words": strictjson.Array{"erase"}, "changes_remote": true, "class": "destructive", "writes": true, "exit_codes": nil, "byte_bound": nil, "budget_seconds": strictjson.Number("10"), "refusal": strictjson.Object{"args": strictjson.Array{"record"}, "confirm": strictjson.Object{"args": strictjson.Array{"--yes"}, "position": "end"}, "text": "confirmation required"}})
 	s["declared_count"] = strictjson.Number("1")
 	if err := os.WriteFile(o.SubjectFile, strictjson.Write(s), 0600); err != nil {
