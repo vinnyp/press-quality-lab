@@ -131,6 +131,39 @@ func realCaseEnvelope(t *testing.T, c realCaseDocument, kit string, subject map[
 						parts = append(parts, text)
 					}
 				}
+				// QE24 also describes calls that have a command statement but
+				// whose trailing words QS15 cannot classify as arguments.
+				for _, words := range commands {
+					ww := realCaseArray(words)
+					for _, value := range realCaseArray(c.Expect["unstated_calls"]) {
+						call := realCaseObject(value)
+						cw := realCaseArray(call["command"])
+						if len(cw) > len(ww) || !slices.Equal(cw, ww[:len(cw)]) {
+							continue
+						}
+						possible := call["matched"]
+						if possible == nil {
+							for _, word := range ww[len(cw):] {
+								if text, ok := word.(string); ok && !strings.HasPrefix(text, "-") {
+									possible = text
+									break
+								}
+							}
+						}
+						if possible == nil {
+							continue
+						}
+						read := "was not read in full"
+						if call["help"] == "read" {
+							read = "was read in full"
+						}
+						text := "Command " + realCaseJSON(cw) + ": word " + realCaseJSON(possible) + " may be a subcommand; help " + read + ". Declare that subcommand with its own `changes_remote`, or set `takes_arguments` when the words are only arguments."
+						if !seen[text] {
+							seen[text] = true
+							parts = append(parts, text)
+						}
+					}
+				}
 				if subject["subject_file_version"] != "1.5" {
 					parts = append(parts, "Move the subject file to version 1.5.")
 				}

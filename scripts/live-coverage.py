@@ -115,7 +115,20 @@ def uncovered(kit=KIT, specs=ROOT / 'scripts/live-cases'):
             'refusals': sorted(t for t in missing if t.startswith('refusal:')),
             'terms': sorted(t for t in missing if t.startswith('term:')),
             'plan_items': [item for item in PLAN_ITEMS if item not in tags],
-            'exemptions': untested}
+            'exemptions': untested, 'offline_fields': offline_missing_fields(cases)}
+
+
+def offline_missing_fields(cases):
+    """QE28/QR22 witnesses must contain the fields, beyond citing the rule."""
+    offline = [c for c in cases if c.get('input', {}).get('mode') == 'offline']
+    if not offline:
+        return []
+    reports = [c.get('expect', {}).get('report', {}).get('offline') or {} for c in offline]
+    return [name for name, present in (
+        ('left_out.checks', any((r.get('left_out') or {}).get('checks') for r in reports)),
+        ('unstated_calls', any(r.get('unstated_calls') for r in reports)),
+        ('foreign_baseline', any(r.get('foreign_baseline') is not None for r in reports)),
+    ) if not present]
 
 
 def term_information(kit=KIT):

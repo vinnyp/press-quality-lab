@@ -662,7 +662,40 @@ func realCaseAssemble(t *testing.T, kit, assets string, c realCaseDocument, bina
 		if err != nil {
 			t.Fatal(err)
 		}
+		// QT6: placeholders are filled from the rule files on disk, never
+		// from an engine record or the build's embedded copy.
+		testBinary, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, rules := realCaseFacts(t, filepath.Dir(filepath.Dir(filepath.Dir(kit))), testBinary)
+		for _, name := range []string{"judge", "conformance"} {
+			data = bytes.ReplaceAll(data, []byte("{"+strings.ToUpper(name)+"_RULES}"), []byte(fmt.Sprint(realCaseObject(rules[name])["digest"])))
+		}
 		l.Baseline = filepath.Join(root, "baseline.json")
+		if c.Input.Request == "anchor" {
+			// An anchor replaces its stored lane; it has no --baseline flag.
+			var doc map[string]any
+			decoder := json.NewDecoder(bytes.NewReader(data))
+			decoder.UseNumber()
+			if err := decoder.Decode(&doc); err != nil {
+				t.Fatal(err)
+			}
+			canonical, err := filepath.EvalSymlinks(filepath.Join(l.Subject, c.Input.Subject))
+			if err != nil {
+				t.Fatal(err)
+			}
+			doc["subject_file_path"] = canonical
+			data, err = json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parent := l.Config
+			if runtime.GOOS == "darwin" {
+				parent = filepath.Join(l.Home, "Library", "Application Support")
+			}
+			l.Baseline = filepath.Join(parent, "pql", fmt.Sprintf("%x", sha256.Sum256([]byte(canonical))), "baselines", fmt.Sprintf("%x.json", sha256.Sum256(data)))
+		}
 		realCaseWrite(t, l.Baseline, data, 0600)
 		l.BaselineDigest = fmt.Sprintf("%x", sha256.Sum256(data))
 	}
@@ -673,7 +706,7 @@ func realCaseArgs(c realCaseDocument, l realCaseLayout) []string {
 	if c.Input.Approve == nil || *c.Input.Approve {
 		args = append(args, "--approve-unconfined")
 	}
-	if l.Baseline != "" {
+	if l.Baseline != "" && c.Input.Request != "anchor" {
 		args = append(args, "--baseline", l.Baseline)
 	}
 	return args
@@ -748,12 +781,18 @@ func realCaseStored(t *testing.T, l realCaseLayout) (map[string]any, map[string]
 		if err != nil {
 			return err
 		}
-		if d.IsDir() || !strings.HasSuffix(path, ".json") {
+		if d.IsDir() || !strings.HasSuffix(path, ".json") || path == l.Baseline {
 			return nil
 		}
-		var doc map[string]any
-		if err := realCaseRead(path, &doc); err != nil {
+		var value any
+		if err := realCaseRead(path, &value); err != nil {
 			return err
+		}
+		doc, object := value.(map[string]any)
+		if !object {
+			// QE12 also stores lists of check ids beside records. They are
+			// valid JSON artifacts, but cannot be a record or a baseline.
+			return nil
 		}
 		if _, ok := doc["record_version"]; ok {
 			if record != nil {
@@ -1051,6 +1090,13 @@ func TestRealCases(t *testing.T) {
 			t.Fatal("duplicate route", row.ID)
 		}
 		routes[row.ID] = row.Route
+	}
+	// The match list inventories historical inputs. Newly authored current
+	// cases have no sealed input to match and run directly under QT7.
+	for _, id := range ids {
+		if _, historical := routes[id]; !historical {
+			routes[id] = "real"
+		}
 	}
 	pendingBytes, err := os.ReadFile(filepath.Join(root, "testdata/offline-cases-pending.txt"))
 	if err != nil {

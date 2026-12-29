@@ -29,7 +29,22 @@ class CoverageTests(unittest.TestCase):
         self.text('CASES.md', '## Not expressible as a case\n- `QL2`: governed by QL1. `TestU19ReadRefusal`.\n')
         self.specs.mkdir()
         (self.specs / 'plan.json').write_text(json.dumps({'plan_item': list(coverage.PLAN_ITEMS)}))
-        self.empty = dict(covers=[], rules=[], refusals=[], terms=[], plan_items=[], exemptions=[])
+        self.empty = dict(covers=[], rules=[], refusals=[], terms=[], plan_items=[], exemptions=[], offline_fields=[])
+
+    def test_offline_report_fields_need_nonempty_witnesses(self):
+        fields = {'left_out': {'checks': [{'id': 'synthetic'}]},
+                  'unstated_calls': [{'command': [], 'matched': 'remove', 'help': 'read'}],
+                  'foreign_baseline': 'baseline_other_rules'}
+        case = {'input': {'mode': 'offline'}, 'expect': {'report': {'offline': fields}}}
+        self.assertEqual(coverage.offline_missing_fields([case]), [])
+        for field, missing in [('left_out', 'left_out.checks'),
+                               ('unstated_calls', 'unstated_calls'),
+                               ('foreign_baseline', 'foreign_baseline')]:
+            with self.subTest(field=field):
+                value = fields.pop(field)
+                self.assertEqual(coverage.offline_missing_fields([case]), [missing])
+                fields[field] = value
+        self.assertEqual(coverage.offline_missing_fields([{'input': {'mode': 'live'}}]), [])
 
     def write(self, path, value):
         self.text(path, json.dumps(value))
@@ -205,7 +220,7 @@ class CoverageTests(unittest.TestCase):
             self.text('CASES.md', 'Corpus: ' + marker + '\n')
             result = subprocess.run(['bash', '-eu', '-c', command], capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
-            self.assertEqual(result.stdout, 'covers:\nrules:\n  QL2\nrefusals:\nterms:\nplan_items:\nexemptions:\n')
+        self.assertEqual(result.stdout, 'covers:\nrules:\n  QL2\nrefusals:\nterms:\nplan_items:\nexemptions:\noffline_fields:\n')
 
     def test_strict_all_categories(self):
         for category in self.empty:

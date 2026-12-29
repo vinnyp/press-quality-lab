@@ -35,7 +35,28 @@ func TestCaseSplit(t *testing.T) {
 			t.Fatal(path)
 		}
 	}
-	if !reflect.DeepEqual(counts, map[string]int{"live": 348, "replay": 323, "offline": 281}) {
+	// QT7 current cases grow independently of the historical match inventory.
+	expected := map[string]int{}
+	disk, err := filepath.Glob("../../" + kitpath.Current + "/cases/*/case.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range disk {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var c struct {
+			Input struct {
+				Mode string `json:"mode"`
+			} `json:"input"`
+		}
+		if err := json.Unmarshal(data, &c); err != nil {
+			t.Fatal(err)
+		}
+		expected[c.Input.Mode]++
+	}
+	if !reflect.DeepEqual(counts, expected) {
 		t.Fatal(counts)
 	}
 	raw, err := os.ReadFile("../../scripts/current-kitpath.txt")

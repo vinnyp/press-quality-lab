@@ -1,8 +1,9 @@
 # Conformance cases
 
-All 281 offline cases run from this folder. The match list in
+All 309 offline cases run from this folder. The match list in
 `testdata/offline-case-match.json` accounts for all 319 historical offline cases:
-281 real cases, 10 engine fault tests and 28 stated retirements. The sealed
+281 historical real cases, 10 engine fault tests and 28 stated retirements.
+The 28 new 2.0 cases below have no historical input to match. The sealed
 folder is retained only for old code and fixture tests until U15 and U16.
 `check.sh` runs current judge inputs through this folder's `runner.py` and the
 built judge, validates their schemas and exports their inputs. The real-case
@@ -758,18 +759,41 @@ QL70's guard and mark apply only to a replay of a set of recording version 1. A 
 
 ## Not expressible as a case
 
-- QT8: host faults are forced only at the raw observation boundary of the real offline source; no case can supply host facts. `TestOfflineFaults`, `TestOfflineFaultReleaseBoundary`, `TestOfflineSourceChangedCopy`, `TestOfflineSourceRealHomeChanges`, `TestOfflineGuardUnreadableDirectoryBothSnapshots`.
+- QA5: the warning about running someone else's file is command-front output, not a judged subject observation. `TestCurrentHelpActionAndStoreDisclosure`.
 
-- QT8 (`order:QH34>QS5`): compared-place host faults cannot be supplied by a case. The real-home guard overrides an existing placeholder decision in `TestOfflineHomeOverridesEveryNonLeftOutCheck`; `TestOfflineSourceRealHomeChanges` verifies both subject and computation boundaries.
+- QE13: an engine must not produce a retired network reason; this is checked at the record/presentation boundary. `TestInvocationCauseActions`, `TestOfflineSentences`.
 
-- QH3: effective root identity is a property of the engine process, not a case input. The engine refusal test and launcher test cover it. `TestEffectiveRoot`, `TestSourceRootRefusal`.
+- QE15: a record rejected after collection requires a fault in the engine's own record. `TestRejectedRecord`, `TestListedRejectedRecord`.
 
-- QE15: a judge rejection after valid collection needs an engine fault, rather than a subject response a case can supply. `TestRejectedRecord`, `TestListedRejectedRecord`.
+- QE17, QE18, QE20: store permissions and location, masking of arbitrary subject text, signal cleanup and failed-cleanup recovery need persistence and exit-funnel checks beyond a healthy case's judged observations. `TestPR17StoreFiles`, `TestOfflineStatementsMaskedAndEscaped`, `TestPR14PostJudgeMask`, `TestSignalsEndGroupsAndCleanup`, `TestCleanupFailureIsNamedAndRetried`.
+
+- QE22: approved/unapproved scorecard wording is a presentation contract rather than a subject verdict. `TestResultRulesSurfaces`.
+
+- QH3, QH8: the engine's root identity or changed private executable is a host input, which QT8 keeps out of cases. `TestSourceRootRefusal`, `TestOfflineSourceChangedCopy`, `TestOfflineFaults`.
+
+- QH12, QH13: the inherited environment, descriptor table and session are source-protocol facts. `TestOfflineEnvironment`, `TestOfflineChildEnvironment`, `TestStartSession`, `TestLiveControl`.
+
+- QH14: fresh probe homes and shared-but-separate runbook homes are source-protocol facts. `TestHomeKindsAndFreshness`, `TestSeparateRunbookHomes`.
+
+- QH23: process-group removal and a group that could not be ended require engine-level process tests. `TestImmediateKillDescendant`, `TestImmediateKillBudget`, `TestImmediateKillNaturalExit`.
+
+- QH26: a volume whose read calibration does not move is a host fault. `TestCalibrate`, `TestOfflineSourceReadCalibration`, `TestOfflineFaults`.
+
+- QP14: unobserved routes for a leak are stated limits, not measurable case inputs; the result must disclose them. `TestOfflineResultStatements`.
+
+- QT8: assigning raw host faults to real-source engine tests is a test-protocol obligation. `TestOfflineFaults`, `TestCurrentQP21Pipeline`, `TestCurrentQT8ComparedPlace`.
+
+- QP21 (`cause:change_not_detectable`, `cause:home_not_inspected`): comparison-control and inspection failures are host faults under QT8. `TestCurrentQP21Pipeline`.
+
+- QT8, QH8 (`order:QA7>QH8`, `order:QH8>QA6`): a changed private copy is a host fault. `TestOfflineFaults`, `TestOfflineUnstatedPrecedence`.
+
+- QT8, QH34 (`order:QH34>QS5`): a changed or unreadable compared place is a host fault. `TestCurrentQT8ComparedPlace`, `TestOfflineHomeOverridesEveryNonLeftOutCheck`.
+
+- QT8, QP21 (`row:QP21.2`, `row:QP21.5`, `row:QP21.6`, `order:QP21.3>QP21.5`, `order:QP21.4>QP21.5`, `order:QP21.3>QP21.6`, `order:QP21.4>QP21.6`): an undetectable comparison, unreadable home or engine kill outside the budget is a host fault. `TestCurrentQP21Pipeline`, `TestRefusalLocalPrecedence`, `TestRefusalAdditionalOrderAndNeighbours`.
+
+- QR19, QR20, QR21: rule-file digests, dirty/unknown commits, approval tags and approved sets are build and repository facts, not grade inputs. `TestVersionsAndPythonDigest`, `TestApproval`, `TestBinaryCommit`, `TestApprovalLifecycle`.
 
 - QE20: cleanup, failure to remove a workspace, and recovery after a killed engine change process and filesystem state outside a case's grade observations. `TestU7CleanupKeepsJudgeCode`, `TestCleanupFailureIsNamedAndRetried`, `TestSignalsEndGroupsAndCleanup`, `TestSweepAfterKilledRun`, `TestEndRecordedAttemptsEveryGroup`.
-
-- QR19, QR20, QR21, QE22: rules digests, embedded build facts, approval tags and their displayed approval status are properties of the build and repository, not subject inputs. The digest parity, approval lifecycle, embedded-rules and repository approval controls cover them. `TestVersionsAndPythonDigest`, `TestApprovalLifecycle`, `TestCurrentEmbeddedRulesAwayFromTree`, `TestCurrentApprovalEverySpecification`, `TestCurrentModifiedStatus`, scripts/test_check_approved.py::ApprovalTests.
-
 
 - QL59 (`usage:1`): the condition needs a released build, and the corpus runs a `scripted` build. The engine tests of the released build's flag refusals cover it. `TestReleasedSteeringFlags`, `TestSteeringReleaseRefusalsThroughGrade`.
 
@@ -813,7 +837,6 @@ QL70's guard and mark apply only to a replay of a set of recording version 1. A 
 
 - QL70 (`row:QL70.live_outcome_stands`): the guard leaves a result only when the replayed binaries are the recorded ones and the live outcome equals it, and a published case can never carry the recorded binary, so no case reaches the exemption. The engine test of the guard and the divergence control covers it, with a live red and a live hold that stand. `TestReplayMaskControls`.
 
-
 ## Paths no case reaches
 
 - QL27: an interactive approval needs a terminal, and the runner has none, so a case's approval is never interactive (QT6). An engine test of the grade command, which injects the terminal check, covers it.
@@ -823,7 +846,6 @@ QL70's guard and mark apply only to a replay of a set of recording version 1. A 
 - QL47: `key_short` in a live case. The fake API accepts a fixture only when its key begins `pql-synthetic-` or is its one fixed identity-test value, each longer than the floor, so no live case supplies a key under 8 bytes; a TLS origin, which QL10 does not hold to synthetic values, does not help, because the fake API's check applies to every fixture. A replay case, whose canary follows the declared key form (QL11), expresses the cause, and an engine test covers the live path.
 
 - QL56, QL57: a canary that takes a number mask in a replayed request. It needs a supplied value that is itself a number, and every credential of a case takes its value from the fixture's one key, which begins `pql-synthetic-`. `TestReplayNumberCanarySites`, `TestReplayRecordingWholeCanary` and `TestReplayCanaryRedraw` cover it. A number mask that the subject sends back unchanged is a case (case-984).
-
 
 ## Draft refusal additions
 
@@ -880,7 +902,6 @@ QL70's guard and mark apply only to a replay of a set of recording version 1. A 
 | case-888 | live, rejected file | `known_good` | A version 1.1 file holds `rows`: rejected, exit 2 | QS1, QS13 |  |
 | case-889 | live, rejected file | `known_good` | A tool reads `structuredContent` as ndjson: rejected, exit 2 | QS13 |  |
 | case-890 | live, rejected file | `known_good` | An empty `may_be_empty` reason: rejected, exit 2 | QS13 |  |
-
 
 ## Offline conversions
 
@@ -939,3 +960,42 @@ Case-060 and case-091 drop the old coverage tags `order:QS5>QA7` and
 `order:QS5>QD4`: QO8 now stands between those guards. Neither case exercises
 QO8, so neither claims a replacement ordering pair. Their expectations stay
 unchanged.
+
+## Offline 2.0 additions
+
+Expectations were derived before execution. Each folder holds `DERIVATION.md`, including one line per check that is not plainly held. The new cases reuse existing recorded calls except for the hidden-name form and the added not-executable refusal calls, recorded twice with `scripts/record-offline.py`.
+
+| Case | Point | Rules |
+|---|---|---|
+| case-1036 | One remote writer beside safe readers | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
+| case-1037 | Only crediting reads left out | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
+| case-1038 | Planted-secret check left out whole | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
+| case-1039 | A declared writer has no remote-effect statement | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
+| case-1040 | A remote middle step stops the runbook | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
+| case-1042 | Approval refused before discovery | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7, QE26 |
+| case-1043 | Every action left out; discovery alone cannot carry a pass | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
+| case-1044 | Remote destructive command in destructive scope | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
+| case-1045 | Remote delete retains its preview declaration | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
+| case-1046 | Offline baseline | QR19, QR20, QR22, QE19, QE23, QE28, QT6, QT7 |
+| case-1047 | Offline baseline | QR19, QR20, QR22, QE19, QE23, QE28, QT6, QT7 |
+| case-1048 | Offline baseline | QR19, QR20, QR22, QE19, QE23, QE28, QT6, QT7 |
+| case-1049 | Offline baseline | QR19, QR20, QR22, QE19, QE23, QE28, QT6, QT7 |
+| case-1050 | Offline baseline | QR19, QR20, QR22, QE19, QE23, QE28, QT6, QT7 |
+| case-1051 | Offline baseline | QR19, QR20, QR22, QE19, QE23, QE28, QT6, QT7 |
+| case-1052 | Offline baseline | QR19, QR20, QR22, QE19, QE23, QE28, QT6, QT7 |
+| case-1053 | Left out precedes an unfilled seed | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
+| case-1054 | An unfilled seed precedes an unstated call | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
+| case-1055 | An unstated call precedes a command missing from discovery | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
+| case-1056 | An unstated or remote step precedes earlier_step_failed | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
+| case-1058 | Current offline rules | QS14, QS15, QO8, QE19, QE27, QE28, QT6, QT7 |
+| case-1059 | Current offline rules | QS14, QS15, QO8, QE19, QE27, QE28, QT6, QT7 |
+| case-1060 | Current offline rules | QS14, QS15, QO8, QE19, QE27, QE28, QT6, QT7, QS16, QH34 |
+| case-1061 | Current offline rules | QS14, QS15, QO8, QE19, QE27, QE28, QT6, QT7, QS16, QH34 |
+| case-1062 | Refusal whose program cannot start | QP20, QP21, QO2, QE19, QT5, QT6, QT7 |
+| case-1063 | Hidden subcommand in a flag value | QS14, QS15, QO8, QE19, QE27, QE28, QT6, QT7 |
+| case-1064 | Hidden-name green twin | QS15, QD2, QO8, QE19, QT5, QT6, QT7 |
+| case-1065 | Unclassified arguments outrank an earlier failure | QS15, QO8, QA7, QE19, QE24, QE28, QT6, QT7 |
+
+The match list remains a historical migration inventory; its format does not describe newly authored cases. The real-case harness enumerates current directories independently and adds their real routes. No historical route is removed.
+
+The report at `docs/agent-reviews/2026-12-29-offline-2-cases.md` records the mutations, checks and excluded draft inputs. Discovery is always required (QD1, QD2); case-1043 starts help requests and no action call. Case-1042 starts nothing.
