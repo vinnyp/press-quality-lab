@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"debug/buildinfo"
 	"encoding/base64"
@@ -323,17 +324,26 @@ func realCaseRun(r observe.Run, spec observe.Spec) map[string]any {
 			return v
 		}
 	}
-	stream := func(data []byte, seen int64, cut bool) map[string]any {
-		data = mask(data)
-		kept := base64.StdEncoding.EncodeToString(data)
-		head := data[:min(len(data), 64<<10)]
-		runes := []rune{}
-		for len(head) > 0 {
-			r, n := utf8.DecodeRune(head)
-			runes = append(runes, r)
-			head = head[n:]
+	stream := func(data []byte, seen int64, cut bool, details observe.StreamDetails) map[string]any {
+		digest := details.Digest
+		if digest == fmt.Sprintf("%x", sha256.Sum256(data)) {
+			digest = fmt.Sprintf("%x", sha256.Sum256(mask(data)))
+		} else {
+			digest = "invalid engine digest: " + digest
 		}
-		return map[string]any{"bytes": seen, "cut": cut, "sha256": fmt.Sprintf("%x", sha256.Sum256(data)), "head": string(runes), "kept": kept}
+		kept := base64.StdEncoding.EncodeToString(mask(data))
+		if details.KeptBase64 != nil {
+			raw, err := base64.StdEncoding.DecodeString(*details.KeptBase64)
+			if err != nil || !bytes.Equal(raw, data) {
+				kept = "invalid engine kept bytes"
+			} else {
+				kept = base64.StdEncoding.EncodeToString(mask(raw))
+			}
+		}
+		if details.Kept != !cut {
+			kept = "invalid engine kept presence"
+		}
+		return map[string]any{"bytes": seen, "cut": cut, "sha256": digest, "head": string(mask([]byte(details.Head))), "kept": kept}
 	}
 	end := map[string]any{"kind": "exit", "code": r.End.Code}
 	if r.Markers.CouldNotStart {
@@ -364,7 +374,11 @@ func realCaseRun(r observe.Run, spec observe.Spec) map[string]any {
 					if readErr != nil || closeErr != nil {
 						digest = "unreadable normalized home file"
 					} else {
-						digest = fmt.Sprintf("%x", sha256.Sum256(mask(data)))
+						if *c.Digest != fmt.Sprintf("%x", sha256.Sum256(data)) {
+							digest = "invalid engine home digest: " + *c.Digest
+						} else {
+							digest = fmt.Sprintf("%x", sha256.Sum256(mask(data)))
+						}
 					}
 				}
 			}
@@ -382,7 +396,7 @@ func realCaseRun(r observe.Run, spec observe.Spec) map[string]any {
 	if p := r.Details.Printed; p != nil {
 		printed = map[string]any{"value": maskValue(realCaseComputed(p.Value))}
 	}
-	return realCaseObject(realCaseNormalize(map[string]any{"end": end, "stdout": stream(r.Stdout, r.StdoutSeen, r.StdoutCut), "stderr": stream(r.Stderr, r.StderrSeen, r.StderrCut), "home_changes": changes, "planted": planted, "leak_scan": map[string]any{"bound_reached": r.Details.LeakScan.BoundReached, "leaks": leaks}, "printed_value": printed}))
+	return realCaseObject(realCaseNormalize(map[string]any{"end": end, "stdout": stream(r.Stdout, r.StdoutSeen, r.StdoutCut, r.Details.Stdout), "stderr": stream(r.Stderr, r.StderrSeen, r.StderrCut, r.Details.Stderr), "home_changes": changes, "planted": planted, "leak_scan": map[string]any{"bound_reached": r.Details.LeakScan.BoundReached, "leaks": leaks}, "printed_value": printed}))
 }
 
 type realCaseSource struct {
@@ -392,6 +406,7 @@ type realCaseSource struct {
 
 func (s *realCaseSource) Observe(k observe.Key, spec observe.Spec) (observe.Run, error) {
 	start := time.Now()
+	fmt.Fprintf(os.Stderr, "real case call started: %s\n", realCaseJSON(k))
 	r, err := s.offlineSource.Observe(k, spec)
 	*s.calls = append(*s.calls, realCaseCall{Key: k, Run: realCaseRun(r, spec), Seconds: time.Since(start).Seconds(), BudgetSeconds: spec.BudgetSeconds, Budget: r.End.EngineKilled && r.End.BudgetExpired && r.End.RunningAtBudget})
 	return r, err
@@ -442,7 +457,9 @@ func realCaseFacts(t *testing.T, root, binary string) (map[string]any, map[strin
 	host := map[string]any{"os_version": nil, "os_build": nil, "arch": nil}
 	if runtime.GOOS == "darwin" {
 		for field, name := range map[string]string{"os_version": "kern.osproductversion", "os_build": "kern.osversion", "arch": "hw.machine"} {
-			b, err := exec.Command("/usr/sbin/sysctl", "-n", name).Output()
+			cmd, cancel := realCaseCommand("/usr/sbin/sysctl", "-n", name)
+			b, err := cmd.Output()
+			cancel()
 			value := strings.TrimSuffix(string(b), "\n")
 			if err == nil && utf8.ValidString(value) && utf8.RuneCountInString(value) <= 32 {
 				host[field] = value
@@ -520,7 +537,8 @@ func realCaseFacts(t *testing.T, root, binary string) (map[string]any, map[strin
 }
 func realCaseBuild(t *testing.T, root, out, tags, pkg string) {
 	t.Helper()
-	cmd := exec.Command("go", "build", "-tags", tags, "-o", out, pkg)
+	cmd, cancel := realCaseCommand("go", "build", "-tags", tags, "-o", out, pkg)
+	defer cancel()
 	cmd.Dir = root
 	cmd.Env = realCaseEnvironment(map[string]string{"GOFLAGS": "-mod=readonly -buildvcs=true", "GOOS": runtime.GOOS, "GOARCH": runtime.GOARCH})
 	if b, err := cmd.CombinedOutput(); err != nil {
@@ -543,7 +561,8 @@ func realCaseForm(t *testing.T, root, form, binary string, recording map[string]
 		realCaseWrite(t, binary, b, 0600)
 	} else {
 		tag := "form_" + strings.ReplaceAll(form, "-", "_")
-		cmd := exec.Command("go", "list", "-tags", tag, "-json", "./testdata/offline-subject")
+		cmd, cancel := realCaseCommand("go", "list", "-tags", tag, "-json", "./testdata/offline-subject")
+		defer cancel()
 		cmd.Dir = root
 		cmd.Env = realCaseEnvironment(map[string]string{"GOOS": runtime.GOOS, "GOARCH": runtime.GOARCH, "GOFLAGS": "-mod=readonly"})
 		b, err := cmd.Output()
@@ -658,13 +677,45 @@ func realCaseArgs(c realCaseDocument, l realCaseLayout) []string {
 	}
 	return args
 }
+
+// Every harness child has a deadline; WaitDelay also bounds inherited pipes.
+func realCaseCommand(name string, args ...string) (*exec.Cmd, context.CancelFunc) {
+	return realCaseCommandWithin(3*time.Minute, name, args...)
+}
+
+func realCaseCommandWithin(limit time.Duration, name string, args ...string) (*exec.Cmd, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.WaitDelay = 5 * time.Second
+	return cmd, cancel
+}
+
+// A budget termination must occur in [B, B+margin). The margin is 150% of B,
+// capped at ten seconds: three seconds for the corpus's shortest (two-second)
+// budget allows loaded-CI scheduling and teardown, but rejects a tripled budget.
+func realCaseBudget(id string, call realCaseCall) []string {
+	if !call.Budget {
+		return nil
+	}
+	b := float64(call.BudgetSeconds)
+	margin := min(10.0, 1.5*b)
+	if call.Seconds < b || call.Seconds >= b+margin {
+		return []string{fmt.Sprintf("%s call %s budget seconds expected [%g,%g) actual %g", id, realCaseJSON(call.Key), b, b+margin, call.Seconds)}
+	}
+	return nil
+}
+
 func realCaseExec(binary string, args, env []string) (int, string, string, error) {
-	cmd := exec.Command(binary, args...)
+	cmd, cancel := realCaseCommand(binary, args...)
+	defer cancel()
 	cmd.Env = env
 	cmd.Stdin = strings.NewReader("")
 	var out, diag bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &diag
 	err := cmd.Run()
+	if cmd.ProcessState == nil || errors.Is(err, context.DeadlineExceeded) {
+		return 0, out.String(), diag.String(), fmt.Errorf("deadline/start failure for %s %v: %w", binary, args, err)
+	}
 	code := 0
 	if err != nil {
 		var exit *exec.ExitError
@@ -672,6 +723,9 @@ func realCaseExec(binary string, args, env []string) (int, string, string, error
 			return 0, out.String(), diag.String(), err
 		}
 		code = exit.ExitCode()
+		if code < 0 {
+			return code, out.String(), diag.String(), fmt.Errorf("program ended by signal or context deadline: %s %v: %w", binary, args, err)
+		}
 	}
 	return code, out.String(), diag.String(), nil
 }
@@ -780,10 +834,13 @@ func realCaseJudgeInput(input map[string]any) map[string]any {
 	})
 	return out
 }
-func realCaseCompare(t *testing.T, c realCaseDocument, kit string, l realCaseLayout, host, rules map[string]any, code int, out, diag string) []string {
+func realCaseCompare(t *testing.T, c realCaseDocument, kit string, l realCaseLayout, host, rules map[string]any, code int, out, diag string, calls ...[]any) []string {
 	t.Helper()
 	id := c.ID
 	problems := realCaseDiff(id, "exit_code", c.Expect["exit_code"], json.Number(strconv.Itoa(code)))
+	if len(calls) > 0 {
+		problems = append(problems, realCaseCalls(id, realCaseArray(c.Expect["calls"]), calls[0])...)
+	}
 	lines := strings.Split(strings.TrimSpace(diag), "\n")
 	var report any
 	if len(lines) == 0 {
@@ -1061,6 +1118,7 @@ func TestRealCases(t *testing.T) {
 					began := time.Now()
 					code, out, diag := 0, "", ""
 					var runErr error
+					var notedCalls [][]any
 					rules := releaseRules
 					if pass == 0 {
 						code, out, diag, runErr = realCaseExec(released, args, env)
@@ -1088,18 +1146,19 @@ func TestRealCases(t *testing.T) {
 								row.Problems = append(row.Problems, c.ID+" recording/key missing "+realCaseJSON(call.Key))
 							} else {
 								row.Problems = append(row.Problems, realCaseDiff(c.ID, "recording/run", want, call.Run)...)
+								row.Problems = append(row.Problems, realCaseBudget(c.ID, call)...)
 							}
 							if call.Budget {
 								row.EndedByBudget = true
 								row.Budget += float64(call.BudgetSeconds)
 							}
 						}
-						row.Problems = append(row.Problems, realCaseCalls(c.ID, realCaseArray(c.Expect["calls"]), keys)...)
+						notedCalls = append(notedCalls, keys)
 					}
 					if runErr != nil {
 						t.Fatal(c.ID, runErr)
 					}
-					row.Problems = append(row.Problems, realCaseCompare(t, c, kit, l, host, rules, code, out, diag)...)
+					row.Problems = append(row.Problems, realCaseCompare(t, c, kit, l, host, rules, code, out, diag, notedCalls...)...)
 				}
 				for _, p := range row.Problems {
 					t.Error(p)
@@ -1201,6 +1260,8 @@ func TestRealCasesControls(t *testing.T) {
 func TestRealCasesRawSerialization(t *testing.T) {
 	// A producer's strict JSON number must remain numeric at every depth.
 	r := observe.Run{Stdout: []byte("123\n"), StdoutSeen: 4, StdoutCut: true, Details: observe.RunDetails{Printed: &observe.PrintedValue{Value: strictjson.Object{"values": strictjson.Array{strictjson.Number("123"), nil, true}}}}}
+	r.Details.Stdout = observe.StreamDetails{Digest: fmt.Sprintf("%x", sha256.Sum256(r.Stdout)), Head: "123\n", Kept: false}
+	r.Details.Stderr = observe.StreamDetails{Digest: fmt.Sprintf("%x", sha256.Sum256(nil)), Kept: true}
 	got := realCaseRun(r, observe.Spec{})
 	want := map[string]any{"value": map[string]any{"values": []any{json.Number("123"), nil, true}}}
 	if p := realCaseDiff("raw-serialization", "printed_value", want, got["printed_value"]); len(p) > 0 {
@@ -1215,6 +1276,7 @@ func TestRealCasesRawSerialization(t *testing.T) {
 	r.Stdout = []byte(canary)
 	r.StdoutSeen = int64(len(canary))
 	r.StdoutCut = false
+	r.Details.Stdout = observe.StreamDetails{Digest: fmt.Sprintf("%x", sha256.Sum256(r.Stdout)), Head: canary, Kept: true}
 	got = realCaseRun(r, observe.Spec{Canary: canary})
 	stdout = realCaseObject(got["stdout"])
 	masked := "pqlcanary" + strings.Repeat("0", 32)
