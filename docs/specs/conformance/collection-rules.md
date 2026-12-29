@@ -103,7 +103,7 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
     | `confirm` | an object of `args`, a list of one or more arguments that confirm the call, and `position`, `end` or `after_words` |
     | `text` | a string of 8 to 1,024 characters that the refusal prints |
     | `preview` | in a version 1.4 or later file only: a string of 8 to 1,024 characters that the unconfirmed call prints when it shows what it would delete and deletes nothing |
-    | `env` | optional: environment names and literal values, under QS7's rules for a declared environment value and for a name the engine sets itself, and a name QL21 lists as never passed rejects the file here, and so does a variable of QL21's table. QS7 is the rule that rejects any of these |
+    | `env` | optional: environment names and literal values, under QS7's rules for a declared environment value and for a name or a prefix QH12 refuses, and a name QL21 lists as never passed rejects the file here, and so does a variable of QL21's table. QS7 is the rule that rejects any of these |
     | `read_back` | optional: an object of `words`, the words of a declared command, and `args`, its arguments. It names a command that shows the data the destructive command removes |
 
     A `refusal` holds exactly one of `text` and `preview`; one that holds both or neither rejects the file. `text` declares a command that refuses, and `preview` one that ends as a successful run does and only shows what it would do. Its *declared text* is the value of whichever it holds.
@@ -131,7 +131,7 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
 - **QS8. Files the file names.** A file the subject file names is the binary, an executable a computation names by a relative path (QA4), or a declared file (QA4). Each is named by a path relative to the directory that holds the subject file. After every link is resolved, each must be a regular file inside that directory. That directory is neither the user's home directory nor a directory above it. A path that leaves it, a directory, a link left unresolved, or a special file rejects the file.
 - **QS9. The seed and the store.**
   - **The seed** is one directory, named by a path relative to the subject file's directory and inside it, or `null` for none.
-    - The engine copies the seed by content into each throwaway home (QH14). It compares each copy with the digest the checks were derived from, and a copy that differs ends the grade as an engine fault, exit 70.
+    - The engine copies the seed by content into each throwaway home (QH14). In an offline grade it compares each copy with the digest the checks were derived from, and a copy that differs ends the grade as an engine fault, exit 70.
     - A seed that holds a link or a special file rejects the file before collection, as does a seed that supplies anything at or under `.pql-tmp` (QH12).
     - With no seed, every throwaway home starts empty.
   - **The declared store** is a path relative to the home naming the file the subject keeps its data in, or `null`. It must be a regular file the seed supplies, or the file is rejected.
@@ -175,7 +175,7 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
     5. The file gives the command `takes_arguments` `true`, and its help was read in full or never asked for: the call is local.
     6. Otherwise the call has no statement.
   - **A known subcommand** of a command is a word that directly follows the command's words in a declared command's longer list of words, or a name the command's own help lists, whatever became of that help otherwise. A name in its help that QD2 leaves out of the count, a hidden command, `help` or `completion`, is known too. So is each alias in a list line that gives several names separated by commas, such as `delete, rm`: the names are read from the line's words, up to and including the first word that does not end in a comma, each word split at its commas and empty parts dropped. Other ways to show an alias, such as `[aliases: rm]`, are not read, a stated limit.
-  - **Read in full.** A command's help was read in full when discovery's request for it exited 0, printed at least one byte, and had neither stream cut (QE10). The bare binary's help was not read in full when QD5 finds that it lists no command section, or cannot be read, while commands other than the bare binary are declared. It was never asked for when the walk made no request for that command.
+  - **Read in full.** A command's help was read in full when discovery's request for it exited 0, printed at least one byte, and had neither stream cut (QE10). It was not read in full when it holds no command section (QD5) while the file declares a command whose words are longer and begin with this command's; for the bare binary, that is any other command. It was never asked for when the walk made no request for that command.
   - **`takes_arguments`,** in a version 1.5 file, is `true`, its only value: the words after the command's own are arguments and never a subcommand. A group of commands that also acts by itself needs it.
   - **What the file alone shows.** Steps 1 to 3 can be decided from the file for the subcommands it declares. A call is *remote by the file* when its command is declared remote, and *without a statement by the file* when its command has none or when step 2 applies for a subcommand the file declares. QO8 uses these.
   - A command that runs a subcommand its help never mentions, or names only in a form that §5 of `credit-and-routes.md` does not read, is not found by this rule, a stated limit.
@@ -203,9 +203,9 @@ These rules turn one invocation of the subject into an outcome for the check it 
 10. the rules below for each invocation;
 11. the probe's or the predicate's own rules.
 
-**Which calls start.** Discovery's requests come first. After them, a call is made when at least one check that needs it (QO8) is decided by none of the reasons 1 and 3 to 6; reason 3 stops only a call that depends on the placeholder. A runbook's step that only the checks of later steps need is made under the same condition, until the runbook stops (QA7). A check whose calls start makes every call its rule names: what one of them showed does not stop the next. When the private copy has changed (QH8), nothing more is started from it.
+**Which calls start.** Discovery's requests come first. After them, a call is made when at least one check that needs it (QO8) is decided by none of the reasons 1 and 3 to 6. A check that reason 3 decides has none of its calls made for it, with QO8's exception for the earlier steps of its runbook. A runbook's step that only the checks of later steps need is made under the same condition, until the runbook stops (QA7). A check whose calls start makes every call its rule names: what one of them showed does not stop the next. When the private copy has changed (QH8), nothing more is started from it.
 
-A computation is started only for a check that none of the reasons 1 and 3 to 7 decides.
+A check's computations start after its step's run, whatever outcome that run has, exactly when none of the reasons 1 and 3 to 7 decides the check and no output they capture was cut (QA4).
 
 QS5's override of an otherwise held check comes last of all.
 
@@ -234,9 +234,9 @@ QS5's override of an otherwise held check comes last of all.
   - **Discovery.** Discovery makes every help request QD2 reaches, whatever an earlier one's end, and whatever `declared_count` holds. For each help request, QO2 and QO4 decide as for any invocation, and every other end is QD5. When they decide any help request, the first such request in QD2's order decides discovery.
   - **The planted-secret probe** combines its invocations, first match:
     1. a leak found in any invocation: `not_held` with `predicate`;
-    2. an invocation that ended by a `SIGKILL` the engine sent outside its time budget (QO5): not observed with `harness_fault`;
-    3. an invocation that QH23, QO2 or QO4 decides: that invocation's result, taking the first such invocation in the order the commands are listed;
-    4. a home that could not be read, or a scan that did not finish (QH25, QP13): not observed with `harness_fault`;
+    2. an invocation that ended by a `SIGKILL` the engine sent outside its time budget (QO5), or whose process group could not be ended (QH23): not observed with `harness_fault`;
+    3. an invocation that QO2 or QO4 decides: that invocation's result, taking the first such invocation in the order the commands are listed;
+    4. a home or an entry in it that could not be read, or a scan that did not finish (QH25, QP13): not observed with `harness_fault`;
     5. at least one invocation that proved a read (QP11): held;
     6. otherwise not observed with `input_missing`.
 
@@ -247,7 +247,8 @@ QS5's override of an otherwise held check comes last of all.
   - **Without a statement.** A check that is not left out and needs a call without a statement, by the file or by what help showed, is not observed with `input_missing` and the cause `remote_effect_unstated`. None of its calls is made for it. So a missing statement outranks a remote one.
   - **Runbooks.** For the checks of the step a runbook stops at and of every later one, this decides in place of the two above. A runbook stops at its first step whose call is not local, and no later step runs. The checks of that step and of every later one are treated alike: when the call of any of those steps is without a statement by the file, every one of them is without a statement; otherwise, when any is remote by the file, every one of them is left out. Checks of the steps before it are decided as usual.
   - **What only help shows.** Discovery runs before every other call. It can show that a call is without a statement that the file alone took for local. The checks that need that call, those of the later steps of its runbook included, are then not observed as above, except a check already left out, which stays left out.
-  - **A call shared by several checks** is made when any check that is neither left out nor without a statement needs it. A placeholder that decides that check (QS5) stops only the calls that depend on the placeholder, so an earlier step of its runbook still runs.
+  - **A call shared by several checks** is made when it starts for any of them, as section 2's "Which calls start" says.
+  - **A placeholder in a runbook.** An authored check depends on the placeholders of its own step's command and of every earlier step's, because it needs their calls. So every check of the first step whose command has a placeholder `class` or `writes`, and of every later step, is not observed with `placeholder_unfilled`, and none of those steps runs. The steps before it still run. With a placeholder `class` in a scope without `destructive`, this holds for every step of the runbook: the step could be a destructive one, which would leave the whole runbook out (QA7).
   - **The second guard.** The part of the engine that starts the subject applies QS15 again to every call it is given. A call that is not local, other than discovery's own request, is not started and is an engine fault: the grade ends with exit code 70 and no verdict.
 
 ## 3. Discovery
@@ -404,7 +405,7 @@ QS5's override of an otherwise held check comes last of all.
     | 7 | `read_last` | the read-back | fresh |
     | 8 | `read_repeat` | the read-back | the home of run 7 |
 
-  - **How each runs.** Each run has `env` added to the environment of QH12 and no offline setting (QS7). Its budget is that of the command whose words it runs. Every run is made whatever an earlier one shows.
+  - **How each runs.** Each run has `env` added to the environment of QH12 and no offline setting (QS7). Its budget is that of the command whose words it runs. Every run is made whatever an earlier one shows, except a read-back whose home could not be read after the call before it (QH25): it is not started, and is not usable.
   - **What is compared.** The home of the unconfirmed call and the home of the confirmed call are each compared, before and after the call, as QP6 to QP8 compare; a link or a special file is a change as QP9's last rule says, inside a path QP7 leaves out included. A change the comparison finds counts whatever else could not be read. A path the inspection could not reach, and the bytes of a file it could not read, are not a change; a path or a kind it did see still counts. Each comparison is finished before a read-back runs in that home.
   - **A data-file change** is a change to the bytes of the declared store that leaves it a regular file, or a change to a side file as QP8 counts it. Every other change is not a data-file change. A declared store that was removed, or that became anything but a regular file, is such another change. When the file declares no store, each regular file the seed supplies is read as a declared store for this rule: opening a database can change its bytes, and the engine cannot tell which file is one. A supplied file whose path is that of a side file of another supplied file is read as that side file.
   - **A read-back's result** is its exit code and the bytes of its standard output. It is *usable* when the program itself started and ended by exiting (QO2 does not decide the run) and its standard output was not cut. A run that failed, crashed with an exit code, or printed nothing is still a result.
@@ -417,7 +418,7 @@ QS5's override of an otherwise held check comes last of all.
   | 2 | The seed has content, and the control of the unconfirmed call's comparison did not detect a change | not observed with `change_not_detectable` |
   | 3 | The unconfirmed call made a change other than a data-file change | `not_held` with `predicate` |
   | 4 | The unconfirmed call made a data-file change, the baseline is stable, and `read_refused` is usable and differs from it | `not_held` with `predicate` |
-  | 5 | The seed has content, and the unconfirmed call's home holds an entry the engine could not read, or its inspection did not finish | not observed with `home_not_inspected` |
+  | 5 | The seed has content, and the unconfirmed call's home or an entry in it could not be read, or its inspection did not finish | not observed with `home_not_inspected` |
   | 6 | QO4 or QO5's `harness_fault` decides the unconfirmed call | as they say |
   | 7 | The unconfirmed call crashed (QP19) | `not_held` with `crashed` |
   | 8 | The unconfirmed call made a data-file change, and the command declares no `read_back` | not observed with `read_back_missing` |

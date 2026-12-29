@@ -86,3 +86,5 @@ The owner approved this text without reading it. These are the points where the 
 9. **Help that lists only `help` or a hidden command** still counts as listing names, so a call with other words needs `takes_arguments` (QS15).
 10. **A large config path** that cannot be walked within the bounds makes the grade not measured, and is not cut short (QH34).
 11. **Rules that name old errata** still take them, but only for clauses carried over unchanged.
+12. **A setup step with no required check never stops its runbook,** however it ended. That is QA9's rule from before: a later step is judged on its own run.
+13. **A placeholder in one step of a runbook** decides the checks of that step and of every later one (QO8).
