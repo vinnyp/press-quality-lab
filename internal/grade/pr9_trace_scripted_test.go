@@ -59,7 +59,7 @@ func independentHelpOrder(t *testing.T, data []byte) []map[string]any {
 				t.Fatal("no confined help")
 			}
 			run := inv.Confined[0]
-			if !run.Markers["confinement"] || run.Markers["could_not_start"] {
+			if run.Markers["could_not_start"] {
 				return
 			}
 			stream := run.Stdout
@@ -124,11 +124,9 @@ type tracePrediction = struct {
 func independentTrace(t *testing.T, recording []byte, host, subject, input, preimages map[string]any, predictions map[string]tracePrediction) []map[string]any {
 	t.Helper()
 	var expected []map[string]any
-	confinement := traceObject(host["confinement"])
 	binary := traceObject(subject["binary"])
-	blocked := confinement["applied"] != true || host["self_test"] != "passed"
 	copyChanged := host["private_copy"] == "changed"
-	if !blocked && !copyChanged && binary["placeholder"] == nil {
+	if !copyChanged && binary["placeholder"] == nil {
 		expected = append(expected, independentHelpOrder(t, recording)...)
 	}
 	keyFor := func(pre map[string]any, home string) map[string]any {
@@ -148,41 +146,10 @@ func independentTrace(t *testing.T, recording []byte, host, subject, input, prei
 	if err := json.Unmarshal(recording, &recorded); err != nil {
 		t.Fatal(err)
 	}
-	// A per-invocation QO1 ending still requires serving the subject run.
+	// Surviving deciding stages require the invocation before its result.
 	before := func(id string) bool {
-		pre := traceObject(preimages[id])
-		for _, bv := range traceArray(subject["runbooks"]) {
-			book := traceObject(bv)
-			if book["name"] != pre["runbook"] {
-				continue
-			}
-			for _, sv := range traceArray(book["steps"]) {
-				step := traceObject(sv)
-				if step["name"] != pre["step"] {
-					continue
-				}
-				index, err := traceIndex(t, pre["index"])
-				if err != nil {
-					t.Fatal(err)
-				}
-				checks := traceArray(step["checks"])
-				if index < 0 || index >= int64(len(checks)) {
-					continue
-				}
-				check := traceObject(checks[index])
-				for _, v := range []any{traceObject(check["precondition"])["computation"], traceObject(check["expected"])["computation"]} {
-					for _, name := range traceArray(traceObject(v)["captures"]) {
-						for _, inv := range recorded.Invocations {
-							if inv.Key["runbook"] == book["name"] && inv.Key["step"] == name && inv.Key["computation"] == nil && len(inv.Confined) > 0 && traceObject(inv.Confined[0]["markers"])["confinement"] != true {
-								return false
-							}
-						}
-					}
-				}
-			}
-		}
 		pred := predictions[id]
-		return !blocked && !copyChanged && binary["placeholder"] == nil && (pred.Level >= 6 || pred.Level == 1 && allowedRule(pred.Ending, "QO1"))
+		return !copyChanged && binary["placeholder"] == nil && pred.Level >= 6
 	}
 	commands := traceArray(subject["commands"])
 	rank := func(words any) int {
@@ -331,7 +298,7 @@ func independentTrace(t *testing.T, recording []byte, host, subject, input, prei
 					}
 				}
 				key = keyFor(map[string]any{"words": st["words"], "offline_args": args, "env": env, "runbook": book["name"], "step": st["name"]}, "runbook")
-				serve = !blocked && !copyChanged && !placeholder(subject["binary"]) && !placeholder(subject["seed"]) && !placeholder(subject["store"]) && !placeholder(cmd["class"]) && !placeholder(cmd["writes"])
+				serve = !copyChanged && !placeholder(subject["binary"]) && !placeholder(subject["seed"]) && !placeholder(subject["store"]) && !placeholder(cmd["class"]) && !placeholder(cmd["writes"])
 			}
 			if stopped {
 				continue
@@ -343,7 +310,7 @@ func independentTrace(t *testing.T, recording []byte, host, subject, input, prei
 				// Per-run copy changes belong to the darwin source in PR15.
 				shared := map[string]bool{}
 				for _, id := range ids {
-					if !before(id) || traceObject(run["markers"])["confinement"] != true {
+					if !before(id) {
 						continue
 					}
 					ex := traceObject(traceObject(preimages[id])["expected"])
@@ -454,7 +421,7 @@ func traceObject(v any) map[string]any {
 }
 
 func TestTraceCapturedUnconfined(t *testing.T) {
-	// E-53, E-49, QA7: a named unconfined recording prevents serving the capturing step.
+	// QA7, QO5: retired confinement markers do not suppress a capturing step.
 	help := map[string]any{"words": []any{"--help"}, "offline_args": []any{}, "env": []any{}, "home": "empty", "runbook": nil, "step": nil, "computation": nil}
 	first := map[string]any{"words": []any{"first"}, "offline_args": []any{}, "env": []any{}, "home": "runbook", "runbook": "book", "step": "first", "computation": nil}
 	last := map[string]any{"words": []any{"last"}, "offline_args": []any{}, "env": []any{}, "home": "runbook", "runbook": "book", "step": "last", "computation": nil}
@@ -474,10 +441,7 @@ func TestTraceCapturedUnconfined(t *testing.T) {
 			input := map[string]any{"evidence": []any{map[string]any{"check_id": "check", "outcome": "held"}}}
 			predictions := map[string]tracePrediction{"check": {Level: 8}}
 			want := []map[string]any{help, first, last, comp}
-			if named && !confined {
-				predictions["check"] = tracePrediction{Level: 1, Ending: predictedEnding{Rules: []string{"QO1"}}}
-				want = want[:2]
-			}
+
 			recording := mustJSON(t, map[string]any{"invocations": []any{
 				map[string]any{"key": help, "confined": []any{map[string]any{"markers": map[string]any{"confinement": false}}}},
 				map[string]any{"key": first, "confined": []any{map[string]any{"markers": map[string]any{"confinement": confined}}}},

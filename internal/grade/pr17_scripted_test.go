@@ -60,7 +60,7 @@ func TestPR17Anchor(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if doc["created_at"] != stamp || doc["baseline_version"] != kitpath.Version || doc["spec_version"] != kitpath.Version || doc["rulebook_version"] != "1.0" {
+		if doc["created_at"] != stamp || doc["baseline_version"] != kitpath.Version || doc["spec_version"] != kitpath.Version || doc["rulebook_version"] != "1.1" {
 			t.Fatal(doc)
 		}
 		subjectBytes, err := os.ReadFile(o.SubjectFile)

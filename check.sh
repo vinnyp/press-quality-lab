@@ -263,7 +263,10 @@ else
 fi
 done
 step cases 'run sealed offline judge-checked cases'
-PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B "$ROOT/$CURRENT_KIT_PATH/runner.py" --schema-root "$ROOT/$OFFLINE_KIT_PATH" --cases "$ROOT/$OFFLINE_KIT_PATH/cases" --mode offline --judge "'$ROOT/bin/pql' judge"
+GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go test -count=1 -tags scripted ./internal/corpusrunner -run '^TestOfflineDifferenceInventory$'
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_complete_offline_judge_cases.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/complete-offline-judge-cases.py --cases "$ROOT/$OFFLINE_KIT_PATH/cases" --out "$collection_tmp/offline-judge-cases" --differences "$ROOT/testdata/offline-legacy-differences.json"
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B "$ROOT/$CURRENT_KIT_PATH/runner.py" --schema-root "$CONFORMANCE_KIT" --cases "$collection_tmp/offline-judge-cases" --mode offline --judge "'$ROOT/bin/pql' judge"
 COLLECTION_KIT="$CONFORMANCE_KIT"
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py docs/specs/conformance-collection-1.1
 }
@@ -307,6 +310,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
 check_recording_tests() {
 step recording-tests 'test synthetic recording generator and checker'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_validate_corpus_records.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_generate_offline_differences.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_live_coverage.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_make_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_recordings.py
@@ -412,6 +416,8 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -
 
 check_corpus_records() {
 step corpus-records 'run scripted corpus and validate stored copies'
+ [[ -s testdata/offline-legacy-differences.json ]] || fail 'offline difference inventory missing'
+ GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go test -count=1 -tags scripted ./internal/corpusrunner -run '^TestOfflineDifferenceInventory$'
 for pending_file in internal/corpusrunner/pending.txt internal/corpusrunner/steering-pending.txt; do
  pending_count=$(awk 'NF && $1 !~ /^#/ {n++} END {print n+0}' "$pending_file")
  echo "$pending_file: $pending_count pending cases"
@@ -428,7 +434,7 @@ done
   corpus-3) selection=(-skip '^TestLiveReplayCorpus$'); shard=(--shard rest) ;;
  esac
  PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES="$corpus_copies/conformance" PQL_STEERING_CORPUS_COPIES="$corpus_copies/steering" GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m ${selection[@]+"${selection[@]}"}
- PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --offline-kit "$ROOT/$OFFLINE_KIT_PATH" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies/conformance" ${shard[@]+"${shard[@]}"}
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit "$COLLECTION_KIT" --offline-kit "$ROOT/$OFFLINE_KIT_PATH" --offline-differences "$ROOT/testdata/offline-legacy-differences.json" --pending internal/corpusrunner/pending.txt --copies "$corpus_copies/conformance" ${shard[@]+"${shard[@]}"}
  if [[ "$PART" == all || "$PART" == corpus || "$PART" == corpus-3 ]]; then
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B -m unittest discover -s scripts -p test_validate_steering_records.py
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-steering-records.py --kit "$STEERING_SCHEMA_KIT" --pending internal/corpusrunner/steering-pending.txt --copies "$corpus_copies/steering"

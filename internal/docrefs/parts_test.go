@@ -259,7 +259,7 @@ func TestCheckCorpusDefaultArguments(t *testing.T) {
 	}
 	for _, row := range []struct{ marker, want string }{
 		{" PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES=", "--offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m"},
-		{" PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py", "--offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit kit --offline-kit root/offline --pending internal/corpusrunner/pending.txt --copies copies/conformance"},
+		{" PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py", "--offline --with jsonschema==4.23.0 python -I -B scripts/validate-corpus-records.py --kit kit --offline-kit root/offline --offline-differences root/testdata/offline-legacy-differences.json --pending internal/corpusrunner/pending.txt --copies copies/conformance"},
 	} {
 		var line string
 		for _, candidate := range strings.Split(string(data), "\n") {

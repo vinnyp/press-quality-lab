@@ -184,6 +184,47 @@ func TestPredictedCheckEndings(t *testing.T) {
 			if err := caseassembly.Read(filepath.Join(source, "input.json"), &inputJSON); err != nil {
 				t.Fatal(err)
 			}
+			oldEvidence := map[string]map[string]any{}
+			for _, value := range traceArray(inputJSON["evidence"]) {
+				entry := traceObject(value)
+				oldEvidence[entry["check_id"].(string)] = entry
+			}
+			completedCase, completedInput, completionError := caseassembly.OfflineOracle(kitpath.Resolve(".", "."), source, c)
+			if completionError != nil {
+				t.Fatal(completionError)
+			}
+			inputJSON = completedInput
+			causes := map[string]string{}
+			for _, value := range traceArray(completedCase.Expect["causes"]) {
+				row := traceObject(value)
+				cause, _ := row["cause"].(string)
+				causes[row["check_id"].(string)] = cause
+			}
+
+			// Only the explicitly listed evidence changes replace a historical
+			// deciding level; all other independent level assertions remain.
+			for _, value := range traceArray(inputJSON["evidence"]) {
+				entry := traceObject(value)
+				id := entry["check_id"].(string)
+				same := true
+				for _, field := range []string{"outcome", "reason", "failure_kind", "target_size", "precondition_observed", "tier", "targets"} {
+					same = same && reflect.DeepEqual(oldEvidence[id][field], entry[field])
+				}
+				if same {
+					continue
+				}
+				prior, present := predByID[id]
+				if !present {
+					continue
+				}
+				prior.Level = offlineExpectedLevel(entry, traceObject(pres[id]), causes[id])
+				predByID[id] = prior
+				for i := range prediction.Checks {
+					if prediction.Checks[i].ID == id {
+						prediction.Checks[i].Level = prior.Level
+					}
+				}
+			}
 			// QP15 makes the ordinary run first and shares it across these
 			// checks; the flag run is also shared. A failed ordinary control
 			// does not suppress either later run. QE24 names its cause.
@@ -196,7 +237,7 @@ func TestPredictedCheckEndings(t *testing.T) {
 					break
 				}
 			}
-			extraTrace := argumentTrace(t, subjectJSON, c.Input.Host, added)
+			extraTrace := argumentTrace(t, subjectJSON, added)
 			expectedTrace = append(expectedTrace[:insert], append(extraTrace, expectedTrace[insert:]...)...)
 			actualTrace, traceErr := traceList(trace.Bytes())
 			if traceErr != nil {
@@ -204,6 +245,12 @@ func TestPredictedCheckEndings(t *testing.T) {
 			}
 			if !traceMatches(actualTrace, expectedTrace) {
 				t.Errorf("served order differs: got %d runs want %d", len(actualTrace), len(expectedTrace))
+				for i := 0; i < len(actualTrace) && i < len(expectedTrace); i++ {
+					if !reflect.DeepEqual(actualTrace[i], expectedTrace[i]) {
+						t.Logf("first trace difference %d: got %s want %s", i, mustJSON(t, actualTrace[i]), mustJSON(t, expectedTrace[i]))
+						break
+					}
+				}
 			}
 			gotIDs, wantIDs := []string{}, []string{}
 			for _, check := range checks {
@@ -223,6 +270,7 @@ func TestPredictedCheckEndings(t *testing.T) {
 			for _, check := range checks {
 				if want, ok := added[check.Plan.ID]; ok {
 					compareArgumentPrediction(t, check, want)
+					compareDecided(t, inputJSON, check)
 					continue
 				}
 				for _, want := range prediction.Checks {
@@ -234,7 +282,7 @@ func TestPredictedCheckEndings(t *testing.T) {
 						if check.Result.Level != want.Level {
 							t.Errorf("check %s: %+v; want level %d", want.ID, check.Result, want.Level)
 						}
-						compareDecided(t, source, check)
+						compareDecided(t, inputJSON, check)
 
 					} else {
 						t.Errorf("check %s: %+v; want %+v", want.ID, check.Result, want.Ending)

@@ -100,13 +100,7 @@ func argumentPredictions(t *testing.T, subject, host, preimages, input map[strin
 			pred := argumentPrediction{Preimage: pre, Keys: []map[string]any{ordinary, target}}
 			pred.Level, pred.Outcome, pred.Reason = 7, "held", ""
 			notObserved := func(level int, reason string) { pred.Level, pred.Outcome, pred.Reason = level, "not_observed", reason }
-			blocked := traceObject(host["confinement"])["applied"] != true || host["self_test"] != "passed"
-			for _, variant := range traceObject(host["variants"]) {
-				blocked = blocked || traceObject(variant)["applied"] != true
-			}
 			switch {
-			case blocked:
-				notObserved(1, "network_unverifiable")
 			case traceObject(subject["binary"])["placeholder"] != nil || traceObject(subject["seed"])["placeholder"] != nil || traceObject(subject["store"])["placeholder"] != nil || traceObject(command["class"])["placeholder"] != nil || traceObject(command["writes"])["placeholder"] != nil:
 				notObserved(2, "placeholder_unfilled")
 			default:
@@ -123,6 +117,14 @@ func argumentPredictions(t *testing.T, subject, host, preimages, input map[strin
 				} else {
 					ordinaryRun := predictionRun(t, recording, ordinary)
 					targetRun := predictionRun(t, recording, target)
+					// QT4's host override is an observed exit, now that QO1
+					// no longer stops collection before these source reads.
+					if traceObject(host["confinement"])["applied"] == false {
+						for _, run := range []map[string]any{ordinaryRun, targetRun} {
+							run["end"] = map[string]any{"kind": "exit", "code": normalizedJSON(t, traceObject(host["confinement"])["sandbox_exec_exit"])}
+							run["markers"] = map[string]any{}
+						}
+					}
 					predictionArgumentEnd(t, &pred, host, command, probe, ordinaryRun, targetRun)
 				}
 			}
@@ -206,13 +208,6 @@ func predictionArgumentEnd(t *testing.T, p *argumentPrediction, host, command ma
 		}
 		set("not_observed", reason, "", c)
 	}
-	for _, run := range []map[string]any{ordinary, target} {
-		if traceObject(run["markers"])["confinement"] != true {
-			p.Level = 1
-			set("not_observed", "network_unverifiable", "", "")
-			return
-		}
-	}
 	success := func(code any) bool {
 		codes := traceArray(command["exit_codes"])
 		if codes == nil {
@@ -221,7 +216,7 @@ func predictionArgumentEnd(t *testing.T, p *argumentPrediction, host, command ma
 		return slices.Contains(codes, code)
 	}
 	// QO2 to QO5 precede the probe table. The recorded forms below exercise
-	// exit, unstarted, budget, confinement-kill and external-signal endings.
+	// exit, unstarted, budget and external-signal endings.
 	end := func(run, key map[string]any) (string, string, string, string) {
 		e := traceObject(run["end"])
 		if traceObject(run["markers"])["could_not_start"] == true {
@@ -246,9 +241,7 @@ func predictionArgumentEnd(t *testing.T, p *argumentPrediction, host, command ma
 		if by == "engine" {
 			return "not_observed", "harness_fault", "", ""
 		}
-		if by == "confinement" {
-			return "not_observed", "network_unverifiable", "", "confined_kill"
-		}
+
 		return "not_held", "", "crashed", ""
 	}
 	outcome, reason, failure, c := end(ordinary, p.Keys[0])
@@ -321,7 +314,7 @@ func compareArgumentPrediction(t *testing.T, check collect.Check, want argumentP
 	}
 }
 
-func argumentTrace(t *testing.T, subject, host map[string]any, added map[string]argumentPrediction) []map[string]any {
+func argumentTrace(t *testing.T, subject map[string]any, added map[string]argumentPrediction) []map[string]any {
 	t.Helper()
 	out := []map[string]any{}
 	seen := map[string]bool{}
@@ -332,7 +325,7 @@ func argumentTrace(t *testing.T, subject, host map[string]any, added map[string]
 				if p.Preimage["probe"] != probe || !reflect.DeepEqual(p.Preimage["words"], words) {
 					continue
 				}
-				if p.Level < 6 && !(p.Level == 1 && traceObject(host["confinement"])["applied"] == true && host["self_test"] == "passed") {
+				if p.Level < 6 {
 					continue
 				}
 				for _, key := range p.Keys {

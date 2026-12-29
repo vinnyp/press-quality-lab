@@ -3,8 +3,10 @@
 package grade
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"io"
 	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -24,6 +26,20 @@ func TestScriptedStanding(t *testing.T) {
 	recording, err := os.ReadFile("../../" + kitpath.Offline + "/behaviour/known-good.json")
 	if err != nil {
 		t.Fatal(err)
+	}
+	sourceCase := filepath.Join("../../", kitpath.Offline, "cases", "case-069")
+	var oracleCase caseassembly.Case
+	if err := caseassembly.Read(filepath.Join(sourceCase, "case.json"), &oracleCase); err != nil {
+		t.Fatal(err)
+	}
+	_, expectedInput, err := caseassembly.OfflineOracle(kitpath.Resolve(".", "."), sourceCase, oracleCase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectedEvidence := map[string]map[string]any{}
+	for _, value := range expectedInput["evidence"].([]any) {
+		entry := value.(map[string]any)
+		expectedEvidence[entry["check_id"].(string)] = entry
 	}
 	var namedInput strictjson.Object
 	for _, row := range []struct {
@@ -118,8 +134,9 @@ func TestScriptedStanding(t *testing.T) {
 				}
 				for _, value := range evidence {
 					e := subjectObject(value)
-					if e["outcome"] != "not_observed" || e["reason"] != "network_unverifiable" {
-						t.Fatalf("evidence %v", e)
+					expected, ok := expectedEvidence[stringValue(e["check_id"])]
+					if !ok || e["outcome"] != expected["outcome"] || e["reason"] != expected["reason"] {
+						t.Fatalf("evidence %v; expected %v", e, expected)
 					}
 				}
 			}

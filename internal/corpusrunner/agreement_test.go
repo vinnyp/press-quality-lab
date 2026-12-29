@@ -22,6 +22,11 @@ var runWords = map[string]map[int]string{
 }
 
 func agreement(c caseassembly.Case, textRun, jsonRun result) error {
+	var completionError error
+	c, completionError = offlineAgreementCase(c)
+	if completionError != nil {
+		return completionError
+	}
 	if c.Kind == "derivation-only" {
 		if len(textRun.Stdout) != 0 || len(jsonRun.Stdout) != 0 {
 			return errors.New("derivation_stdout")
@@ -62,6 +67,11 @@ func agreement(c caseassembly.Case, textRun, jsonRun result) error {
 
 // scorecardAgreement compares the process exit and rendered scorecard with its stored record.
 func scorecardAgreement(c caseassembly.Case, textRun result) error {
+	var completionError error
+	c, completionError = offlineAgreementCase(c)
+	if completionError != nil {
+		return completionError
+	}
 	doc := textRun.Record
 	output := object(doc["judge_output"])
 	if fmt.Sprint(textRun.Exit) != fmt.Sprint(c.Expect["exit_code"]) || fmt.Sprint(textRun.Exit) != fmt.Sprint(doc["exit_code"]) || fmt.Sprint(textRun.Exit) != fmt.Sprint(output["exit_code"]) {

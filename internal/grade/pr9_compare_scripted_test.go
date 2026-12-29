@@ -4,24 +4,20 @@ package grade
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"reflect"
 	"testing"
 
-	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 )
 
-func compareDecided(t *testing.T, source string, check collect.Check) {
+func compareDecided(t *testing.T, input map[string]any, check collect.Check) {
 	t.Helper()
 	// QE19: compare every specified evidence field, including all target fields.
-	var expected struct {
-		Evidence []map[string]any `json:"evidence"`
-	}
-	if err := caseassembly.Read(filepath.Join(source, "input.json"), &expected); err != nil {
-		t.Fatal(err)
+	expected := []map[string]any{}
+	for _, value := range traceArray(input["evidence"]) {
+		expected = append(expected, traceObject(value))
 	}
 	resolution, err := checkResolution(check, nil)
 	if err != nil {
@@ -39,7 +35,7 @@ func compareDecided(t *testing.T, source string, check collect.Check) {
 	if !ok {
 		t.Fatal("invalid actual evidence")
 	}
-	for _, want := range expected.Evidence {
+	for _, want := range expected {
 		if want["check_id"] != check.Plan.ID {
 			continue
 		}

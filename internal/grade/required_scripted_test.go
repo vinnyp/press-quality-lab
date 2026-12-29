@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/scripted"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"reflect"
 	"sort"
 )
@@ -40,6 +41,11 @@ func TestScriptedRequiredFailure(t *testing.T) {
 				t.Fatal(err)
 			}
 			o, d, saved := fixture(t)
+			// Required tracing precedes QS5's no-launch guard. The retired
+			// confinement self-test can no longer keep this trace-only control
+			// from asking the minimal recording for unrelated invocations.
+			editAcceptanceSubject(t, o.SubjectFile, func(doc strictjson.Object) { doc["binary"] = strictjson.Object{"placeholder": "trace_only"} })
+
 			o.Scripted = true
 			d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 				return src, func() error { return nil }, nil

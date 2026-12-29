@@ -31,6 +31,12 @@ func reportCase(t *testing.T, id string) (caseassembly.Case, caseassembly.Layout
 	if err := caseassembly.Read(filepath.Join(source, "case.json"), &c); err != nil {
 		t.Fatal(err)
 	}
+	runCase := c
+	var completionError error
+	c, _, completionError = caseassembly.OfflineOracle(kitpath.Resolve(".", "."), source, c)
+	if completionError != nil {
+		t.Fatal(completionError)
+	}
 	// Pin the report format until U18; standing still identifies the active list.
 	listing, err := os.ReadFile("../../" + kitpath.Certified + "/named/corpus-list.jsonl")
 	if err != nil {
@@ -47,7 +53,7 @@ func reportCase(t *testing.T, id string) (caseassembly.Case, caseassembly.Layout
 		}
 		identity["sha256"] = fmt.Sprintf("%x", sha256.Sum256(listing))
 	}
-	l := caseassembly.Assemble(t, kit, source, c)
+	l := caseassembly.Assemble(t, kit, source, runCase)
 	host := filepath.Join(l.Work, "host.json")
 	raw, err := json.Marshal(c.Input.Host)
 	if err != nil {
@@ -236,7 +242,7 @@ func TestStandingScorecardCases(t *testing.T) {
 		{"case-181", "no baseline for this scope"},
 		{"case-001", "This macOS release (A-test.1, TEST1, arm64) is not named: pql's named list holds no active promotion of it made for this version of the specification and its confinement."},
 		{"case-964", "This macOS release (C-test.1, TEST1, arm64) is not named: pql's named list holds no active promotion of it made for this version of the specification and its confinement."},
-		{"case-169", "Confinement could not be verified on this machine."},
+		{"case-169", "pql grade: green (exit 0)"},
 		{"case-158", "Tested at 9821cda855403d3b5d895acf62e25bd39260f9a6, edaf6fa6f4192ef27c1fd79494ff445fda831266 against this binary's 89b46ff877963f8636b54275536de8129578a87e."},
 		{"case-174", "The named standing stored with the baseline rests on promotions since withdrawn: 3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f."},
 	} {
@@ -262,6 +268,9 @@ func TestStandingScorecardCases(t *testing.T) {
 			}
 			if row.id == "case-001" && !strings.Contains(out.String(), "This result rests on this machine's self-test.") {
 				t.Fatal("missing self-test qualification")
+			}
+			if row.id == "case-169" && strings.Contains(out.String(), "Confinement could not be verified on this machine.") {
+				t.Fatal("retired gate advice survived", out.String())
 			}
 			if row.id == "case-169" {
 				input, ok := saved.JudgeInput.(strictjson.Object)
@@ -297,7 +306,7 @@ func TestStandingScorecardCases(t *testing.T) {
 					if !ok {
 						t.Fatal(ch)
 					}
-					if actions[id] != "Cause: profile_rejected. This macOS release does not accept pql's confinement profile, and naming the release cannot fix that. Grade on a release that accepts it." {
+					if actions[id] != "" {
 						t.Fatal("gate action", id, actions[id])
 					}
 				}

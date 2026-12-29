@@ -167,7 +167,7 @@ type result struct {
 	Trace            trace
 }
 
-func compareResult(c caseassembly.Case, want map[string]any, r result) error {
+func compareSealedResult(c caseassembly.Case, want map[string]any, r result) error {
 	if c.Expect["machine_facts"] == true {
 		raw, err := json.Marshal(c.Expect)
 		if err != nil {
@@ -278,7 +278,7 @@ func compareOfflineCauses(expect, record map[string]any) error {
 		entry := object(value)
 		want[stringField(entry["check_id"])] = stringField(entry["cause"])
 	}
-	generated := strings.Fields("ordinary_run_failed rejection_is_success flag_check_not_held stream_cut change_not_detectable home_not_inspected read_back_missing read_back_unusable refusal_not_shown flag_control_inconclusive confirmation_not_shown rows_cut rows_unreadable zero_rows listing_incomplete no_credit_left")
+	generated := strings.Fields("ordinary_run_failed rejection_is_success flag_check_not_held stream_cut change_not_detectable home_not_inspected read_back_missing read_back_unusable refusal_not_shown flag_control_inconclusive confirmation_not_shown rows_cut rows_unreadable zero_rows listing_incomplete no_credit_left remote_effect_unstated real_home_changed")
 	for _, value := range list(record["next_actions"]) {
 		entry := object(value)
 		id, cause := stringField(entry["check_id"]), stringField(entry["cause"])

@@ -4,6 +4,7 @@ package grade
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"reflect"
 	"testing"
 )
@@ -54,7 +55,7 @@ func TestIndependentHelpErrata(t *testing.T) {
 }
 
 func TestTraceOwnInvocationQO1(t *testing.T) {
-	// QO1, QT5: a check decided on its own unconfined invocation has served that key.
+	// QO5, QT5: the former QO1 scenario still serves its own invocation.
 	recording := helpRecording(t, "leaf", false)
 	discovery := map[string]any{"words": []any{"--help"}, "offline_args": []any{}, "env": []any{}, "runbook": nil, "step": nil, "computation": nil, "home": "empty"}
 	own := map[string]any{"words": []any{"a"}, "offline_args": []any{}, "env": []any{}, "runbook": nil, "step": nil, "computation": nil, "home": "seed"}
@@ -65,7 +66,7 @@ func TestTraceOwnInvocationQO1(t *testing.T) {
 	predictions := map[string]struct {
 		Level  int
 		Ending predictedEnding
-	}{"check": {Level: 1, Ending: predictedEnding{Phase: "deciding", Rules: []string{"QO1"}}}}
+	}{"check": {Level: 8, Ending: predictedEnding{Phase: "deciding", Rules: []string{"QO5"}}}}
 	compareTrace(t, trace, recording, host, map[string]any{}, nil, pre, predictions)
 }
 
@@ -90,5 +91,26 @@ func TestTraceOrderedLists(t *testing.T) {
 				t.Fatal(row.name)
 			}
 		})
+	}
+}
+
+func TestIndependentHelpIgnoresRetiredMarker(t *testing.T) {
+	data := helpRecording(t, "Commands:\n  a  first\n  b  second", false)
+	var recording map[string]any
+	if err := json.Unmarshal(data, &recording); err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range traceArray(recording["invocations"]) {
+		for _, run := range traceArray(traceObject(value)["confined"]) {
+			traceObject(traceObject(run)["markers"])["confinement"] = false
+		}
+	}
+	order := independentHelpOrder(t, mustJSON(t, recording))
+	words := [][]any{}
+	for _, key := range order {
+		words = append(words, traceArray(key["words"]))
+	}
+	if !reflect.DeepEqual(words, [][]any{{"--help"}, {"a", "--help"}, {"b", "--help"}}) {
+		t.Fatal(words)
 	}
 }

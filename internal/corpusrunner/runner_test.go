@@ -234,6 +234,11 @@ func placeholderClass(subject, pre map[string]any, invocations []any, scopes ...
 }
 
 func checkTrace(c caseassembly.Case, subject, input, preimages map[string]any, tr trace) error {
+	var completionError error
+	c, completionError = offlineTraceCase(c, subject)
+	if completionError != nil {
+		return completionError
+	}
 	if tr.Required == nil {
 		return errors.New("trace not read")
 	}
@@ -249,7 +254,8 @@ func checkTrace(c caseassembly.Case, subject, input, preimages map[string]any, t
 		}
 	}
 	host := c.Input.Host
-	noRun := object(object(host["variants"])["subject"])["applied"] == false || object(object(host["variants"])["computation"])["applied"] == false || object(host["system"])["kind"] == "other" || object(host["system"])["arch"] != "arm64" || host["self_test"] == "failed" || host["private_copy"] == "changed" || placeholder(subject["binary"])
+	// Collection 2.0 removed confinement and host certification gates.
+	noRun := host["private_copy"] == "changed" || placeholder(subject["binary"])
 	if noRun && (len(tr.Served) > 0 || len(tr.Homes) > 0) {
 		return errors.New("collection before host/subject guard")
 	}
@@ -567,6 +573,17 @@ func runCorpus(t *testing.T, binary, kit string, active bool) {
 			t.Fatalf("unknown verifier %s", c.Input.Verifier)
 		}
 		t.Run(strings.ReplaceAll(c.ID, "-", "_"), func(t *testing.T) {
+			expectedCase, completionError := offlineAgreementCase(c)
+			if completionError != nil {
+				t.Fatal(completionError)
+			}
+			expectedInput := want
+			if c.Kind != expectedCase.Kind {
+				_, expectedInput, completionError = caseassembly.OfflineOracle(kitpath.Resolve(".", "."), source, c)
+				if completionError != nil {
+					t.Fatal(completionError)
+				}
+			}
 			layout := caseassembly.Assemble(t, kit, source, c)
 			r, failure := runGradeAt(kit, binary, c, layout)
 			if failure != nil {
@@ -593,24 +610,24 @@ func runCorpus(t *testing.T, binary, kit string, active bool) {
 				if e := agreement(c, r, jr); e != nil {
 					t.Fatal(e)
 				}
-				if c.Kind == "judge-checked" {
-					if e := checkRequired(jr.Trace, want); e != nil {
+				if expectedCase.Kind == "judge-checked" {
+					if e := checkRequired(jr.Trace, expectedInput); e != nil {
 						t.Fatal(e)
 					}
 				}
-				if e := checkTrace(c, subject, want, preimages, jr.Trace); e != nil {
+				if e := checkTrace(c, subject, expectedInput, preimages, jr.Trace); e != nil {
 					t.Fatal(e)
 				}
 			}
 			if failure == nil {
 				failure = compareResult(c, want, r)
-				if failure == nil && c.Kind == "judge-checked" {
-					failure = checkRequired(r.Trace, want)
+				if failure == nil && expectedCase.Kind == "judge-checked" {
+					failure = checkRequired(r.Trace, expectedInput)
 				}
 				if failure == nil {
-					failure = checkTrace(c, subject, want, preimages, r.Trace)
+					failure = checkTrace(c, subject, expectedInput, preimages, r.Trace)
 				}
-				if failure == nil && c.Kind == "judge-checked" {
+				if failure == nil && expectedCase.Kind == "judge-checked" {
 					if active {
 						failure = recordSchema(r.Record)
 					}

@@ -16,12 +16,13 @@ KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip(
 CASES = KIT / 'cases'
 OFFLINE_CASES = ROOT / Path(__file__).with_name('offline-kitpath.txt').read_text().strip() / 'cases'
 PENDING = ROOT / 'internal/corpusrunner/pending.txt'
+DIFFERENCES = ROOT / 'testdata/offline-legacy-differences.json'
 
 
 class CorpusShardTests(unittest.TestCase):
     def test_partition(self):
-        whole = module.expected_cases(CASES, PENDING, offline_cases=OFFLINE_CASES)
-        first, second, rest = [module.expected_cases(CASES, PENDING, shard, offline_cases=OFFLINE_CASES)
+        whole = module.expected_cases(CASES, PENDING, offline_cases=OFFLINE_CASES, offline_differences=DIFFERENCES)
+        first, second, rest = [module.expected_cases(CASES, PENDING, shard, offline_cases=OFFLINE_CASES, offline_differences=DIFFERENCES)
                                for shard in ('live-a', 'live-b', 'rest')]
         self.assertTrue(first and second and rest)
         self.assertEqual(first & second, set())
@@ -42,8 +43,8 @@ class CorpusShardTests(unittest.TestCase):
             parent, subtest = pattern.split('/')
             self.assertEqual(parent, '^TestLiveReplayCorpus$')
             patterns.append((re.compile(subtest),
-                             module.expected_cases(CASES, PENDING, shard, offline_cases=OFFLINE_CASES)))
-        expected = module.expected_cases(CASES, PENDING, offline_cases=OFFLINE_CASES)
+                             module.expected_cases(CASES, PENDING, shard, offline_cases=OFFLINE_CASES, offline_differences=DIFFERENCES)))
+        expected = module.expected_cases(CASES, PENDING, offline_cases=OFFLINE_CASES, offline_differences=DIFFERENCES)
         checked = 0
         for path in sorted(CASES.glob('*/case.json')):
             case = json.loads(path.read_text())
@@ -61,8 +62,57 @@ class CorpusShardTests(unittest.TestCase):
             checked += 1
         self.assertGreater(checked, 0)
 
+    def test_accepted_old_version_exports_a_record(self):
+        whole = module.expected_cases(CASES, PENDING, offline_cases=OFFLINE_CASES,
+                                      offline_differences=DIFFERENCES)
+        rest = module.expected_cases(CASES, PENDING, 'rest', offline_cases=OFFLINE_CASES,
+                                     offline_differences=DIFFERENCES)
+        self.assertIn('case-947', whole)
+        self.assertIn('case-947', rest)
+
+    def test_inventory_guards(self):
+        with tempfile.TemporaryDirectory(prefix='pql-difference-count-') as temporary:
+            root = Path(temporary)
+            cases = root / 'cases'
+            directory = cases / 'case-12345'
+            directory.mkdir(parents=True)
+            original = {'id': directory.name, 'kind': 'derivation-only',
+                        'input': {'mode': 'offline', 'scope': ['conformance'], 'verifier': 'scripted'}}
+            (directory / 'case.json').write_text(json.dumps(original))
+            pending = root / 'pending.txt'
+            pending.write_text('')
+            inventory = root / 'differences.json'
+            entry = {'id': directory.name, 'differences': [
+                {'member': '/record_present', 'new_present': True, 'new': True, 'rules': ['QS1']}]}
+            listing = {'cases': [entry]}
+            inventory.write_text(json.dumps(listing))
+            self.assertEqual(module.expected_cases(cases, pending, offline_differences=inventory),
+                             {directory.name})
+            for fault, message in [('missing', 'unknown offline difference case: missing_case'),
+                                   ('rule', 'offline difference entry has no rule: case-12345'),
+                                   ('live', 'non-offline case in difference inventory: case-12345'),
+                                   ('steering', 'non-offline case in difference inventory: case-12345'),
+                                   ('duplicate', 'duplicate offline difference case: case-12345')]:
+                with self.subTest(fault=fault):
+                    case = json.loads(json.dumps(original))
+                    value = json.loads(json.dumps(listing))
+                    if fault == 'missing':
+                        value['cases'][0]['id'] = 'missing_case'
+                    elif fault == 'rule':
+                        value['cases'][0]['differences'][0]['rules'] = []
+                    elif fault == 'live':
+                        case['input']['mode'] = 'live'
+                    elif fault == 'steering':
+                        case['input']['scope'] = ['steering']
+                    else:
+                        value['cases'].append(value['cases'][0])
+                    (directory / 'case.json').write_text(json.dumps(case))
+                    inventory.write_text(json.dumps(value))
+                    with self.assertRaisesRegex(ValueError, '^' + re.escape(message) + '$'):
+                        module.expected_cases(cases, pending, offline_differences=inventory)
+
     def test_real_twin_follows_owner(self):
-        first = module.expected_cases(CASES, PENDING, 'live-a', offline_cases=OFFLINE_CASES)
+        first = module.expected_cases(CASES, PENDING, 'live-a', offline_cases=OFFLINE_CASES, offline_differences=DIFFERENCES)
         self.assertIn('case-182', first)
         self.assertIn('case-183', first)
 

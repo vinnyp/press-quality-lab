@@ -46,6 +46,11 @@ func fixtureAt(t *testing.T, kit, id string) (caseassembly.Case, map[string]any,
 		read(t, filepath.Join(source, "input.json"), &input)
 		read(t, filepath.Join(source, "preimages.json"), &pre)
 	}
+	if filepath.Clean(kit) == filepath.Clean(offlineKit) {
+		if err := caseassembly.CompleteOfflineExpectation(&c, input, subject, pre); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return c, input, subject, pre
 }
 func clone(t *testing.T, m map[string]any) map[string]any {
@@ -189,7 +194,11 @@ func TestTraceGuards(t *testing.T) {
 		t.Run(strings.ReplaceAll(id, "-", "_"), func(t *testing.T) {
 			c, in, s, p := fixture(t, id)
 			tr := trace{Required: []any{}, Served: []any{c.Invocations[0]}}
-			assertError(t, checkTrace(c, s, in, p, tr), "collection before host/subject guard")
+			want := "collection before host/subject guard"
+			if id == "case-003" || id == "case-004" {
+				want = ""
+			}
+			assertError(t, checkTrace(c, s, in, p, tr), want)
 		})
 	}
 	for _, id := range []string{"case-061", "case-062"} {
@@ -378,8 +387,12 @@ func TestEachHostGuard(t *testing.T) {
 				subject["binary"] = map[string]any{"placeholder": "fill"}
 			}
 			assertError(t, checkTrace(c, subject, input, pre, trace{Required: []any{}}), "")
-			assertError(t, checkTrace(c, subject, input, pre, trace{Required: []any{}, Homes: []string{"made"}}), "collection before host/subject guard")
-			assertError(t, checkTrace(c, subject, input, pre, trace{Required: []any{}, Served: []any{c.Invocations[0]}}), "collection before host/subject guard")
+			want := "collection before host/subject guard"
+			if name == "subject_variant" || name == "computation_variant" || name == "self_test" {
+				want = ""
+			}
+			assertError(t, checkTrace(c, subject, input, pre, trace{Required: []any{}, Homes: []string{"made"}}), want)
+			assertError(t, checkTrace(c, subject, input, pre, trace{Required: []any{}, Served: []any{c.Invocations[0]}}), want)
 		})
 	}
 }

@@ -17,11 +17,12 @@ import (
 func passingKnownGood(t *testing.T, path string) []byte {
 	t.Helper()
 	editAcceptanceSubject(t, path, func(doc strictjson.Object) {
-		doc["subject_file_version"] = "1.3"
+		doc["subject_file_version"] = "1.5"
 		doc["live"] = subject.Create("bin/subject")["live"]
 		found := false
 		for _, value := range subjectArray(doc["commands"]) {
 			command := subjectObject(value)
+			command["changes_remote"] = false
 			if reflect.DeepEqual(command["words"], strictjson.Array{"add"}) {
 				command["probe_opt_outs"] = strictjson.Object{"unknown_flag": "needs a name", "long_argument": "needs a name"}
 				found = true

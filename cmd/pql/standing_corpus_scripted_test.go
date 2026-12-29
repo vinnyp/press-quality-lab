@@ -52,6 +52,11 @@ func TestStandingCorpus(t *testing.T) {
 		}
 		t.Run(strings.ReplaceAll(c.ID, "-", "_"), func(t *testing.T) {
 			l := caseassembly.Assemble(t, kit, source, c)
+			var completionError error
+			c, _, completionError = caseassembly.OfflineOracle(kitpath.Resolve(".", "."), source, c)
+			if completionError != nil {
+				t.Fatal(completionError)
+			}
 			host := filepath.Join(l.Work, "host.json")
 			b, err := json.Marshal(c.Input.Host)
 			if err != nil {
