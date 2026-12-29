@@ -28,7 +28,8 @@ func TestRefusalHomeProjection(t *testing.T) {
 					t.Fatalf("comparison %+v", got)
 				}
 			} else if role == "flag" {
-				if len(got.Changes) != 1 || got.Changes[0].Path != "data" || got.ControlDetected != nil {
+				// QH25: the complete earlier inspection proves the created path.
+				if len(got.Changes) != 2 || got.Changes[0].Path != "data" || got.Changes[1].Path != "log" || got.ControlDetected != nil {
 					t.Fatalf("flag facts %+v", got)
 				}
 			} else if len(got.Changes) != 0 || got.ControlDetected != nil {

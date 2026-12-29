@@ -27,19 +27,21 @@ type homeFile interface {
 }
 type homeOpener func(*os.Root, string) (homeFile, error)
 type homeHooks struct {
-	device          deviceReader
-	listed          func(string)
-	missingMetadata func(string)
-	entryLimit      int
-	open            homeOpener
-	chmod           func(*os.Root, string, os.FileMode) error
-	now             func() time.Time
-	openRoot        func(*os.Root, string) (*os.Root, error)
-	openDirectory   func(*os.Root) (*os.File, error)
+	root              func(string) (*os.Root, error)
+	allowOtherDevices bool
+	device            deviceReader
+	listed            func(string)
+	missingMetadata   func(string)
+	entryLimit        int
+	open              homeOpener
+	chmod             func(*os.Root, string, os.FileMode) error
+	now               func() time.Time
+	openRoot          func(*os.Root, string) (*os.Root, error)
+	openDirectory     func(*os.Root) (*os.File, error)
 }
 
 func defaultHomeHooks(open homeOpener) homeHooks {
-	return homeHooks{openRoot: func(r *os.Root, n string) (*os.Root, error) { return openHomeRoot(r, n) }, openDirectory: func(r *os.Root) (*os.File, error) {
+	return homeHooks{root: func(home string) (*os.Root, error) { return openTemporaryHome(home) }, openRoot: func(r *os.Root, n string) (*os.Root, error) { return openHomeRoot(r, n) }, openDirectory: func(r *os.Root) (*os.File, error) {
 		return r.OpenFile(".", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_DIRECTORY, 0)
 	}, open: open, chmod: func(r *os.Root, n string, m os.FileMode) error { return chmodHomeEntry(r, n, m) }, now: time.Now, entryLimit: MaxWalkEntries}
 }
@@ -84,11 +86,14 @@ func checkedHomeFile(root *os.Root, name string, h homeHooks) (homeFile, error) 
 }
 
 // withParent resolves one component at a time, never re-resolving a full path.
-func withParent(root *os.Root, name string, fn func(*os.Root, string) error) (err error) {
+func withParent(root *os.Root, name string, fn func(*os.Root, string) error) error {
+	return withParentUsing(root, name, fn, openHomeRoot)
+}
+func withParentUsing(root *os.Root, name string, fn func(*os.Root, string) error, openRoot func(*os.Root, string) (*os.Root, error)) (err error) {
 	parts := strings.Split(name, "/")
 	parent := root
 	for _, part := range parts[:len(parts)-1] {
-		next, e := openHomeRoot(parent, part)
+		next, e := openRoot(parent, part)
 		if parent != root {
 			e = errors.Join(e, parent.Close())
 		}
@@ -116,9 +121,6 @@ func openHomeFile(root *os.Root, name string) (homeFile, error) {
 	return f, err
 }
 
-func homeNames(root *os.Root, reset bool) ([]HomeEntry, error) {
-	return homeNamesWith(root, reset, defaultHomeHooks(openHomeFile))
-}
 func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry, err error) {
 	b := budget{remaining: h.entryLimit, deadline: h.now().Add(MaxWalkDuration), now: h.now}
 	var walk func(*os.Root, string, int) error
@@ -191,7 +193,7 @@ func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry,
 			}
 			full := path.Join(prefix, name)
 			entries = append(entries, HomeEntry{Path: full, Kind: kind, Size: info.Size(), Info: info})
-			if e := checkHomeDevice(parent, name, h.device); e != nil {
+			if e := checkInspectionDevice(parent, name, h); e != nil {
 				entries[len(entries)-1].Unreadable = true
 				unreadable = errHomeUnreadable
 				continue
@@ -227,20 +229,22 @@ func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry,
 }
 
 // SnapshotHome reads names, kinds and regular-file contents, never link targets.
-func SnapshotHome(home string) (HomeSnapshot, error) { return snapshotHome(home, openHomeFile) }
+func SnapshotHome(home string, workspace ...*Workspace) (HomeSnapshot, error) {
+	return snapshotHomeWith(home, temporaryHomeHooks(workspace...))
+}
 func snapshotHome(home string, open homeOpener) (HomeSnapshot, error) {
 	return snapshotHomeWith(home, defaultHomeHooks(open))
 }
 
 // SnapshotPlanted uses the digest from planting without reading that file again.
-func SnapshotPlanted(home, name, digest string) (HomeSnapshot, error) {
-	return snapshotHomeKnown(home, defaultHomeHooks(openHomeFile), name, digest)
+func SnapshotPlanted(home, name, digest string, workspace ...*Workspace) (HomeSnapshot, error) {
+	return snapshotHomeKnown(home, temporaryHomeHooks(workspace...), name, digest)
 }
 func snapshotHomeWith(home string, hooks homeHooks) (HomeSnapshot, error) {
 	return snapshotHomeKnown(home, hooks, "", "")
 }
 func snapshotHomeKnown(home string, hooks homeHooks, knownName, knownDigest string) (out HomeSnapshot, err error) {
-	root, err := os.OpenRoot(home)
+	root, err := hooks.root(home)
 	if err != nil {
 		out.Unreadable = true
 		out.Incomplete = true
@@ -344,20 +348,17 @@ func CompareHomes(before, after HomeSnapshot) (changes []HomeDelta, unreadable b
 }
 
 // CopySeed creates a fresh home and copies only regular-file bytes and directories.
-func CopySeed(seed, home string) (err error) {
+func CopySeed(seed, home string, workspace ...*Workspace) (err error) {
 	src, err := os.OpenRoot(seed)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, src.Close()) }()
-	names, err := homeNames(src, false)
+	names, err := homeNamesWith(src, false, seedHomeHooks())
 	if err != nil {
 		return err
 	}
-	if err = os.Mkdir(home, 0700); err != nil {
-		return err
-	}
-	dst, err := os.OpenRoot(home)
+	dst, err := createHomeRoot(home, false, workspace...)
 	if err != nil {
 		return err
 	}
@@ -370,7 +371,7 @@ func CopySeed(seed, home string) (err error) {
 				return err
 			}
 		case "file":
-			in, openErr := openHomeFile(src, e.Path)
+			in, openErr := openSeedFile(src, e.Path)
 			if openErr != nil {
 				return openErr
 			}
@@ -390,8 +391,8 @@ func CopySeed(seed, home string) (err error) {
 }
 
 // PlantCanary replaces a unique token in a fresh home and backdates access time.
-func PlantCanary(home, name, token string) (canary string, err error) {
-	root, err := os.OpenRoot(home)
+func PlantCanary(home, name, token string, workspace ...*Workspace) (canary string, err error) {
+	root, err := openTemporaryHome(home, workspace...)
 	if err != nil {
 		return "", err
 	}

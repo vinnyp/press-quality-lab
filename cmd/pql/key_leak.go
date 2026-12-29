@@ -98,7 +98,7 @@ func (c *keyLeakCollector) response(text string) {
 	}
 }
 
-func (c *keyLeakCollector) home(home string, l strictjson.Object, store string, placed map[string]string, config relaywire.Config) {
+func (c *keyLeakCollector) home(home string, l strictjson.Object, store string, placed map[string]string, config relaywire.Config, workspace ...*throwaway.Workspace) {
 	if home == "" {
 		return
 	}
@@ -138,7 +138,7 @@ func (c *keyLeakCollector) home(home string, l strictjson.Object, store string, 
 			c.facts.Found = true
 			c.facts.Leaks = append(c.facts.Leaks, observe.Leak{Place: "home/" + n, Encoding: "key_file"})
 		}
-	}})
+	}}, workspace...)
 	c.facts.ScanBound = c.facts.ScanBound || e != nil || result.BoundReached || result.Unreadable
 	c.facts.ScanDetails = append(c.facts.ScanDetails, result.LiveDetails...)
 	if e != nil {
@@ -273,7 +273,7 @@ func (s *liveCommandSource) CaptureKeyLeakInvocation(key observe.Key, spec obser
 		}
 	}
 	scan := func() {
-		s.keyLeaks.home(spec.HomePath, liveObject(s.p.Subject["live"]), liveString(s.p.Subject["store"]), livePlaced(s.config, key, spec, in), s.config)
+		s.keyLeaks.home(spec.HomePath, liveObject(s.p.Subject["live"]), liveString(s.p.Subject["store"]), livePlaced(s.config, key, spec, in), s.config, s.process.Workspace)
 	}
 	if key["kind"] == "server_start" || key["kind"] == "tool_call" {
 		start := key

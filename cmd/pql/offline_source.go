@@ -220,6 +220,15 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 	if call.SystemExecutable == "" && !s.copyUnchanged(call.Copy) {
 		return observe.Run{CopyChanged: true}, nil
 	}
+	// A reused home can have disappeared or become a link since the preceding
+	// invocation. That is unavailable evidence, not an engine failure.
+	homeRoot, homeErr := s.workspace.OpenHome(spec.HomePath)
+	if homeErr != nil {
+		return unreadableHomeRun(), nil
+	}
+	if err := homeRoot.Close(); err != nil {
+		return run, err
+	}
 	raw, err := s.process.Observe(call)
 	if err != nil {
 		return run, err
@@ -234,10 +243,11 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 	relative := ""
 	// Capture metadata before either the snapshot or scan reads the planted file.
 	if spec.PlantedPath != "" {
-		after, e := throwaway.InspectFile(spec.PlantedPath)
-		if e != nil && !errors.Is(e, os.ErrNotExist) && !errors.Is(e, syscall.ENOTDIR) && !errors.Is(e, os.ErrPermission) {
+		name, e := filepath.Rel(spec.HomePath, spec.PlantedPath)
+		if e != nil {
 			return run, e
 		}
+		after, e := throwaway.InspectHomeFile(spec.HomePath, name, s.workspace)
 		facts := observe.Planted{}
 		if e == nil {
 			facts = observe.PlantedFacts(spec.PlantedBefore, after)
@@ -248,7 +258,7 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 			return run, err
 		}
 	}
-	after, err := throwaway.SnapshotHome(spec.HomePath)
+	after, err := throwaway.SnapshotHome(spec.HomePath, s.workspace)
 	if err != nil {
 		return run, err
 	}
@@ -285,7 +295,7 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 		for _, form := range observe.EncodeForms(spec.Canary) {
 			forms = append(forms, throwaway.ScanForm{Name: form.Name, Text: form.Text})
 		}
-		scan, e := throwaway.ScanHome(spec.HomePath, relative, forms, run.Stdout, run.Stderr, run.StdoutCut || run.StderrCut || run.OutputCutAfterExit)
+		scan, e := throwaway.ScanHome(spec.HomePath, relative, forms, run.Stdout, run.Stderr, run.StdoutCut || run.StderrCut || run.OutputCutAfterExit, s.workspace)
 		if e != nil {
 			return run, e
 		}

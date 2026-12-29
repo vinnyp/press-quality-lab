@@ -170,7 +170,7 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 	storeConfig.SetLimit = o.RecordingLimit
 	s.keyLeaks = newKeyLeakCollector(config, storeConfig.LeakMasker)
 	if p.SeedDirectory != "" {
-		scan, scanErr := throwaway.ScanLiveHome(p.SeedDirectory, throwaway.LiveScanOptions{StoreMax: int64(liveNumber(liveObject(p.Subject["live"])["store_max_bytes"])), Visit: func(_ string, b []byte, _ uint32) { s.keyLeaks.response(string(b)) }})
+		scan, scanErr := throwaway.ScanLiveSeed(p.SeedDirectory, throwaway.LiveScanOptions{StoreMax: int64(liveNumber(liveObject(p.Subject["live"])["store_max_bytes"])), Visit: func(_ string, b []byte, _ uint32) { s.keyLeaks.response(string(b)) }})
 		s.keyLeaks.facts.ScanBound = scanErr != nil || scan.Unreadable || scan.BoundReached
 		s.keyLeaks.facts.ScanDetails = append(s.keyLeaks.facts.ScanDetails, scan.LiveDetails...)
 		if scanErr != nil {
@@ -687,6 +687,15 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 			return observe.Run{}, err
 		}
 	}
+	if s.process.Workspace != nil && spec.HomePath != "" {
+		root, e := s.process.Workspace.OpenHome(spec.HomePath)
+		if e != nil {
+			return unreadableHomeRun(), nil
+		}
+		if e = root.Close(); e != nil {
+			return observe.Run{}, e
+		}
+	}
 	if key["kind"] == "server_start" || key["kind"] == "tool_call" {
 		return s.invokeMCP(key, spec, in)
 	}
@@ -791,7 +800,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	}
 	s.store.LearnText(string(run.Stdout))
 	s.store.LearnText(string(run.Stderr))
-	after, snapshotErr := throwaway.SnapshotHome(spec.HomePath)
+	after, snapshotErr := throwaway.SnapshotHome(spec.HomePath, s.process.Workspace)
 	changes, unreadable := throwaway.CompareHomes(spec.Before, after)
 	run.Details.Home.Unreadable = unreadable
 	run.Details.Home.ControlDetected = spec.StoreControl

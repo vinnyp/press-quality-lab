@@ -41,7 +41,7 @@ func paritySession(t *testing.T, launcher, program, victim string, p plan.Plan, 
 	d := parityNewDecoys(t, parityUnionDecoys(t, record), seed)
 	files := d.peerFiles(t, victim)
 	counter := &parityCountingSource{source: g.source}
-	capture := &parityCapture{source: counter, maskValues: parityEnvironmentValues(p)}
+	capture := &parityCapture{workspace: g.workspace, source: counter, maskValues: parityEnvironmentValues(p)}
 	index := parityRecordIndex(record)
 	// Compare missing replacements as mismatches alongside the recorded leak scan.
 	capture.expectedLeaks = nil

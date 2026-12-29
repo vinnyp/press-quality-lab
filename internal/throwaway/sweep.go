@@ -51,7 +51,7 @@ func (w *Workspace) publish(p Process, groups []Process) (err error) {
 	if err := privateParent(filepath.Dir(w.path)); err != nil {
 		return err
 	}
-	root, err := os.OpenRoot(w.path)
+	root, err := w.openRoot()
 	if err != nil {
 		return err
 	}
@@ -182,7 +182,7 @@ func Sweep(parent string, lookup ProcessLookup, options ...SweepOptions) (err er
 	}
 }
 func published(parent *os.Root, name string) (p Process, groups []Process, found bool, err error) {
-	root, err := parent.OpenRoot(name)
+	root, err := openHomeRoot(parent, name)
 	if err != nil {
 		return p, nil, false, err
 	}

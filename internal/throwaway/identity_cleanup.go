@@ -10,12 +10,19 @@ import (
 // removeEntry keeps the publication recoverable if the last unlink fails.
 // The directory descriptor pins the original workspace through replacements;
 // recovery can never write into a symlink's destination.
-func removeEntry(parent *os.Root, name string, b *budget) (err error) {
+func removeEntry(parent *os.Root, name string, b *budget, expected ...os.FileInfo) (err error) {
 	root, openErr := openHomeRoot(parent, name)
 	if openErr != nil {
 		return removeWalkEntry(parent, name, b)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
+	if len(expected) > 0 && expected[0] != nil {
+		actual, e := root.Stat(".")
+		if e != nil || !os.SameFile(expected[0], actual) {
+			return errors.Join(errHomeUnreadable, e)
+		}
+	}
+
 	dir, openErr := root.OpenFile(".", os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW, 0)
 	if openErr != nil {
 		return openErr

@@ -293,7 +293,9 @@ func TestThousandRacingWalks(t *testing.T) {
 	}
 	t.Logf("racing walks refused: %d of %d", refusals, walks)
 	stop()
-	if err := w.Remove(); err != nil {
+	// The loop can recreate the workspace itself. Its new inode has no
+	// provenance under the identity pinned by Create.
+	if err := w.Remove(); err != nil && !errors.Is(err, errHomeUnreadable) {
 		t.Fatal(err)
 	}
 }

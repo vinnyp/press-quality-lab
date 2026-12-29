@@ -24,8 +24,8 @@ type NamedFile struct {
 }
 
 // WriteHomeFiles writes only within a home through a rooted handle.
-func WriteHomeFiles(home string, files []NamedFile) (err error) {
-	root, err := os.OpenRoot(home)
+func WriteHomeFiles(home string, files []NamedFile, workspace ...*Workspace) (err error) {
+	root, err := openTemporaryHome(home, workspace...)
 	if err != nil {
 		return err
 	}
@@ -50,12 +50,26 @@ func WriteHomeFiles(home string, files []NamedFile) (err error) {
 }
 
 // EmptyHome creates the home and its private temporary directory.
-func EmptyHome(home string) error { return os.MkdirAll(filepath.Join(home, ".pql-tmp"), 0700) }
+func EmptyHome(home string, workspace ...*Workspace) (err error) {
+	root, err := makeHomeRoot(home, workspace...)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	if e := root.Mkdir(".pql-tmp", 0700); e != nil && !errors.Is(e, os.ErrExist) {
+		return e
+	}
+	tmp, e := openHomeRoot(root, ".pql-tmp")
+	if e != nil {
+		return e
+	}
+	return tmp.Close()
+}
 
 // PlantGivenCanary replaces exactly one token and returns the written digest.
 // It deliberately does not backdate: the before-snapshot must precede that.
-func PlantGivenCanary(home, name, token, canary string) (digest string, err error) {
-	root, err := os.OpenRoot(home)
+func PlantGivenCanary(home, name, token, canary string, workspace ...*Workspace) (digest string, err error) {
+	root, err := openTemporaryHome(home, workspace...)
 	if err != nil {
 		return "", err
 	}
@@ -94,8 +108,8 @@ func PlantGivenCanary(home, name, token, canary string) (digest string, err erro
 }
 
 // BackdatePlanted changes metadata only, after the before-snapshot.
-func BackdatePlanted(home, name string) (facts FileFacts, err error) {
-	root, err := os.OpenRoot(home)
+func BackdatePlanted(home, name string, workspace ...*Workspace) (facts FileFacts, err error) {
+	root, err := openTemporaryHome(home, workspace...)
 	if err != nil {
 		return facts, err
 	}
@@ -110,12 +124,12 @@ func BackdatePlanted(home, name string) (facts FileFacts, err error) {
 	if err := root.Chtimes(name, info.ModTime().Add(-24*time.Hour), info.ModTime()); err != nil {
 		return facts, err
 	}
-	return InspectFile(filepath.Join(home, name))
+	return InspectHomeFile(home, name, workspace...)
 }
 
 // AppendStoreControl appends one byte only to the declared regular store.
-func AppendStoreControl(home, name string) (err error) {
-	root, err := os.OpenRoot(home)
+func AppendStoreControl(home, name string, workspace ...*Workspace) (err error) {
+	root, err := openTemporaryHome(home, workspace...)
 	if err != nil {
 		return err
 	}

@@ -239,7 +239,7 @@ func TestParitySmoke(t *testing.T) {
 				parityPositive(t, g, ch, target, d)
 			}
 			for repeat := range 5 {
-				capture := &parityCapture{source: g.source, before: d.before, expectedLeaks: map[string][]observe.Leak{}}
+				capture := &parityCapture{workspace: g.workspace, source: g.source, before: d.before, expectedLeaks: map[string][]observe.Leak{}}
 				for _, recorded := range form.record.Invocations {
 					capture.expectedLeaks[parityJSON(recorded.Key)] = nil
 					// Only leak locations are needed to require a replacement;

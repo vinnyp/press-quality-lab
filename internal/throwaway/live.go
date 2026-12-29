@@ -21,12 +21,12 @@ func (w *Workspace) LiveHome(seed string) (_ string, err error) {
 	if seed == "" {
 		err = os.Mkdir(home, 0700)
 	} else {
-		err = CopySeed(seed, home)
+		err = CopySeed(seed, home, w)
 	}
 	if err != nil {
 		return "", err
 	}
-	if err := PrepareLiveHome(home); err != nil {
+	if err := PrepareLiveHome(home, w); err != nil {
 		return "", err
 	}
 	w.RecordPath(home)
@@ -34,11 +34,8 @@ func (w *Workspace) LiveHome(seed string) (_ string, err error) {
 }
 
 // PrepareLiveHome creates missing XDG directories and a new empty temporary directory.
-func PrepareLiveHome(home string) (err error) {
-	if err := os.MkdirAll(home, 0700); err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(home)
+func PrepareLiveHome(home string, workspace ...*Workspace) (err error) {
+	root, err := makeHomeRoot(home, workspace...)
 	if err != nil {
 		return err
 	}

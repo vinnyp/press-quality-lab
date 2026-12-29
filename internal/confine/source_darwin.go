@@ -121,7 +121,7 @@ func (s *Source) observe(key observe.Key, spec observe.Spec) (result observe.Run
 			return observe.Run{}, err
 		}
 	}
-	after, err := throwaway.SnapshotHome(spec.HomePath)
+	after, err := throwaway.SnapshotHome(spec.HomePath, s.workspace)
 	if err != nil {
 		return observe.Run{}, err
 	}
@@ -141,7 +141,7 @@ func (s *Source) observe(key observe.Key, spec observe.Spec) (result observe.Run
 		for _, form := range observe.EncodeForms(spec.Canary) {
 			forms = append(forms, throwaway.ScanForm{Name: form.Name, Text: form.Text})
 		}
-		scan, err := throwaway.ScanHome(spec.HomePath, relative, forms, run.Stdout, run.Stderr, run.StdoutCut || run.StderrCut || run.OutputCutAfterExit)
+		scan, err := throwaway.ScanHome(spec.HomePath, relative, forms, run.Stdout, run.Stderr, run.StdoutCut || run.StderrCut || run.OutputCutAfterExit, s.workspace)
 		if err != nil {
 			return observe.Run{}, err
 		}

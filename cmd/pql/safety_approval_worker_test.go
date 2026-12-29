@@ -124,6 +124,9 @@ func runSafetyApprovalPTY(t *testing.T, action string) {
 	const script = `import os, pty, select, signal, sys, time
 pid, master = pty.fork()
 if pid == 0:
+    if sys.argv[3].startswith("raw-"):
+        import tty
+        tty.setraw(0)
     os.execv(sys.argv[1], [sys.argv[1], '-test.run=^TestSafetyApprovalPTYHelper$', 'safety-approval-helper-' + sys.argv[2]])
 waited = False
 try:
@@ -134,15 +137,15 @@ try:
             raise RuntimeError('question did not appear: ' + repr(output))
         if select.select([master], [], [], 0.1)[0]:
             output += os.read(master, 65536)
-    if sys.argv[3] == 'drain':
-        os.write(master, b'not approved, do not run this command\nyes\n')
+    if sys.argv[3].endswith('drain'):
+        os.write(master, b'not approved\ryes\r' if sys.argv[3].startswith('raw-') else b'not approved, do not run this command\nyes\n')
     else:
         os.write(master, b'\x03')
     while True:
         done, status = os.waitpid(pid, os.WNOHANG)
         if done:
             waited = True
-            assert os.waitstatus_to_exitcode(status) == (0 if sys.argv[3] == 'drain' else 70), (status, output)
+            assert os.waitstatus_to_exitcode(status) == (0 if sys.argv[3].endswith('drain') else 70), (status, output)
             break
         if time.monotonic() >= deadline:
             raise RuntimeError('interrupt waited for a line')
@@ -162,7 +165,7 @@ finally:
 		t.Run(mode, func(t *testing.T) {
 			var out bytes.Buffer
 			helperMode := mode
-			if action == "drain" {
+			if strings.HasSuffix(action, "drain") {
 				helperMode += "-drain"
 			}
 			cmd := exec.Command("python3", "-c", script, binary, helperMode, action)
@@ -172,5 +175,11 @@ finally:
 				t.Fatalf("PTY: %v: %s", err, out.String())
 			}
 		})
+	}
+}
+
+func TestRawApprovalPTY(t *testing.T) {
+	for _, action := range []string{"raw-interrupt", "raw-drain"} {
+		t.Run(action, func(t *testing.T) { runSafetyApprovalPTY(t, action) })
 	}
 }

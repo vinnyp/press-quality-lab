@@ -23,8 +23,8 @@ type ScanResult struct {
 // ScanHome scans only file contents, in byte-wise relative path order. Streams
 // use QE10's kept-byte bound and do not consume the file budget.
 // The caller supplies the shared encoder's forms in table order.
-func ScanHome(home, planted string, forms []ScanForm, stdout, stderr []byte, cut bool) (ScanResult, error) {
-	return scanHome(home, planted, forms, stdout, stderr, cut, openHomeFile, FileScanLimit, TotalScanLimit)
+func ScanHome(home, planted string, forms []ScanForm, stdout, stderr []byte, cut bool, workspace ...*Workspace) (ScanResult, error) {
+	return scanHomeWith(home, planted, forms, stdout, stderr, cut, temporaryHomeHooks(workspace...), FileScanLimit, TotalScanLimit)
 }
 func scanHome(home, planted string, forms []ScanForm, stdout, stderr []byte, cut bool, open homeOpener, fileLimit, totalLimit int64) (out ScanResult, err error) {
 	return scanHomeWith(home, planted, forms, stdout, stderr, cut, defaultHomeHooks(open), fileLimit, totalLimit)
@@ -49,7 +49,7 @@ func scanHomeWith(home, planted string, forms []ScanForm, stdout, stderr []byte,
 	scan("stdout", stdout[:min(len(stdout), streamLimit)])
 	scan("stderr", stderr[:min(len(stderr), streamLimit)])
 	out.BoundReached = cut || len(stdout) > streamLimit || len(stderr) > streamLimit
-	root, err := os.OpenRoot(home)
+	root, err := hooks.root(home)
 	if err != nil {
 		out.Unreadable = true
 		return out, nil

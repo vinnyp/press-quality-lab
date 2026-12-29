@@ -43,7 +43,7 @@ func (p *parityCapture) afterObserve(key observe.Key, spec observe.Spec, _ obser
 			expected[c.Path] = *c.Digest
 		}
 	}
-	digests, counts, err := throwaway.ParityHomeDigestsChecked(spec.HomePath, spec.Canary, expected)
+	digests, counts, err := throwaway.ParityHomeDigestsChecked(spec.HomePath, spec.Canary, expected, p.workspace)
 	if err != nil {
 		return err
 	}

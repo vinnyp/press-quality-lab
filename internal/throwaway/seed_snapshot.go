@@ -17,7 +17,7 @@ func SnapshotSeed(home string) (out HomeSnapshot, err error) {
 		return out, err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	out.Entries, err = homeNames(root, false)
+	out.Entries, err = homeNamesWith(root, false, seedHomeHooks())
 	if err != nil {
 		return out, err
 	}
@@ -33,8 +33,8 @@ func SnapshotSeed(home string) (out HomeSnapshot, err error) {
 		if e.Kind != "file" {
 			return out, errHomeUnreadable
 		}
-		err = withParent(root, e.Path, func(parent *os.Root, name string) error {
-			f, err := openHomeFile(parent, name)
+		err = withParentUsing(root, e.Path, func(parent *os.Root, name string) error {
+			f, err := openSeedFile(parent, name)
 			if err != nil {
 				return err
 			}
@@ -54,7 +54,7 @@ func SnapshotSeed(home string) (out HomeSnapshot, err error) {
 			}
 			e.Digest = hex.EncodeToString(h.Sum(nil))
 			return nil
-		})
+		}, openSeedRoot)
 		if err != nil {
 			return out, err
 		}

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
 // parityFields is deliberately a whitelist: QT5 excludes display and control
@@ -63,6 +64,7 @@ func parityDifferences(recording map[string]any, run observe.Run) []string {
 }
 
 type parityCapture struct {
+	workspace           *throwaway.Workspace
 	source              observe.Source
 	before              func(observe.Key, observe.Spec) error
 	runs                []observe.Invocation
@@ -80,6 +82,17 @@ func (p *parityCapture) Observe(key observe.Key, spec observe.Spec) (observe.Run
 	}
 	if !spec.Control && p.before != nil {
 		if err := p.before(key, spec); err != nil {
+			return observe.Run{}, err
+		}
+	}
+	// Keep a replayed run tied to the workspace that owns its homes, including
+	// runbook homes reused after a preceding invocation.
+	if p.workspace != nil && spec.HomePath != "" {
+		root, err := p.workspace.OpenHome(spec.HomePath)
+		if err != nil {
+			return observe.Run{}, err
+		}
+		if err := root.Close(); err != nil {
 			return observe.Run{}, err
 		}
 	}

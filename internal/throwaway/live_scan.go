@@ -18,8 +18,8 @@ type LiveScanOptions struct {
 }
 
 // ScanLiveHome inspects a used home without changing its permissions.
-func ScanLiveHome(home string, o LiveScanOptions) (ScanResult, error) {
-	return scanLiveHome(home, o, max(FileScanLimit, o.StoreMax), TotalScanLimit+o.StoreMax)
+func ScanLiveHome(home string, o LiveScanOptions, workspace ...*Workspace) (ScanResult, error) {
+	return scanLiveHomeWith(home, o, max(FileScanLimit, o.StoreMax), TotalScanLimit+o.StoreMax, temporaryHomeHooks(workspace...))
 }
 func scanLiveHome(home string, o LiveScanOptions, fileLimit, totalLimit int64) (out ScanResult, err error) {
 	return scanLiveHomeWith(home, o, fileLimit, totalLimit, defaultHomeHooks(openHomeFile))
@@ -33,7 +33,7 @@ func scanLiveHomeWith(home string, o LiveScanOptions, fileLimit, totalLimit int6
 		}
 		out.LiveDetails = append(out.LiveDetails, text)
 	}
-	root, e := os.OpenRoot(home)
+	root, e := hooks.root(home)
 	if e != nil {
 		out.Unreadable = true
 		detail("home could not be opened")
@@ -110,8 +110,8 @@ func scanLiveHomeWith(home string, o LiveScanOptions, fileLimit, totalLimit int6
 			detail("home/" + entry.Path + ": entry could not be read")
 			continue
 		}
-		readErr := withParent(root, entry.Path, func(parent *os.Root, name string) error {
-			if err := checkHomeDevice(parent, name, hooks.device); err != nil {
+		readErr := withParentUsing(root, entry.Path, func(parent *os.Root, name string) error {
+			if err := checkInspectionDevice(parent, name, hooks); err != nil {
 				return err
 			}
 			f, e := hooks.open(parent, name)
@@ -155,7 +155,7 @@ func scanLiveHomeWith(home string, o LiveScanOptions, fileLimit, totalLimit int6
 				o.Visit(entry.Path, b, uint32(info.Mode().Perm()))
 			}
 			return e
-		})
+		}, hooks.openRoot)
 		if readErr != nil {
 			out.Unreadable = true
 			if errors.Is(readErr, ErrTimeLimit) {
@@ -166,4 +166,9 @@ func scanLiveHomeWith(home string, o LiveScanOptions, fileLimit, totalLimit int6
 		}
 	}
 	return out, nil
+}
+
+// ScanLiveSeed retains seed mounts while keeping no-follow entry traversal.
+func ScanLiveSeed(home string, o LiveScanOptions) (ScanResult, error) {
+	return scanLiveHomeWith(home, o, max(FileScanLimit, o.StoreMax), TotalScanLimit+o.StoreMax, seedHomeHooks())
 }

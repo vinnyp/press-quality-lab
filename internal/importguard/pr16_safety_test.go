@@ -300,8 +300,9 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
-	"internal/throwaway/safety_mount_worker_darwin_test.go": "7a9347f794a31095a8b72688521a0007b54754f30df0c3c5638057d6654e7776",
-	"cmd/pql/safety_approval_worker_test.go":                "30ea70b780aa1e9a1da54926d25b8e89a944ba83150a147e27997557b1106e45",
+	"cmd/pql/used_home_test.go":                             "c8f17e2e13c19ded2b1c41a127fb94fa34ec45591847bf7b0b3ef7c109b9e1ef",
+	"internal/throwaway/safety_mount_worker_darwin_test.go": "d5b2de2fd5b6050f3f86a24974222b37d9db482ec996fba911b28bca6927c099",
+	"cmd/pql/safety_approval_worker_test.go":                "22924dc2e52ed3dcf4afdf85d6b7294dae6a9ba39969ae3bb0d573f7ad811452",
 
 	"cmd/pql/offline_released_test.go":                     "7b50c7dd28059d583ef7f4d7d7ebe3000e7ac89903d996968d48fe804bce19b2",
 	"internal/subject/version15_test.go":                   "3aa3c32483f28364af0cb13ad7b602f0dde9bd3f64589854bc3add8a599cc3c6",
@@ -443,7 +444,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/grade/lifecycle_test.go":                 "28b7230900ac617b7c3dcc066fc141006b44478057fbdbf8a72719fbfd0319da",
 	"internal/grade/signals_test.go":                   "437ca7799a79e1e9024f14f81538e406eaad7c52bccf809773714ecb9e4f1a53",
 	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
-	"internal/throwaway/races_test.go":                 "80294b7b84968e95d0f1e5ec9f256efa5611c84845017885c6745d1a16ba334a",
+	"internal/throwaway/races_test.go":                 "0993871355230184ab18f3816a179412e97f5524a4bdee0899583e07d43a2fec",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
 	"cmd/pql/claude_compat_test.go":                    "692fa306f70a04b1eb8a9a60637218b46918ba5ccd95780d28e950864dce1d5d",
 	"internal/ruleset/ruleset_test.go":                 "47e4ca18c269ad0c22aa77cf36819e5e6abca6f9ba74ffb084d8412ebc9889ce",

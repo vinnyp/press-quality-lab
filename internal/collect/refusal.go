@@ -52,14 +52,14 @@ func (s *homeSource) refusalControl(ch plan.Check, before observe.HomeSnapshot) 
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, s.removeHome(home)) }()
-	initial, err := throwaway.SnapshotHome(home)
+	initial, err := throwaway.SnapshotHome(home, s.workspace)
 	if err != nil {
 		return nil, err
 	}
-	if err := throwaway.AppendStoreControl(home, target); err != nil {
+	if err := throwaway.AppendStoreControl(home, target, s.workspace); err != nil {
 		return nil, err
 	}
-	after, err := throwaway.SnapshotHome(home)
+	after, err := throwaway.SnapshotHome(home, s.workspace)
 	if err != nil {
 		return nil, err
 	}
@@ -110,15 +110,8 @@ func (s *homeSource) observeRefusal(ch plan.Check, key observe.Key, spec observe
 	if workspace == nil || filepath.Join(workspace.Path(), "home") != home {
 		return run, &plan.Fault{Rule: "QH14", Cause: "refusal home was not made by engine"}
 	}
-	private, err := throwaway.IsDirectory(home)
-	if err != nil {
-		return run, err
-	}
-	if !private {
-		return run, &plan.Fault{Rule: "QH14", Cause: "refusal home is not a private directory"}
-	}
 	spec.HomePath, spec.HomeKind = home, "seed"
-	spec.Before, err = throwaway.SnapshotHome(home)
+	spec.Before, err = throwaway.SnapshotHome(home, s.workspace)
 	if err != nil {
 		return run, err
 	}

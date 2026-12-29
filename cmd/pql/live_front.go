@@ -269,7 +269,10 @@ func liveYesPrompt(r io.Reader, diagnostic io.Writer, prompt string) (bool, erro
 		var b [1]byte
 		n, err := r.Read(b[:])
 		if n > 0 {
-			if b[0] == '\n' {
+			if b[0] == 3 {
+				return false, &grade.Error{Code: 70, Rule: "QE16", Cause: "interrupted by interrupt"}
+			}
+			if b[0] == '\n' || b[0] == '\r' {
 				return length == 3 && string(answer[:3]) == "yes", nil
 			}
 			if length < len(answer) {

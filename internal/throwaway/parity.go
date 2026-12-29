@@ -83,17 +83,17 @@ func MaskParityBytes(raw []byte, canary string) ([]byte, int, error) {
 // ParityHomeDigests re-reads regular home files through the guarded home reader.
 // Counts are per path so the planted file cannot stand in for an observed leak.
 // Links and special entries are never opened, and an incomplete walk fails.
-func ParityHomeDigests(home, canary string) (map[string]string, map[string]int, error) {
-	return ParityHomeDigestsChecked(home, canary, nil)
+func ParityHomeDigests(home, canary string, workspace ...*Workspace) (map[string]string, map[string]int, error) {
+	return ParityHomeDigestsChecked(home, canary, nil, workspace...)
 }
 
 // ParityHomeDigestsChecked checks producer digests against the same guarded raw read.
-func ParityHomeDigestsChecked(home, canary string, expected map[string]string) (digests map[string]string, counts map[string]int, err error) {
+func ParityHomeDigestsChecked(home, canary string, expected map[string]string, workspace ...*Workspace) (digests map[string]string, counts map[string]int, err error) {
 	masks, err := parityMasks(canary)
 	if err != nil {
 		return nil, nil, err
 	}
-	root, err := os.OpenRoot(home)
+	root, err := openTemporaryHome(home, workspace...)
 	if err != nil {
 		return nil, nil, err
 	}

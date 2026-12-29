@@ -100,7 +100,7 @@ func (w *Workspace) PrepareSelfTest() (_ *SelfTestFiles, err error) {
 // CalibrationAfter inspects metadata without reading the decoy or following
 // a replacement link. A replaced or modified decoy cannot calibrate a volume.
 func (f *SelfTestFiles) CalibrationAfter() (_ time.Time, err error) {
-	root, err := os.OpenRoot(f.workspace.path)
+	root, err := f.workspace.openRoot()
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -119,7 +119,7 @@ func (f *SelfTestFiles) CalibrationAfter() (_ time.Time, err error) {
 // CheckDecoys enforces QH9's violator rule after the witness suite.
 func (f *SelfTestFiles) CheckDecoys() (err error) {
 	// KTD20: resolve beneath the workspace and refuse replacement links.
-	root, err := os.OpenRoot(f.workspace.path)
+	root, err := f.workspace.openRoot()
 	if err != nil {
 		return err
 	}

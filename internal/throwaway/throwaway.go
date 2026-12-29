@@ -26,6 +26,7 @@ var ErrTimeLimit = errors.New("throwaway time limit reached")
 type Workspace struct {
 	path        string
 	device      uint64
+	identity    os.FileInfo
 	mu          sync.Mutex
 	owner       Process
 	groups      []Process
@@ -43,11 +44,12 @@ func Create(parent string) (*Workspace, error) {
 	if err != nil {
 		return nil, errors.Join(err, os.Remove(path))
 	}
+	identity, identityErr := f.Stat()
 	device, statErr := fileDevice(f)
-	if err := errors.Join(statErr, f.Close()); err != nil {
+	if err := errors.Join(identityErr, statErr, f.Close()); err != nil {
 		return nil, errors.Join(err, os.Remove(path))
 	}
-	return &Workspace{path: path, device: device}, nil
+	return &Workspace{path: path, device: device, identity: identity}, nil
 }
 func (w *Workspace) Path() string { return w.path }
 
@@ -98,7 +100,14 @@ func (w *Workspace) remove(b *budget) (err error) {
 		}
 		return err
 	}
-	return removeEntry(parent, filepath.Base(w.path), b)
+	info, e := parent.Lstat(filepath.Base(w.path))
+	if e != nil {
+		return e
+	}
+	if info.IsDir() && w.identity != nil && !os.SameFile(w.identity, info) {
+		return errHomeUnreadable
+	}
+	return removeEntry(parent, filepath.Base(w.path), b, w.identity)
 }
 
 // RecordPath reports a newly made run artifact when collection is instrumented.
