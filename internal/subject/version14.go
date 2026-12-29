@@ -35,7 +35,7 @@ func version14Shape(root *shape) {
 }
 
 func version14Availability(s File, bad map[string]bool) {
-	if s["subject_file_version"] == "1.4" {
+	if VersionAtLeast(s["subject_file_version"], "1.4") {
 		return
 	}
 	check := func(value any, names ...string) {
@@ -66,7 +66,7 @@ func version14Availability(s File, bad map[string]bool) {
 }
 
 func version14Semantic(s File, bad map[string]bool) {
-	if s["subject_file_version"] != "1.4" {
+	if !VersionAtLeast(s["subject_file_version"], "1.4") {
 		return
 	}
 	supplied := map[string]bool{}

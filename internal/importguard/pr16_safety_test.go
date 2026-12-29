@@ -300,6 +300,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"internal/subject/version15_test.go":                   "85c3f4db4e8b6447333ceea63aa70150ffda5155c30c59806c76caccf5694678",
 	"cmd/pql/real_runs_test.go":                            "4b65acaeb448b7f3ddfb43c121b6e7fe7a7dfde3d2603d30166deeec1b5e456f",
 	"cmd/pql/offline_source_test.go":                       "044cae05b8e8105ca80b6dafe24340bde084ddb4e6c24111d9e04c349ecb3c33",
 	"internal/throwaway/groups_test.go":                    "5b9ab181141a09688567e6acbfa5f3c0243d79be1ab62653aaab654db5771fad",
@@ -411,7 +412,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/source_release_test.go":                   "35460cd9b96656fe623fc2b9a74c3a85e36873331c8970ff2e728d88773f8c9e",
 	"cmd/pql/initlist_test.go":                         "6fa137d5a4dde8f3684928f4e8511d3698105330d5be7672ff59600d20a86c8b",
 	"internal/collectionkit/gate_test.go":              "94db9e57fa4cd5e034c7bcd1474e72f1a8f378bb050ecf3e7cfae4579e2a99c9",
-	"cmd/pql/create_test.go":                           "620277d97d8a9d7b9a733aae2262b2b3ec8ed4670f244a91d3591a79d296894c",
+	"cmd/pql/create_test.go":                           "4aa811bd120b2ec034f946dc6b8ad5b6e6cb19bbfb9dbfd4beb18155e3d0e9a4",
 	"cmd/pql/hidden_darwin_test.go":                    "d2e66d72ad94d8661fb9aca9660ed564b2551d7137270c6c5bddcf5438a91112",
 	"cmd/pql/hidden_selftest_darwin_test.go":           "7383f99326b3013b444d991d25051a2a699941fe5184a8a5d30ffc8e5a95fa96",
 	"cmd/pql/hidden_selftest_test.go":                  "8734be4fe52b4ff1780b7f23326d1b77d36b42ba4ac01598069f71f0e1c904e1",

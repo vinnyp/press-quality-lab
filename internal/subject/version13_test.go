@@ -230,11 +230,11 @@ func TestVersion13TypedDeclarations(t *testing.T) {
 	}
 }
 
-// QL19: create writes version 1.4 and omits author-only command declarations.
+// QL19: create writes version 1.5 and omits author-only command declarations.
 func TestVersion13CreateOmitsDeclarations(t *testing.T) {
 	s := Create("bin/synthetic")
 	checkFixture(t, s, "")
-	if s["subject_file_version"] != "1.4" {
+	if s["subject_file_version"] != "1.5" {
 		t.Fatal(s["subject_file_version"])
 	}
 	for _, v := range arr(s["commands"]) {

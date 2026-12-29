@@ -56,7 +56,7 @@ func rowsShape(tool bool) *shape {
 	return &shape{rule: "QS13", variants: []*shape{{literals: []any{"none"}}, object("QS13", fields)}}
 }
 func version13Semantic(s File, bad map[string]bool) {
-	if s["subject_file_version"] != "1.3" && s["subject_file_version"] != "1.4" {
+	if !VersionAtLeast(s["subject_file_version"], "1.3") {
 		return
 	}
 	commands := map[string]File{}
@@ -132,7 +132,7 @@ func declarationPart(s File, rule string) string {
 			continue
 		}
 		for _, name := range []string{"args", "confirm", "text"} {
-			if name == "text" && s["subject_file_version"] == "1.4" && r["preview"] != nil {
+			if name == "text" && VersionAtLeast(s["subject_file_version"], "1.4") && r["preview"] != nil {
 				continue
 			}
 			if _, ok := r[name]; !ok {
@@ -170,7 +170,7 @@ func version13LiveEntry(c File, bad map[string]bool) {
 // version13Availability attributes version-specific declarations to QS1 before
 // schema validation attributes other unknown members to QS2.
 func version13Availability(s File, bad map[string]bool) {
-	if s["subject_file_version"] == "1.3" || s["subject_file_version"] == "1.4" {
+	if VersionAtLeast(s["subject_file_version"], "1.3") {
 		return
 	}
 	check := func(value any, members ...string) {

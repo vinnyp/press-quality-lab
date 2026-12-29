@@ -6,7 +6,8 @@ import "github.com/vinnyp/press-quality-lab/internal/strictjson"
 func Create(binary string) File {
 	placeholder := func(sentence string) any { return strictjson.Object{"placeholder": sentence} }
 	return File{
-		"subject_file_version": "1.4", "binary": binary,
+		"subject_file_version": "1.5", "binary": binary,
+		"comment": "An offline grade runs a command only when changes_remote is false. False claims that every offline call cannot change remote data; true says it can change remote data. A command without changes_remote leaves the grade not green. Set takes_arguments to true when words after the command are arguments rather than subcommands, including a command group that also acts by itself.",
 		"facts": strictjson.Object{
 			"read_only":           placeholder("State whether the subject is read only so applicability can be judged."),
 			"has_destructive_ops": placeholder("State whether destructive operations exist so applicability can be judged."),

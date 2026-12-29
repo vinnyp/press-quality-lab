@@ -75,7 +75,7 @@ func liveFixture(t *testing.T) File {
 func TestLiveCreate(t *testing.T) {
 	s := Create("bin/synthetic")
 	checkFixture(t, s, "")
-	if s["subject_file_version"] != "1.4" {
+	if s["subject_file_version"] != "1.5" {
 		t.Fatal(s["subject_file_version"])
 	}
 	live := obj(s["live"])
