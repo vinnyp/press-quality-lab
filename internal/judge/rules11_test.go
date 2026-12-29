@@ -386,14 +386,18 @@ func Test11OutOfScopeDoesNotUntestOrBlock(t *testing.T) {
 	f.want["checks"] = append(arr(f.want["checks"]), o)
 	sortObjects(arr(f.want["checks"]), "id")
 	assert11(t, f)
-	// N5 reads the current result, rather than the declaration on this
-	// out-of-scope check, even when the entry's former dimension is in scope.
+	// N5 requires retirement of the in-scope baseline entry even when
+	// the left-out check is now out of scope.
 	e := baselineEntry("remote", "plain", "execution", "held")
 	f.in["baseline"] = object{"entries": array{e}}
 	entries := conformanceEntries(f)
 	for _, v := range entries {
 		obj(v)["rulebook_version"] = "1.1"
 	}
+	makeAnchorExpected(f, N5, "unretired_check", array{"remote"}, nil, array{})
+	assert11(t, f)
+	f.in["retired"] = array{"remote"}
+	f.want["verdict"] = f.want["own_verdict"]
 	makeAnchorExpected(f, N7, nil, array{}, entries, array{e})
 	assert11(t, f)
 }
@@ -409,4 +413,59 @@ func Test11XPassSatisfiesSubstantialGreen(t *testing.T) {
 	f.want["counts"] = object{"xfail": 0, "xpass": 1}
 	f.want["stale_markers"] = array{object{"record": "availability", "dimension": "availability"}}
 	assert11(t, f)
+}
+
+func Test11RemoteSurface(t *testing.T) {
+	f := remoteFixture()
+	f.c("execution")["surface"] = true
+	assert11(t, f)
+}
+
+func Test11RemoteWithAgentChecks(t *testing.T) {
+	for _, kind := range []string{"Prompt", "Comparison"} {
+		for _, plain := range []bool{false, true} {
+			name := kind + "Only"
+			if plain {
+				name = kind + "WithPlain"
+			}
+			t.Run(name, func(t *testing.T) {
+				f := conformanceFixture()
+				for _, v := range arr(f.in["required"]) {
+					id := str(obj(v)["id"])
+					leaveOut(f, id)
+					f.dim(id, "NOT-CHECKED", D7a, "remote")
+				}
+				for _, group := range []string{"Operability", "Correctness", "Conformance", "Usability", "Safety"} {
+					f.group(group, "NOT-CHECKED", G5a)
+				}
+				agent := steeringFixture()
+				f.in["scope"], f.want["scope"] = array{"conformance", "steering"}, array{"conformance", "steering"}
+				if kind == "Comparison" {
+					agent = compareFixture()
+					replaceTrials(agent, "A", 16, 0)
+					decision(agent.out("compare"), HeldCrediting, K4, nil)
+					agent.out("compare")["detail"] = "improved"
+					agent.out("compare")["d_lo"], agent.out("compare")["d_hi"] = "0.726197", "1.000000"
+					f.in["scope"], f.want["scope"] = array{"conformance", "steering", "compare"}, array{"conformance", "steering", "compare"}
+					f.dim("tool-description-efficacy", "GREEN", D7, nil)
+				}
+				f.in["required"] = append(arr(f.in["required"]), arr(agent.in["required"])...)
+				f.in["trials"] = agent.in["trials"]
+				f.want["checks"] = append(arr(f.want["checks"]), arr(agent.want["checks"])...)
+				f.dim("steering", "GREEN", D7, nil)
+				f.group("Steering", "GREEN", G5)
+				f.runVerdict("PROVISIONAL", "gaps", "not_measured", 4)
+				if plain {
+					f.in["required"] = append(arr(f.in["required"]), required("other", "plain", "availability"))
+					f.in["evidence"] = array{evidence("other")}
+					f.want["checks"] = append(arr(f.want["checks"]), expectedCheck("other", "held_crediting", C7, nil))
+					f.dim("availability", "GREEN", D7, nil)
+					f.group("Operability", "GREEN", G5)
+					f.runVerdict("PASSED", nil, "green", 0)
+				}
+				sortObjects(arr(f.want["checks"]), "id")
+				assert11(t, f)
+			})
+		}
+	}
 }

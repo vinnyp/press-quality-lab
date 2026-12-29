@@ -115,10 +115,7 @@ func groupState(states map[DimensionStatus]bool) (GroupStatus, Rule) {
 	}
 	return GroupNA, G6
 }
-func verdict(states map[DimensionStatus]bool, comparison ComparisonResult) (object, int) {
-	return verdictWithGap(states, comparison, false)
-}
-func verdictWithGap(states map[DimensionStatus]bool, comparison ComparisonResult, remoteGap bool) (object, int) {
+func verdict(states map[DimensionStatus]bool, comparison ComparisonResult, remoteGap bool) (object, int) {
 	regressed, notMeasured := false, false
 	switch comparison {
 	case ComparisonRegressed:
@@ -289,13 +286,13 @@ func (r *request) evaluate() (object, int) {
 	code := 0
 	switch enum[Request](r.input["request"]) {
 	case Grade:
-		v, c := verdictWithGap(states, enum[ComparisonResult](comparison["result"]), remoteGap)
+		v, c := verdict(states, enum[ComparisonResult](comparison["result"]), remoteGap)
 		code = c
 		o["outcome"] = VerdictOutcome
 		o["verdict"] = v
 		o["comparison"] = comparison
 	case Anchor:
-		own, _ := verdictWithGap(states, NoComparison, remoteGap)
+		own, _ := verdict(states, NoComparison, remoteGap)
 		o["own_verdict"] = own
 		a := r.anchor(own, states, checks, comparison)
 		o["anchor"] = a
@@ -334,7 +331,7 @@ func (r *request) remoteGap(checks, dims array) bool {
 		c := r.byID[str(o["id"])]
 		result := enum[CheckResult](o["result"])
 		remote = remote || result == NotRun
-		substantial = substantial || result == HeldCrediting && !boolean(c["surface"]) && green[enum[Dimension](c["dimension"])]
+		substantial = substantial || enum[Kind](c["kind"]) == Plain && result == HeldCrediting && !boolean(c["surface"]) && green[enum[Dimension](c["dimension"])]
 	}
 	return remote && !substantial
 }

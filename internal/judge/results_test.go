@@ -221,7 +221,7 @@ func TestUnreachableGroupAndVerdictClauses(t *testing.T) {
 	if s != "N/A" || r != G6 {
 		t.Fatalf("G6: %s %s", s, r)
 	}
-	v, code := verdict(map[DimensionStatus]bool{"N/A": true}, "none")
+	v, code := verdict(map[DimensionStatus]bool{"N/A": true}, "none", false)
 	want := object{"token": "PROVISIONAL", "sub_label": "gaps", "plain": "not_measured"}
 	if string(write(v)) != string(write(want)) || code != 4 {
 		t.Fatalf("V2 middle: %s %d", write(v), code)
@@ -231,7 +231,7 @@ func TestUnreachableGroupAndVerdictClauses(t *testing.T) {
 		comparison, token string
 		code              int
 	}{{map[DimensionStatus]bool{"RED": true, "HARNESS": true, "XFAIL": true}, "not_measured", "FAILED", 1}, {map[DimensionStatus]bool{"GREEN": true, "HARNESS": true, "XFAIL": true}, "none", "PROVISIONAL", 4}, {map[DimensionStatus]bool{"GREEN": true, "XFAIL": true}, "none", "PROVISIONAL", 3}} {
-		v, code := verdict(tt.states, ComparisonResult(tt.comparison))
+		v, code := verdict(tt.states, ComparisonResult(tt.comparison), false)
 		if str(v["token"]) != tt.token || code != tt.code {
 			t.Fatalf("verdict precedence: %s %d", write(v), code)
 		}

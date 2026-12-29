@@ -221,7 +221,7 @@ func (r *request) anchor(own object, states map[DimensionStatus]bool, checks arr
 	for _, v := range r.baseline() {
 		e := obj(v)
 		id := str(e["check_id"])
-		if r.inScope[enum[Dimension](e["dimension"])] && (r.byID[id] == nil || r.leftOut(r.byID[id]) && r.inScope[enum[Dimension](r.byID[id]["dimension"])]) && !retired[id] {
+		if r.inScope[enum[Dimension](e["dimension"])] && (r.byID[id] == nil || r.leftOut(r.byID[id])) && !retired[id] {
 			absent = append(absent, id)
 		}
 	}
