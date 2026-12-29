@@ -5499,6 +5499,47 @@
         "file": "internal/corpusrunner/steering_seed_cost_test.go",
         "function": "TestSteeringNewModelSeedCosts"
       }
+    ],
+    "LS0": [
+      {
+        "kind": "test",
+        "file": "internal/ruleset/current_ql_test.go",
+        "function": "TestCurrentQLSteeringPair"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_ql_test.go",
+        "function": "TestCurrentQLHistoricalSteering12"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLMixedSummary"
+      }
+    ],
+    "LS1": [
+      {
+        "kind": "test",
+        "file": "internal/subject/current_ql_test.go",
+        "function": "TestCurrentQLSteeringDeclarations"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLMixedSummary"
+      }
+    ],
+    "LS3": [
+      {
+        "kind": "test",
+        "file": "internal/subject/current_ql_test.go",
+        "function": "TestCurrentQLSteeringDeclarations"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLMissingLive"
+      }
     ]
   }
 }

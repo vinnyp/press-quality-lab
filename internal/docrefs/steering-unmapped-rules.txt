@@ -1,7 +1,1 @@
 # Current clauses awaiting complete proof of their changed rules.
-# LS0: approval and pairing with conformance 2.0 and judge 1.1 are not implemented in U9's path move.
-LS0
-# LS1: existing cases cover earlier versions, but not subject-file version 1.5.
-LS1
-# LS3: existing cases do not cover absent live or the corresponding LS4 exemption.
-LS3

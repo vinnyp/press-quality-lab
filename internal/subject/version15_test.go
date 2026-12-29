@@ -136,6 +136,7 @@ for i, row in enumerate(json.load(sys.stdin)):
 }
 
 // QS14: only an explicit local statement paired with a live writer rejects.
+// QL6 QL9: contradictory offline/live declarations reject a 1.5 file in the shared parser.
 func TestVersion15LivePairs(t *testing.T) {
 	for _, offline := range []any{nil, false, true} {
 		for _, live := range []any{"none", "writes", File{"placeholder": "State the remote effect."}} {

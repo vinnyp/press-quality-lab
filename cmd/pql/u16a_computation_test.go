@@ -21,6 +21,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 )
 
+// QL45: computations keep their scratch home, environment and budget contract.
 func TestU16aComputationRunner(t *testing.T) {
 	w, err := throwaway.BeginAt(filepath.Join(t.TempDir(), "work"))
 	if err != nil {

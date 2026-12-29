@@ -12,6 +12,7 @@ import (
 // checks, invocations, exclusions, omissions or live approval contents, apart
 // from the digest of the subject file itself.
 // QS15
+// QL8 QL9: offline-only declarations change no live or replay check or invocation.
 func TestVersion15LivePlanUnchanged(t *testing.T) {
 	for _, mode := range []Mode{LiveMode, ReplayMode} {
 		t.Run(string(mode), func(t *testing.T) {

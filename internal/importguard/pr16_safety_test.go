@@ -304,7 +304,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/safety_approval_worker_test.go":                "30ea70b780aa1e9a1da54926d25b8e89a944ba83150a147e27997557b1106e45",
 
 	"cmd/pql/offline_released_test.go":                     "7b50c7dd28059d583ef7f4d7d7ebe3000e7ac89903d996968d48fe804bce19b2",
-	"internal/subject/version15_test.go":                   "e6d5fd000358c454058cf796f8d2da78db9c8b9c393d5e680d153263067c9969",
+	"internal/subject/version15_test.go":                   "d7a77cb7dee34c92ff811e1222dedff24b8afbc146c8d2ce50c369e0fb4500d3",
 	"cmd/pql/offline_decision_test.go":                     "2b8cf180ab93cb0f723a1167c2f342a0fceb80aef00772ec7509d21f87724129",
 	"cmd/pql/real_runs_test.go":                            "c621ae428b7f9ff78415e9cf8594a0c93f3ecf4cf72812c6faa5cd4cab943ccd",
 	"cmd/pql/offline_faults_test.go":                       "0e5d2a661449922da9e989718cb71f800a3ba54df7a5a47a270786427a6e5586",
@@ -369,7 +369,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/unconfined/u16a_fix4_test.go":            "8c394d04464e3758d8d8c35672a679d5b3cb308625bab2e118fc7dd324b8b4ca",
 	"cmd/pql/u16a_fix4_process_test.go":                "ca302141d2962a35204775a5b6ebe33b6b920567997cfecb51e392ae9acba4ad",
 	"internal/corpusrunner/u16a_mixed_test.go":         "22a6374348fcec40c3a10bfd20590339e83db6657a57cc9ad5d2005178a42267",
-	"cmd/pql/u16a_computation_test.go":                 "cc064a50efbff2e07e8c6c799d6acf3e63c0950bc7d62e8a09af32ae6b51829d",
+	"cmd/pql/u16a_computation_test.go":                 "2e1a039adfe7040750bfd4aeb0474e94f7a66193071dd59a97dcc3c1a065f0a2",
 	"cmd/pql/u16a_observation_test.go":                 "a401dc1634dd20ea8eac0b3e54697712388664b6dec73a9c70d129680e1ad402",
 	"cmd/pql/u15_leak_process_test.go":                 "20b3656ac125c270b4c45eabf9cc7710443eddea9dbe4d3c9b95a01eddb0e1fb",
 	"internal/mcp/second_fix_test.go":                  "44636f08b50141c0e131cd3a8bdf77cfe0092de4d7025d2818f91b20aa29c4bb",

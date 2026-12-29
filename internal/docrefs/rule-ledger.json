@@ -2919,6 +2919,190 @@
         "file": "internal/ruleset/ruleset_test.go",
         "function": "TestApprovalLifecycle"
       }
+    ],
+    "QL2": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      }
+    ],
+    "QL4": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_ql_test.go",
+        "function": "TestCurrentQLCrossLaneOffline"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_ql_test.go",
+        "function": "TestCurrentQLCarriedStanding"
+      }
+    ],
+    "QL5": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLMixedSummary"
+      }
+    ],
+    "QL6": [
+      {
+        "kind": "test",
+        "file": "internal/plan/current_ql_test.go",
+        "function": "TestCurrentQLOfflineIdentity"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15LivePairs"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_home_test.go",
+        "function": "TestOfflineHomeFactsNoPlacesAndRootOrder"
+      }
+    ],
+    "QL7": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      }
+    ],
+    "QL8": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/version15_test.go",
+        "function": "TestVersion15LivePlanUnchanged"
+      }
+    ],
+    "QL12": [
+      {
+        "kind": "test",
+        "file": "internal/subject/current_ql_test.go",
+        "function": "TestCurrentQLToolMembers"
+      }
+    ],
+    "QL19": [
+      {
+        "kind": "test",
+        "file": "internal/subject/create_test.go",
+        "function": "TestCreateVersion15"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/create_test.go",
+        "function": "TestCreate"
+      }
+    ],
+    "QL20": [
+      {
+        "kind": "test",
+        "file": "internal/subject/current_ql_test.go",
+        "function": "TestCurrentQLCommandBound"
+      }
+    ],
+    "QL38": [
+      {
+        "kind": "test",
+        "file": "internal/unconfined/rules_test.go",
+        "function": "TestKnownFast"
+      }
+    ],
+    "QL45": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/u16a_computation_test.go",
+        "function": "TestU16aComputationRunner"
+      }
+    ],
+    "QL54": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      },
+      {
+        "kind": "test",
+        "file": "internal/recording/current_ql_test.go",
+        "function": "TestCurrentQLRecordingPair"
+      }
+    ],
+    "QL55": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      },
+      {
+        "kind": "test",
+        "file": "internal/recording/current_ql_test.go",
+        "function": "TestCurrentQLRecordingPair"
+      }
+    ],
+    "QL58": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLApprovalFlags"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_ql_test.go",
+        "function": "TestCurrentQLRefusalReport"
+      }
+    ],
+    "QL60": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_ql_test.go",
+        "function": "TestCurrentQLRefusalReport"
+      }
+    ],
+    "QL9": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLMissingLive"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/current_ql_test.go",
+        "function": "TestCurrentQLSteeringDeclarations"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15LivePairs"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/version15_test.go",
+        "function": "TestVersion15LivePlanUnchanged"
+      }
+    ],
+    "QL59": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLMissingLive"
+      }
     ]
   }
 }

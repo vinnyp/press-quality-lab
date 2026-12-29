@@ -90,6 +90,7 @@ func TestOfflineSourceAbsentHomeStillRuns(t *testing.T) {
 }
 
 // QS16
+// QL6: offline comparison reads root paths and reports an unused live list.
 func TestOfflineHomeFactsNoPlacesAndRootOrder(t *testing.T) {
 	for _, root := range []bool{false, true} {
 		t.Run(map[bool]string{false: "none", true: "root"}[root], func(t *testing.T) {
