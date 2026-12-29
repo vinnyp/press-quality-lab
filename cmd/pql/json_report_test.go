@@ -12,6 +12,8 @@ import (
 
 // QE23: this test checks the clause's behavior.
 func TestRejectedJSONReport(t *testing.T) {
+	// QE23
+
 	old := collectionDependencies
 	t.Cleanup(func() { collectionDependencies = old })
 	collectionDependencies = func(o commandOptions) grade.Dependencies {

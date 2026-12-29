@@ -68,6 +68,8 @@ func TestBaselineStandingComparison(t *testing.T) {
 }
 
 func TestMachineFactsSubstitution(t *testing.T) {
+	// QE19
+
 	// QE19: only independently read machine and build facts replace expectations.
 	c, in, _, _ := fixture(t, "case-069")
 	host := map[string]any{"os_version": "independent", "os_build": nil, "arch": nil}
@@ -83,6 +85,8 @@ func TestMachineFactsSubstitution(t *testing.T) {
 }
 
 func TestMachineBaselineSubstitution(t *testing.T) {
+	// QE19
+
 	// QR5/QR22: offline baselines carry rules provenance and no per-entry host
 	// standing, regardless of which measured results or carried entries they hold.
 	for _, status := range []string{"held_crediting", "held_non_crediting", "failed", "failed_expected", "out_of_scope", "unobserved"} {

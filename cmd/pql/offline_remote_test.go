@@ -318,6 +318,8 @@ func TestOfflineSharedProbeStarts(t *testing.T) {
 
 // QO8
 func TestOfflineGuardGradeExit(t *testing.T) {
+	// QE16
+
 	s, log := remoteStartSource(t, "Commands:\n  purge  (hidden) purge\n", 0)
 	sub, parseErr := subject.Parse([]byte(pipelineSubject))
 	if parseErr != nil {

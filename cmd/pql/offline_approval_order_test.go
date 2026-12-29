@@ -19,6 +19,8 @@ import (
 )
 
 func TestOfflineApprovalOrder(t *testing.T) {
+	// QE26
+
 	for _, fault := range []string{"none", "file", "baseline", "precheck", "anchor", "declined"} {
 		t.Run(fault, func(t *testing.T) {
 			s, log := remoteStartSource(t, "", 0)

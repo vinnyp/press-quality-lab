@@ -3247,6 +3247,289 @@
         "file": "cmd/pql/current_qp_test.go",
         "function": "TestCurrentQP21Pipeline"
       }
+    ],
+    "QE4": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qe_test.go",
+        "function": "TestCurrentForeignSelectionStops"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20RemoteMissing"
+      }
+    ],
+    "QE16": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qe_test.go",
+        "function": "TestCurrentExitClassification"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qe_test.go",
+        "function": "TestCurrentForeignSelectionStops"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineApprovalMissingAndFlag"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_scripted_test.go",
+        "function": "TestOfflineTerminalApproval"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineApprovalFlagSyntaxAndMode"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineGuardGradeExit"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_review_regression_test.go",
+        "function": "TestReviewQA4ComputationSeed"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentRemovedFlags"
+      }
+    ],
+    "QE17": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentHelpActionAndStoreDisclosure"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentRecordDeletionGuide"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentPublishedVersions"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20Write"
+      }
+    ],
+    "QE18": [
+      {
+        "kind": "test",
+        "file": "internal/record/pr10_mask_test.go",
+        "function": "TestPR10Masking"
+      },
+      {
+        "kind": "test",
+        "file": "internal/record/stdin_test.go",
+        "function": "TestDeclaredStdinMasking"
+      },
+      {
+        "kind": "test",
+        "file": "internal/record/stdin_test.go",
+        "function": "TestDeclaredStdinCanaryOverlap"
+      }
+    ],
+    "QE19": [
+      {
+        "kind": "test",
+        "file": "internal/corpusrunner/current_qe_test.go",
+        "function": "TestCurrentIndependentRulesComparison"
+      },
+      {
+        "kind": "test",
+        "file": "internal/corpusrunner/standing_test.go",
+        "function": "TestMachineFactsSubstitution"
+      },
+      {
+        "kind": "test",
+        "file": "internal/corpusrunner/report_test.go",
+        "function": "TestReportMachineFactsSubstitution"
+      },
+      {
+        "kind": "test",
+        "file": "internal/corpusrunner/controls_test.go",
+        "function": "TestResultAndRatchet"
+      },
+      {
+        "kind": "test",
+        "file": "internal/corpusrunner/standing_test.go",
+        "function": "TestMachineBaselineSubstitution"
+      },
+      {
+        "kind": "test",
+        "file": "internal/corpusrunner/standing_test.go",
+        "function": "TestStoredStandingComparison"
+      }
+    ],
+    "QE23": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qe_test.go",
+        "function": "TestCurrentPipelineOrder"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qe_test.go",
+        "function": "TestCurrentSubjectBeforeBaseline"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/refusal_facts_test.go",
+        "function": "TestOfflineRefusalFactsAtEachStep"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentPublishedVersions"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentRemovedFlags"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentForeignRefusalEdits"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_facts_test.go",
+        "function": "TestResultRulesSurfaces"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/listed_schema_test.go",
+        "function": "TestReportListedSchema"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/json_report_test.go",
+        "function": "TestRejectedJSONReport"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentSnapshotBeforeControls"
+      }
+    ],
+    "QE1": [
+      {
+        "kind": "test",
+        "file": "internal/ruleset/current_qe_test.go",
+        "function": "TestCurrentDraftVersion"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestApprovalLifecycle"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentPublishedVersions"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20Write"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20LegacyCompare"
+      },
+      {
+        "kind": "test",
+        "file": "internal/recording/current_qe_test.go",
+        "function": "TestCurrentRecordingVersions"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/create_test.go",
+        "function": "TestCreate"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15Declarations"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_record.py",
+        "function": "test_could_not_start_and_shell_reserved_exit_codes"
+      }
+    ],
+    "QD6": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentHelpActionAndStoreDisclosure"
+      }
+    ],
+    "QE26": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentHelpActionAndStoreDisclosure"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentForeignRefusalEdits"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineWarningAndEdits"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineApprovalMissingAndFlag"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineApprovalFlagSyntaxAndMode"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineFileEditsAndDestructiveSelection"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_scripted_test.go",
+        "function": "TestOfflineTerminalApproval"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_scripted_test.go",
+        "function": "TestOfflineApprovalBeforeSyntheticStart"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_approval_order_test.go",
+        "function": "TestOfflineApprovalOrder"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentDestructiveWarningPlan"
+      }
     ]
   }
 }

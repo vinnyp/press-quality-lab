@@ -254,6 +254,8 @@ func schemaPython(t *testing.T) []string {
 // QR20 QR21: the list approves by digest, and an approved version's rules
 // never change.
 func TestApprovalLifecycle(t *testing.T) {
+	// QE1
+
 	python := schemaPython(t)
 	out, err := exec.Command("sh", "-c", `set -eu; p=$(mktemp -d "${TMPDIR:-/tmp}/pql-ruleset.XXXXXX"); test -n "$p"; printf "%s" "$p"`).CombinedOutput()
 	if err != nil {

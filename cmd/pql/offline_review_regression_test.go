@@ -94,6 +94,8 @@ func reviewWrite(t *testing.T, name, value string, mode os.FileMode) {
 }
 
 func TestReviewQA4ComputationSeed(t *testing.T) {
+	// QE16
+
 	if os.Geteuid() == 0 {
 		t.Skip("real source refuses root")
 	}

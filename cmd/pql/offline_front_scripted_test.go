@@ -21,6 +21,8 @@ import (
 )
 
 func TestOfflineTerminalApproval(t *testing.T) {
+	// QE16 QE26
+
 	saved := liveTerminalCheck
 	t.Cleanup(func() { liveTerminalCheck = saved })
 	for _, terminal := range []bool{false, true} {
@@ -73,6 +75,8 @@ func TestOfflineTerminalApproval(t *testing.T) {
 }
 
 func TestOfflineApprovalBeforeSyntheticStart(t *testing.T) {
+	// QE26
+
 	saved := liveTerminalCheck
 	t.Cleanup(func() { liveTerminalCheck = saved })
 	liveTerminalCheck = func(*os.File) bool { return true }

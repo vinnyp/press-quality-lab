@@ -143,6 +143,8 @@ func TestCurrentFixedSetThroughCollection(t *testing.T) {
 // QE1 QE23: the normal publication path writes the current independent format
 // versions, without obsolete offline standing members.
 func TestCurrentPublishedVersions(t *testing.T) {
+	// QE17 QE23 QE1
+
 	o, d, saved := fixture(t)
 	var result Result
 	d.Result = &result

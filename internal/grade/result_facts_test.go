@@ -37,6 +37,8 @@ func TestResultRulesBeforeSubject(t *testing.T) {
 // QE22 QE27: publication preserves rules identity and statements on every surface.
 // QR20
 func TestResultRulesSurfaces(t *testing.T) {
+	// QE23
+
 	for _, mode := range []string{"offline", "live", "replay"} {
 		for _, kind := range []string{"unknown_commit", "no_match", "approved"} {
 			t.Run(mode+"/"+kind, func(t *testing.T) {

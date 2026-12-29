@@ -159,6 +159,8 @@ func TestComparatorMutations(t *testing.T) {
 	assertError(t, sameFields(map[string]any{"scope": []any{"a", "a"}}, map[string]any{"scope": []any{"a", "b"}}, []string{"scope"}), "field scope differs or is absent")
 }
 func TestResultAndRatchet(t *testing.T) {
+	// QE19
+
 	c, input, _, _ := fixture(t, "case-001")
 	r := result{Exit: expectedExit(t, c), Record: map[string]any{"judge_input": input, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": c.Expect["host"], "standing": c.Expect["standing"]}}
 	fillOfflineRecordFixture(c, r.Record)

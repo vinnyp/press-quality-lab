@@ -13,6 +13,8 @@ import (
 )
 
 func TestOfflineApprovalMissingAndFlag(t *testing.T) {
+	// QE16 QE26
+
 	for _, input := range []string{"", "yes\n"} {
 		for _, flag := range []bool{false, true} {
 			var diagnostic bytes.Buffer
@@ -39,6 +41,8 @@ func TestOfflineApprovalMissingAndFlag(t *testing.T) {
 
 // QR22
 func TestOfflineWarningAndEdits(t *testing.T) {
+	// QE26
+
 	p := grade.Planned{Binary: grade.Executable{Path: "/synthetic/bin\n\x1b"}, Subject: subject.File{"subject_file_version": "1.5", "commands": plan.Array{plan.Object{"words": plan.Array{"unknown"}}, plan.Object{"words": plan.Array{"delete"}, "changes_remote": false, "class": "destructive"}}}}
 	p.Plan.Checks = []plan.Check{{ID: "a", Keys: []plan.Object{{"words": plan.Array{"delete"}}}}}
 	var diagnostic bytes.Buffer
@@ -70,6 +74,8 @@ func TestOfflineWarningAndEdits(t *testing.T) {
 }
 
 func TestOfflineApprovalFlagSyntaxAndMode(t *testing.T) {
+	// QE16 QE26
+
 	savedGrade, savedAnchor := runGrade, runAnchor
 	t.Cleanup(func() { runGrade, runAnchor = savedGrade, savedAnchor })
 	for _, command := range []string{"grade", "anchor"} {
@@ -111,6 +117,8 @@ func TestOfflineApprovalFlagSyntaxAndMode(t *testing.T) {
 }
 
 func TestOfflineFileEditsAndDestructiveSelection(t *testing.T) {
+	// QE26
+
 	p := grade.Planned{Subject: subject.File{"subject_file_version": "1.5", "commands": plan.Array{
 		plan.Object{"words": plan.Array{"records"}, "changes_remote": false},
 		plan.Object{"words": plan.Array{"records", "purge"}, "changes_remote": false, "class": "destructive"},

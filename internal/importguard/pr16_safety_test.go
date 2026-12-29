@@ -304,7 +304,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/safety_approval_worker_test.go":                "30ea70b780aa1e9a1da54926d25b8e89a944ba83150a147e27997557b1106e45",
 
 	"cmd/pql/offline_released_test.go":                     "7b50c7dd28059d583ef7f4d7d7ebe3000e7ac89903d996968d48fe804bce19b2",
-	"internal/subject/version15_test.go":                   "d7a77cb7dee34c92ff811e1222dedff24b8afbc146c8d2ce50c369e0fb4500d3",
+	"internal/subject/version15_test.go":                   "3aa3c32483f28364af0cb13ad7b602f0dde9bd3f64589854bc3add8a599cc3c6",
 	"cmd/pql/offline_decision_test.go":                     "2b8cf180ab93cb0f723a1167c2f342a0fceb80aef00772ec7509d21f87724129",
 	"cmd/pql/real_runs_test.go":                            "c621ae428b7f9ff78415e9cf8594a0c93f3ecf4cf72812c6faa5cd4cab943ccd",
 	"cmd/pql/offline_faults_test.go":                       "094f57b283152e077709224c3165489b6d4f576d6275ddf4943547daf48a4715",
@@ -419,7 +419,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/source_release_test.go":                   "17e6bd6d48dd7f2bed020d646c83cafabf32b4e2aee3204dd8a8eded688eb211",
 	"cmd/pql/initlist_test.go":                         "6fa137d5a4dde8f3684928f4e8511d3698105330d5be7672ff59600d20a86c8b",
 	"internal/collectionkit/gate_test.go":              "94db9e57fa4cd5e034c7bcd1474e72f1a8f378bb050ecf3e7cfae4579e2a99c9",
-	"cmd/pql/create_test.go":                           "4aa811bd120b2ec034f946dc6b8ad5b6e6cb19bbfb9dbfd4beb18155e3d0e9a4",
+	"cmd/pql/create_test.go":                           "725ba241ce848f32d151f0bee9aba08e30a9a161e0ca64f655f30d5c1bb65c32",
 	"cmd/pql/hidden_darwin_test.go":                    "d2e66d72ad94d8661fb9aca9660ed564b2551d7137270c6c5bddcf5438a91112",
 	"cmd/pql/hidden_selftest_darwin_test.go":           "7383f99326b3013b444d991d25051a2a699941fe5184a8a5d30ffc8e5a95fa96",
 	"cmd/pql/hidden_selftest_test.go":                  "8734be4fe52b4ff1780b7f23326d1b77d36b42ba4ac01598069f71f0e1c904e1",
@@ -428,11 +428,11 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/pipeline_test.go":                         "1cc5fa363b0c3bc7662cc4e4baaaecc049acf54cfca463c99115c138771f51af",
 	"internal/collectionkit/subject_test.go":           "031397c333c893706cdd1da62dc5fed7133c0cf1649ebb59f29cd2df90b45885",
 	"internal/corpusrunner/offline_capture_test.go":    "54a5fab7f944eccbf5c56d24adc8569ae8571e950415fe5630af56fbe97eee3e",
-	"internal/corpusrunner/controls_test.go":           "2955660087f999e9d782f9c42f96db38082883a83682262caa535196806f7eba",
+	"internal/corpusrunner/controls_test.go":           "24303a12a86e3e308ae1fbb7dd7f817bad92c74703e29ff69a8542e2fb5af47d",
 	"internal/corpusrunner/fakeclaude_test.go":         "f0c6abd9c6b42ad578cf2845ca4f5a143525c87d3ea9dc187c1006fa5138c1bc",
 	"internal/corpusrunner/placeholders_test.go":       "528207936e8087327dd5b3fa0d0eb24501b4fbd92d9f39c5d0c48ba205c16380",
 	"internal/corpusrunner/runner_test.go":             "1c9282644498bed2da98f91ea2116e172ec8c2f68f57443f96b8b0fab9f5b568",
-	"internal/docrefs/ledger_test.go":                  "7390c55f302e1054c1790726f3c318b00c3bdadd0dfe9937d875f754778238e4",
+	"internal/docrefs/ledger_test.go":                  "8f9d4f181958b1413e061d0064fbb5c170395c4a2a27ad9afb6e5facd800481c",
 	"internal/formtest/form_test.go":                   "39ff7dbe88540c03a09209ef1c441ae42cbb1adedea6bbee8230cc898b7b0a4e",
 	"internal/importguard/gate_test.go":                "a54047988fb63eada0ea1e6085ebbb5398cf9a316af397cd1d558ff3d46022c4",
 	"internal/importguard/importguard_test.go":         "a3d34bd3d93310e67a5d51fca59238ac7698217e9249f8949b59adaad1dc9476",
@@ -446,7 +446,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/races_test.go":                 "80294b7b84968e95d0f1e5ec9f256efa5611c84845017885c6745d1a16ba334a",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
 	"cmd/pql/claude_compat_test.go":                    "692fa306f70a04b1eb8a9a60637218b46918ba5ccd95780d28e950864dce1d5d",
-	"internal/ruleset/ruleset_test.go":                 "d995cbb16cfe91c9e44d3a6ce8599301a3e0b8e44a0dd9f63f277f8d781172d6",
+	"internal/ruleset/ruleset_test.go":                 "47e4ca18c269ad0c22aa77cf36819e5e6abca6f9ba74ffb084d8412ebc9889ce",
 }
 
 func processTestDigest(data []byte) (string, bool, error) {

@@ -35,6 +35,8 @@ func TestReportComparison(t *testing.T) {
 }
 
 func TestReportMachineFactsSubstitution(t *testing.T) {
+	// QE19
+
 	for _, field := range []string{"host", "binary_commit"} {
 		t.Run(field, func(t *testing.T) {
 			c, in, _, _ := fixture(t, "case-069")

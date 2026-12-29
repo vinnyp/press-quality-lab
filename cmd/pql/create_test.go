@@ -13,6 +13,8 @@ import (
 )
 
 func TestCreate(t *testing.T) {
+	// QE1
+
 	// QS5: output expectations are independently enumerated from allowed locations.
 	var out, diagnostic bytes.Buffer
 	if code := run([]string{"create", "bin/subject"}, bytes.NewReader(nil), &out, &diagnostic); code != 0 {

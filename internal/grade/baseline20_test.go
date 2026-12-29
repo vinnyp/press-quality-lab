@@ -162,6 +162,8 @@ func TestBaseline20Rules(t *testing.T) {
 // QR5, QR19, QR22: the written offline baseline round trips with provenance,
 // retains no standings, and uses the new version strings.
 func TestBaseline20Write(t *testing.T) {
+	// QE17 QE1
+
 	old := baseline20Fixture(t)
 	rules, err := ruleset.Current()
 	if err != nil {
@@ -189,6 +191,8 @@ func TestBaseline20Write(t *testing.T) {
 // QE4, QO8: a stable id whose command was relabelled remote is missing even
 // though it still occurs in the plan, and its cause names that command.
 func TestBaseline20RemoteMissing(t *testing.T) {
+	// QE4
+
 	old := baseline20Fixture(t)
 	entry := subjectObject(subjectArray(subjectObject(old["baseline"])["entries"])[0])
 	id := stringValue(entry["check_id"])
@@ -217,6 +221,8 @@ func baseline20Result(t *testing.T) Result {
 // These tests enter through the named reader and pass only baseline.entries
 // to the real judge; the stored rulebook version stays 1.0.
 func TestBaseline20LegacyCompare(t *testing.T) {
+	// QE1
+
 	for _, mode := range []string{"live", "replay"} {
 		for _, version := range []string{"1.2", "1.3", "1.4", "1.5", "2.0"} {
 			t.Run(mode+"_"+strings.ReplaceAll(version, ".", "_"), func(t *testing.T) {

@@ -1,13 +1,4 @@
 # Current clauses awaiting proof of the changed rules; historical cases do not prove new behaviour.
-QD6
-QE1
-QE16
-QE17
-QE18
-QE19
-QE23
-QE26
-QE4
 QT5
 QT6
 QT7

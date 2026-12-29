@@ -369,7 +369,7 @@ func ledgerProblemsWithPolicy(root, cases string, rules map[string]bool, mapping
 		}
 		if gr15[id] && !pending[id] {
 			kind := "macos_evidence"
-			if portable && (id == "QH12" || id == "QH13") {
+			if portable && (id == "QH12" || id == "QH13" || id == "QE18") {
 				kind = "test"
 			}
 			evidence := false

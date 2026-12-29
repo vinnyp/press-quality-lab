@@ -21,6 +21,8 @@ func version15Fixture(t *testing.T) File {
 // QS1, QS5, QS6, QS15, QS16, QL9: new declarations have no placeholder
 // positions, preserve character bounds, and remain unavailable in older files.
 func TestVersion15Declarations(t *testing.T) {
+	// QE1
+
 	documents := strictjson.Array{}
 	check := func(t *testing.T, s File, rule string, schema bool) {
 		t.Helper()

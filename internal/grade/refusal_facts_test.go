@@ -14,6 +14,8 @@ import (
 )
 
 func TestOfflineRefusalFactsAtEachStep(t *testing.T) {
+	// QE23
+
 	// QE23 QE27: root, approved-list, subject, baseline, pre-check and approval stops.
 	for _, point := range []string{"root", "rules", "subject", "baseline", "precheck", "approval"} {
 		t.Run(point, func(t *testing.T) {
