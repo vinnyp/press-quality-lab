@@ -101,8 +101,10 @@ def check_behaviour2(document):
 
 def form_digest(form, source):
     """QT5: hash one source file, or the build-selected source manifest."""
-    if source.is_file():
-        return RECORDER['digest'](source.read_bytes())
+    # Single-file forms use the same source selection as the manual recorder.
+    single = source / (form + '.txt') if source.is_dir() else source
+    if single.is_file():
+        return RECORDER['digest'](single.read_bytes())
     result = subprocess.run(['go', 'list', '-json', '-tags', 'form_' + form.replace('-', '_'), '.'],
                             cwd=source, check=True, capture_output=True, text=True)
     info = json.loads(result.stdout)

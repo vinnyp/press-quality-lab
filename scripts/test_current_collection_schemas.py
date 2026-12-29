@@ -146,7 +146,7 @@ class CurrentSchemasTest(unittest.TestCase):
     def test_current_cases(self):
         v = validator('case.schema.json')
         cases = [json.loads(p.read_text()) for p in sorted((KIT / 'cases').glob('*/case.json'))]
-        self.assertEqual(len(cases), 671)
+        self.assertEqual(len(cases), 691)
         steering = ROOT / 'docs/specs/steering'
         resources = [(p.name, Resource.from_contents(json.loads(p.read_text())))
                      for p in (steering / 'schema').glob('*.json')]
@@ -154,7 +154,7 @@ class CurrentSchemasTest(unittest.TestCase):
                                   registry=Registry().with_resources(resources))
         for p in sorted((steering / 'cases').glob('*/case.json')):
             self.assert_valid(sv, json.loads(p.read_text()))
-        self.assertEqual({c['input']['mode'] for c in cases}, {'live', 'replay'})
+        self.assertEqual({c['input']['mode'] for c in cases}, {'offline', 'live', 'replay'})
         for c in cases:
             self.assert_valid(v, c)
 
@@ -162,7 +162,7 @@ class CurrentSchemasTest(unittest.TestCase):
         # QT6: all current cases, plus offline and derivation-only examples.
         v = validator('case.schema.json')
         cases = [json.loads(p.read_text()) for p in sorted((KIT / 'cases').glob('*/case.json'))]
-        self.assertEqual(len(cases), 671)
+        self.assertEqual(len(cases), 691)
         offline = copy.deepcopy(next(c for c in cases if c['kind'] == 'judge-checked' and 'judge_exit_code' not in c['expect']))
         offline['input'].update(mode='offline', live=None, form='synthetic')
         offline['invocations'] = []

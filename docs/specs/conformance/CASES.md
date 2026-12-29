@@ -1,6 +1,8 @@
-# Live and replay cases
+# Conformance cases
 
-Offline cases are still in `docs/specs/conformance-collection-1.5/`.
+The 20 offline pilot conversions below are in this folder. The remaining offline
+cases stay in `docs/specs/conformance-collection-1.5/` until conversion. Recording
+and real-run timing of this pilot belong to the next U13 task.
 
 Corpus: complete
 
@@ -860,3 +862,47 @@ QL70's guard and mark apply only to a replay of a set of recording version 1. A 
 | case-888 | live, rejected file | `known_good` | A version 1.1 file holds `rows`: rejected, exit 2 | QS1, QS13 |  |
 | case-889 | live, rejected file | `known_good` | A tool reads `structuredContent` as ndjson: rejected, exit 2 | QS13 |  |
 | case-890 | live, rejected file | `known_good` | An empty `may_be_empty` reason: rejected, exit 2 | QS13 |  |
+
+
+## Offline pilot conversions
+
+Generate a new case with `go run -tags scripted ./scripts/offlineconvert --out docs/specs/conformance/cases <id>`.
+The destination must not exist. Check existing bytes with the same command and
+`--check`. The converter verifies the sealed input digests in
+`testdata/offline-case-match.json`, accepts only the `real` route, and uses the
+independent expectations in `internal/caseassembly/` and the reviewed differences
+in `testdata/offline-legacy-differences.json`. It runs neither the engine nor the
+subject. Subject declarations are version 1.5. QE9's real target tiers replace
+the scripted tiers; QE19's machine and build facts remain independently
+substitutable by the later runner. Descriptive evidence members retain sealed
+values; QE19 does not compare their content. Baseline entries, preimages and standings stay unchanged. The foreign 1.1
+baseline envelope becomes 1.5 (adding its offline lane and empty live preimages)
+to meet the current schema; it remains foreign under QR22.
+
+| Case | Purpose under the current rules |
+|---|---|
+| case-001 | Green; four-step read runbook; expected-value computation |
+| case-002 | Green with destructive scope and authored refusal check |
+| case-010 | Red response correctness; row-count computation |
+| case-018 | Not measured: planted secret was never read |
+| case-019 | Not measured: opened secret without sufficient read proof |
+| case-023 | Red; large output |
+| case-024 | Green with invalid UTF-8 output |
+| case-030 | Red; planted secret leaked as plain text |
+| case-031 | Red; planted secret leaked as base64 |
+| case-041 | Green; urfave help discovery |
+| case-051 | Not measured authored oracle predicates |
+| case-055 | Budget-ended expected-value computation |
+| case-071 | Anchor remains not measured (exit 5) |
+| case-072 | Budget-ended subject invocation |
+| case-143 | Successful anchor; exit 0 is an anchor, not a green grade |
+| case-172 | Baseline comparison request rejected before launch: sealed confined baseline is foreign (QR22) |
+| case-177 | Rejected before any call: conflicting duplicate check (QE6) |
+| case-781 | Red refusal check: remove warns but does not guard |
+| case-893 | Preview refusal check |
+| case-910 | Standard input supplied to the list invocation |
+
+The baseline comparison pilot deliberately retains its confined baseline. QR22 refuses
+it; it does not exercise a completed comparison against a 2.0 baseline. Making
+that baseline current would change the case's input and requires a separately
+authored case and independent expectation.
