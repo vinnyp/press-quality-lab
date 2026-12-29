@@ -13,8 +13,7 @@ import (
 )
 
 // OfflineDiscoveryCalls derives only the discovery portion of expect.calls.
-// It does not supply a complete call expectation: QD4's effect on the other
-// subject calls must be settled before that expectation can be completed.
+// OfflineStartedCalls adds the other calls under section 2's call-start rule.
 // behaviour is the sealed form's recording, never an engine observation.
 // Host faults are deliberately ignored, as QT8 requires for real cases.
 func OfflineDiscoveryCalls(c Case, subject, behaviour map[string]any) ([]any, error) {
