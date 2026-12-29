@@ -204,6 +204,8 @@ def privacy(data, names=None, executable=False):
         if re.search(r'/(?:Use[r]s|ho[m]e)/[^/\s]+|/roo[t](?:/|\b)', text):
             raise ValueError('home path in recorded text')
         paths = re.sub(r'(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]*://[^\s"<>]+', '<url>', text)
+        # QA4 templates are literal recording keys, not expanded host paths.
+        paths = re.sub(r'\{(?:SEED|SUBJECT_DIR|CAPTURE:[^{}]+)\}', 'relative', paths)
         if ABSOLUTE.search(paths) and not (executable and re.fullmatch(r'/(?:usr/)?bin/[^/\s]+', text)):
             raise ValueError('absolute path in recorded text')
         if any(match.group() != MASK.decode() for match in CANARY.finditer(text)):
@@ -361,12 +363,16 @@ def group_exists(pgid):
         return True
     except ProcessLookupError:
         return False
+    except PermissionError:
+        # macOS can retain a group containing only ended processes. It exists
+        # until the kernel reaps it, even though it cannot be signalled.
+        return True
 
 
 def end_group(proc):
     try:
         os.killpg(proc.pid, signal.SIGKILL)
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):
         pass
     proc.wait()
     deadline = time.monotonic() + 5
@@ -465,7 +471,7 @@ def calibrate(root):
             raise ValueError('read calibration did not move access time')
 
 
-def run_call(executable, call, home, computations):
+def run_call(executable, call, home, computations, inputs=None):
     key = call['key']
     canary, planted, planted_before = None, None, None
     if key['home'] == 'planted':
@@ -487,7 +493,7 @@ def run_call(executable, call, home, computations):
                 raise ValueError('invalid capture path')
             path = home / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
+            path.write_bytes(content if isinstance(content, bytes) else content.encode('utf-8'))
     before, _ = snapshot(home, canary, call.get('secret', {}).get('path'))
     if planted:
         info = planted.stat()
@@ -515,6 +521,12 @@ def run_call(executable, call, home, computations):
             args[0] = str(computations[args[0]][0])
             if digest(Path(args[0]).read_bytes()) != computations[key['computation'][0]][1]:
                 raise ValueError('private computation copy changed')
+        if inputs is not None:
+            for index, arg in enumerate(args):
+                arg = arg.replace('{SEED}', str(inputs / 'seed')).replace('{SUBJECT_DIR}', str(inputs))
+                for name in call.get('captures', {}):
+                    arg = arg.replace('{CAPTURE:' + name + '}', str(home / name))
+                args[index] = arg
     end, outputs, counts = execute(args, home, env, stdin.encode() if stdin is not None else None, call['budget_seconds'])
     planted_result = None
     if planted:
@@ -649,6 +661,22 @@ def record(form, plan, seed, output, source=None, source_sha256=None, computatio
         executable_sha = digest(executable.read_bytes())
         computation_root = computation_root or (source.parent if source else ROOT / 'testdata/offline-subject')
         computations = {}
+        inputs = root / 'inputs'
+        inputs.mkdir(mode=0o700)
+        (inputs / 'seed').mkdir(mode=0o700)
+        copy_seed(seed, inputs / 'seed')
+        (inputs / 'bin').mkdir(mode=0o700)
+        shutil.copyfile(executable, inputs / 'bin/subject')
+        (inputs / 'bin/subject').chmod(0o700)
+        for call in calls:
+            for name in call.get('declared_files', []):
+                original = computation_root / name
+                if (not relative(name) or original.is_symlink() or not original.is_file()
+                        or not original.resolve().is_relative_to(computation_root.resolve())):
+                    raise ValueError('declared computation file escapes source root')
+                target = inputs / name
+                target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                shutil.copyfile(original, target)
         for call in calls:
             args = call['key']['computation']
             if args and not args[0].startswith('/') and args[0] not in computations:
@@ -662,11 +690,21 @@ def record(form, plan, seed, output, source=None, source_sha256=None, computatio
                 copy.write_bytes(data)
                 copy.chmod(0o700)
                 computations[args[0]] = (copy, digest(data))
-        homes, invocations = {}, []
+        homes, invocations, captured = {}, [], {}
         if any(c['key']['home'] == 'planted' for c in calls):
             calibrate(root)
         for index, call in enumerate(calls):
+            call = dict(call)
             key = call['key']
+            if key['computation']:
+                capture_names = {name for arg in key['computation'] for name in re.findall(r'\{CAPTURE:([^{}]+)\}', arg)}
+                captures = dict(call.get('captures', {}))
+                for name in capture_names - captures.keys():
+                    previous = captured.get((key['runbook'], name))
+                    if previous is None or previous['cut']:
+                        raise ValueError('computation capture absent or cut')
+                    captures[name] = base64.b64decode(previous['kept'])
+                call['captures'] = captures
             shared = ('runbook', key['runbook']) if key['home'] == 'runbook' else ('call', index)
             if 'refusal' in key:
                 refusal = key['refusal']
@@ -680,7 +718,10 @@ def record(form, plan, seed, output, source=None, source_sha256=None, computatio
                 homes[shared] = home
             if digest(executable.read_bytes()) != executable_sha:
                 raise ValueError('private subject copy changed')
-            invocations.append({'key': key, 'run': run_call(executable, call, homes[shared], computations)})
+            run = run_call(executable, call, homes[shared], computations, inputs)
+            invocations.append({'key': key, 'run': run})
+            if key['computation'] is None and key['runbook'] is not None:
+                captured[(key['runbook'], key['step'])] = run['stdout']
         document = {'behaviour_version': '2.0', 'form': form, 'form_sha256': sha, 'system': system,
                     'invocations': invocations}
         if output.exists() or output.is_symlink():

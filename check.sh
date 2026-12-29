@@ -303,6 +303,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_live_coverage.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_make_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_record.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_compare_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/check-recordings.py --tracked
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_masking_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_behaviour.py

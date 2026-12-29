@@ -182,6 +182,41 @@ for index, value in enumerate(forms):
         self.assertTrue(child.stdout.closed)
         self.assertTrue(child.stderr.closed)
 
+    def test_ended_group_permission_error(self):
+        with patch.object(os, 'killpg', side_effect=[PermissionError(), ProcessLookupError()]):
+            self.assertTrue(R['group_exists'](123))
+            self.assertFalse(R['group_exists'](123))
+        child = Mock(pid=123)
+        with patch.object(os, 'killpg', side_effect=[PermissionError(), PermissionError(), ProcessLookupError()]):
+            R['end_group'](child)
+        child.wait.assert_called_once_with()
+
+    def test_computation_template_is_not_absolute(self):
+        for template in ('{SEED}/data.json', '{SUBJECT_DIR}/bin/subject', '{CAPTURE:first}'):
+            R['privacy'](template, set())
+        with self.assertRaisesRegex(ValueError, 'absolute path'):
+            R['privacy']('/tmp/data.json', set())
+
+    def test_computation_expands_templates_and_captures_bytes(self):
+        (self.seed / 'number').write_text('42')
+        (self.root / 'fixture').write_text('43')
+        computation = self.root / 'computation'
+        computation.write_text('#!' + sys.executable + '\nimport sys\nfrom pathlib import Path\n'
+                               'assert Path(sys.argv[1]).read_bytes() == b"42"\n'
+                               'assert Path(sys.argv[2]).read_bytes() == b"42"\n'
+                               'assert Path(sys.argv[3]).read_bytes() == bytes([255])\n'
+                               'assert Path(sys.argv[4]).read_bytes() == b"43"\nprint(42)\n')
+        computation.chmod(0o700)
+        self.write('import sys\nsys.stdout.buffer.write(bytes([255]))')
+        first = dict(key('runbook'), runbook='book', step='first')
+        second = dict(key('scratch'), words=None, runbook='book', step='second',
+                      computation=['computation', '{SEED}/number', '{SUBJECT_DIR}/seed/number', '{CAPTURE:first}',
+                                   '{SUBJECT_DIR}/fixture'])
+        self.plan['keys'] = [{'key': first, 'budget_seconds': 3}, {'key': second, 'budget_seconds': 3,
+                                                              'declared_files': ['fixture']}]
+        self.assertEqual(self.record(), 0)
+        self.assertEqual(self.document()['invocations'][1]['run']['printed_value'], {'value': 42})
+
     def test_budget_and_cut_stream(self):
         self.write("import sys\nsys.stdout.buffer.write(b'a' * ((1 << 20) + 7))\nsys.stderr.buffer.write(b'z' * 80000)")
         self.assertEqual(self.record(), 0)
@@ -376,6 +411,14 @@ for index, value in enumerate(forms):
     def test_source_mutants_are_caught(self):
         source = (ROOT / 'scripts/record.py').read_text()
         rows = [
+            (".replace('{SEED}', str(inputs / 'seed'))", "", 'test_computation_expands_templates_and_captures_bytes'),
+            (".replace('{SUBJECT_DIR}', str(inputs))", "", 'test_computation_expands_templates_and_captures_bytes'),
+            ("arg = arg.replace('{CAPTURE:' + name + '}', str(home / name))", "pass", 'test_computation_expands_templates_and_captures_bytes'),
+            ("captures[name] = base64.b64decode(previous['kept'])", "captures[name] = base64.b64decode(previous['kept']).decode('utf-8', errors='replace')", 'test_computation_expands_templates_and_captures_bytes'),
+            ("shutil.copyfile(original, target)", "pass", 'test_computation_expands_templates_and_captures_bytes'),
+            ("paths = re.sub(r'\\{(?:SEED|SUBJECT_DIR|CAPTURE:[^{}]+)\\}', 'relative', paths)", "pass", 'test_computation_template_is_not_absolute'),
+            ("except PermissionError:\n", "except InterruptedError:\n", 'test_ended_group_permission_error'),
+            ("except (ProcessLookupError, PermissionError):", "except ProcessLookupError:", 'test_ended_group_permission_error'),
             ("if before.get(path) == after.get(path):", "if True:", 'test_home_changes_and_special'),
             ("if value in data)", "if False)", 'test_all_leaks_and_masking_before_digests'),
             ("if any(name in text for name in names):", "if False:", 'test_program_private_output_refused'),
