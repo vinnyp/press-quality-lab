@@ -1,0 +1,35 @@
+{
+  "request": "grade",
+  "scope": [
+    "steering"
+  ],
+  "claimed_tier": "scripted",
+  "subject_facts": {
+    "read_only": false,
+    "has_destructive_ops": false,
+    "store_backed": true,
+    "has_cli": true,
+    "bounding": "declared"
+  },
+  "required": [
+    {
+      "id": "a67de18ed86abc0dd126017868e93adc8f6145c7c7e5bc7264bafc76f3adf6f8",
+      "kind": "prompt",
+      "dimension": "steering",
+      "record": "find-listing",
+      "crediting": true,
+      "empty_satisfiable": false,
+      "asserts_emptiness": false,
+      "precondition": null,
+      "declared_count": 16,
+      "condition": "36c09f50557530e4649ad024c9998b5fee96d948ee45e1bd465a238f54c1ab0b",
+      "condition_a": null
+    }
+  ],
+  "evidence": [],
+  "trials": [],
+  "markers": [],
+  "baseline": null,
+  "retired": [],
+  "accepted_regressions": []
+}
