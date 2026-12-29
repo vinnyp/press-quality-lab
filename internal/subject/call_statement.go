@@ -27,8 +27,10 @@ type HelpStatements map[string]CallHelp
 type CallStatement struct {
 	Statement Statement
 	Command   strictjson.Array
+	Call      strictjson.Array // Full call, including offline and probe arguments.
 	Help      string
 	Matched   string
+	Argument  string // First possible subcommand in step 6.
 	Step      int
 }
 
@@ -60,7 +62,7 @@ func callStatement(s File, call strictjson.Array, help HelpStatements, fileOnly 
 	if h.State == "" {
 		h.State = "not_asked"
 	}
-	result := CallStatement{Statement: Local, Command: words, Help: h.State}
+	result := CallStatement{Statement: Local, Command: words, Call: append(strictjson.Array{}, call...), Help: h.State}
 	if command != nil {
 		result.Statement = Unstated
 		if s["subject_file_version"] == "1.5" {
@@ -117,5 +119,11 @@ func callStatement(s File, call strictjson.Array, help HelpStatements, fileOnly 
 		return result
 	}
 	result.Statement, result.Step = Unstated, 6
+	for _, value := range rest {
+		if word, ok := value.(string); ok && !strings.HasPrefix(word, "-") {
+			result.Argument = word
+			break
+		}
+	}
 	return result
 }

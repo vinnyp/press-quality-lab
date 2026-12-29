@@ -840,6 +840,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	collectionFault := false
 	liveHomeAction := ""
+	offlineHomePath := ""
 	var offlineHomeFacts OfflineHomeFacts
 	var finishRecording func(strictjson.Object, strictjson.Object, bool)
 	finish := func(checks []collect.Check, controls observe.Controls) (int, error) {
@@ -935,8 +936,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			}
 			r.SeedDigest = &digest
 		}
-		r.NextActions, r.OfflineSettings, r.BookkeepingExcluded = record.Interim(s, output, d.Masker, actionContext(result, checks, controls))
-		if liveHomeAction != "" {
+		actions := actionContext(result, checks, controls)
+		actions.HomePath = offlineHomePath
+		r.NextActions, r.OfflineSettings, r.BookkeepingExcluded = record.Interim(s, output, d.Masker, actions)
+		if o.Mode.IsLive() && liveHomeAction != "" {
 			homeChanged := map[string]bool{}
 			for _, ch := range checks {
 				homeChanged[ch.Plan.ID] = ch.Result.Cause == "real_home_changed"
@@ -1262,7 +1265,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return 70, guardErr
 		}
 		offlineHomeFacts = facts
-		liveHomeAction = applyOfflineHomeGuard(checks, paths)
+		_ = applyOfflineHomeGuard(checks, paths)
+		if len(paths) > 0 {
+			offlineHomePath = paths[0]
+		}
 	}
 	return finish(checks, controls)
 }

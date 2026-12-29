@@ -129,6 +129,10 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		for _, v := range arr(doc["next_actions"]) {
 			a := obj(v)
 			if text(a["check_id"]) == text(id) && text(a["dimension"]) == text(dimension) {
+				cause := text(a["cause"])
+				if doc["mode"] == "offline" && (cause == "remote_effect_unstated" || cause == "real_home_changed") {
+					p.line("  cause: " + cause)
+				}
 				p.line("  next action: " + text(a["action"]))
 			}
 		}

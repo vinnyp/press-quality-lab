@@ -58,6 +58,14 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 					entry["cause"], entry["action"] = cause, action
 				}
 			}
+			if context.LiveResults == nil {
+				if cause, text, ok := offlineAction(subject, context, actionCheckID(ch["id"]), masker); ok {
+					if OfflineActions()[cause].Reason != reason {
+						panic(&Fault{"QE24"})
+					}
+					entry["cause"], entry["action"] = cause, text
+				}
+			}
 			if reason == "network_unverifiable" && entry["action"] == "" {
 				panic(&Fault{"QE12"})
 			}

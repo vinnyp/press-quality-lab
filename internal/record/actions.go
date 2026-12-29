@@ -35,6 +35,8 @@ const (
 
 // ActionContext supplies grade-time causes without a dependency on standing.
 type ActionContext struct {
+	OfflineChecks    map[string]OfflineCheck
+	HomePath         string
 	RowResults       map[string]Resolution
 	ProbeChecks      map[string]plan.Check
 	ProbeResults     map[string]Resolution
