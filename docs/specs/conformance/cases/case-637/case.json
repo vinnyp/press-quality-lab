@@ -637,8 +637,6 @@
     "form": "puts_user_in_path",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "basic-secret",

@@ -1254,8 +1254,6 @@
     "form": "mcp_listing_missing",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

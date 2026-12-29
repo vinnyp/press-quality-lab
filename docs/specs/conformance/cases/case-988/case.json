@@ -806,8 +806,6 @@
     "form": "changes_integer",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "mask-pages-higher",

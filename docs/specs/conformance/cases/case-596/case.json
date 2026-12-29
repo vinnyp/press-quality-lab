@@ -1021,8 +1021,6 @@
     "form": "follows_next_link",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

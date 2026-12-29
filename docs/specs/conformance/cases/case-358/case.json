@@ -1009,8 +1009,6 @@
     "form": "sync_bad_cursor",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

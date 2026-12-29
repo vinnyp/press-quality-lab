@@ -1326,8 +1326,6 @@
     "form": "mcp_budget_extra_requests",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

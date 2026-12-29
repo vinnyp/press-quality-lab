@@ -663,8 +663,6 @@
     "form": "write_store",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

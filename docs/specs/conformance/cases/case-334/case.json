@@ -1328,8 +1328,6 @@
     "form": "mcp_oversized_result",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

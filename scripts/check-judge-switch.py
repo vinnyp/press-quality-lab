@@ -35,6 +35,11 @@ def check(root=Path('.')):
                 update_versions(expected["expect"])
             for step in expected.get("steps", []):
                 update_versions(step["expect"])
+            # QT6: version 2.0 drops these members; only an empty one may go.
+            if current == 'conformance' and isinstance(expected.get('input'), dict):
+                for member in ('verifier', 'host'):
+                    if member in expected['input'] and expected['input'][member] is None:
+                        del expected['input'][member]
             for node in (expected, after):
                 if "expect" in node:
                     node["expect"] = normalize(node["expect"])

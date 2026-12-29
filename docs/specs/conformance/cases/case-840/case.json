@@ -1323,8 +1323,6 @@
     "form": "mcp_hints_breaks_off",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

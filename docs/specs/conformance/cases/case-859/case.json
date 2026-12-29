@@ -1240,8 +1240,6 @@
     "form": "mcp_hints_right",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

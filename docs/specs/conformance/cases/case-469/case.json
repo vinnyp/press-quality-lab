@@ -824,8 +824,6 @@
     "form": "known_good",
     "baseline": "baseline.json",
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

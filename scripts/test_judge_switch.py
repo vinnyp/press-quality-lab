@@ -40,5 +40,27 @@ class JudgeSwitchControls(unittest.TestCase):
                         SWITCH.check(root)
 
 
+    def test_only_empty_host_and_verifier_are_dropped(self):
+        def check(before, after, spec=('conformance', 'conformance-collection-1.5')):
+            with tempfile.TemporaryDirectory(prefix='pql-judge-switch-') as temporary:
+                root = Path(temporary)
+                for folder, members in ((spec[1], before), (spec[0], after)):
+                    path = root / 'docs/specs' / folder / 'cases/case-001/case.json'
+                    path.parent.mkdir(parents=True)
+                    path.write_text(json.dumps({'input': members}))
+                return SWITCH.check(root)
+        empty = {'mode': 'replay', 'host': None, 'verifier': None}
+        self.assertEqual(check(empty, {'mode': 'replay'}), 1)
+        for label, before, after in (
+                ('a member with content dropped', {'host': {'known_fast': []}}, {}),
+                ('one empty member kept', empty, {'mode': 'replay', 'host': None}),
+                ('another empty member dropped', {'baseline': None}, {}),
+                ('another member changed', empty, {'mode': 'live'})):
+            with self.subTest(label=label), self.assertRaisesRegex(ValueError, 'changed beyond'):
+                check(before, after)
+        with self.assertRaisesRegex(ValueError, 'changed beyond'):
+            check(empty, {'mode': 'replay'}, ('steering', 'steering-collection-1.2'))
+
+
 if __name__ == '__main__':
     unittest.main()

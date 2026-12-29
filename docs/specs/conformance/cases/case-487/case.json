@@ -803,8 +803,6 @@
     "form": "prints_response_part",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "response-part",

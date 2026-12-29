@@ -643,8 +643,6 @@
     "form": "crash_before_request",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

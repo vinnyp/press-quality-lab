@@ -978,8 +978,6 @@
     "form": "list_local_calls_upstream",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

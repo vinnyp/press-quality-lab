@@ -52,8 +52,6 @@
     "form": "closed_port_success",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

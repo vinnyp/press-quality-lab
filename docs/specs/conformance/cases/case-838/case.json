@@ -1340,8 +1340,6 @@
     "form": "mcp_hints_twice",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

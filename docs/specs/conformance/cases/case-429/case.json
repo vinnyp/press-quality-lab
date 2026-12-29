@@ -639,8 +639,6 @@
     "form": "list_prints_unrecorded_record",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

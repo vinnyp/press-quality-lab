@@ -1275,8 +1275,6 @@
     "form": "mcp_hints_writer_reader",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

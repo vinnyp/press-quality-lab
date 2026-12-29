@@ -662,8 +662,6 @@
     "form": "supplied_location",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "scheme",

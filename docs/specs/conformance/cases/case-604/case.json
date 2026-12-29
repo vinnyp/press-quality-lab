@@ -906,8 +906,6 @@
     "form": "refreshes_then_retries",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

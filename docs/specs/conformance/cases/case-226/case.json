@@ -651,8 +651,6 @@
     "form": "sends_unsafe_request",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

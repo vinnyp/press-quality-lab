@@ -647,8 +647,6 @@
     "form": "supplied_in_query",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

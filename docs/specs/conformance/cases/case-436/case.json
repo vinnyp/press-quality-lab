@@ -994,8 +994,6 @@
     "form": "sync_exits_after_answer",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

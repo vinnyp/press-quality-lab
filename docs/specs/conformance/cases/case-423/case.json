@@ -1192,8 +1192,6 @@
     "form": "mcp_breaks_after_invalid",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

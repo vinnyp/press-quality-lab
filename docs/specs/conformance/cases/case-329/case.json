@@ -981,8 +981,6 @@
     "form": "list_signals_truncation",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

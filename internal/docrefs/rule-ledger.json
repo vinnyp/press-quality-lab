@@ -3530,6 +3530,30 @@
         "file": "cmd/pql/current_qe_test.go",
         "function": "TestCurrentDestructiveWarningPlan"
       }
+    ],
+    "QT5": [
+      {
+        "kind": "script",
+        "file": "scripts/test_current_collection_schemas.py",
+        "function": "test_recording_shape"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_current_collection_schemas.py",
+        "function": "test_source_manifest"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_current_collection_schemas.py",
+        "function": "test_publication"
+      }
+    ],
+    "QT6": [
+      {
+        "kind": "script",
+        "file": "scripts/test_current_collection_schemas.py",
+        "function": "test_case_shape"
+      }
     ]
   }
 }

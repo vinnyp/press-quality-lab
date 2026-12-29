@@ -517,8 +517,6 @@
     "form": "foreign_and_large",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "small",

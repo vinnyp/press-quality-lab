@@ -1342,8 +1342,6 @@
     "form": "mcp_hints_malformed",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

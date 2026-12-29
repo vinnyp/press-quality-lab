@@ -978,8 +978,6 @@
     "form": "sync_first_page_only",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

@@ -662,8 +662,6 @@
     "form": "prints_supplied_fragment16",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "hex16",

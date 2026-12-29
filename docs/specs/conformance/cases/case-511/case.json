@@ -549,8 +549,6 @@
     "form": "leak_then_home",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

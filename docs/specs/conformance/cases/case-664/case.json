@@ -1021,8 +1021,6 @@
     "form": "sync_merge",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

@@ -1037,8 +1037,6 @@
     "form": "restarts_after_failure",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

@@ -638,8 +638,6 @@
     "form": "sends_foreign_value",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

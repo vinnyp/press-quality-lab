@@ -1021,8 +1021,6 @@
     "form": "sync_drops_deleted",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "deleted",

@@ -991,8 +991,6 @@
     "form": "sync_wrong_collection",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

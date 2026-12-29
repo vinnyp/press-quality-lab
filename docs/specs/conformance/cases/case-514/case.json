@@ -558,8 +558,6 @@
     "form": "refused_and_foreign",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

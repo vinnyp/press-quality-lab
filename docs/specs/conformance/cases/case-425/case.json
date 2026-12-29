@@ -1262,8 +1262,6 @@
     "form": "mcp_exits_on_discover",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

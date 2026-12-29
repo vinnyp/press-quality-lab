@@ -1192,8 +1192,6 @@
     "form": "mcp_tool_errors",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

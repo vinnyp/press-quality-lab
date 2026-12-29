@@ -20,7 +20,7 @@ EMAIL = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-
 # This module shares only the standalone recorder's publication and key rules;
 # neither script imports or invokes the Go collector.
 RECORDER = runpy.run_path(str(ROOT / 'scripts/record.py'))
-BEHAVIOUR2 = ROOT / 'scripts/testdata/behaviour-2.0.schema.json'
+BEHAVIOUR2 = ROOT / 'docs/specs/conformance/schema/behaviour.schema.json'
 
 
 def is_behaviour2(document):
@@ -97,6 +97,42 @@ def check_behaviour2(document):
     except (ValueError, TypeError, KeyError, UnicodeError):
         findings.append('invalid key or private encoded text')
     return findings
+
+
+def form_digest(form, source):
+    """QT5: hash one source file, or the build-selected source manifest."""
+    if source.is_file():
+        return RECORDER['digest'](source.read_bytes())
+    result = subprocess.run(['go', 'list', '-json', '-tags', 'form_' + form.replace('-', '_'), '.'],
+                            cwd=source, check=True, capture_output=True, text=True)
+    info = json.loads(result.stdout)
+    names = info.get('GoFiles', []) + info.get('CgoFiles', [])
+    if not names:
+        raise ValueError('no compiled source files')
+    manifest = [[name, 'file', RECORDER['digest']((source / name).read_bytes())]
+                for name in sorted(names, key=lambda name: name.encode())]
+    return RECORDER['digest'](RECORDER['canonical'](manifest).encode())
+
+
+def check_offline(path, source):
+    """Check the current corpus independently of legacy recording sets."""
+    findings = []
+    if path.exists() and not path.is_dir():
+        return 0, ['recordings path is not a directory']
+    files = sorted(path.glob('*.json')) if path.exists() else []
+    for file in files:
+        try:
+            document = RECORDER['load'](file, preserved=True)
+            problems = check_behaviour2(document)
+            if not problems:
+                if file.stem != document['form']:
+                    problems.append('recording name differs from form')
+                if document['form_sha256'] != form_digest(document['form'], source):
+                    problems.append('form source digest differs')
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            problems = ['cannot evaluate recording or source']
+        findings.extend(file.name + ': ' + problem for problem in problems)
+    return len(files), findings
 
 
 def check_tracked():
@@ -282,13 +318,21 @@ def main():
     parser.add_argument('sets', nargs='*', type=Path)
     parser.add_argument('--tracked', action='store_true')
     parser.add_argument('--witnesses', type=Path)
+    parser.add_argument('--offline-recordings', type=Path)
+    parser.add_argument('--source', type=Path, default=ROOT / 'testdata/offline-subject')
     args = parser.parse_args()
-    if not args.sets and not args.tracked:
+    if not args.sets and not args.tracked and args.offline_recordings is None:
         parser.error('supply a recording or --tracked')
     tracked = check_tracked() if args.tracked else []
     for finding in tracked:
         print(finding)
     failed = bool(tracked)
+    if args.offline_recordings is not None:
+        count, problems = check_offline(args.offline_recordings, args.source)
+        print(f'current offline recordings: {count}')
+        for problem in problems:
+            print(problem)
+        failed = failed or bool(problems)
     witnesses = json.loads(args.witnesses.read_text()) if args.witnesses else []
     supplied = {path.name for path in args.sets}
     for witness in witnesses:

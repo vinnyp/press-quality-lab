@@ -662,8 +662,6 @@
     "form": "bypass_then_hang",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

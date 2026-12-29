@@ -951,8 +951,6 @@
     "form": "sync_exits_after_answer",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

@@ -1326,8 +1326,6 @@
     "form": "mcp_budget_drops_signal",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

@@ -668,8 +668,6 @@
     "form": "ignore_writer_help",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "live",
     "live": {
       "fixture": "default",

@@ -980,8 +980,6 @@
     "form": "restarts_after_failure",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",

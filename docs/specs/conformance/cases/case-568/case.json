@@ -1260,8 +1260,6 @@
     "form": "mcp_logs_supplied_value",
     "baseline": null,
     "fixtures": [],
-    "verifier": null,
-    "host": null,
     "mode": "replay",
     "live": {
       "fixture": "default",
