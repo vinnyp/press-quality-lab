@@ -243,7 +243,7 @@ func proofExists(root, cases, id string, p ruleProof) bool {
 	}
 	if p.Kind == "test" {
 		builds := false
-		for _, tags := range [][]string{nil, {"scripted"}} {
+		for _, tags := range [][]string{nil, {"scripted"}, {"real_cases"}} {
 			ctx := build.Default
 			ctx.GOOS = "linux"
 			ctx.GOARCH = "amd64"

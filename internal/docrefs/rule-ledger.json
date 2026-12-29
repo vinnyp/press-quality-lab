@@ -3554,6 +3554,18 @@
         "file": "scripts/test_current_collection_schemas.py",
         "function": "test_case_shape"
       }
+    ],
+    "QT7": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/real_cases_test.go",
+        "function": "TestRealCases"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/real_cases_test.go",
+        "function": "TestRealCasesControls"
+      }
     ]
   }
 }

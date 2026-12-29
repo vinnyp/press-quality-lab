@@ -300,6 +300,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"cmd/pql/real_cases_test.go":                            "5dd2d9c7c8b351d7ee9c94fa926bba18db77d5df6c4fcc70ffd22375e1ea4894",
 	"cmd/pql/used_home_test.go":                             "c8f17e2e13c19ded2b1c41a127fb94fa34ec45591847bf7b0b3ef7c109b9e1ef",
 	"internal/throwaway/safety_mount_worker_darwin_test.go": "d5b2de2fd5b6050f3f86a24974222b37d9db482ec996fba911b28bca6927c099",
 	"cmd/pql/safety_approval_worker_test.go":                "22924dc2e52ed3dcf4afdf85d6b7294dae6a9ba39969ae3bb0d573f7ad811452",
@@ -433,7 +434,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/corpusrunner/fakeclaude_test.go":         "f0c6abd9c6b42ad578cf2845ca4f5a143525c87d3ea9dc187c1006fa5138c1bc",
 	"internal/corpusrunner/placeholders_test.go":       "528207936e8087327dd5b3fa0d0eb24501b4fbd92d9f39c5d0c48ba205c16380",
 	"internal/corpusrunner/runner_test.go":             "1c9282644498bed2da98f91ea2116e172ec8c2f68f57443f96b8b0fab9f5b568",
-	"internal/docrefs/ledger_test.go":                  "8f9d4f181958b1413e061d0064fbb5c170395c4a2a27ad9afb6e5facd800481c",
+	"internal/docrefs/ledger_test.go":                  "5d908c3c55b005862323c85384fdf149ae0abdf63d1e54ec839c9382a3a0e54c",
 	"internal/formtest/form_test.go":                   "39ff7dbe88540c03a09209ef1c441ae42cbb1adedea6bbee8230cc898b7b0a4e",
 	"internal/importguard/gate_test.go":                "a54047988fb63eada0ea1e6085ebbb5398cf9a316af397cd1d558ff3d46022c4",
 	"internal/importguard/importguard_test.go":         "a3d34bd3d93310e67a5d51fca59238ac7698217e9249f8949b59adaad1dc9476",

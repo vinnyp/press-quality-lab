@@ -91,4 +91,5 @@ The owner approved this text without reading it. These are the points where the 
 
 ## Cases that leave
 
+- case-071 takes route `reason`: it expected judge rule N1's `test_run`, which refuses an anchor of a scripted run. Every offline case is now a real run, so no offline grade can reach it.
 - case-963 takes route `reason`: resolves-home only exercised the retired QH15 macOS profile, and its system-dependent source violates QT5.
