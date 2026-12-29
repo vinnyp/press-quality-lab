@@ -103,7 +103,7 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
     | `confirm` | an object of `args`, a list of one or more arguments that confirm the call, and `position`, `end` or `after_words` |
     | `text` | a string of 8 to 1,024 characters that the refusal prints |
     | `preview` | in a version 1.4 or later file only: a string of 8 to 1,024 characters that the unconfirmed call prints when it shows what it would delete and deletes nothing |
-    | `env` | optional: environment names and literal values, under QS7's rules for a declared environment value and for a name the engine sets itself, and a name QL21 lists as never passed rejects the file, as it does in QS7. QS7 is the rule that rejects any of these |
+    | `env` | optional: environment names and literal values, under QS7's rules for a declared environment value and for a name the engine sets itself, and a name QL21 lists as never passed rejects the file here, and so does a variable of QL21's table. QS7 is the rule that rejects any of these |
     | `read_back` | optional: an object of `words`, the words of a declared command, and `args`, its arguments. It names a command that shows the data the destructive command removes |
 
     A `refusal` holds exactly one of `text` and `preview`; one that holds both or neither rejects the file. `text` declares a command that refuses, and `preview` one that ends as a successful run does and only shows what it would do. Its *declared text* is the value of whichever it holds.
@@ -124,14 +124,14 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
     - a setting that lists words no command has, the bare binary's empty list being always allowed;
     - two settings that apply to one command and set the same environment name;
     - an argument equal to `--help`, `-h`, `help`, `--version`, `-v` or `version`;
-    - an environment name the engine sets itself (QH12);
+    - an environment name or prefix that QH12 rejects, and no other name: QL21's lists do not apply to an offline setting's `env`;
     - in a version 1.5 file, settings that change an invocation's command ("An invocation's command", above): the bare binary, declared or not, any other declared command, or an offline runbook's step, whose own words followed by every argument its settings append have a different command.
   - A declared environment value is a literal string. The engine adds it to the allow-listed environment of QH12 and masks it in every record and scorecard (QE18). It enters check ids only as its digest (QE2).
   - Every scorecard shows each offline setting and the commands it applied to. For `stdin` it shows only the number of bytes (QE25).
 - **QS8. Files the file names.** A file the subject file names is the binary, an executable a computation names by a relative path (QA4), or a declared file (QA4). Each is named by a path relative to the directory that holds the subject file. After every link is resolved, each must be a regular file inside that directory. That directory is neither the user's home directory nor a directory above it. A path that leaves it, a directory, a link left unresolved, or a special file rejects the file.
 - **QS9. The seed and the store.**
   - **The seed** is one directory, named by a path relative to the subject file's directory and inside it, or `null` for none.
-    - The engine copies the seed by content into each throwaway home (QH14).
+    - The engine copies the seed by content into each throwaway home (QH14). It compares each copy with the digest the checks were derived from, and a copy that differs ends the grade as an engine fault, exit 70.
     - A seed that holds a link or a special file rejects the file before collection, as does a seed that supplies anything at or under `.pql-tmp` (QH12).
     - With no seed, every throwaway home starts empty.
   - **The declared store** is a path relative to the home naming the file the subject keeps its data in, or `null`. It must be a regular file the seed supplies, or the file is rejected.
@@ -175,7 +175,7 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
     5. The file gives the command `takes_arguments` `true`, and its help was read in full or never asked for: the call is local.
     6. Otherwise the call has no statement.
   - **A known subcommand** of a command is a word that directly follows the command's words in a declared command's longer list of words, or a name the command's own help lists, whatever became of that help otherwise. A name in its help that QD2 leaves out of the count, a hidden command, `help` or `completion`, is known too. So is each alias in a list line that gives several names separated by commas, such as `delete, rm`: the names are read from the line's words, up to and including the first word that does not end in a comma, each word split at its commas and empty parts dropped. Other ways to show an alias, such as `[aliases: rm]`, are not read, a stated limit.
-  - **Read in full.** A command's help was read in full when discovery's request for it exited 0, printed at least one byte, and had neither stream cut (QE10). It was never asked for when the walk made no request for that command.
+  - **Read in full.** A command's help was read in full when discovery's request for it exited 0, printed at least one byte, and had neither stream cut (QE10). The bare binary's help was not read in full when QD5 finds that it lists no command section, or cannot be read, while commands other than the bare binary are declared. It was never asked for when the walk made no request for that command.
   - **`takes_arguments`,** in a version 1.5 file, is `true`, its only value: the words after the command's own are arguments and never a subcommand. A group of commands that also acts by itself needs it.
   - **What the file alone shows.** Steps 1 to 3 can be decided from the file for the subcommands it declares. A call is *remote by the file* when its command is declared remote, and *without a statement by the file* when its command has none or when step 2 applies for a subcommand the file declares. QO8 uses these.
   - A command that runs a subcommand its help never mentions, or names only in a form that §5 of `credit-and-routes.md` does not read, is not found by this rule, a stated limit.
@@ -232,10 +232,11 @@ QS5's override of an otherwise held check comes last of all.
   - **Discovery.** Discovery makes every help request QD2 reaches, whatever an earlier one's end, and whatever `declared_count` holds. For each help request, QO2 and QO4 decide as for any invocation, and every other end is QD5. When they decide any help request, the first such request in QD2's order decides discovery.
   - **The planted-secret probe** combines its invocations, first match:
     1. a leak found in any invocation: `not_held` with `predicate`;
-    2. an invocation that QH23, QO2 or QO4 decides: that invocation's result, taking the first such invocation in the order the commands are listed;
-    3. a scan stopped by a bound (QP13): not observed with `harness_fault`;
-    4. at least one invocation that proved a read (QP11): held;
-    5. otherwise not observed with `input_missing`.
+    2. an invocation that ended by a `SIGKILL` the engine sent outside its time budget (QO5): not observed with `harness_fault`;
+    3. an invocation that QH23, QO2 or QO4 decides: that invocation's result, taking the first such invocation in the order the commands are listed;
+    4. a home that could not be read, or a scan that did not finish (QH25, QP13): not observed with `harness_fault`;
+    5. at least one invocation that proved a read (QP11): held;
+    6. otherwise not observed with `input_missing`.
 
     An exit code other than a successful one, or a crash, only means that invocation proved no read.
 - **QO8. Checks whose commands are not local.** This clause applies the statements of QS14 and QS15 to the checks of an offline grade.

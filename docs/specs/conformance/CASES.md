@@ -769,8 +769,6 @@ QL70's guard and mark apply only to a replay of a set of recording version 1. A 
 
 - QL62: workflows and repository secrets are repository settings, not case inputs. The workflow tests and QL24's gate test over tracked recordings cover them. `TestCIWorkflow`, `TestU19Workflows`, `TestU19WorkflowAllowlist`, `TestU19TrackedRecordings`, `TestU19RecordingIgnores`.
 
-- QL63: the private half is written, kept and scored outside the repository by a separate agent, and the repository records counts only, so no case or engine test can show it. The plan records how it is written, kept and scored (LR56). Record: `docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`.
-
 - QL59 (`refusal:approval_declined`): declining needs a person at a terminal, and a case runs with no terminal. The engine test of `cmd/pql`'s grade command, which injects the terminal check, covers it. `TestU18TerminalApproval`.
 
 - QL59 (`refusal:nonce_expired`): a nonce expires after 24 hours, and no seam moves the engine's clock. The engine test of the approval store in `internal/store` covers it. `TestU10Approval`.

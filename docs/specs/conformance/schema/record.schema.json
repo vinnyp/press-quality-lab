@@ -347,7 +347,7 @@
             "string",
             "null"
           ],
-          "pattern": "^rules-[0-9]+$"
+          "pattern": "^rules-[1-9][0-9]*$"
         },
         "reason": {
           "enum": [

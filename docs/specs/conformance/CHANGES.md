@@ -6,7 +6,7 @@ Version 1.5 is the sealed folder `docs/specs/conformance-collection-1.5/`. This 
 
 **How to read the tables.** "Cases" names what shows the rule. A case is named by what it shows until its folder exists; the pull request that adds the case puts its number here. "Test" means an engine test, for a rule no case can express. "Seeded mistake" is the fault that a named case or test must catch.
 
-**The schemas are not finished.** Until the engine writes the new formats, `schema/` holds 1.5's for the baseline, the case, the report, the record, the recording set, the stated plan and the judge's input and output. The changes that make the engine write each new format change its schema too. No set of these rules may be approved before that.
+**The schemas.** `schema/` holds the formats this text describes. The stated plan's is 1.5's.
 
 ## New rules
 
@@ -40,20 +40,22 @@ Version 1.5 is the sealed folder `docs/specs/conformance-collection-1.5/`. This 
 | QP14 | Its limits now name any leak outside the streams and the home | | none: a stated limit | none |
 | QP20, QP21 | A kill is no longer a sign that the confirmed call acts; the delete check runs only when every call is local; a check whose seed has no content is never held | A kill came from the confinement | A guarded local delete, the same without its guard, a confirmed call that changes nothing | A confirmed call that changed nothing passes the control |
 | QA4, QA5, QA6 | A computation is meant to read only what it is given, and nothing enforces it; the seed is checked after each one | It runs with the user's privileges | Test: a computation that changes the seed | The changed seed is used |
-| QH8, QH12, QH14, QH23 to QH27 | The rules stay with the confinement's part removed. QH27 also compares the planted file's bytes. They moved from `confinement.md` to `isolation.md` | WR33 of the plan keeps them | Test, one for each rule, with a program that breaks it | Each rule removed |
+| QH8, QH12, QH14, QH23 to QH27 | The rules stay with the confinement's part removed. QH27 also compares the planted file's bytes. QH23 ends a group at once with `SIGKILL`, waits up to 5 seconds, and gives `harness_fault` when it could not. QH25 says what an entry that cannot be read does to a check, and never follows a home that became a link or a mount. They moved from `confinement.md` to `isolation.md` | WR33 of the plan keeps them | Test, one for each rule, with a program that breaks it | Each rule removed |
 | QH3 | None | | Test | The check is removed |
 | QH13 | None in what a program gets | | Test: an extra open file, a terminal; and the 1.5 cases for standard input | A descriptor is left open |
 | QE1 | The version string, the formats, and that the text changes in place until it is approved | | Every case | none: a wrong string fails every case |
 | QE2 | The new declarations and marks are in no id. No id changes | Declaring a command remote must not hide a failing check | A relabelled command against a baseline | `changes_remote` enters the id |
 | QE3, QE4, QE7, QE8 | `not_run` and `surface` are set; a left-out check has no evidence | Judge 1.1 | Every case with a remote command; a run where only surface checks passed | An undeclared bare run is not a surface check |
 | QE12, QE13, QE24 | The gate's causes and `confined_kill` are gone. `remote_effect_unstated` and `real_home_changed` are new | | The `cause:` tags | A wrong cause |
-| QE16, QE17, QE18 | What exits 2 and 70 follows the new and removed rules | | A refused approval and a foreign baseline | A refusal exits 70 |
+| QE16, QE20 | What exits 2 and 70 follows the new and removed rules. A failed cleanup exits 70, as erratum E-11 of 1.0 said | | A refused approval and a foreign baseline | A refusal exits 70 |
+| QE17, QE18 | No standing is stored, and the store's path is stated before a grade | The standing is gone | Test | The path is not stated |
+| QO7, QS9 | The planted secret keeps erratum E-35's step for a kill outside the budget. Each copy of the seed is checked | The new text had lost both | Test, one each | The kill reads as a proved read; a changed seed is used |
 | QE19 | What is compared beside the judge's record, and what the runner fills | A real run holds the machine's and the build's own facts | Every case | Test: a wrong commit in the record |
 | QE22, QE23 | The scorecard shows the rules and whether they are approved; report version 6; the order of work | The standing is gone | Every case; the rejections, in order | The baseline is read before the subject file |
 | QE25 | Two signs of the confirmed control, not three | QP21 | The refusal cases | The sign is reported when it was not seen |
 | QR1, QR4, QR5 | They stay for the host facts, the commit and live baselines' standing. Their macOS certification parts are gone | | The live cases. Test for the commit | A build with changes reports its commit |
 | QT5, QT6 | Recordings are what a run is checked against, on either system, with one run each and no confinement members; `verifier` and `host` are gone from a case, and `approve` and `calls` are new. A run's end can say that the program could not start | | Test: `scripts/check-recordings.py` | An altered recording passes |
-| QL2, QL4 to QL9, QL12, QL19, QL20, QL38, QL45, QL54, QL55, QL58 to QL60 | Version numbers, and the wording that named the confinement. A 1.5 file with no `live` is refused live. The report is version 6 | | 1.5's live and replay cases, whose verdicts, checks, causes and exit codes do not change; the refused file | The refused file starts the relay |
+| QL2, QL4 to QL9, QL12, QL19, QL20, QL38, QL45, QL54, QL55, QL58 to QL60 | Version numbers, and the wording that named the confinement. A 1.5 file with no `live` is refused live. The report is version 6 and shows the offline refusals. `pql create` writes a root `comment` that explains `changes_remote` and `takes_arguments` (QL19). `--approve-unconfined` is a flag of offline grades (QL58) | | 1.5's live and replay cases, whose verdicts, checks, causes and exit codes do not change; the refused file | The refused file starts the relay |
 | `credit-and-routes.md` §1, §3 | The routes that the confinement closed are listed as open, watched or stated limits | | none: they restate other rules | none |
 
 ## Rules that are gone

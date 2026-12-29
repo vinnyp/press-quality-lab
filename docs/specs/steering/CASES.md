@@ -4,7 +4,7 @@ Corpus: complete
 
 Cases compare every observable against an oracle independent of the engine, authored from the specification by its author. An expectation subtree whose RFC 8785 canonical UTF-8 bytes exceed 256 KiB may be stored as `{"canonical_sha256": "<lowercase SHA-256 hex>", "bytes": n}`. The runner checks both the digest and byte count against the full oracle subtree; claims always resolve against the full oracle output. The writer keeps the step object and compacts its large observable members. A case shows a rule and never replaces it (`steering-rules.md`, "What binds").
 
-Migrated from 1.1: the 23 complete collection reports use report version `5` (LS0, QE23, QL60). Their `listed` remains `null`, as each ends before its required set is fixed (QE25). Every other case value and ancillary file is unchanged. `scripts/migrate-steering-1.2.py` reproduces the migration.
+The 23 complete collection reports use report version `6` (LS0, QE23, QL60). Their `listed` remains `null`, as each ends before its required set is fixed (QE25). Every other case value and ancillary file is unchanged. `scripts/migrate-steering-1.2.py` reproduces the migration.
 
 ## Coverage
 
