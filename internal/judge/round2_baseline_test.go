@@ -6,14 +6,18 @@ import (
 )
 
 func TestE2ExactVersionString(t *testing.T) {
-	for _, kind := range []string{"plain", "comparison"} {
-		for _, version := range []string{"1.0", "1.0-draft", "1.0.0", "1.00", "01.0", "1", "2.0", "", " 1.0", "1.0 ", "1.0\n", "1.0-DRAFT", "１.０"} {
-			t.Run(kind+"_"+fmt.Sprintf("%q", version), func(t *testing.T) {
+	for _, kind := range []string{"plain", "comparison", "prompt"} {
+		for i, version := range []string{"1.0", "1.1", "1.0-draft", "1.0.0", "1.00", "01.0", "1", "2.0", "", " 1.0", "1.0 ", "1.0\n", "1.0-DRAFT", "１.０"} {
+			t.Run(fmt.Sprintf("%s_%d_%s", kind, i, testRowName(version)), func(t *testing.T) {
 				f := conformanceFixture()
 				id, d := "execution", "execution"
 				if kind == "comparison" {
 					f = allScopeFixture(12)
 					id, d = "compare", "tool-description-efficacy"
+				}
+				if kind == "prompt" {
+					f = steeringFixture()
+					id, d = "prompt", "steering"
 				}
 				e := baselineEntry(id, kind, d, "held")
 				e["rulebook_version"] = version
@@ -23,7 +27,17 @@ func TestE2ExactVersionString(t *testing.T) {
 				} else {
 					f.runVerdict("PROVISIONAL", "gaps", "not_measured", 4)
 				}
+				if kind == "prompt" {
+					if version == "1.0" {
+						er = E10
+					} else {
+						er = E7
+					}
+				}
 				newIDs := expectedNewConformanceExcept(id)
+				if kind == "prompt" {
+					newIDs = array{}
+				}
 				if kind == "comparison" {
 					newIDs = array{"prompt"}
 				}

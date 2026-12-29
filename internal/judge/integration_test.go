@@ -24,8 +24,8 @@ func TestPublishedInputsNeverDefect(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(inputs) < 383 {
-				t.Fatalf("case count %d below 383", len(inputs))
+			if (kit.name == "Judge10" && len(inputs) != 383) || (kit.name == "Judge11" && len(inputs) < 488) {
+				t.Fatalf("unexpected case count %d", len(inputs))
 			}
 			for _, path := range inputs {
 				data, err := os.ReadFile(path)

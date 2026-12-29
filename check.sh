@@ -20,7 +20,7 @@ run_step() {
    gate) [[ "$PART" == all && "${CHECK_SKIP_GATE:-0}" != 1 ]] || return 0 ;;
    build|collection-state|uv-deps) ;; # Shared prerequisites for kits and corpus.
    corpus-records) [[ "$PART" == all || "$PART" == corpus* ]] || return 0 ;;
-   kit|judge-cases|current-judge-kit|current-judge-cases|collection-legacy-kit-*|collection-validation) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
+   kit|judge-cases|current-judge-controls|current-judge-kit|current-judge-cases|collection-legacy-kit-*|collection-validation) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
    *) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-2 ]] || return 0 ;;
  esac
  if [[ "$LIST_STEPS" == 1 && "$name" == collection-validation ]]; then
@@ -100,6 +100,11 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline runner.py --judge "'$JUDGE/bin/pql' j
 )
 }
 
+check_current_judge_controls() {
+step current-judge-controls "test current judge check controls"
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_current_judge.py
+}
+
 check_current_judge_kit() {
 step current-judge-kit 'verify current judge files, schemas and examples'
 need git
@@ -110,6 +115,7 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -
 
 check_current_judge_cases() {
 step current-judge-cases 'build judge 1.1 and run current judge cases'
+GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go test -tags judge_1_1 -run '^TestJudgeSelectedVersion$' -count=1 ./cmd/pql
 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go build -tags judge_1_1 -o bin/pql-judge-1.1 ./cmd/pql
 (
  current_judge_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pql-current-judge.XXXXXX")
@@ -425,6 +431,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-rule-growth.py
 run_step gate check_gate
 run_step build check_build
 run_step uv-deps check_uv_deps
+run_step current-judge-controls check_current_judge_controls
 run_step kit check_kit
 run_step judge-cases check_judge_cases
 run_step current-judge-kit check_current_judge_kit

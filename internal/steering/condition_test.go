@@ -3,7 +3,8 @@ package steering
 import "testing"
 
 // The literal digest was independently computed from the LS11 preimage in
-// TestConditionComponents. Trial rules remain 1.0 when judge rules become 1.1.
+// TestConditionComponents. This tests hashing an explicitly supplied 1.0 version;
+// it does not assert which version the engine supplies.
 func TestConditionTrialRulesDigest(t *testing.T) {
 	condition := Condition{Served: "served", Forwarded: []string{"z", "a"}, Model: "model", Text: "find", Acceptable: []string{"a"}, Framing: "frame", DeclaredCount: 16, Rulebook: "1.0", CollectorRevision: 1}
 	got, err := condition.Digest()

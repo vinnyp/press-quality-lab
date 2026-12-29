@@ -37,7 +37,38 @@ func TestVersionsAgreeOnPublished10(t *testing.T) {
 		if o["anchor"] != nil && obj(o["anchor"])["baseline"] != nil {
 			for _, entry := range arr(obj(obj(o["anchor"])["baseline"])["entries"]) {
 				e := obj(entry)
-				if e["rulebook_version"] == "1.1" {
+				input, valid := readDocument(data, nil)
+				if !valid {
+					t.Fatal("invalid corpus input")
+				}
+				// Scope membership is literal from rulebook §3, independently
+				// of the judge's replaced list or scope helper.
+				made := false
+				d := str(e["dimension"])
+				for _, scope := range arr(obj(input)["scope"]) {
+					switch scope {
+					case "conformance":
+						made = made || d != "destructive-guard" && d != "cli-mcp-parity" && d != "steering" && d != "tool-description-efficacy"
+					case "destructive":
+						made = made || d == "destructive-guard"
+					case "steering":
+						made = made || d == "steering"
+					case "compare":
+						made = made || d == "tool-description-efficacy"
+					}
+				}
+				if !made {
+					var original object
+					for _, entry := range arr(obj(obj(input)["baseline"])["entries"]) {
+						if obj(entry)["check_id"] == e["check_id"] {
+							original = obj(entry)
+						}
+					}
+					if original == nil || !bytes.Equal(write(e), write(original)) {
+						t.Fatalf("%s: carried entry changed: %s", path, write(e))
+					}
+				}
+				if made && e["rulebook_version"] == "1.1" {
 					e["rulebook_version"] = "1.0"
 				}
 			}

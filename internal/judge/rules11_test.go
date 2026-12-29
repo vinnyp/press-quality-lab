@@ -82,14 +82,24 @@ func Test11X3LeftOutEvidence(t *testing.T) {
 		})
 	}
 	// X3 must see every duplicate id and checks outside the requested scope.
-	t.Run("DuplicateID", func(t *testing.T) {
-		f := conformanceFixture()
-		c := required("execution", "plain", "execution")
-		c["not_run"] = "remote"
-		f.in["required"] = append(arr(f.in["required"]), c)
-		f.want = rejectedExpected(X3)
-		assert11(t, f)
-	})
+	for _, reverse := range []bool{false, true} {
+		name := "DuplicateID"
+		if reverse {
+			name = "DuplicateIDReverse"
+		}
+		t.Run(name, func(t *testing.T) {
+			f := conformanceFixture()
+			c := required("execution", "plain", "execution")
+			c["not_run"] = "remote"
+			if reverse {
+				f.in["required"] = append(array{c}, arr(f.in["required"])...)
+			} else {
+				f.in["required"] = append(arr(f.in["required"]), c)
+			}
+			f.want = rejectedExpected(X3)
+			assert11(t, f)
+		})
+	}
 	t.Run("OutOfScope", func(t *testing.T) {
 		f := steeringFixture()
 		assert11(t, f)
@@ -225,7 +235,7 @@ func Test11TestedMarkers(t *testing.T) {
 	}
 }
 func Test11SubstantialGreen(t *testing.T) {
-	for _, name := range []string{"HelpOnly", "NonSurfaceGreen", "NonCreditingHeld", "ExcludedHeld", "XFailHeld", "OutOfScopeRemote"} {
+	for _, name := range []string{"Red", "Regressed", "NonCreditingRemote", "HelpOnly", "NonSurfaceGreen", "NonCreditingHeld", "ExcludedHeld", "XFailHeld", "OutOfScopeRemote"} {
 		t.Run(name, func(t *testing.T) {
 			f := remoteFixture()
 			for _, v := range arr(f.in["required"]) {
@@ -234,6 +244,29 @@ func Test11SubstantialGreen(t *testing.T) {
 			f.c("execution")["surface"] = false
 			f.runVerdict("PROVISIONAL", "gaps", "not_measured", 4)
 			switch name {
+			case "Red":
+				f.e("availability")["outcome"] = "not_held"
+				decision(f.out("availability"), "failed", C6, nil)
+				f.red("availability", "Operability")
+			case "Regressed":
+				e := baselineEntry("availability", "plain", "availability", "held")
+				f.e("availability")["outcome"] = "not_held"
+				f.mark("availability", "availability")
+				decision(f.out("availability"), "failed_expected", C5, nil)
+				f.dim("availability", "XFAIL", D5, nil)
+				f.group("Operability", "KNOWN-DEFECT", G4)
+				f.want["counts"] = object{"xfail": 1, "xpass": 0}
+				setBaseline(f, array{e}, array{entryClass("availability", "regressed", E3)}, "regressed", R1, expectedNewConformanceExcept("availability"))
+				f.runVerdict("FAILED", nil, "red", 1)
+			case "NonCreditingRemote":
+				f.c("execution")["crediting"] = false
+				c := required("other", "plain", "execution")
+				c["surface"] = true
+				f.in["required"] = append(arr(f.in["required"]), c)
+				f.in["evidence"] = append(arr(f.in["evidence"]), evidence("other"))
+				f.want["checks"] = append(arr(f.want["checks"]), expectedCheck("other", "held_crediting", C7, nil))
+				sortObjects(arr(f.want["checks"]), "id")
+				f.dim("execution", "GREEN", D7, nil)
 			case "NonSurfaceGreen":
 				f.c("availability")["surface"] = false
 				f.runVerdict("PASSED", nil, "green", 0)
@@ -270,6 +303,10 @@ func Test11SubstantialGreen(t *testing.T) {
 			case "HelpOnly":
 			}
 			assert11(t, f)
+			if name == "Red" {
+				makeAnchorExpected(f, N2, "red", array{}, nil, array{})
+				assert11(t, f)
+			}
 		})
 	}
 }
@@ -467,5 +504,70 @@ func Test11RemoteWithAgentChecks(t *testing.T) {
 				assert11(t, f)
 			})
 		}
+	}
+}
+
+func Test11AgentAnchorVersions(t *testing.T) {
+	for _, kind := range []string{"prompt", "comparison"} {
+		t.Run(kind, func(t *testing.T) {
+			f := steeringFixture()
+			if kind == "comparison" {
+				f = allScopeFixture(12)
+			}
+			out, code := Judge11(write(f.in))
+			if code != 0 {
+				t.Fatalf("control: %d %s", code, out)
+			}
+			f.in["request"] = "anchor"
+			out, code = Judge11(write(f.in))
+			if code != 0 {
+				t.Fatalf("anchor: %d %s", code, out)
+			}
+			v, ok := readDocument(out, nil)
+			if !ok {
+				t.Fatal("invalid document")
+			}
+			entries := arr(obj(obj(obj(v)["anchor"])["baseline"])["entries"])
+			found := false
+			for _, entry := range entries {
+				e := obj(entry)
+				if e["kind"] == kind {
+					found = true
+					if e["rulebook_version"] != "1.1" {
+						t.Fatalf("new entry: %s", write(e))
+					}
+				}
+			}
+			if !found {
+				t.Fatal("missing new entry")
+			}
+		})
+	}
+}
+func Test11MarkerRecordAndDimension(t *testing.T) {
+	for _, name := range []string{"OtherRecord", "OtherDimension"} {
+		t.Run(name, func(t *testing.T) {
+			f := remoteFixture()
+			f.mark("execution", "execution")
+			record, dimension := "availability", "execution"
+			if name == "OtherRecord" {
+				f.c("availability")["dimension"] = "execution"
+				f.dim("availability", "UNCOVERED", D8, nil)
+			} else {
+				record, dimension = "execution", "availability"
+				f.c("availability")["record"] = record
+			}
+			f.mark(record, dimension)
+			f.dim(dimension, "XPASS", D6, nil)
+			f.group("Operability", "GAPPED", G3)
+			f.want["counts"] = object{"xfail": 0, "xpass": 1}
+			f.want["stale_markers"] = array{object{"record": record, "dimension": dimension}}
+			f.runVerdict("PROVISIONAL", "gaps", "not_measured", 4)
+			if name == "OtherDimension" {
+				f.group("Operability", "GREEN", G5)
+				f.runVerdict("PASSED", nil, "green", 0)
+			}
+			assert11(t, f)
+		})
 	}
 }
