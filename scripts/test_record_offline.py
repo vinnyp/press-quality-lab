@@ -67,12 +67,53 @@ class RecordOfflineTests(unittest.TestCase):
 
     def test_conflicting_inputs_and_renamed_cases(self):
         for ids in [('original', 'a-later'), ('renamed', 'also-renamed')]:
-            rows = [{'id': i, 'form': 'synthetic', 'subject': subject(b), 'calls': [key()]}
-                    for i, b in zip(ids, [3, 4])]
+            rows = [{'id': i, 'form': 'synthetic', 'subject': subject(), 'calls': [key()]}
+                    for i in ids]
+            for row, value in zip(rows, ['first', 'second']):
+                row['subject']['offline'] = [{'applies_to': [[]], 'env': {'VALUE': value}}]
             plans, findings = M['plans'](rows)
             self.assertEqual(plans, {})
             self.assertEqual(findings[0]['cases'], list(ids))
-            self.assertEqual([v['budget_seconds'] for v in findings[0]['inputs']], [3, 4])
+            self.assertEqual([v['env'] for v in findings[0]['inputs']],
+                             [{'VALUE': 'first'}, {'VALUE': 'second'}])
+
+    def test_two_budgets_agree(self):
+        self.check_budget_runs(False)
+
+    def test_two_budgets_differ(self):
+        self.check_budget_runs(True)
+
+    def check_budget_runs(self, differ):
+        rows = [{'id': str(b), 'form': 'synthetic', 'subject': subject(b), 'calls': [key()]}
+                for b in [30, 2]]
+        plans, findings = M['plans'](rows)
+        self.assertEqual(findings, [])
+        plan = plans['synthetic']
+        self.assertEqual(plan['multiple_budgets'], [{'key': key(), 'budgets': [2, 30]}])
+        observed = []
+        with tempfile.TemporaryDirectory() as temp:
+            scratch = Path(temp)
+            (scratch / 'plans').mkdir()
+            output = scratch / 'output'
+            output.mkdir()
+
+            def recorder(args, **kwargs):
+                call_plan = json.loads(Path(args[args.index('--plan') + 1]).read_text())
+                observed.append(call_plan)
+                value = document(key())
+                if differ and call_plan['keys'][0]['budget_seconds'] == 30:
+                    value['invocations'][0]['run']['end']['code'] = 1
+                Path(args[args.index('--output') + 1]).write_text(json.dumps(value))
+                return mock.Mock(returncode=0, stdout=b'', stderr=b'')
+
+            with mock.patch.dict(M['record_one'].__globals__, portable_sources=lambda form: None):
+                with mock.patch.object(M['subprocess'], 'run', side_effect=recorder):
+                    result = M['record_one']('synthetic', plan, scratch, output)
+            self.assertEqual([p['keys'][0]['budget_seconds'] for p in observed], [2, 2, 30, 30])
+            self.assertEqual(result['status'], 'finding' if differ else 'recorded')
+            self.assertEqual((output / 'synthetic.json').exists(), not differ)
+            if differ:
+                self.assertIn('end.code', result['cause'])
 
     def test_runbook_order_and_captures(self):
         s = subject()
@@ -92,6 +133,15 @@ class RecordOfflineTests(unittest.TestCase):
         self.assertEqual([c['key'] for c in calls], [first, second, computation])
         self.assertEqual([c['budget_seconds'] for c in calls], [2, 5, 1])
         self.assertEqual(calls[2]['capture_steps'], ['z-prior'])
+        other = copy.deepcopy(s)
+        other['runbooks'][0]['steps'][0]['budget_seconds'] = 30
+        plans, findings = M['plans']([
+            {'id': 'first', 'form': 'synthetic', 'subject': s, 'calls': [computation, second, first]},
+            {'id': 'second', 'form': 'synthetic', 'subject': other, 'calls': [computation, second, first]}])
+        self.assertEqual(findings, [])
+        for variant in plans['synthetic']['runs']:
+            self.assertEqual([c['key'] for c in variant['keys']], [first, second, computation])
+            self.assertEqual([c['budget_seconds'] for c in variant['keys']][1:], [5, 1])
 
     def test_refusal_order(self):
         s = subject()

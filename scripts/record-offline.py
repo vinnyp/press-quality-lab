@@ -4,7 +4,7 @@
 No engine is invoked. The tagged Go helper exposes caseassembly's independent
 started-call oracle. Plans use case declarations, never the old form plans.
 Run with --scratch NEW_DIRECTORY; --record explicitly enables subject execution.
-Two runs are staged and checked before any recording is published. Existing
+Two runs per distinct budget are checked before any recording is published. Existing
 output files are errors, including byte-identical files. Nothing runs in gate.
 """
 import argparse
@@ -77,8 +77,12 @@ def call_inputs(key, subject):
     return result
 
 
+def without_budget(spec):
+    return {k: v for k, v in spec.items() if k != 'budget_seconds'}
+
+
 def plans(rows):
-    forms, owners, edges, findings = {}, {}, {}, []
+    forms, owners, edges, findings, budgets = {}, {}, {}, [], {}
     for row in rows:
         form = row['form']
         if not row['calls']:
@@ -91,7 +95,8 @@ def plans(rows):
             spec = call_inputs(key, row['subject'])
             R['check_key'](key)
             previous = target.get(name)
-            if previous is not None and previous != spec:
+            budgets.setdefault((form, name), set()).add(spec['budget_seconds'])
+            if previous is not None and without_budget(previous) != without_budget(spec):
                 findings.append({'form': form, 'key': key, 'cases': [owners[(form, name)], row['id']],
                                  'cause': 'different recorder inputs for one key',
                                  'inputs': [previous, spec]})
@@ -135,6 +140,17 @@ def plans(rows):
                 remaining.remove(name)
         if not remaining:
             output[form] = {'keys': ordered}
+            multiple = [{'key': c['key'], 'budgets': sorted(budgets[(form, identity(c['key']))])}
+                        for c in ordered if len(budgets[(form, identity(c['key']))]) > 1]
+            if multiple:
+                output[form]['multiple_budgets'] = multiple
+                # Each variant is a whole form, preserving shared-home step order.
+                # Calls without this budget retain one of their declared budgets.
+                output[form]['runs'] = [
+                    {'keys': [dict(c, budget_seconds=(budget if budget in budgets[(form, identity(c['key']))]
+                                                    else min(budgets[(form, identity(c['key']))])))
+                              for c in ordered]}
+                    for budget in sorted({b for item in multiple for b in item['budgets']})]
     return output, findings
 
 
@@ -188,8 +204,15 @@ def record_one(form, plan, scratch, output):
         if not nonprogram.is_file():
             portable_sources(form)
         docs = []
-        for run in ('first', 'second'):
-            target = scratch / run / (form + '.json')
+        runs = [(f'{index}-{repeat}', variant)
+                for index, variant in enumerate(plan.get('runs', [{'keys': plan['keys']}]))
+                for repeat in ('first', 'second')]
+        first_target = None
+        for run, variant in runs:
+            plan_path.write_text(json.dumps(variant, indent=2) + '\n')
+            target = scratch / (form + '-' + run + '.json')
+            if first_target is None:
+                first_target = target
             args = [sys.executable, '-I', '-B', str(ROOT / 'scripts/record.py'), form,
                     '--plan', str(plan_path), '--seed', str(source / 'seed'),
                     '--computation-root', str(source), '--output', str(target)]
@@ -201,10 +224,11 @@ def record_one(form, plan, scratch, output):
             if result.returncode:
                 raise ValueError('recorder refused ' + run + ' run')
             document = R['load'](target, preserved=True)
-            validate(document, plan)
+            validate(document, variant)
             docs.append(document)
-        agree(*docs)
-        publish(scratch / 'first' / (form + '.json'), destination)
+        for document in docs[1:]:
+            agree(docs[0], document)
+        publish(first_target, destination)
         return {'form': form, 'seconds': round(time.monotonic() - started, 3), 'status': 'recorded'}
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         return {'form': form, 'seconds': round(time.monotonic() - started, 3),
@@ -216,6 +240,7 @@ def main():
     parser.add_argument('--scratch', required=True, type=Path)
     parser.add_argument('--output', type=Path, default=ROOT / 'docs/specs/conformance/recordings')
     parser.add_argument('--record', action='store_true')
+    parser.add_argument('--form', help='plan and record only this form')
     args = parser.parse_args()
     args.scratch.mkdir(exist_ok=True)
     for name in ('plans', 'first', 'second', 'temp'):
@@ -223,8 +248,14 @@ def main():
     result = subprocess.run(['go', 'run', '-tags', 'scripted', './scripts/record-plan-inputs'],
                             cwd=ROOT, capture_output=True, check=True)
     (args.scratch / 'inputs.json').write_bytes(result.stdout)
-    generated, findings = plans(json.loads(result.stdout))
+    routes = json.loads((ROOT / 'testdata/offline-case-match.json').read_text())
+    real = {r['id'] for r in routes['cases'] if r['route'] == 'real'}
+    rows = [r for r in json.loads(result.stdout) if r['id'] in real
+            and (args.form is None or r['form'] == args.form)]
+    generated, findings = plans(rows)
     for form, plan in generated.items():
+        for item in plan.get('multiple_budgets', []):
+            print(json.dumps(dict(form=form, **item)), flush=True)
         (args.scratch / 'plans' / (form + '.json')).write_text(json.dumps(plan, indent=2) + '\n')
     (args.scratch / 'plan-findings.json').write_text(json.dumps(findings, indent=2) + '\n')
     print(f'{len(generated)} plans; {len(findings)} input conflicts', flush=True)
