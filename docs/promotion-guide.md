@@ -1,3 +1,5 @@
+Offline grades no longer depend on a named macOS release, so nothing below changes an offline grade.
+
 # Naming a macOS release
 
 `pql` grades on any macOS release where its confinement works on your machine. A grade on a release that is not on the named list says so: its standing is **flagged**, and it rests on that machine's self-test alone. A release becomes **named** when someone submits a passing run of the published confinement suite on it and a maintainer merges the pull request.

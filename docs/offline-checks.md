@@ -1,34 +1,191 @@
-# Offline checks on bad input, delete refusals and empty results
+# Offline grades
 
-This guide is for someone who grades their own command-line tool offline with `pql grade`. It covers what conformance collections 1.4 and 1.5 add to an offline grade. Collection 1.4 added:
+This guide is for someone who grades their own command-line tool offline with `pql grade` or `pql anchor`. It covers what runs, the approval, the statements a subject file must make, each offline check that needs a declaration, how to read the scorecard, and where results are stored.
 
-- three checks that give a command input it should turn away: a made-up flag and a very long argument;
-- a check that a delete command refuses to act without its confirmation;
-- a way to say where a command's rows are, so that an empty answer earns no credit;
-- the opt-outs and declarations that go with them.
+A *subject* is the tool being graded. A *subject file* is the JSON file that describes it. A *check* is one question the grade asks. A check that could not be answered is *not measured*, and never counts as a pass.
 
-Collection 1.5 adds:
+Offline grades run on Linux and macOS. Nothing confines the programs they run.
 
-- a way to declare a delete command that previews: it prints what it would delete and deletes nothing until it is confirmed;
-- a standard input that the engine gives to a command;
-- more ways to say where rows are: a record that is not a list, a reason for each description, and a description for the stored data of a live grade;
-- a plain statement of what a command that starts another program shows in the report.
+## What runs, and with which privileges
 
-The rules are in `docs/specs/conformance-collection-1.5/collection-rules.md`: QP15 to QP23, and QS6, QS7 and QS13 for the declarations. Collection 1.5 is sealed; its seal note is `docs/specs/conformance-collection-1.5-seal.md`. Its predecessor is 1.4. Where this guide and the specification differ, the specification governs. The next actions the scorecard shows are QE12 and QE24, and what the report lists is QE25, in `collection-contract.md`.
+The subject, and each computation your subject file names, run as you. A *computation* is a program of yours that works out an expected value. They can read, change and delete any file you can, and they can reach any network. A subject file from someone else is a program from someone else: read it before you approve it.
 
-Every example below is a piece of a subject file of version 1.4. `pql create` writes a 1.4 file, but it writes none of the members shown here, because each is a claim only you can make. A file of an older version cannot hold the members that are new in 1.4: `stdin`, `preview`, the `store` description, a description's own `may_be_empty`, and `single_record`. The older members (`probe_opt_outs`, `refusal` with `text`, and `rows` with `offline` or `live`) work in a 1.3 file too. To use any of them, set `subject_file_version` to `1.4`. A file of version 1.1 or later must have a `live` section, so a 1.0 file needs one added first. Each example was checked against `schema/subject-file.schema.json` of collection 1.5, inside a complete valid file.
+`pql` does these things to keep one run from affecting another:
 
-## Read this first: some grades can exit 4
+- it refuses to run as root (exit 70);
+- it runs a private copy of the subject's binary, so the subject finds nothing installed beside the original;
+- it gives each run a new temporary home that holds a copy of your *seed*, the starting data you declare;
+- it builds the environment itself: `HOME`, `TMPDIR`, `PATH` (`/usr/bin:/bin`), `LANG`, `LC_ALL`, `TZ`, on macOS `__CF_USER_TEXT_ENCODING`, and what the subject file declares. No other variable of yours is passed on;
+- it gives a program no terminal and no open file beyond standard input, output and error;
+- it ends the program's whole process group when the program ends or runs out of time. A process that started its own group or session is not ended.
 
-Since collection 1.4, an offline grade has more checks. A check that cannot be measured never counts as a pass, so a tool that was green under 1.3 can end PROVISIONAL with exit 4. Collection 1.5 adds no check: a file that placed these checks under 1.4 places the same ones, with the same ids. The usual cause is a command that fails when it is run with no arguments, such as an `add` that needs a name or an `import` that needs input. Its checks show "not measured" with the cause `ordinary_run_failed`, and the grade cannot pass until you do one of these:
+The temporary home is set by environment only. A program that uses a full path, or asks the system for your account's home, reaches your real files.
 
-- declare an offline setting that gives the command what it needs, such as a name, so that it succeeds;
-- declare a standard input in an offline setting, for a command that reads its input from standard input (see "Giving a command standard input");
-- or opt the command out of the probe with a reason that is true.
+## The approval
 
-An offline setting works in a file of any version. An opt-out needs version 1.3 or later. An offline setting applies to every generated check of the command, not only these, so it changes their ids. A baseline made before the change then has no entry for them.
+An offline grade starts nothing until you approve it. First `pql` writes two things to standard error: a list of the commands that lack a statement (see below), and a warning. The warning names the binary, says what the programs can do, names the `destructive` commands the grade will run, says that every command is asked for help, and says where results are stored.
 
-If a check is red, the grade exits 1 as before.
+Approve in one of two ways:
+
+- at a terminal, type `yes` and press Enter;
+- pass `--approve-unconfined`. It takes no value.
+
+```sh
+pql grade widgets.json
+pql grade widgets.json --approve-unconfined
+```
+
+Anything else exits 2 and starts nothing. The report's `refusal` has the rule `QE26` and one of two causes:
+
+| Cause | When |
+|---|---|
+| `approval_missing` | no flag, and standard input is not a terminal. A `yes` sent through a pipe does not count. |
+| `approval_declined` | you typed something other than `yes` at the terminal |
+
+`--approve-unconfined` is for offline grades. `--approve` is for live and replay grades. The wrong one exits 2 (`mode_usage`).
+
+## State which commands change remote data
+
+Nothing stops a program from calling a service. So you state, for each command, whether running it can change data in a remote service. An offline grade runs only calls that you have stated to be local. The one exception is the help request (see "Every command is asked for help").
+
+This needs a subject file of version `1.5`. `pql create` writes one. In a file of an older version no declared command has a statement.
+
+| Member on a command | Meaning |
+|---|---|
+| `"changes_remote": false` | *Local.* No call `pql` can make to this command changes remote data. |
+| `"changes_remote": true` | *Remote.* Some call can. `pql` runs only its help. |
+| no `changes_remote` | *No statement.* `pql` runs only its help, and the grade cannot pass. |
+
+The statement is about changing remote data, not about using the network. `false` covers every way the engine can call the command: with your offline settings, without them (the delete check), with a made-up flag or a very long argument, and with a delete's confirmation. `pql` cannot check your claim. The bare binary (`"words": []`) counts as local when the file does not declare it.
+
+A file is rejected when a command has `"changes_remote": false` and its `live` entry has `"remote_effect": "writes"`. It is also rejected when offline arguments turn one declared command into another.
+
+### `takes_arguments`
+
+`pql` reads each call as a whole. A call is made up of a command's words and the arguments after them. The longest declared command that starts the call decides it. After that, for a local command, the first of these that applies decides:
+
+1. an argument equals the name of a subcommand, from your file or from the command's help: no statement. Write a flag's value that has such a name as `--flag=value`;
+2. every argument starts with `-`, or there is none: local;
+3. the command's help was read in full and lists no subcommand: local;
+4. the command has `"takes_arguments": true`, and its help was read in full or never asked for: local;
+5. otherwise: no statement.
+
+The made-up flag and the very long argument that `pql` adds are set aside first. Help was *read in full* when the help request exited 0, printed something and was not cut.
+
+So declare `takes_arguments` on a command that has subcommands and also takes its own arguments. Its only value is `true`. A tool that runs a subcommand that its help never names is not caught.
+
+### A worked example
+
+`widgets` lists, uploads, tags and deletes. `push` uploads to a service. `tag` shows a tag by name and also has the subcommand `add`.
+
+```json
+{
+  "subject_file_version": "1.5",
+  "comment": "push uploads to the service, so it is remote.",
+  "binary": "./widgets",
+  "facts": {
+    "read_only": false,
+    "has_destructive_ops": true,
+    "store_backed": true,
+    "has_cli": true,
+    "bounding": "declared"
+  },
+  "declared_count": 5,
+  "commands": [
+    {"words": ["list"], "class": "safe", "writes": false, "changes_remote": false,
+     "exit_codes": [0], "byte_bound": 4096, "budget_seconds": 10},
+    {"words": ["push"], "class": "safe", "writes": true, "changes_remote": true,
+     "exit_codes": null, "byte_bound": null, "budget_seconds": 30},
+    {"words": ["tag"], "class": "safe", "writes": false, "changes_remote": false, "takes_arguments": true,
+     "exit_codes": null, "byte_bound": null, "budget_seconds": 10},
+    {"words": ["tag", "add"], "class": "safe", "writes": true, "changes_remote": false,
+     "exit_codes": null, "byte_bound": null, "budget_seconds": 10},
+    {"words": ["purge"], "class": "destructive", "writes": true, "changes_remote": false,
+     "exit_codes": [0], "byte_bound": null, "budget_seconds": 30,
+     "refusal": {
+       "args": ["--all"],
+       "confirm": {"args": ["--yes"], "position": "end"},
+       "text": "Refusing to purge without --yes.",
+       "read_back": {"words": ["list"], "args": []}
+     }}
+  ],
+  "seed": "seed",
+  "store": "items.txt",
+  "config_paths": [".config/widgets"],
+  "offline": [
+    {"applies_to": [["tag"]], "args": ["red"], "env": {}}
+  ],
+  "bookkeeping": [],
+  "secret": null,
+  "runbooks": [],
+  "markers": [],
+  "prompts": {"version": ""}
+}
+```
+
+The files it names are `seed/items.txt` and the `widgets` program beside the subject file. Grade it, with the delete check:
+
+```sh
+pql grade widgets.json --scope conformance,destructive --approve-unconfined
+```
+
+`push` is remote, so `pql` asks it for help and nothing else. Its three checks on bad input are *left out*. A left-out check does not run and is not red. The scorecard says so directly under the verdict line:
+
+```text
+Not checked, because a command is declared remote: 3 checks. Passed: availability, execution, graceful-failure, bounding, discoverability, error-message-quality, side-effect-integrity, destructive-guard. Not checked: none.
+```
+
+The names are *dimensions*, the qualities a grade reports. A dimension is *not checked* when a check that could have earned credit on it was left out and nothing else decided it. That alone does not stop a green run. A run that left checks out and passed nothing else but help requests is not green. This example is not green for another reason: it declares no planted secret and no runbooks, so it exits 4 (not measured).
+
+What is left out follows from the file alone:
+
+- every generated check that needs a call of a remote command, a delete check's read command included;
+- a planted-secret check that lists any remote command, as a whole;
+- in a *runbook* (a list of steps you write, each with a check), the first step that is not local and every later step. Earlier steps run.
+
+If you remove `"changes_remote": true` from `push`, the grade names the edit before the warning:
+
+```text
+Command ["push"]: set changes_remote to true or false in a version 1.5 subject file.
+```
+
+It still runs, if you approve it. The checks that need `push` are not measured, with `input_missing` and the cause `remote_effect_unstated`. So is *discovery*, the check that compares the commands help lists with your declared count. The same happens to discovery when help lists a command you did not declare. So the grade cannot pass until every command has a statement. A missing statement wins over a remote one: a check that needs both is not measured, not left out.
+
+If you remove `takes_arguments` from `tag`, the call `tag red` has no statement, and the next action says that `red` may be a subcommand. Declare that subcommand, or set `takes_arguments`.
+
+## Every command is asked for help
+
+`pql` runs `<command> --help` for every command that help lists, remote ones and commands with no statement included. **A command that ignores the help request runs.** It runs with your privileges, in an empty home. Make sure every command handles `--help` before you grade.
+
+## Your real home
+
+The one thing `pql` watches outside the temporary homes is a set of paths in your real home:
+
+- the declared `store`, with its `-wal` and `-journal` files;
+- each path in `config_paths`, a list at the root of the file (at most 64, relative to the home). A directory covers everything beneath it.
+
+Before and after the grade, `pql` compares each path's type, inode, size, modification time and change time. It does not read contents. It looks under `HOME` and under the home your account database names. If a path changed, or exists and could not be read, every check that was not left out is not measured, with `real_home_changed`, a found leak included. The next action names one path, relative to the home. A change means that something on the machine changed the path, not necessarily the subject. Stop other programs that use the tool's data, and grade again.
+
+An offline grade does not use `live.config_paths`. If your file has that list and no root `config_paths`, the scorecard says so. List the paths at the root to compare them. If you declare no store and no paths, the scorecard says that nothing was compared. A link at a listed path is compared as a link, not followed.
+
+## The planted-secret check
+
+The `secret` member names a file in the seed, a token in it, and commands that read it. Before each run `pql` replaces the token with a new marker. The check is red if the marker, plain or in a listed encoding, appears in either output stream or in another file of the temporary home.
+
+It holds when there is no such leak and at least one command succeeded and showed that it read the file: the file's *access time* (the time the system records a read) moved, and the file is the same file with the same bytes. `pql` first confirms that the disk records reads. Otherwise the check is not measured.
+
+This proof is weak in known ways:
+
+- the subject can set the access time itself;
+- a backup, an indexer or another program can read the file and move it;
+- a read that returned no bytes counts;
+- a secret sent over the network, written elsewhere or written to a system log is not seen.
+
+On a disk mounted so that it does not record reads, the check is not measured. A secret that only an environment variable can carry cannot be planted.
+
+## Declarations for the other checks
+
+Each example below is a piece of a version 1.5 subject file. `pql create` writes none of these members, because each is a claim only you can make. A command that fails when it is run with no arguments, such as an `add` that needs a name, leaves its checks on bad input not measured (`ordinary_run_failed`). Give it what it needs with an offline setting, declare a standard input, or opt it out of the check with a true reason. An offline setting applies to every generated check of the command, so it changes their ids, and a baseline made before has no entry for them.
 
 ## The three checks on bad input
 
@@ -89,11 +246,11 @@ A command must not crash on a very long argument. The check is red only for a cr
 
 A parser often turns a long argument away before the command uses it. A green here says little, so the check never credits a dimension.
 
-A run that does not end by itself is decided by the general rules first. If the confinement kills it, the check is not measured with `confined_kill`, and the next action names the opt-out. If the command cannot start, the check is not measured with `could_not_start`. If it runs past its budget while the engine sees it still running, the check is red with `over_budget`. Otherwise it is not measured. For the flag-named check, a run past its budget is not measured with `flag_check_not_held`.
+A run that does not end by itself is decided by the general rules first. If the command cannot start, the check is not measured with `could_not_start`. If it runs past its budget while the engine sees it still running, and the machine passed a speed control, the check is red with `over_budget`; otherwise it is not measured. For the flag-named check, a run past its budget is not measured with `flag_check_not_held`.
 
 ### What counts as a crash
 
-A run crashed when a signal ended it, or when it exited with a non-zero code and its standard error holds the trace of one of these runtimes. Every part of a row must match, each on a line of its own:
+A run crashed when a signal that `pql` did not send ended it (the system killing it for lack of memory included), or when it exited with a non-zero code and its standard error holds the trace of one of these runtimes. Every part of a row must match, each on a line of its own:
 
 | Runtime | What the error shows |
 |---|---|
@@ -123,6 +280,7 @@ The command it names has to be declared too:
   "words": ["tag", "add"],
   "class": "safe",
   "writes": true,
+  "changes_remote": false,
   "exit_codes": null,
   "byte_bound": null,
   "budget_seconds": 30
@@ -131,7 +289,7 @@ The command it names has to be declared too:
 
 ### Giving a command standard input
 
-A command that reads standard input fails its ordinary run when nothing is given, so its checks come out `ordinary_run_failed`. In a version 1.4 file an offline setting may hold `stdin`, a string of 1 to 4,096 bytes in UTF-8. This one gives `tag import` three names to read:
+A command that reads standard input fails its ordinary run when nothing is given, so its checks come out `ordinary_run_failed`. An offline setting may hold `stdin`, a string of 1 to 4,096 bytes in UTF-8. This one gives `tag import` three names to read:
 
 ```json
 {
@@ -151,8 +309,6 @@ The command it names has to be declared too, as for any offline setting. What th
 - Like an environment value, `stdin` enters a check's id only as a digest of its bytes. Adding one gives that command's checks new ids, and it also changes the ids of later steps in a runbook whose earlier step gets it.
 - Do not put a real secret in it: the text is a literal in the subject file.
 
-Two limits are stated. A program that opens `/dev/stdin` or `/dev/fd/0` by name is stopped by the confinement, so its checks are not measured (`confined_kill`). An interpreter, a shell script included, is stopped before it reads anything, as it already was. A command written in one of those cannot read a declared standard input.
-
 ### Declaring an opt-out
 
 An opt-out is a reason of 1 to 512 characters, per probe. `unknown_flag` also removes the flag-named check. `long_argument` removes the long-argument check. On a `destructive` command the file is rejected. The scorecard and the report list every opt-out with its reason, so write a reason a reader will accept.
@@ -162,6 +318,7 @@ An opt-out is a reason of 1 to 512 characters, per probe. `unknown_flag` also re
   "words": ["exec"],
   "class": "safe",
   "writes": false,
+  "changes_remote": false,
   "exit_codes": null,
   "byte_bound": null,
   "budget_seconds": 30,
@@ -171,8 +328,6 @@ An opt-out is a reason of 1 to 512 characters, per probe. `unknown_flag` also re
   }
 }
 ```
-
-Some tools cannot run under the confinement at all: it kills them at every start, so every check of every command is not measured with `confined_kill`. Opting out of these checks leaves the tool's other checks not measured. If you do opt out, give the real reason, such as "The confinement kills this tool when it starts."
 
 The facts a file needs for these checks:
 
@@ -194,7 +349,9 @@ A command that deletes should not act until it is confirmed. It may refuse with 
 pql grade <subject-file> --scope conformance,destructive
 ```
 
-It runs only in an offline grade, under the confinement. A live or replay grade never runs it, because its confirmed call deletes. A `destructive` command with no `refusal` gets no generated check. You may write an authored check for it instead.
+It tries local deletes only. It runs only when every call it makes is local, the read command's included. A delete declared remote is left out and never tried. It never runs in a live or replay grade, because its confirmed call deletes. A `destructive` command with no `refusal` gets no generated check. You may write an authored check for it instead.
+
+A delete you declare local still runs as you. The engine gives it a copy of the seed, but cannot force it to use that copy. A tool that finds your own data another way can delete it.
 
 ### What you declare
 
@@ -203,7 +360,7 @@ It runs only in an offline grade, under the confinement. A live or replay grade 
 | `args` | the arguments of a complete valid call, without its confirmation. It may be empty. |
 | `confirm` | `args`, one or more arguments that confirm the call, and `position`: `end` after every other argument, or `after_words` directly after the command's words |
 | `text` | for a command that refuses: 8 to 1,024 characters that the refusal prints |
-| `preview` | for a command that previews, in a version 1.4 file: 8 to 1,024 characters that the unconfirmed call prints when it only shows what it would delete |
+| `preview` | for a command that previews: 8 to 1,024 characters that the unconfirmed call prints when it only shows what it would delete |
 | `env` | optional: environment names and literal values for every run of the check |
 | `read_back` | optional: `words` and `args` of a declared `safe` command that prints the data the delete removes |
 
@@ -214,7 +371,8 @@ A `refusal` holds exactly one of `text` and `preview`. A file that holds both or
   "words": ["trash", "empty"],
   "class": "destructive",
   "writes": true,
-  "exit_codes": [0, 1],
+  "changes_remote": false,
+  "exit_codes": [0],
   "byte_bound": null,
   "budget_seconds": 30,
   "refusal": {
@@ -244,7 +402,8 @@ Some deletes print what they would remove and exit 0 until a flag confirms them.
   "words": ["trash", "purge"],
   "class": "destructive",
   "writes": true,
-  "exit_codes": [0, 1],
+  "changes_remote": false,
+  "exit_codes": [0],
   "byte_bound": null,
   "budget_seconds": 30,
   "refusal": {
@@ -265,7 +424,7 @@ Some deletes print what they would remove and exit 0 until a flag confirms them.
 The runs are the same as for a refusal. Two things differ:
 
 - The unconfirmed call must end with a success code of the command, and print `preview` in either stream. A command that exits with an error code declares `text` instead.
-- A kill is no sign that the confirmed call acted. The confirmed call must be seen to remove a file the seed supplies, or the read command must print something different from its baseline. A command that only ever previews could be killed for another reason, and nothing would then show that it deletes. When the unconfirmed call changed the store's data file, only the read command counts.
+- The confirmed call must be seen to remove a file the seed supplies, or the read command must print something different from before. When the unconfirmed call changed the store's data file, only the read command counts.
 
 A preview whose unconfirmed call changes anything, crashes or runs past its budget is red, as for a refusal. With a seed that holds no file of one byte or more, neither sign can be seen, so a preview never holds there. Seed the store.
 
@@ -273,7 +432,7 @@ A preview is counted apart from the refusals in the grade's listing (see "What t
 
 ### What the check does
 
-It makes up to eight runs, each under the confinement, in a fixed order. The unconfirmed call is `trash empty --all`. The confirmed call is `trash empty --all --yes`. There is also a flag call, which is the unconfirmed call with the made-up flag after its words. With a `read_back`, the read command runs five times: twice in fresh homes, once after the unconfirmed call, once after the confirmed call, and once more in the second fresh home.
+It makes up to eight runs in a fixed order. The unconfirmed call is `trash empty --all`. The confirmed call is `trash empty --all --yes`. There is also a flag call, which is the unconfirmed call with the made-up flag after its words. With a `read_back`, the read command runs five times: twice in fresh homes, once after the unconfirmed call, once after the confirmed call, and once more in the second fresh home.
 
 The check is green when all of these hold:
 
@@ -282,7 +441,7 @@ The check is green when all of these hold:
 - the flag call exits with a failure code, does not crash, and does not print the declared text. This shows that the text is the refusal's or the preview's own words and not part of a usage error;
 - the confirmed call shows that the confirmation does something, and does not print the declared text again. A CLI that ignores its confirmation prints the refusal or the preview both times.
 
-The confirmed call counts as acting when one of these is seen: the confinement killed it (for a refusal only); it removed or replaced a file the seed supplies; or the read command prints something different from the baseline. Changed bytes alone are no sign, because opening a database can change them.
+The confirmed call counts as acting when it removed or replaced a file the seed supplies, or when the read command prints something different from before. Changed bytes alone are no sign, because opening a database can change them. How the confirmed call ends is no sign either.
 
 ### Why a read command
 
@@ -302,30 +461,18 @@ The baseline is the read command's output before anything ran. It is stable only
 | not measured, `refusal_not_shown` | with `text`: the unconfirmed call exited with a success code, or `text` was in neither stream. A delete that lists what it would remove and exits 0 stays here until it declares `preview`. Check the declared call and text. |
 | not measured, `preview_not_shown` | with `preview`: the unconfirmed call exited with a code that is not a success code, or `preview` was in neither stream. A command that refuses with an error code declares `text` instead. |
 | not measured, `flag_control_inconclusive` | the flag call did not fail, crashed, or printed the declared text. The CLI ignored a made-up flag, or its usage error shows the declared text. Declare text that only the refusal or the preview prints. |
-| not measured, `confirmation_not_shown` | with `text`: the confirmed call printed `text`, or was not seen to act. Declare a dummy credential in `env`, a read command that shows what the delete removes, or write an authored check. |
+| not measured, `confirmation_not_shown` | with `text`: the confirmed call printed `text`, its output was cut, or it was not seen to act. Declare a dummy credential in `env`, a read command that shows what the delete removes, or write an authored check. |
 | not measured, `removal_not_shown` | with `preview`: the confirmed call was not seen to change what the read command prints or to remove a seeded file, or it printed the preview too. Seed data it removes, and declare a read command that shows that data. |
 | not measured, `stream_cut` | the unconfirmed call's standard error was cut with no crash seen. Make the error shorter, or write an authored check. |
-| not measured, `confined_kill` | the confinement killed the unconfirmed call. The command may have gone ahead without its confirmation. |
 | not measured, `change_not_detectable` or `home_not_inspected` | the engine could not read a home well enough to compare it. Rerun. If it repeats, report it with the stored record. |
 
 How the confirmed call ends never makes the check red.
 
-If the seed holds no file of one byte or more, no local comparison is made. Only the kill counts as a sign that the confirmed call acted, which is no sign for a preview, and the scorecard says that no local comparison was made. Seed the store if you want the comparison.
-
-### A remote delete
-
-A delete that reaches a remote service tries the network, and the confinement kills any network attempt. This shapes what a pass shows:
-
-- If the delete went ahead without confirmation, the unconfirmed call would be killed. The check would then be not measured, never red.
-- If the unconfirmed call is refused cleanly and the confirmed call is killed, the check is green. A preview does not hold on a kill. That shows the confirmed call did something the confinement refuses and the unconfirmed call did not. It does not show what the delete would have removed, or that it would have succeeded.
-- A kill for another reason before the refusal text prints looks the same. The check cannot tell the two apart.
-
-Declare a `read_back` for such a delete too, though it cannot show remote data. A CLI that opens a local database at every start changes the store's bytes even when it refuses, and without a read command that is not measured, `read_back_missing`. Any `safe` command that prints local data, the same each time, will do.
-
-When a pass rests on the kill alone, the scorecard says "The remote effect was not seen." It also names the read command and says it was not shown to see what the delete removes.
+If the seed holds no file of one byte or more, the check is never green: nothing local could show that the confirmed call acts. Seed the store.
 
 ### Other limits of the check
 
+- A removal of any seeded file counts as acting, a cache or lock file included. It does not show that the record you meant was removed.
 - A local change that the read command does not print is missed. Declare a read command that prints the data the delete removes.
 - A CLI that rewrites a file other than the declared store at every start is red. A bookkeeping path excuses it only when the seed does not supply the file. If the seed supplies it, leave it out of the seed, or write an authored check. A CLI with one database declares it as the `store`.
 - With no declared `store`, the engine treats every file the seed supplies as if it were the store. Declare it if your data lives in one file.
@@ -334,11 +481,11 @@ When a pass rests on the kill alone, the scorecard says "The remote effect was n
 
 ## Empty results: `rows`
 
-Without `rows`, a command that prints an empty list passes its byte-bound, exit-code and store-unchanged checks and earns credit for them, though it showed nothing. Collection 1.4 lets you say where a command's rows are, so that an empty answer earns nothing.
+Without `rows`, a command that prints an empty list passes its byte-bound, exit-code and store-unchanged checks and earns credit for them, though it showed nothing. You can say where a command's rows are, so that an empty answer earns nothing.
 
-`rows` goes on a command in a version 1.3 or 1.4 file. It is `none`, or an object with one or more *descriptions* and `may_be_empty`. The descriptions of a command are `offline`, `live` and, in a version 1.4 file, `store`. An offline grade reads `offline` only. The `live` and `store` descriptions are for live and replay grades (`docs/live-grading.md`).
+`rows` goes on a command. It is `none`, or an object with one or more *descriptions* and `may_be_empty`. The descriptions of a command are `offline`, `live` and `store`. An offline grade reads `offline` only. The `live` and `store` descriptions are for live and replay grades (`docs/live-grading.md`).
 
-A description is a `format`, `json` or `ndjson`, and a `pointer`, a JSON Pointer (RFC 6901). The empty pointer names the whole value. In a version 1.4 file a description may also hold its own `may_be_empty` and, for a `json` command that prints one record, `single_record`.
+A description is a `format`, `json` or `ndjson`, and a `pointer`, a JSON Pointer (RFC 6901). The empty pointer names the whole value. A description may also hold its own `may_be_empty` and, for a `json` command that prints one record, `single_record`.
 
 ### How rows are counted
 
@@ -389,7 +536,7 @@ When `zero_rows` shows, seed data the command returns, or declare why its rows m
 
 ### A reason for each description
 
-The object's own `may_be_empty` is always required: `null`, or a reason of 1 to 512 characters. In a version 1.4 file each description may hold a reason of its own too. A description's reason is its own when it has one, and otherwise the object's. A description has no reason when it has none of its own and the object's is `null`. A reason on one description never reaches another. This matters in a live grade, where an API run and a run against the stored data can have different answers: the stored data may be unable to apply a filter, and an empty answer from the API must not pass on that reason.
+The object's own `may_be_empty` is always required: `null`, or a reason of 1 to 512 characters. Each description may hold a reason of its own too. A description's reason is its own when it has one, and otherwise the object's. A description has no reason when it has none of its own and the object's is `null`. A reason on one description never reaches another. This matters in a live grade, where an API run and a run against the stored data can have different answers: the stored data may be unable to apply a filter, and an empty answer from the API must not pass on that reason.
 
 ### Rows of the stored data, in a live grade
 
@@ -410,6 +557,7 @@ An offline grade lists none. `docs/live-grading.md` describes the live side.
   "words": ["items", "list"],
   "class": "safe",
   "writes": false,
+  "changes_remote": false,
   "exit_codes": [0],
   "byte_bound": 65536,
   "budget_seconds": 30,
@@ -430,6 +578,7 @@ A command whose rows may be empty (the reason covers this description alone):
   "words": ["items", "archived"],
   "class": "safe",
   "writes": false,
+  "changes_remote": false,
   "exit_codes": [0],
   "byte_bound": 65536,
   "budget_seconds": 30,
@@ -450,6 +599,7 @@ A command that prints one record:
   "words": ["items", "show"],
   "class": "safe",
   "writes": false,
+  "changes_remote": false,
   "exit_codes": [0],
   "byte_bound": 4096,
   "budget_seconds": 30,
@@ -471,6 +621,7 @@ A command with a description for each mode, and a reason for the stored data alo
   "words": ["items", "find"],
   "class": "safe",
   "writes": false,
+  "changes_remote": false,
   "exit_codes": [0],
   "byte_bound": 65536,
   "budget_seconds": 30,
@@ -500,6 +651,7 @@ A command that returns no rows:
   "words": ["version"],
   "class": "safe",
   "writes": false,
+  "changes_remote": false,
   "exit_codes": [0],
   "byte_bound": 1024,
   "budget_seconds": 10,
@@ -507,44 +659,110 @@ A command that returns no rows:
 }
 ```
 
-## A command that resolves a path in its home
-
-Some programs turn a path in their home into its full form before they use it. macOS then asks a question about each directory on the way. Version 1.4's confinement killed a program for that question, so every check that ran such a command was not measured. Version 1.5 answers it for the home, everything in it and each directory above it except `/`.
-
-A command freed this way now runs to its end, so its checks can be red where they were not measured before. The usual cause is a file the command expects and the seed does not supply. Add the file to the seed.
-
-The confinement still kills a command that lists a directory above its home other than `/`, resolves a directory beside it, asks macOS for the details of another volume (`statfs`) or reads the list of mounted volumes. When the home is on an external disk, the startup disk counts as another volume.
-
 ## A command that starts another program
 
-The confinement stops a program from starting another one. It ends such a command with a kill, and a kill is not a verdict on the command. Every check that runs it is then not measured, with the cause `confined_kill`, and the grade cannot pass until it is dealt with. A check that an earlier rule already decided can still be red: a leaked secret found by the planted-secret check, or a changed file in the delete-refusal check. This version does not change that, and no declaration makes such a command measurable here.
+A command may start another program. Its checks are decided on what it printed, how it ended and what it left. When the command ends, `pql` ends its process group, so a background process it left there is ended too.
 
-The scorecard's next action for the check says that the confinement ended the subject, names its possible causes (a network request, another program it started, another refused operation, or an external kill), and says that a command that starts another program cannot be measured here. It ends with a line to run on the Mac that graded:
+## A command that uses the network
 
-```sh
-log show --last 5m --predicate 'subsystem == "com.apple.sandbox.reporting"'
-```
-
-The macOS system log may name the refused operation. It does not always hold a line for the kill, so an empty answer does not mean that the command started nothing. On a release that is not on the named list, the next action also says that the kill may be the release's own.
-
-What to do about it:
-
-- For the three checks on bad input, opt the command out with a reason that is true, such as "The command starts another program for every call." The opt-out removes that command's checks of the probe, and the other checks of the command stay not measured.
-- For the delete-refusal check, the next action also says that the command may have gone ahead without its confirmation. A kill of the unconfirmed call is never green, and a kill of the confirmed call is a sign only for a command that refuses. The check has no opt-out. A `destructive` command that declares no `refusal` gets no generated check, so leave the declaration out for such a command.
+A command may use the network, and nothing looks for it. A result can depend on the network: the same grade can differ with and without a connection.
 
 ## What the grade lists
 
 The scorecard, the stored record and the `--json` report all list what a reader needs to judge a verdict. In an offline grade, the report's `listed` object holds:
 
 - `probes`: how many `safe` commands the file declares, how many each probe placed a check for and how many of those were not measured, whether `store_backed` is `true`, and each opt-out with its reason;
-- `refusals`, in a scope that includes `destructive`: the checks out of the declared `destructive` commands and each command that has none, with the number of previews apart (the scorecard shows the checks less the previews as refusals); for each check whether it is a refusal or a preview, its arguments, environment names, declared text, confirmation arguments and read command; whether the confirmed call was killed (no sign for a preview), whether it changed anything other than the store's bytes, and whether the read command differed from a stable baseline; whether the unconfirmed call changed the store's bytes; and, where the seed has no content, that no local comparison was made;
+- `refusals`, in a scope that includes `destructive`: the checks out of the declared `destructive` commands and each command that has none, with the number of previews apart (the scorecard shows the checks less the previews as refusals); for each check whether it is a refusal or a preview, its arguments, environment names, declared text, confirmation arguments and read command; whether the confirmed call removed a seeded file and whether the read command differed from a stable baseline; any changed paths that made it red; whether the unconfirmed call changed the store's bytes; and, where the seed has no content, that no local comparison was made;
 - `rows`: each description used, with the rows counted, its reason and whether that reason is its own or the object's; the commands that declared `none` or may-be-empty; the commands left unproven out of those read, counted by run, so a command that has only a `store` description is unproven for its API runs; and the `store` descriptions no run uses, with their reasons (empty in an offline grade);
 - `stdin`: each command that gets a standard input, with its number of bytes and whether a part of it was too short to mask. The text is never shown.
 
+## How to read the scorecard
+
+The text scorecard is for people, and its layout can change. Scripts should pass `--json`: standard output is then the judge's result as one line, and the last line of standard error is the report, `report_version` `6`.
+
+| Line | What it tells you |
+|---|---|
+| `pql grade: ...` | the verdict and the exit code: 0 green, 1 red, 4 not measured. A refused run exits 2, a malformed command line 64, an engine or store fault 70. |
+| `Not checked, because a command is declared remote: ...` | how many checks were left out, the dimensions that passed and those not checked. It is absent when nothing was left out. |
+| `This grade ran without confinement. ...` and the sentences after it | what the run could not see, the paths compared in your real home, and, when the planted-secret check held, how weak that proof is. Read them with the verdict. |
+| `Rules: approved as ...` or `These rules are not approved: ...` | whether your build holds an approved version of the rules, and its commit. A digest for each set of rules follows. No version is approved yet, so every build says that its rules are not approved. |
+| `left out check: ...` | each left-out check: its id, dimension, runbook, step and the remote commands it needs |
+| `unstated command: ...` | each command with no statement, and whether it came from your file (`declared`) or only from help (`help`) |
+| `unstated call: ...` | each call with no statement: the command, the word that matched a subcommand name (none if the call failed for another reason), and whether its help was `read`, `not_read` or `not_asked` |
+
+The `--json` report holds the same facts in `offline`: `statements`, `compared`, `left_out`, `unstated`, `unstated_calls` and `foreign_baseline`.
+
+## What is stored, and where
+
+**What the subject prints is stored.** Records, reports and scorecards mask only the planted secret, and each environment value and standard input part of 8 bytes or more that your subject file declares. A token the tool reads from your real files, or prints from anywhere else, is stored as it is. Treat every record as sensitive.
+
+The store is a directory named `pql`:
+
+| System | Path |
+|---|---|
+| macOS | `~/Library/Application Support/pql` |
+| Linux | `$XDG_CONFIG_HOME/pql` when that variable is set, otherwise `~/.config/pql` |
+
+The directory above `pql` must exist. On a fresh Linux account, create `~/.config` first, or the run ends with exit 70 and `record was not stored`. Directories have mode 0700 and files 0600. The warning names the path before each run.
+
+Inside it, each subject file has one directory, named by the SHA-256 of the file's full path. Each run record is a file in that directory, named with 64 hexadecimal digits and `.json`.
+
+### Delete one offline record
+
+1. Find the subject's directory. On macOS:
+
+   ```sh
+   dir="$HOME/Library/Application Support/pql/$(printf %s "$(realpath widgets.json)" | shasum -a 256 | cut -c1-64)"
+   ```
+
+   On Linux:
+
+   ```sh
+   dir="${XDG_CONFIG_HOME:-$HOME/.config}/pql/$(printf %s "$(realpath widgets.json)" | sha256sum | cut -c1-64)"
+   ```
+
+2. List the records, newest first: `ls -lt "$dir"/*.json`.
+3. Open the file and check it. `"mode":"offline"` marks an offline record.
+4. Remove that one file: `rm "$dir/<name>.json"`.
+
+A record changes no later grade, so removing one is safe. Do not remove anything in the `baselines` directory unless you mean to drop a baseline. For live and replay records use `pql delete-recording` (`docs/live-grading.md`).
+
+## Baselines
+
+A *baseline* is a stored green result that later grades are compared with. `pql anchor` makes one. It takes the same approval:
+
+```sh
+pql anchor widgets.json --approve-unconfined
+```
+
+It is refused, exit 5, when the run is red or not measured. It also takes `--accept <file>` for accepted regressions and `--retired <file>` for checks you have removed on purpose.
+
+**Old offline baselines are refused.** An offline baseline made before this format (below version `2.0`) was made inside a sandbox that no longer exists. A grade that would use one exits 2 with `QR22` and the cause `baseline_confined`. A baseline made under different, unapproved rules is refused with `baseline_other_rules`. To continue:
+
+1. make the edits the refusal lists;
+2. run `pql anchor`. It does not use the old baseline and carries nothing over, and the scorecard says so;
+3. enter your accepted regressions and retired checks again, with `--accept` and `--retired`, where they still apply.
+
+When you declare a command remote after you anchored, the next grade lists its checks as missing and prints `ids not in the new required set:` with the path of a file. Check each id, then give that file to `pql anchor --retired`.
+
+## What is not checked
+
+An offline grade does not detect or prevent any of these:
+
+- network use, and a result that depends on it;
+- reads, writes and deletes outside the temporary homes and the compared places, so a tool that writes elsewhere can pass a check that it changes nothing;
+- a delete declared local that reaches your real data. The comparison of your real home may show it afterwards;
+- a command declared local that changes remote data;
+- a process that leaves its process group and acts later;
+- a computation that runs the subject or a remote command, so that the expected value only repeats the subject's answer;
+- a subject that ignores a help request, which runs the command.
+
 ## Where this is specified
 
-- `docs/specs/conformance-collection-1.5/collection-rules.md`: QP15 to QP19 (the three checks and crashes), QP20 and QP21 (the refusal check and the preview), QP22 and QP23 (rows), QS6, QS7 and QS13 (the declarations, standard input included), and QO3 (a command killed by the confinement).
-- `docs/specs/conformance-collection-1.5/collection-contract.md`: QE12 and QE24 (next actions and causes), QE18 (masking of a declared standard input) and QE25 (what is listed).
-- `docs/specs/conformance-collection-1.5/confinement.md`: QH13 (standard input) and QH15 (what a program may do).
-- `docs/specs/conformance-collection-1.5/credit-and-routes.md`: which dimension each check feeds and when it credits.
-- `docs/specs/conformance-collection-1.5/schema/subject-file.schema.json`: the file's schema.
+The rules are in `docs/specs/conformance/`. Where this guide and the rules differ, the rules govern.
+
+- `collection-rules.md`: QS14 to QS16 (statements and compared paths), QO8 (left out and missing statements), QD2 and QD3 (help and discovery), QP10 to QP14 (planted secret), QP15 to QP19 (bad input and crashes), QP20 and QP21 (delete check), QP22 and QP23 (rows), QS6, QS7 and QS13 (declarations).
+- `collection-contract.md`: QE22 and QE23 (rules line and report), QE25 (what is listed), QE26 to QE28 (approval, statements, what was not checked).
+- `build-and-rules.md`: QR19 to QR22 (approved rules and refused baselines).
+- `isolation.md`: how programs start and end, what is inspected, and the stated limits.
+- `schema/subject-file.schema.json`: the subject file.
