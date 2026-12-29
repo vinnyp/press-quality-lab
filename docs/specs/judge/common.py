@@ -137,7 +137,7 @@ DIRECT = {
     "earlier_pools_count",
 }
 LIST_FIELDS = {"set_aside", "earlier_pools"}
-BASE_FIELDS = {"kind", "dimension", "result", "tier", "condition", "k", "n"}
+BASE_FIELDS = {"kind", "dimension", "result", "rulebook_version", "tier", "condition", "k", "n"}
 
 
 def validate_expect(expect):

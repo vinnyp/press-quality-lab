@@ -1,0 +1,54 @@
+{
+  "id": "case-431",
+  "rules": [
+    "E2",
+    "R2",
+    "V2"
+  ],
+  "side": "not_measured",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 4,
+    "verdict": {
+      "token": "PROVISIONAL",
+      "sub_label": "gaps",
+      "plain": "not_measured"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "comparison": {
+      "result": "not_measured",
+      "rule": "R2",
+      "next_action": "re_anchor",
+      "entries": {
+        "base:availability": {
+          "class": "not_compared",
+          "rule": "E2"
+        },
+        "base:execution": {
+          "class": "not_compared",
+          "rule": "E2"
+        },
+        "base:graceful-failure": {
+          "class": "not_compared",
+          "rule": "E2"
+        },
+        "base:robustness": {
+          "class": "not_compared",
+          "rule": "E2"
+        },
+        "base:determinism": {
+          "class": "not_compared",
+          "rule": "E2"
+        },
+        "base:bounding": {
+          "class": "not_compared",
+          "rule": "E2"
+        }
+      }
+    }
+  }
+}

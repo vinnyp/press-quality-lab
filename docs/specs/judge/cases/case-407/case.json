@@ -1,0 +1,37 @@
+{
+  "id": "case-407",
+  "rules": [
+    "C0",
+    "D2",
+    "V4"
+  ],
+  "side": "green",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 0,
+    "verdict": {
+      "token": "PASSED",
+      "sub_label": null,
+      "plain": "green"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "checks": {
+      "lo": {
+        "result": "not_run",
+        "rule": "C0",
+        "reason": "remote"
+      }
+    },
+    "dimensions": {
+      "idempotency": {
+        "state": "N/A",
+        "rule": "D2",
+        "reason": null
+      }
+    }
+  }
+}

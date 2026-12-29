@@ -1,0 +1,24 @@
+{
+  "id": "case-445",
+  "rules": [
+    "V2",
+    "N3",
+    "N5"
+  ],
+  "side": "refused",
+  "expect": {
+    "outcome": "refused",
+    "exit_code": 5,
+    "own_verdict": {
+      "token": "PROVISIONAL",
+      "sub_label": "gaps",
+      "plain": "not_measured"
+    },
+    "anchor": {
+      "result": "refused",
+      "rule": "N3",
+      "reason": "not_measured",
+      "checks": []
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "id": "case-422",
+  "rules": [
+    "D6",
+    "N4"
+  ],
+  "side": "refused",
+  "expect": {
+    "outcome": "refused",
+    "exit_code": 5,
+    "own_verdict": {
+      "token": "PASSED",
+      "sub_label": null,
+      "plain": "green"
+    },
+    "anchor": {
+      "result": "refused",
+      "rule": "N4",
+      "reason": "stale_marker",
+      "checks": []
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 1
+    },
+    "stale_markers": [
+      {
+        "record": "r1",
+        "dimension": "output-conformance"
+      }
+    ]
+  }
+}

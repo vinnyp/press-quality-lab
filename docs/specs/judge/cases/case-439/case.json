@@ -1,0 +1,33 @@
+{
+  "id": "case-439",
+  "rules": [
+    "X11",
+    "N7"
+  ],
+  "side": "anchored",
+  "expect": {
+    "outcome": "anchored",
+    "exit_code": 0,
+    "own_verdict": {
+      "token": "PASSED",
+      "sub_label": null,
+      "plain": "green"
+    },
+    "anchor": {
+      "result": "anchored",
+      "rule": "N7",
+      "reason": null,
+      "checks": [],
+      "baseline": {
+        "base:response-correctness": null
+      },
+      "baseline_count": 16,
+      "replaced": {
+        "base:response-correctness": null,
+        "base:execution": {
+          "result": "held"
+        }
+      }
+    }
+  }
+}

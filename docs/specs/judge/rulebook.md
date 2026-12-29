@@ -32,10 +32,10 @@
 
 - **Engine, family.** The engine is the program that fixes the required set, collects the evidence and calls the judge. A family is the part of it that runs one kind of check and reports what it saw.
 - **Routed.** A check is routed to the dimension it names.
-- **Required set.** The checks the engine fixed before collection. Each has an id, a kind (`plain`, `prompt` or `comparison`), a dimension, a record where it has one, whether it is **crediting**, whether it is **empty-satisfiable** or **asserts emptiness**, whether it is **left out**, and whether it is a **surface** check. A check is never both of the last two. A check that asserts emptiness names the precondition that must be observed. A prompt check also carries one **declared count**, which holds for every arm, and two **current conditions**: `condition`, for arm `B` in a compare scope and for the pool with no arm otherwise; and `condition_a`, for arm `A` in a compare scope, which no rule reads outside one.
+- **Required set.** The checks the engine fixed before collection. Each has an id, a kind (`plain`, `prompt` or `comparison`), a dimension, a record where it has one, whether it is **crediting**, whether it is **empty-satisfiable** or **asserts emptiness**, whether it is **left out**, and whether it is a **surface** check. A check is never both empty-satisfiable and asserting emptiness (X5). A check that asserts emptiness names the precondition that must be observed. A prompt check also carries one **declared count**, which holds for every arm, and two **current conditions**: `condition`, for arm `B` in a compare scope and for the pool with no arm otherwise; and `condition_a`, for arm `A` in a compare scope, which no rule reads outside one.
 - **Crediting.** Whether a held result can make the check's dimension green. It arrives set; the judge does not decide it.
-- **Left out.** A plain check is left out when its `not_run` field is `remote`: the subject's author has declared that a command it needs can change data in a remote service, so the engine did not run it. The engine sets this from the declaration alone, before collection. It arrives set; the judge does not decide it.
-- **Surface.** A plain check is a surface check when its `surface` field is true: what it runs is only a request for help, or the bare program where the subject's author declared no such command. It arrives set, and is read only by V2 and X5.
+- **Left out.** A check is left out when its `not_run` field is `remote`; only a plain check may be (X5). It means that the subject's author has declared that a command it needs can change data in a remote service, so the engine did not run it. The engine sets this from the declaration alone, before collection. It arrives set; the judge does not decide it.
+- **Surface.** A check is a surface check when its `surface` field is true; only a plain check may be (X5). It means that what it runs is only a request for help, or the bare program where the subject's author declared no such command. It arrives set, and is read only by V2 and X5.
 - **In scope.** A dimension is in scope when the requested scope's row in §3 lists it. A check or a baseline entry is in scope exactly when its own dimension is.
 - **Arm, compare scope.** A scope that includes `compare` is a compare scope. A trial's arm is `A`, `B` or none (`null` in the input). A compare scope uses arms `A` and `B`; any other scope uses the arm none.
 - **Record.** The authored unit a check belongs to. An expected-failure marker names one record and one dimension.
@@ -322,7 +322,7 @@ For an anchor request. Compute the own verdict, then, first match:
 - **N2. Refused**, `red`: the own verdict is FAILED.
 - **N3. Refused**, `not_measured`: the own verdict is PROVISIONAL, `gaps`.
 - **N4. Refused**, `stale_marker`: any dimension is XPASS.
-- **N5. Refused**, `unretired_check`: an in-scope entry of the replaced baseline is absent from the required set, or its check's result is Not run, and it is not named as retired.
+- **N5. Refused**, `unretired_check`: an in-scope entry of the replaced baseline is absent from the required set, or its check is left out, whether or not that check is in scope, and it is not named as retired.
 - **N6. Refused**, `unaccepted_regression`: an in-scope entry of the replaced baseline is Regressed under §11 and not named as an accepted regression.
 - **N7. Anchored.**
 
@@ -478,7 +478,9 @@ Six independent judges were built from the sealed draft and reviewed. The review
 | A check left out on a dimension that is structurally excluded | The dimension is N/A; the check is listed as Not run, and V2's last clause counts it as Not run | D2, V2 |
 | A check left out on a dimension whose deciding fact is unstated | HARNESS | D3 |
 | A crediting check that is Held on a dimension that is N/A, in a run with a check left out | It does not satisfy V2's last clause, which asks for a dimension that is GREEN or XPASS | V2 |
-| A check left out that is out of scope | Out of scope; V2 does not count it, and N5 does not name it | §5, V2, N5 |
+| A check left out that is out of scope | Out of scope; V2 does not count it | §5, V2 |
+| An in-scope baseline entry whose check is now left out and also routed to a dimension out of scope | A grade classes it Not compared; an anchor must name it as retired | E2, N5 |
+| A run in which checks were left out, whose only green dimension that rests on more than surface checks is `steering` | V2's last clause is met: the trials did use the subject | V2 |
 | A marker whose record has a check left out on that dimension, where another record's check is Held, crediting | The marker is dormant. The dimension is GREEN unless a tested marker names it | D6, §6 |
 | The same marker, where another check of its record is `not_held` | Failed, expected | C5 |
 | A retired check that is left out and is in no baseline | Accepted | X11 |

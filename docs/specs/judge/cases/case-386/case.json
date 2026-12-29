@@ -1,0 +1,82 @@
+{
+  "id": "case-386",
+  "rules": [
+    "C0",
+    "D7",
+    "D7a",
+    "G5",
+    "G5a",
+    "V2"
+  ],
+  "side": "not_measured",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 4,
+    "verdict": {
+      "token": "PROVISIONAL",
+      "sub_label": "gaps",
+      "plain": "not_measured"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "checks": {
+      "base:availability": {
+        "result": "held_crediting",
+        "rule": "C7",
+        "reason": null
+      },
+      "base:execution": {
+        "result": "not_run",
+        "rule": "C0",
+        "reason": "remote"
+      }
+    },
+    "dimensions": {
+      "availability": {
+        "state": "GREEN",
+        "rule": "D7",
+        "reason": null
+      },
+      "discoverability": {
+        "state": "GREEN",
+        "rule": "D7",
+        "reason": null
+      },
+      "execution": {
+        "state": "NOT-CHECKED",
+        "rule": "D7a",
+        "reason": "remote"
+      },
+      "idempotency": {
+        "state": "NOT-CHECKED",
+        "rule": "D7a",
+        "reason": "remote"
+      }
+    },
+    "groups": {
+      "Operability": {
+        "state": "GREEN",
+        "rule": "G5"
+      },
+      "Usability": {
+        "state": "GREEN",
+        "rule": "G5"
+      },
+      "Correctness": {
+        "state": "NOT-CHECKED",
+        "rule": "G5a"
+      },
+      "Conformance": {
+        "state": "NOT-CHECKED",
+        "rule": "G5a"
+      },
+      "Safety": {
+        "state": "NOT-CHECKED",
+        "rule": "G5a"
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "id": "case-477",
+  "rules": [
+    "N5"
+  ],
+  "side": "refused",
+  "expect": {
+    "outcome": "refused",
+    "exit_code": 5,
+    "own_verdict": {
+      "token": "PASSED",
+      "sub_label": null,
+      "plain": "green"
+    },
+    "anchor": {
+      "result": "refused",
+      "rule": "N5",
+      "reason": "unretired_check",
+      "checks": [
+        "base:response-correctness"
+      ]
+    },
+    "checks": {
+      "base:response-correctness": {
+        "result": "out_of_scope",
+        "rule": null,
+        "reason": null
+      }
+    }
+  }
+}

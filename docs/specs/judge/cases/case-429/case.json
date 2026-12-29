@@ -1,0 +1,46 @@
+{
+  "id": "case-429",
+  "rules": [
+    "B2",
+    "E5",
+    "R3",
+    "V4"
+  ],
+  "side": "green",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 0,
+    "verdict": {
+      "token": "PASSED",
+      "sub_label": null,
+      "plain": "green"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "checks": {
+      "base:execution": {
+        "result": "not_run",
+        "rule": "C0",
+        "reason": "remote"
+      }
+    },
+    "comparison": {
+      "result": "not_regressed",
+      "rule": "R3",
+      "next_action": null,
+      "entries": {
+        "base:execution": {
+          "class": "set_aside",
+          "rule": "B2"
+        },
+        "base:availability": {
+          "class": "same",
+          "rule": "E5"
+        }
+      }
+    }
+  }
+}

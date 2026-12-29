@@ -1,0 +1,42 @@
+{
+  "id": "case-413",
+  "rules": [
+    "D5",
+    "D7a",
+    "G4",
+    "V3"
+  ],
+  "side": "known_defect",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 3,
+    "verdict": {
+      "token": "PROVISIONAL",
+      "sub_label": "known-defects",
+      "plain": "known_defect"
+    },
+    "counts": {
+      "xfail": 1,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "dimensions": {
+      "side-effect-integrity": {
+        "state": "NOT-CHECKED",
+        "rule": "D7a",
+        "reason": "remote"
+      },
+      "pii-secret-hygiene": {
+        "state": "XFAIL",
+        "rule": "D5",
+        "reason": null
+      }
+    },
+    "groups": {
+      "Safety": {
+        "state": "KNOWN-DEFECT",
+        "rule": "G4"
+      }
+    }
+  }
+}

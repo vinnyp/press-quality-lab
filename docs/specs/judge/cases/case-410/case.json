@@ -1,0 +1,56 @@
+{
+  "id": "case-410",
+  "rules": [
+    "D2",
+    "D7a",
+    "G5a",
+    "V4"
+  ],
+  "side": "green",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 0,
+    "verdict": {
+      "token": "PASSED",
+      "sub_label": null,
+      "plain": "green"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "dimensions": {
+      "pii-secret-hygiene": {
+        "state": "NOT-CHECKED",
+        "rule": "D7a",
+        "reason": "remote"
+      },
+      "idempotency": {
+        "state": "N/A",
+        "rule": "D2",
+        "reason": null
+      },
+      "side-effect-integrity": {
+        "state": "N/A",
+        "rule": "D2",
+        "reason": null
+      },
+      "destructive-guard": {
+        "state": "OUT-OF-SCOPE",
+        "rule": "D0",
+        "reason": "scope_not_requested"
+      }
+    },
+    "groups": {
+      "Safety": {
+        "state": "NOT-CHECKED",
+        "rule": "G5a"
+      },
+      "Operability": {
+        "state": "GREEN",
+        "rule": "G5"
+      }
+    }
+  }
+}

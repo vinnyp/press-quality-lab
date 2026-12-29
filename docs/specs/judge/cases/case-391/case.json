@@ -1,0 +1,42 @@
+{
+  "id": "case-391",
+  "rules": [
+    "D6",
+    "V2",
+    "V4"
+  ],
+  "side": "green",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 0,
+    "verdict": {
+      "token": "PASSED",
+      "sub_label": null,
+      "plain": "green"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 1
+    },
+    "stale_markers": [
+      {
+        "record": "r1",
+        "dimension": "output-conformance"
+      }
+    ],
+    "checks": {
+      "ok": {
+        "result": "held_crediting",
+        "rule": "C7",
+        "reason": null
+      }
+    },
+    "dimensions": {
+      "output-conformance": {
+        "state": "XPASS",
+        "rule": "D6",
+        "reason": null
+      }
+    }
+  }
+}

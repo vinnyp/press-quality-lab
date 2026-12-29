@@ -1,0 +1,52 @@
+{
+  "id": "case-426",
+  "rules": [
+    "E5",
+    "R3",
+    "V4"
+  ],
+  "side": "green",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 0,
+    "verdict": {
+      "token": "PASSED",
+      "sub_label": null,
+      "plain": "green"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "comparison": {
+      "result": "not_regressed",
+      "rule": "R3",
+      "next_action": null,
+      "entries": {
+        "base:execution": {
+          "class": "same",
+          "rule": "E5"
+        }
+      },
+      "new": [
+        "base:availability",
+        "base:bounding",
+        "base:completeness-signaling",
+        "base:determinism",
+        "base:discoverability",
+        "base:error-message-quality",
+        "base:flag-conformance",
+        "base:graceful-failure",
+        "base:idempotency",
+        "base:output-conformance",
+        "base:pii-secret-hygiene",
+        "base:provenance-honesty",
+        "base:response-correctness",
+        "base:robustness",
+        "base:side-effect-integrity",
+        "base:token-economy"
+      ]
+    }
+  }
+}

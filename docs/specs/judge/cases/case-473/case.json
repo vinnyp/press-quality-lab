@@ -1,0 +1,29 @@
+{
+  "id": "case-473",
+  "rules": [
+    "V2",
+    "V4"
+  ],
+  "side": "green",
+  "expect": {
+    "outcome": "verdict",
+    "exit_code": 0,
+    "verdict": {
+      "token": "PASSED",
+      "sub_label": null,
+      "plain": "green"
+    },
+    "counts": {
+      "xfail": 0,
+      "xpass": 0
+    },
+    "stale_markers": [],
+    "checks": {
+      "real": {
+        "result": "held_crediting",
+        "rule": "C7",
+        "reason": null
+      }
+    }
+  }
+}
