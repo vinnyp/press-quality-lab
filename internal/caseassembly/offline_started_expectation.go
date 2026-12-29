@@ -72,9 +72,10 @@ func OfflineStartedCalls(c Case, subject, input, preimages, behaviour map[string
 		for _, line := range strings.Split(text, "\n") {
 			section = section || line == "COMMANDS:" || line == "Commands:" || line == "SUBCOMMANDS:" || strings.HasSuffix(line, " Commands:")
 		}
-		if len(command) == 0 && !section {
+		if !section {
 			for _, v := range oracleArray(subject["commands"]) {
-				if len(oracleArray(oracleObject(v)["words"])) > 0 {
+				longer := oracleArray(oracleObject(v)["words"])
+				if len(longer) > len(command) && slices.Equal(longer[:len(command)], command) {
 					ok = false
 				}
 			}
@@ -178,6 +179,18 @@ func OfflineStartedCalls(c Case, subject, input, preimages, behaviour map[string
 		book := oracleObject(bv)
 		steps := oracleArray(book["steps"])
 		last := -1
+		classOutside := false
+		destructive := false
+		for _, scope := range c.Input.Scope {
+			destructive = destructive || scope == "destructive"
+		}
+		for _, sv := range steps {
+			command := o.command(oracleArray(oracleObject(sv)["words"]))
+			classOutside = classOutside || startedPlaceholder(command["class"]) && !destructive
+		}
+		if classOutside {
+			continue
+		}
 		// QO8: checks beyond the first nonlocal step need a nonlocal call
 		// and cannot justify a preceding step that has no check of its own.
 		for index, sv := range steps {

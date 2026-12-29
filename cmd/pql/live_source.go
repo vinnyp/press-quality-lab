@@ -801,7 +801,7 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	s.store.LearnText(string(run.Stdout))
 	s.store.LearnText(string(run.Stderr))
 	after, snapshotErr := throwaway.SnapshotHome(spec.HomePath, s.process.Workspace)
-	changes, unreadable := throwaway.CompareHomes(spec.Before, after)
+	changes, unreadable := throwaway.CompareLiveHomes(spec.Before, after)
 	run.Details.Home.Unreadable = unreadable
 	run.Details.Home.ControlDetected = spec.StoreControl
 	for _, change := range changes {

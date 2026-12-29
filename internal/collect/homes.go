@@ -54,6 +54,9 @@ func newHomeSource(p plan.Plan, source observe.Source, options Options) *homeSou
 	}
 
 	for _, ch := range p.Checks {
+		if ch.Mode.IsLive() {
+			s.preparation.compare = throwaway.CompareLiveHomes
+		}
 		s.checks[ch.ID] = ch
 	}
 	return s

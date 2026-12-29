@@ -49,7 +49,7 @@ func TestRefusalPartialInspection(t *testing.T) {
 	for _, change := range changes {
 		names = append(names, change.Path)
 	}
-	if !unreadable || !after.Incomplete || !reflect.DeepEqual(names, []string{"data", "log", "removed"}) {
+	if !unreadable || !after.Incomplete || !reflect.DeepEqual(names, []string{"data", "log"}) {
 		t.Fatalf("changes %+v unreadable %v snapshot %+v", changes, unreadable, after)
 	}
 	// QH25: the complete earlier inspection proves creation even though the

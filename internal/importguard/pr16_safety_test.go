@@ -310,7 +310,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/real_runs_test.go":                            "c621ae428b7f9ff78415e9cf8594a0c93f3ecf4cf72812c6faa5cd4cab943ccd",
 	"cmd/pql/offline_faults_test.go":                       "094f57b283152e077709224c3165489b6d4f576d6275ddf4943547daf48a4715",
 	"cmd/pql/offline_safety_test.go":                       "beb13e817649c7f5e3bd246b5c5023d40dc8fdf032f14051e479ad10acf0a24d",
-	"cmd/pql/offline_source_test.go":                       "095eb32077b547759806986de057c3eac868ccc7d254d64cf7855dda3bebecf3",
+	"cmd/pql/offline_source_test.go":                       "60b8355e8146da7de5104dda7eb6861889a764dad6485264279b214b6cfd8308",
 	"internal/throwaway/groups_test.go":                    "5b9ab181141a09688567e6acbfa5f3c0243d79be1ab62653aaab654db5771fad",
 	"internal/unconfined/offline_test.go":                  "85cc2788039568b810874a177c021852d639ef915c95716f45498c189ba43080",
 	"cmd/pql/replay_mcp_start_test.go":                     "f2ca60f1353ab7fe6315befc033841c46e02e3565be96b762aca7d024baeef2f",

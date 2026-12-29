@@ -178,9 +178,7 @@ func TestOfflineStartedRunbookDependencies(t *testing.T) {
 			if tail == "selected" {
 				want = 4
 			}
-			if tail == "placeholder" {
-				want = 3
-			}
+			// QO8: an unknown class without destructive blocks the whole book.
 			if err != nil || len(got) != want {
 				t.Fatalf("%d calls, %v; want %d", len(got), err, want)
 			}

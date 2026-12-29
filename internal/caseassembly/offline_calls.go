@@ -150,9 +150,10 @@ func oracleUnstatedCall(subject map[string]any, call []any, help map[string]orac
 	if !asked {
 		state = "not_asked"
 	}
-	if len(words) == 0 && h.state == "read" && h.noCommandSection {
+	if h.state == "read" && h.noCommandSection {
 		for _, value := range commands {
-			if len(oracleArray(oracleObject(value)["words"])) > 0 {
+			longer := oracleArray(oracleObject(value)["words"])
+			if len(longer) > len(words) && slices.Equal(longer[:len(words)], words) {
 				h.state, state = "not_read", "not_read"
 				break
 			}

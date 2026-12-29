@@ -3,27 +3,31 @@ package throwaway
 import (
 	"os"
 	"sort"
-	"strings"
 )
 
-// CompareRefusalHomes retains changes whose names or kinds were observed even
-// when another directory could not be inspected. Store-unchanged keeps its
-// existing comparator.
+// CompareRefusalHomes retains witnessed changes and applies QH25 coverage
+// requirements to creations and removals.
 func CompareRefusalHomes(before, after HomeSnapshot) ([]HomeDelta, bool) {
+	unreadable := before.Unreadable || after.Unreadable || before.Incomplete || after.Incomplete
 	old := map[string]HomeEntry{}
 	current := map[string]HomeEntry{}
 	for _, e := range before.Entries {
 		old[e.Path] = e
+		unreadable = unreadable || e.Unreadable
 	}
 	for _, e := range after.Entries {
 		current[e.Path] = e
+		unreadable = unreadable || e.Unreadable
 	}
-	oldAbsent := refusalAbsenceReader(before, old)
-	newAbsent := refusalAbsenceReader(after, current)
+	beforeUnreadable := before.Unreadable || before.Incomplete
+	for _, e := range before.Entries {
+		beforeUnreadable = beforeUnreadable || e.Unreadable
+	}
+	removalVisible := homeRemovalReader(after)
 	var changes []HomeDelta
 	for _, e := range after.Entries {
 		b, exists := old[e.Path]
-		if !exists && !oldAbsent(e.Path) {
+		if !exists && beforeUnreadable {
 			continue
 		}
 		change := "modified"
@@ -35,45 +39,12 @@ func CompareRefusalHomes(before, after HomeSnapshot) ([]HomeDelta, bool) {
 		}
 	}
 	for _, e := range before.Entries {
-		if _, exists := current[e.Path]; !exists && newAbsent(e.Path) {
+		if _, exists := current[e.Path]; !exists && !before.Incomplete && !after.Incomplete && removalVisible(e.Path) {
 			changes = append(changes, HomeDelta{e.Path, e.Kind, "removed", ""})
 		}
 	}
 	sort.Slice(changes, func(i, j int) bool { return changes[i].Path < changes[j].Path })
-	return changes, before.Unreadable || after.Unreadable || before.Incomplete || after.Incomplete
-}
-
-func refusalAbsenceReader(snapshot HomeSnapshot, entries map[string]HomeEntry) func(string) bool {
-	if !snapshot.Incomplete {
-		return func(string) bool { return true }
-	}
-	listed := map[string]bool{}
-	unknown := map[string]bool{}
-	for _, dir := range snapshot.ListedDirectories {
-		listed[dir] = true
-	}
-	for _, p := range snapshot.MissingMetadata {
-		unknown[p] = true
-	}
-	return func(name string) bool {
-		parent := ""
-		parts := strings.Split(name, "/")
-		for i, part := range parts {
-			prefix := part
-			if parent != "" {
-				prefix = parent + "/" + part
-			}
-			entry, exists := entries[prefix]
-			if !exists {
-				return listed[parent] && !unknown[prefix]
-			}
-			if entry.Kind != "directory" && i < len(parts)-1 {
-				return true
-			}
-			parent = prefix
-		}
-		return false
-	}
+	return changes, unreadable
 }
 
 // IsDirectory reports whether a home is still a directory and not a link to one.

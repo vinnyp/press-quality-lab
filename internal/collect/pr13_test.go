@@ -113,7 +113,7 @@ func TestDestructiveRunbooks(t *testing.T) {
 				}
 			}
 			if name == "WritesPlaceholder" || name == "ClassPlaceholderInside" || name == "SafeWritesPlaceholder" {
-				if got[1].Result.Level != 2 || got[1].Result.Reason != "placeholder_unfilled" || got[2].Result.Reason != "earlier_step_failed" {
+				if got[1].Result.Level != 2 || got[1].Result.Reason != "placeholder_unfilled" || got[2].Result.Reason != "placeholder_unfilled" {
 					t.Fatal(got)
 				}
 			}
@@ -179,12 +179,12 @@ func TestServeSafetyBrakes(t *testing.T) {
 			sub["commands"] = append(discoveryArray(sub["commands"]), cmd)
 			if name != "Destructive" {
 				if name == "ClassPlaceholder" {
-					// E-54 must allow the book so only the serve placeholder brake refuses it.
+					// QO8: destructive scope limits a class placeholder to its step and tail.
 					p.Scopes = append(p.Scopes, "destructive")
 					p.Checks[0].Scopes = p.Scopes
 				}
-				// Preimage dependencies remain safe; a corrupt schedule must still never
-				// serve a placeholder key even when level 2 cannot see that corruption.
+				// The preimage remains safe. QO8 also reads the source step,
+				// whose schedule is changed below.
 				p.Runbooks[0].Steps[0].Key["words"] = plan.Array{"different"}
 				p.Checks[0].Keys[0]["words"] = plan.Array{"different"}
 				book := discoveryObject(discoveryArray(sub["runbooks"])[0])
@@ -206,10 +206,14 @@ func TestServeSafetyBrakes(t *testing.T) {
 				}
 			}}
 			got, err := Collect(p, changed, Options{RunDirectory: t.TempDir()})
-			want, cause := "QS5", "placeholder invocation"
-			if name == "Destructive" {
-				want, cause = "QS6", "destructive invocation outside allowed runbook scope"
+			if name != "Destructive" {
+				// QO8 now sees the source step's placeholder before serving.
+				if err != nil || len(got) != 1 || got[0].Result.Reason != "placeholder_unfilled" || len(source.keys) != 0 {
+					t.Fatal(got, err, source.keys)
+				}
+				return
 			}
+			want, cause := "QS6", "destructive invocation outside allowed runbook scope"
 			var fault *plan.Fault
 			if !errors.As(err, &fault) || fault.Rule != want || fault.Cause != cause || got != nil || len(source.keys) != 0 {
 				t.Fatal(got, err, source.keys)

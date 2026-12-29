@@ -419,6 +419,7 @@ func TestOfflineSourceHomeControl(t *testing.T) {
 	}
 }
 
+// QH25: an unfinished earlier inspection cannot prove a new path was created.
 func TestOfflineSourceRefusalIncomplete(t *testing.T) {
 	for _, role := range []string{"unconfirmed", "confirmed", "flag"} {
 		t.Run(role, func(t *testing.T) {
@@ -428,10 +429,7 @@ func TestOfflineSourceRefusalIncomplete(t *testing.T) {
 			if err != nil || !got.Incomplete || !got.Unreadable {
 				t.Fatalf("incomplete %+v %v", got, err)
 			}
-			want := 1
-			if role == "flag" {
-				want = 0
-			}
+			want := 0
 			if len(got.Changes) != want {
 				t.Fatalf("role %s changes %+v want %d", role, got.Changes, want)
 			}

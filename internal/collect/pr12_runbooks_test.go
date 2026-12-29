@@ -122,7 +122,12 @@ func TestRunbookStops(t *testing.T) {
 			if name == "LevelTwo" {
 				want = nil
 			}
-			if err != nil || len(got) != 2 || got[1].Result.Level != 4 || got[1].Result.Reason != "earlier_step_failed" || !reflect.DeepEqual(stepsServed(source), want) {
+			wantLevel, wantReason := 4, "earlier_step_failed"
+			// QO8: a placeholder decides the whole tail before earlier-step failure.
+			if name == "LevelTwo" {
+				wantLevel, wantReason = 2, "placeholder_unfilled"
+			}
+			if err != nil || len(got) != 2 || got[1].Result.Level != wantLevel || string(got[1].Result.Reason) != wantReason || !reflect.DeepEqual(stepsServed(source), want) {
 				t.Fatal(got, err, stepsServed(source))
 			}
 		})
@@ -207,7 +212,7 @@ func TestOutsideStepRuns(t *testing.T) {
 				want = nil
 			case "Placeholder":
 				p.Checks[0].Subject["commands"] = append(discoveryArray(p.Checks[0].Subject["commands"]), plan.Object{"words": plan.Array{"outside"}, "writes": plan.Object{"placeholder": "supply writes"}})
-				want = []any{"first", "last"}
+				want = []any{"first"} // QO8: unchecked placeholder blocks the tail.
 			case "Destructive":
 				discoveryObject(discoveryArray(p.Checks[0].Subject["commands"])[0])["class"] = "destructive"
 				want = nil
@@ -446,7 +451,7 @@ func TestOverridesDoNotStopRunbook(t *testing.T) {
 }
 
 func TestSharedStepBeforeComputations(t *testing.T) {
-	// QA7, QO1, QS5, E-51: every check judges its shared invocation, including a sibling blocked before serving.
+	// QO8: all sibling checks depend on the unchecked placeholder setup.
 	outside := loopCheck()
 	outside["dimension"] = "destructive-guard"
 	capture := loopCheck()
@@ -462,11 +467,11 @@ func TestSharedStepBeforeComputations(t *testing.T) {
 		return observe.Run{}
 	})
 	got, err := Collect(p, source, Options{RunDirectory: t.TempDir()})
-	if err != nil || len(got) != 2 || len(source.keys) != 1 {
+	if err != nil || len(got) != 2 || len(source.keys) != 0 {
 		t.Fatal(got, err, source.keys)
 	}
 	for _, ch := range got {
-		if (ch.Result.Level != 2 || ch.Result.Reason != "placeholder_unfilled") && (ch.Result.Level != 8 || ch.Result.FailureKind != "predicate") || len(ch.Invocations) != 1 {
+		if ch.Result.Level != 2 || ch.Result.Reason != "placeholder_unfilled" || len(ch.Invocations) != 0 {
 			t.Fatal(ch)
 		}
 	}

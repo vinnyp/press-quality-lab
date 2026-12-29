@@ -313,7 +313,17 @@ func snapshotHomeKnown(home string, hooks homeHooks, knownName, knownDigest stri
 // HomeDelta reports raw changes before the decision's QP7/QP8 exclusions.
 type HomeDelta struct{ Path, Kind, Change, Digest string }
 
-func CompareHomes(before, after HomeSnapshot) (changes []HomeDelta, unreadable bool) {
+// CompareHomes applies the offline QH25 coverage rules.
+func CompareHomes(before, after HomeSnapshot) ([]HomeDelta, bool) {
+	return compareHomes(before, after, true)
+}
+
+// CompareLiveHomes retains the live/replay comparison rules.
+func CompareLiveHomes(before, after HomeSnapshot) ([]HomeDelta, bool) {
+	return compareHomes(before, after, false)
+}
+
+func compareHomes(before, after HomeSnapshot, offline bool) (changes []HomeDelta, unreadable bool) {
 	unreadable = before.Unreadable || after.Unreadable || before.Incomplete || after.Incomplete
 	old := map[string]HomeEntry{}
 	seen := map[string]bool{}
@@ -338,13 +348,35 @@ func CompareHomes(before, after HomeSnapshot) (changes []HomeDelta, unreadable b
 			changes = append(changes, HomeDelta{e.Path, e.Kind, change, e.Digest})
 		}
 	}
+	removalVisible := homeRemovalReader(after)
 	for _, e := range before.Entries {
-		if !seen[e.Path] && !before.Incomplete && !after.Incomplete {
+		if !seen[e.Path] && !before.Incomplete && !after.Incomplete && (!offline || removalVisible(e.Path)) {
 			changes = append(changes, HomeDelta{e.Path, e.Kind, "removed", ""})
 		}
 	}
 	sort.Slice(changes, func(i, j int) bool { return changes[i].Path < changes[j].Path })
 	return changes, unreadable
+}
+
+// homeRemovalReader rejects apparent removals hidden behind unreadable parents (QH25).
+func homeRemovalReader(snapshot HomeSnapshot) func(string) bool {
+	blocked := map[string]bool{}
+	for _, entry := range snapshot.Entries {
+		if entry.Unreadable && entry.Kind == "directory" {
+			blocked[entry.Path] = true
+		}
+	}
+	return func(name string) bool {
+		if snapshot.Unreadable && len(snapshot.Entries) == 0 {
+			return false
+		}
+		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
+			if blocked[parent] {
+				return false
+			}
+		}
+		return true
+	}
 }
 
 // CopySeed creates a fresh home and copies only regular-file bytes and directories.

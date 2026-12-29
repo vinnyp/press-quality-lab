@@ -64,9 +64,10 @@ func callStatement(s File, call strictjson.Array, help HelpStatements, fileOnly 
 	if h.State == "" {
 		h.State = "not_asked"
 	}
-	if !fileOnly && len(words) == 0 && h.State == "read" && h.NoCommandSection {
+	if !fileOnly && h.State == "read" && h.NoCommandSection {
 		for _, value := range arr(s["commands"]) {
-			if len(arr(obj(value)["words"])) > 0 {
+			longer := arr(obj(value)["words"])
+			if len(longer) > len(words) && strictjson.EqualJSON(longer[:len(words)], words) {
 				h.State = "failed"
 				break
 			}
