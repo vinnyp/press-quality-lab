@@ -195,3 +195,19 @@ func EndSteeringGroup(pid int) error {
 	_, err := EndLiveGroup(pid)
 	return err
 }
+
+// EndImmediateGroup ends a group without a termination grace.
+func EndImmediateGroup(pid int) (bool, error) {
+	ended, err := GroupEnded(pid)
+	if err != nil || ended {
+		return false, err
+	}
+	err = syscall.Kill(-pid, syscall.SIGKILL)
+	if errors.Is(err, syscall.ESRCH) {
+		return false, EndGroup(pid)
+	}
+	if err != nil && !errors.Is(err, syscall.EPERM) {
+		return false, err
+	}
+	return err == nil, EndGroup(pid)
+}

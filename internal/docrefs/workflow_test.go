@@ -303,12 +303,13 @@ func ciWorkflowProblems(text string) []string {
 			break
 		}
 	}
-	if !equal("jobs", "") || !equal("job", "gate-part", "cases-part", "gate", "cases", "race", "scan") {
+	if !equal("jobs", "") || !equal("job", "gate-part", "cases-part", "gate", "cases", "race", "real-runs", "scan") {
 		problems = append(problems, "jobs")
 	}
 	for job, run := range map[string]string{
 		"gate-part":  `GATE_PART="${{ matrix.part }}" ./gate.sh`,
 		"cases-part": `CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh`,
+		"real-runs":  `go test -tags 'scripted real_runs' -run '^TestRealRuns($|Controls$)' -count=1 -timeout=25m -v ./cmd/pql`,
 	} {
 		body := strings.Join(fields["job."+job+".body"], "\n")
 		if strings.Count(body+"\n", "      - run: "+run+"\n") != 1 {
@@ -319,6 +320,9 @@ func ciWorkflowProblems(text string) []string {
 	raceBody := strings.Join(fields["job.race.body"], "\n") + "\n"
 	if !equal("job.race.needs") || strings.Count(raceBody, raceSteps) != 1 {
 		problems = append(problems, "job race")
+	}
+	if !equal("job.real-runs.needs") || !equal("job.real-runs.runs-on", "ubuntu-24.04") || !equal("job.real-runs.timeout-minutes", "30") {
+		problems = append(problems, "job real-runs")
 	}
 	// Exact spellings are required on purpose.
 	for _, job := range fields["job"] {
@@ -434,7 +438,7 @@ func TestCIWorkflowControls(t *testing.T) {
 	if got := ciWorkflowProblems(text); len(got) != 0 {
 		t.Fatal(got)
 	}
-	for _, job := range []string{"gate-part", "cases-part", "gate", "cases", "race", "scan"} {
+	for _, job := range []string{"gate-part", "cases-part", "gate", "cases", "race", "real-runs", "scan"} {
 		start := strings.Index(text, "  "+job+":\n")
 		end := len(text)
 		if next := regexp.MustCompile("\n  [^ ]").FindStringIndex(text[start+1:]); next != nil {
@@ -476,6 +480,8 @@ func TestCIWorkflowControls(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ name, old, replacement, problem string }{
+		{"real_runs_command", `go test -tags 'scripted real_runs' -run '^TestRealRuns($|Controls$)' -count=1 -timeout=25m -v ./cmd/pql`, "true", "job run real-runs"},
+		{"real_runs_step_if", "      - run: go mod download\n      - run: go test -tags 'scripted real_runs'", "      - run: go mod download\n        if: false\n      - run: go test -tags 'scripted real_runs'", "step if real-runs"},
 		{"gate command", `GATE_PART="${{ matrix.part }}" ./gate.sh`, "true", "job run gate-part"},
 		{"cases_command", `CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh`, "true", "job run cases-part"},
 		{"cases_matrix_part_absent", "part: [kits-1, kits-2,", "part: [kits-1,", "job strategy cases-part"},

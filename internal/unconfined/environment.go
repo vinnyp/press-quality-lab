@@ -12,6 +12,8 @@ import (
 
 // Settings are runtime values, separate from identity and plan preimages.
 type Settings struct {
+	// Offline selects QH12 and rejects live-only runtime settings.
+	Offline                                 bool
 	Home                                    string
 	StoreName, StorePath, BaseName, BaseURL string
 	Declared                                map[string]string
@@ -36,18 +38,37 @@ func reserved(name string) bool {
 	return false
 }
 
-// Environment builds QL21's table from nothing, rejecting all collisions.
+func offlineReserved(name string) bool {
+	switch name {
+	case "HOME", "TMPDIR", "PATH", "LANG", "LC_ALL", "TZ":
+		return true
+	}
+	return strings.HasPrefix(name, "DYLD_") || strings.HasPrefix(name, "__CF_")
+}
+
+// Environment builds QL21's table, or QH12 for Offline, from nothing.
 func Environment(s Settings) ([]string, error) {
+	if s.Offline && (s.StoreName != "" || s.StorePath != "" || s.BaseName != "" || s.BaseURL != "" || len(s.Credentials) > 0 || s.NeedsCredential || s.AccountHome != "") {
+		return nil, fmt.Errorf("offline settings cannot contain live runtime values")
+	}
 	if !filepath.IsAbs(s.Home) || strings.ContainsRune(s.Home, 0) {
 		return nil, fmt.Errorf("home must be absolute")
 	}
-	env := []string{"HOME=" + s.Home, "XDG_CONFIG_HOME=" + filepath.Join(s.Home, ".config"), "XDG_DATA_HOME=" + filepath.Join(s.Home, ".local/share"), "XDG_CACHE_HOME=" + filepath.Join(s.Home, ".cache"), "XDG_STATE_HOME=" + filepath.Join(s.Home, ".local/state"), "TMPDIR=" + filepath.Join(s.Home, ".pql-tmp") + "/", "PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C", "TZ=UTC"}
+	var env []string
+	var reservedName func(string) bool
+	if s.Offline {
+		env = []string{"HOME=" + s.Home, "TMPDIR=" + filepath.Join(s.Home, ".pql-tmp") + "/", "PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C", "TZ=UTC"}
+		reservedName = offlineReserved
+	} else {
+		env = []string{"HOME=" + s.Home, "XDG_CONFIG_HOME=" + filepath.Join(s.Home, ".config"), "XDG_DATA_HOME=" + filepath.Join(s.Home, ".local/share"), "XDG_CACHE_HOME=" + filepath.Join(s.Home, ".cache"), "XDG_STATE_HOME=" + filepath.Join(s.Home, ".local/state"), "TMPDIR=" + filepath.Join(s.Home, ".pql-tmp") + "/", "PATH=/usr/bin:/bin", "LANG=C", "LC_ALL=C", "TZ=UTC"}
+		reservedName = reserved
+	}
 	if runtime.GOOS == "darwin" {
 		env = append(env, fmt.Sprintf("__CF_USER_TEXT_ENCODING=0x%X:0x0:0x0", environmentUID(s)))
 	}
 	seen := map[string]bool{}
 	add := func(name, value string) error {
-		if name == "" || strings.ContainsAny(name, "=\x00") || strings.ContainsRune(value, 0) || seen[name] || reserved(name) {
+		if name == "" || strings.ContainsAny(name, "=\x00") || strings.ContainsRune(value, 0) || seen[name] || reservedName(name) {
 			return fmt.Errorf("invalid or reserved environment name %q", name)
 		}
 		seen[name] = true
