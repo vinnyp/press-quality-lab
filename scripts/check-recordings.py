@@ -6,6 +6,8 @@ import json
 import math
 from pathlib import Path
 import re
+import runpy
+import subprocess
 import sys
 
 from jsonschema import Draft202012Validator
@@ -13,6 +15,111 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[1]
 KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
 EMAIL = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}")
+
+
+# This module shares only the standalone recorder's publication and key rules;
+# neither script imports or invokes the Go collector.
+RECORDER = runpy.run_path(str(ROOT / 'scripts/record.py'))
+BEHAVIOUR2 = ROOT / 'scripts/testdata/behaviour-2.0.schema.json'
+
+
+def is_behaviour2(document):
+    if not isinstance(document, dict):
+        return False
+    # A damaged version member must not let a new recording evade the check.
+    entries = document.get('invocations', [])
+    return (document.get('behaviour_version') == '2.0'
+            or isinstance(document.get('system'), str) and 'invocations' in document
+            or isinstance(entries, list) and any(isinstance(entry, dict) and 'run' in entry for entry in entries))
+
+
+def check_behaviour2(document):
+    validator = Draft202012Validator(json.loads(BEHAVIOUR2.read_text()))
+    if not validator.is_valid(document):
+        return ['schema violation']
+    findings, keys = [], set()
+    try:
+        RECORDER['privacy'](document['form'])
+        for entry in document['invocations']:
+            key, run = entry['key'], entry['run']
+            RECORDER['check_key'](key)
+            canonical = RECORDER['canonical'](key)
+            if canonical in keys:
+                findings.append('repeated invocation key')
+            keys.add(canonical)
+            if (run['planted'] is not None) != (key['home'] == 'planted'):
+                findings.append('planted observation disagrees with key')
+            if key['computation'] is None and run['printed_value'] is not None:
+                findings.append('subject has computation value')
+            paths = []
+            for change in run['home_changes']:
+                RECORDER['privacy'](change['path'])
+                paths.append(change['path'])
+            if paths != sorted(set(paths), key=lambda p: p.encode()):
+                findings.append('home changes must be unique and byte-sorted')
+            if key.get('refusal', {}).get('role', '').startswith('read_') and paths:
+                findings.append('read-back holds home changes')
+            streams = {}
+            for name in ('stdout', 'stderr'):
+                stream = run[name]
+                raw = base64.b64decode(stream['kept'], validate=True)
+                streams[name] = raw
+                if base64.b64encode(raw).decode() != stream['kept']:
+                    findings.append('noncanonical stream base64')
+                if (len(raw) != min(stream['bytes'], 1 << 20) or stream['cut'] != (stream['bytes'] > 1 << 20)
+                        or RECORDER['digest'](raw) != stream['sha256']
+                        or RECORDER['utf8_bytes'](raw[:65536]) != stream['head']):
+                    findings.append(name + ': stream metadata differs from kept bytes')
+                RECORDER['privacy'](raw)
+                RECORDER['privacy'](stream['head'])
+            if any(run[name]['bytes'] >= 1 << 20 for name in ('stdout', 'stderr')) and not run['leak_scan']['bound_reached']:
+                findings.append('stream reached scan bound')
+            leak_keys = set()
+            for leak in run['leak_scan']['leaks']:
+                RECORDER['privacy'](leak['place'])
+                pair = (leak['place'], leak['encoding'])
+                if pair in leak_keys:
+                    findings.append('duplicate leak')
+                leak_keys.add(pair)
+            expected_value = None
+            if key['computation'] is not None and not run['stdout']['cut']:
+                try:
+                    expected_value = RECORDER['printed_value'](streams['stdout'])
+                except (ValueError, UnicodeError, RecursionError):
+                    pass
+            if RECORDER['json_text'](expected_value) != RECORDER['json_text'](run['printed_value']):
+                findings.append('computation value differs from stdout')
+            if run['printed_value'] is not None:
+                for value in RECORDER['string_values'](run['printed_value']):
+                    RECORDER['privacy'](value)
+    except (ValueError, TypeError, KeyError, UnicodeError):
+        findings.append('invalid key or private encoded text')
+    return findings
+
+
+def check_tracked():
+    result = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, check=True, capture_output=True)
+    findings = []
+    for raw in result.stdout.split(b'\0'):
+        if not raw:
+            continue
+        relative = Path(raw.decode())
+        if 'recordings' not in relative.parts or relative.suffix != '.json':
+            continue
+        path = ROOT / relative
+        try:
+            document = RECORDER['load'](path)
+        except (OSError, ValueError):
+            findings.append(relative.as_posix() + ': invalid JSON')
+            continue
+        if is_behaviour2(document):
+            try:
+                document = RECORDER['load'](path, preserved=True)
+                problems = check_behaviour2(document)
+            except (ValueError, UnicodeError, RecursionError):
+                problems = ['invalid JSON number or text']
+            findings.extend(relative.as_posix() + ': ' + finding for finding in problems)
+    return findings
 
 
 def strings(value):
@@ -79,7 +186,7 @@ def check(path):
         label = str(file.relative_to(path)) if path.is_dir() else file.name
         try:
             data = file.read_text()
-            documents = [json.loads(line) for line in data.splitlines()] if file.suffix == '.jsonl' else [json.loads(data)]
+            documents = [json.loads(line) for line in data.splitlines()] if file.suffix == '.jsonl' else [RECORDER['load'](file)]
         except (OSError, ValueError):
             findings.append(label + ': invalid JSON')
             continue
@@ -87,7 +194,18 @@ def check(path):
             if isinstance(document, dict) and document.get('part') == 'facts':
                 facts += 1
             prefix = label + (f':{i}' if file.suffix == '.jsonl' else '')
-            findings.extend(prefix + ': ' + finding for finding in check_document(document, validator))
+            if is_behaviour2(document):
+                try:
+                    document = RECORDER['load'](file, preserved=True)
+                    problems = check_behaviour2(document)
+                except (ValueError, UnicodeError, RecursionError):
+                    problems = ['invalid JSON number or text']
+            elif isinstance(document, dict) and 'behaviour_version' in document:
+                old_schema = json.loads((KIT / 'schema/behaviour.schema.json').read_text())
+                problems = check_document(document, Draft202012Validator(old_schema))
+            else:
+                problems = check_document(document, validator)
+            findings.extend(prefix + ': ' + finding for finding in problems)
     if path.is_dir() and facts != 1:
         findings.append('expected exactly one facts document')
     return findings
@@ -159,10 +277,16 @@ def check_legacy_witness(path, witness):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('sets', nargs='+', type=Path)
+    parser.add_argument('sets', nargs='*', type=Path)
+    parser.add_argument('--tracked', action='store_true')
     parser.add_argument('--witnesses', type=Path)
     args = parser.parse_args()
-    failed = False
+    if not args.sets and not args.tracked:
+        parser.error('supply a recording or --tracked')
+    tracked = check_tracked() if args.tracked else []
+    for finding in tracked:
+        print(finding)
+    failed = bool(tracked)
     witnesses = json.loads(args.witnesses.read_text()) if args.witnesses else []
     supplied = {path.name for path in args.sets}
     for witness in witnesses:
