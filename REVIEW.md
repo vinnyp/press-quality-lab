@@ -12,7 +12,7 @@ These rank as Blocker or Critical:
 
 - A check, verifier or test that can report a pass without having evaluated its subject. Past examples: a verifier whose own working was not checked at run time, and corpus checks that left tier, artifact targets and target-set completeness unchecked.
 - A breach of the public-by-default rule in `AGENTS.md`: a secret, personal data, or a private subject's name, host or data in a tracked file or a commit message. `scan.sh` checks home paths, emails and secrets; it cannot catch a real name, a username outside a home path, or a private subject's name, host or data, so review is the only check for those, and a push makes the breach permanent.
-- A subject escaping its confinement, or reading or leaking a file it was never granted. Past example: a seed copy that followed links and defeated the claim about secrets.
+- A grade that starts a subject without the approval, runs a command the subject file does not state as local (other than its `--help`), or claims a protection an unconfined run does not have. Leaking what a subject printed or a file it was never given ranks here too. Past example: a seed copy that followed links and defeated the claim about secrets.
 
 A wrong result that is visible is still serious; it ranks with these when it decides a verdict.
 

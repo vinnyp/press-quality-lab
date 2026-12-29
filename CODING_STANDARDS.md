@@ -59,7 +59,7 @@ Where a rule here names a clause of the judge specification 1.0 or the collectio
 
 ## Confinement harness
 
-These apply to the verifier and any code that confines a subject's run. Each names a hazard past work found and the clause of the collection specification 1.0 that governs it. Review checks the code against the clause itself, not against this summary.
+These apply to the verifier and any code that confines a subject's run. No released grade confines its subject any more; the rules stay until that code is removed. Each names a hazard past work found and the clause of the collection specification 1.0 that governs it. Review checks the code against the clause itself, not against this summary.
 
 - The engine makes and checks its private copies as QH8 requires. A test harness follows the same pattern once per scenario: a changed copy fails the runs that would use it and is never silently remade. Hazard: a fresh executable per launch stalled a parallel suite. See `docs/solutions/test-failures/fresh-executable-per-run-stalls-parallel-sandbox-suite.md`.
 - A profile's lines keep the order QH11's template gives them, because the later rule decides. Diagnose a failure by adding one narrow allowance to the unchanged profile. The rule order was measured on one macOS release; measure it again on a new one. See `docs/solutions/best-practices/sandbox-profile-later-rule-decides.md`.
