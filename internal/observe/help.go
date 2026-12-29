@@ -44,7 +44,7 @@ func helpNames(run Run, includeCut bool) ([]string, []string, bool) {
 			end = len(text)
 		}
 		if includeCut {
-			for _, word := range strings.Fields(text) {
+			for _, word := range strings.FieldsFunc(text, func(r rune) bool { return r == ' ' || r == '\t' }) {
 				for _, alias := range strings.Split(word, ",") {
 					if alias != "" {
 						names = append(names, strings.Clone(alias))

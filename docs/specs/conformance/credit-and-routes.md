@@ -178,7 +178,7 @@ A line ends at a line feed and at nothing else, so a carriage return is part of 
 | urfave/cli | `COMMANDS:` |
 | clap | `Commands:` or `SUBCOMMANDS:` |
 
-A **section** runs from its heading to the next line that is empty or starts with no space. Each line in it that starts with a space lists one command: its first word after the leading spaces, with a trailing comma removed. A command line whose description begins `(hidden)`, `[hidden]` or `HIDDEN` is hidden.
+A **section** runs from its heading to the next line that is empty or starts with no space. Each line in it that starts with a space lists one command: its first word after the leading spaces, with a trailing comma removed. A word ends at a space, a tab or the end of its line. A name that one help lists more than once is one command. A command line whose description begins `(hidden)`, `[hidden]` or `HIDDEN` is hidden.
 
 A help with no section heading belongs to a leaf command (QD2). Every other form, a man-page style help included, is not read, and discovery is then not observed with `precondition_unmet` when it needed the list (QD5).
 

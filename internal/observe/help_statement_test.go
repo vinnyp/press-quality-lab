@@ -2,6 +2,7 @@ package observe
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -25,5 +26,15 @@ func TestHelpStatementNames(t *testing.T) {
 				t.Fatalf("count changed: %v", counted)
 			}
 		})
+	}
+}
+
+// credit-and-routes §5: a word ends at a space, a tab or its line's end only.
+func TestHelpStatementWordEnds(t *testing.T) {
+	out := []byte("Commands:\n  one\u00a0x, two\tthree\n  four\r\n")
+	names := HelpStatementNames(Run{Stdout: out, StdoutSeen: int64(len(out))})
+	want := []string{"one\u00a0x", "two", "four\r"}
+	if strings.Join(names, "|") != strings.Join(want, "|") {
+		t.Fatalf("%q", names)
 	}
 }
