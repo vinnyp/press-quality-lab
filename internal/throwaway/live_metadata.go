@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -49,22 +50,57 @@ func liveMetadata(info os.FileInfo) LiveMetadata {
 // RealHomeMetadata walks component by component and never traverses a symlink.
 // A directory handle is checked against the lstat before it is used.
 func RealHomeMetadata(home, store string, configs []string) (out LiveMetadataSet, err error) {
+	return realHomeMetadata(home, store, configs, false, metadataHooks{now: time.Now, entries: MaxWalkEntries})
+}
+
+type metadataHooks struct {
+	metadata func(os.FileInfo) LiveMetadata
+	now      func() time.Time
+	entries  int
+}
+
+// OfflineHomeMetadata applies QH34: parent links are followed and each listed
+// path has its own walk budget. Leaf links and their targets stay distinct.
+func OfflineHomeMetadata(home, store string, configs []string) (LiveMetadataSet, error) {
+	return realHomeMetadata(home, store, configs, true, metadataHooks{now: time.Now, entries: MaxWalkEntries})
+}
+
+func realHomeMetadata(home, store string, configs []string, offline bool, hooks metadataHooks) (out LiveMetadataSet, err error) {
 	out = LiveMetadataSet{}
-	root, err := os.OpenRoot(home)
-	if err != nil {
-		out["."] = LiveMetadata{Unreadable: true}
-		return out, nil
+	var root *os.Root
+	if offline {
+		info, e := os.Stat(home)
+		if e != nil || !info.IsDir() {
+			out["."] = LiveMetadata{Unreadable: true}
+			return out, nil
+		}
+	} else {
+		root, err = os.OpenRoot(home)
+		if err != nil {
+			out["."] = LiveMetadata{Unreadable: true}
+			return out, nil
+		}
+		defer func() { err = errors.Join(err, root.Close()) }()
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	b := budget{remaining: MaxWalkEntries, deadline: time.Now().Add(MaxWalkDuration), now: time.Now}
+	b := budget{remaining: hooks.entries, deadline: hooks.now().Add(MaxWalkDuration), now: hooks.now}
 	var visit func(*os.Root, string, string, bool) error
 	visit = func(parent *os.Root, name, relative string, recursive bool) error {
 		if err := b.check(true); err != nil {
 			out[relative] = LiveMetadata{Unreadable: true}
 			return nil
 		}
-		info, e := parent.Lstat(name)
-		if errors.Is(e, fs.ErrNotExist) {
+		var info os.FileInfo
+		var e error
+		if parent == nil {
+			info, e = os.Lstat(name)
+		} else {
+			info, e = parent.Lstat(name)
+		}
+		if offline && b.check(false) != nil {
+			out[relative] = LiveMetadata{Unreadable: true}
+			return nil
+		}
+		if errors.Is(e, fs.ErrNotExist) || offline && errors.Is(e, syscall.ENOTDIR) {
 			out[relative] = LiveMetadata{Absent: true}
 			return nil
 		}
@@ -73,10 +109,18 @@ func RealHomeMetadata(home, store string, configs []string) (out LiveMetadataSet
 			return nil
 		}
 		out[relative] = liveMetadata(info)
+		if offline && hooks.metadata != nil {
+			out[relative] = hooks.metadata(info)
+		}
 		if !recursive || !info.IsDir() {
 			return nil
 		}
-		child, e := parent.OpenRoot(name)
+		var child *os.Root
+		if parent == nil {
+			child, e = os.OpenRoot(name)
+		} else {
+			child, e = parent.OpenRoot(name)
+		}
 		if e != nil {
 			m := out[relative]
 			m.Unreadable = true
@@ -102,7 +146,7 @@ func RealHomeMetadata(home, store string, configs []string) (out LiveMetadataSet
 			e = nil
 		}
 		e = errors.Join(e, f.Close())
-		if e != nil || len(names) > b.remaining {
+		if e != nil || len(names) > b.remaining || offline && b.check(false) != nil {
 			m := out[relative]
 			m.Unreadable = true
 			out[relative] = m
@@ -117,6 +161,17 @@ func RealHomeMetadata(home, store string, configs []string) (out LiveMetadataSet
 		return child.Close()
 	}
 	read := func(name string, recursive bool) (err error) {
+		if offline {
+			b = budget{remaining: hooks.entries, deadline: hooks.now().Add(MaxWalkDuration), now: hooks.now}
+			// Lstat follows parent links, never the leaf. Known parent names need
+			// execute permission only; opening a parent for listing would demand
+			// read permission even when its child's metadata is readable.
+			if !filepath.IsLocal(name) {
+				out[name] = LiveMetadata{Unreadable: true}
+				return nil
+			}
+			return visit(nil, filepath.Join(home, name), name, recursive)
+		}
 		if !filepath.IsLocal(name) {
 			out[name] = LiveMetadata{Unreadable: true}
 			return nil

@@ -28,16 +28,19 @@ type offlineInvocation struct {
 // offlineSource is deliberately unconnected to the released command's builder.
 // Controls report unconfined measurements, without claiming a sandbox proof.
 type offlineSource struct {
-	callGuard       observe.OfflineCallGuard
-	snapshots       map[string]observe.CopySnapshot
-	resolver        offlineResolver
-	workspace       *throwaway.Workspace
-	process         unconfined.Source
-	copies          map[string]throwaway.LiveCopy
-	engine          throwaway.LiveCopy
-	controls        *observe.Controls
-	controlErr      error
-	readCalibration func() (bool, error)
+	guardAccountHome string
+	homeGuard        *unconfined.OfflineGuard
+	homeFacts        grade.OfflineHomeFacts
+	callGuard        observe.OfflineCallGuard
+	snapshots        map[string]observe.CopySnapshot
+	resolver         offlineResolver
+	workspace        *throwaway.Workspace
+	process          unconfined.Source
+	copies           map[string]throwaway.LiveCopy
+	engine           throwaway.LiveCopy
+	controls         *observe.Controls
+	controlErr       error
+	readCalibration  func() (bool, error)
 }
 
 func newOfflineSource(p grade.Planned, w *throwaway.Workspace) (*offlineSource, error) {
@@ -119,6 +122,7 @@ func (s *offlineSource) unchanged() bool {
 }
 
 func (s *offlineSource) Controls() (observe.Controls, error) {
+	s.startHomeGuard()
 	if s.controls != nil {
 		return *s.controls, nil
 	}

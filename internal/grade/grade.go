@@ -840,6 +840,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	collectionFault := false
 	liveHomeAction := ""
+	var offlineHomeFacts OfflineHomeFacts
 	var finishRecording func(strictjson.Object, strictjson.Object, bool)
 	finish := func(checks []collect.Check, controls observe.Controls) (int, error) {
 		if o.Mode == plan.ReplayMode {
@@ -870,6 +871,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if !markersOK {
 			return 70, failure(70, "QE16", "parsed subject shape lost")
 		}
+		_ = offlineHomeFacts // QE27 inputs retained at the record boundary for U11.
 		input, names, err := record.Build(record.Input{Mode: o.Mode, Plan: p, Results: results, Request: request, Scope: scopes, SubjectFacts: facts, Markers: markers, Scripted: o.Scripted, Masker: d.Masker})
 		if err != nil {
 			return 70, err
@@ -1251,6 +1253,16 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	controls, controlErr := source.Controls()
 	if controlErr != nil {
 		return 70, controlErr
+	}
+	if guarded, ok := source.(interface {
+		OfflineHomeChanges() ([]string, OfflineHomeFacts, error)
+	}); ok {
+		paths, facts, guardErr := guarded.OfflineHomeChanges()
+		if guardErr != nil {
+			return 70, guardErr
+		}
+		offlineHomeFacts = facts
+		liveHomeAction = applyOfflineHomeGuard(checks, paths)
 	}
 	return finish(checks, controls)
 }
