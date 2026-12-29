@@ -176,9 +176,9 @@ func unresolved(definitions map[string]int, citations []citation) []problem {
 
 const (
 	requirements           = "docs/requirements.md"
-	requirementsDigest     = "a7cd1e09d9a7fc2ffbf7ef71df83c2c87d96db9ece49100bb009a7fc5876df62"
-	requirementCount       = 143
-	acceptanceExampleCount = 90
+	requirementsDigest     = "c70d90f60e4e05d347b5d6362bc132cd849f2b0b4d2c32503f98dc00b1ae0fb6"
+	requirementCount       = 175
+	acceptanceExampleCount = 107
 )
 
 var entryPattern = regexp.MustCompile(`(?m)^- (?:R|AE)[0-9]+\. .*$`)
