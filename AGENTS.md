@@ -6,7 +6,8 @@ A measurement engine for agent-facing command-line tools, written in Go. The REA
 
 - `docs/plans/`: plans. Start with `docs/plans/2026-11-21-engine-plan.md`: the goal, the milestone, the phases and what is not yet specified.
 - `docs/specs/`: specifications. `docs/specs/judge-1.0/` is the judge specification, version 1.0.
-- `docs/requirements.md`: the requirements (R1 to R136) and acceptance examples (AE1 to AE86) that the specifications cite. Their numbers and wording do not change, and actors A1 to A4 and flows F1 to F5 keep their ids.
+- `docs/specs/judge/` is the current judge specification (1.1, not yet approved and not yet used by grades), edited in place through pull requests.
+- `docs/requirements.md`: the requirements (R1 to R143) and acceptance examples (AE1 to AE90) that the specifications cite. Their numbers and wording do not change, and actors A1 to A4 and flows F1 to F5 keep their ids.
 - The engine's command is `pql`, under `cmd/pql`; the plan's §4 gives the intended package layout.
 - Live and replay grading (collection specification 1.2, `docs/specs/conformance-collection-1.2/live-and-replay.md`; plan `docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`) added `cmd/pql-relay`, the companion executable that carries every API exchange, and these packages under `internal/`:
   - `internal/relay`: the bounded upstream transport; `internal/relaywire`: the pipe protocol between `pql` and `pql-relay`;
