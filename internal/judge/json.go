@@ -112,8 +112,9 @@ func integer(v any) int64 {
 }
 
 type shapeHook struct {
-	s    *shape
-	mode strictjson.Mode
+	s            *shape
+	mode         strictjson.Mode
+	requiredSeen *int
 }
 
 func (h shapeHook) Retention() strictjson.Mode { return h.mode }
@@ -127,6 +128,9 @@ func (h shapeHook) Materialize(keep bool, c byte) bool {
 }
 func (h shapeHook) Valid(v any) bool { return valid(v, h.s) }
 func (h shapeHook) Container(c byte) bool {
+	if h.requiredSeen != nil {
+		*h.requiredSeen = 0
+	}
 	return h.s.kinds == "*" || c == '{' && h.s.kinds == "o" || c == '[' && h.s.kinds == "a"
 }
 func (h shapeHook) Child(k string) (strictjson.Hook, bool) {
@@ -138,6 +142,9 @@ func (h shapeHook) Child(k string) (strictjson.Hook, bool) {
 			return nil, false
 		}
 		child = shapeHook{s: f}
+		if h.requiredSeen != nil && !s.optional[k] {
+			*h.requiredSeen++
+		}
 	}
 	mode := strictjson.Keep
 	if s == inputShape.fields["evidence"].item {
@@ -149,7 +156,7 @@ func (h shapeHook) Child(k string) (strictjson.Hook, bool) {
 	if s == inputShape.fields["trials"].item && k == "grade" {
 		mode = strictjson.Discard
 	}
-	if s == inputShape.fields["required"].item && k == "precondition" {
+	if (s == inputShape.fields["required"].item || s == inputShape11.fields["required"].item) && k == "precondition" {
 		mode = strictjson.Note
 	}
 	if c, ok := child.(shapeHook); ok {
@@ -162,10 +169,17 @@ func (h shapeHook) Item() strictjson.Hook {
 	if h.s.item == nil {
 		return nil
 	}
-	return shapeHook{s: h.s.item}
+	item := shapeHook{s: h.s.item}
+	if len(item.s.optional) > 0 {
+		item.requiredSeen = new(int)
+	}
+	return item
 }
 func (h shapeHook) End(n int) bool {
 	if h.s.fields != nil {
+		if h.requiredSeen != nil {
+			return *h.requiredSeen == len(h.s.fields)-len(h.s.optional)
+		}
 		return n == len(h.s.fields)
 	}
 	return n >= h.s.min

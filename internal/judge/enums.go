@@ -101,6 +101,7 @@ const (
 type CheckResult string
 
 const (
+	NotRun           CheckResult = "not_run"
 	Unobserved       CheckResult = "unobserved"
 	Failed           CheckResult = "failed"
 	FailedExpected   CheckResult = "failed_expected"
@@ -120,6 +121,7 @@ const (
 	DimensionXFail      DimensionStatus = "XFAIL"
 	DimensionXPass      DimensionStatus = "XPASS"
 	DimensionGreen      DimensionStatus = "GREEN"
+	DimensionNotChecked DimensionStatus = "NOT-CHECKED"
 	DimensionUncovered  DimensionStatus = "UNCOVERED"
 )
 
@@ -132,6 +134,7 @@ const (
 	GroupGapped      GroupStatus = "GAPPED"
 	GroupKnownDefect GroupStatus = "KNOWN-DEFECT"
 	GroupGreen       GroupStatus = "GREEN"
+	GroupNotChecked  GroupStatus = "NOT-CHECKED"
 	GroupNA          GroupStatus = "N/A"
 )
 
@@ -216,6 +219,7 @@ const (
 type Reason string
 
 const (
+	Remote               Reason = "remote"
 	HarnessFault         Reason = "harness_fault"
 	CouldNotStart        Reason = "could_not_start"
 	InputMissing         Reason = "input_missing"
@@ -332,7 +336,7 @@ func reportedReason(reason Reason) Reason {
 		PlaceholderUnfilled, ComputationFailed, EarlierStepFailed, NetworkAttempted,
 		NetworkUnverifiable, LiveNotRun, JudgementUnverified:
 		return reason
-	case NoEvidence, TrialsShort, ErrorCap, IntervalUndecided, ArmsNotComparable,
+	case Remote, NoEvidence, TrialsShort, ErrorCap, IntervalUndecided, ArmsNotComparable,
 		ScopeNotRequested, WrongTier, OtherArm, EarlierPool, TestRun, RedReason,
 		NotMeasuredReason, StaleMarker, UnretiredCheck, UnacceptedRegression:
 		panic("judge-only reason reported as evidence")

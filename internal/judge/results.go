@@ -16,6 +16,10 @@ func decision(o object, result CheckResult, rule Rule, reason any) {
 }
 func (r *request) plain(c object) object {
 	o := checkOutput(str(c["id"]))
+	if r.leftOut(c) {
+		decision(o, NotRun, C0, Remote)
+		return o
+	}
 	e := r.evidence[str(c["id"])]
 	if e == nil {
 		decision(o, Unobserved, C1, NoEvidence)
@@ -68,6 +72,9 @@ func dimensionState(inScope, excluded, unstated, marked bool, results map[CheckR
 	if results[HeldCrediting] {
 		return DimensionGreen, D7, nil
 	}
+	if results[NotRun] {
+		return DimensionNotChecked, D7a, Remote
+	}
 	return DimensionUncovered, D8, nil
 }
 func groupState(states map[DimensionStatus]bool) (GroupStatus, Rule) {
@@ -88,7 +95,7 @@ func groupState(states map[DimensionStatus]bool) (GroupStatus, Rule) {
 			known = true
 		case DimensionGreen, DimensionXPass:
 			green = true
-		case DimensionOutOfScope, DimensionNA:
+		case DimensionOutOfScope, DimensionNA, DimensionNotChecked:
 		}
 	}
 	if red {
@@ -103,9 +110,15 @@ func groupState(states map[DimensionStatus]bool) (GroupStatus, Rule) {
 	if green {
 		return GroupGreen, G5
 	}
+	if states[DimensionNotChecked] {
+		return GroupNotChecked, G5a
+	}
 	return GroupNA, G6
 }
 func verdict(states map[DimensionStatus]bool, comparison ComparisonResult) (object, int) {
+	return verdictWithGap(states, comparison, false)
+}
+func verdictWithGap(states map[DimensionStatus]bool, comparison ComparisonResult, remoteGap bool) (object, int) {
 	regressed, notMeasured := false, false
 	switch comparison {
 	case ComparisonRegressed:
@@ -118,7 +131,7 @@ func verdict(states map[DimensionStatus]bool, comparison ComparisonResult) (obje
 
 		return object{"token": RunFailed, "sub_label": nil, "plain": Red}, 1
 	}
-	if states[DimensionHarness] || states[DimensionUncovered] || !states[DimensionGreen] && !states[DimensionXPass] && !states[DimensionXFail] || notMeasured {
+	if remoteGap || states[DimensionHarness] || states[DimensionUncovered] || !states[DimensionGreen] && !states[DimensionXPass] && !states[DimensionXFail] || notMeasured {
 		return object{"token": Provisional, "sub_label": Gaps, "plain": NotMeasured}, 4
 	}
 	if states[DimensionXFail] {
@@ -129,8 +142,21 @@ func verdict(states map[DimensionStatus]bool, comparison ComparisonResult) (obje
 func (r *request) dimensions(checks array) (array, array, array, object, map[DimensionStatus]bool) {
 	results := map[Dimension]map[CheckResult]bool{}
 	marked := map[Dimension]bool{}
+	tested := map[markerKey]bool{}
 	for m := range r.markers {
-		marked[m.dimension] = true
+		tested[m] = true
+	}
+	for _, v := range checks {
+		o := obj(v)
+		c := r.byID[str(o["id"])]
+		if enum[CheckResult](o["result"]) == NotRun && c["record"] != nil {
+			tested[markerKey{str(c["record"]), enum[Dimension](c["dimension"])}] = false
+		}
+	}
+	for m, yes := range tested {
+		if yes {
+			marked[m.dimension] = true
+		}
 	}
 	for _, v := range checks {
 		o := obj(v)
@@ -138,7 +164,10 @@ func (r *request) dimensions(checks array) (array, array, array, object, map[Dim
 		if results[d] == nil {
 			results[d] = map[CheckResult]bool{}
 		}
-		results[d][enum[CheckResult](o["result"])] = true
+		result := enum[CheckResult](o["result"])
+		if result != NotRun || boolean(r.byID[str(o["id"])]["crediting"]) {
+			results[d][result] = true
+		}
 	}
 	facts := obj(r.input["subject_facts"])
 	dims := array{}
@@ -200,7 +229,7 @@ func (r *request) dimensions(checks array) (array, array, array, object, map[Dim
 			counts["xpass"] = n + 1
 			records := []string{}
 			for m := range r.markers {
-				if m.dimension == d {
+				if m.dimension == d && tested[m] {
 					records = append(records, m.record)
 				}
 			}
@@ -218,6 +247,7 @@ func (r *request) dimensions(checks array) (array, array, array, object, map[Dim
 }
 func (r *request) evaluate() (object, int) {
 	o := emptyOutput()
+	o["rulebook_version"] = string(r.version)
 	scope := array{}
 	for _, s := range []Scope{ConformanceScope, DestructiveScope, SteeringScope, CompareScope} {
 		if r.scopes[s] {
@@ -254,17 +284,18 @@ func (r *request) evaluate() (object, int) {
 	o["groups"] = groups
 	o["stale_markers"] = stale
 	o["counts"] = counts
+	remoteGap := r.remoteGap(checks, dims)
 	comparison := r.comparison(checks)
 	code := 0
 	switch enum[Request](r.input["request"]) {
 	case Grade:
-		v, c := verdict(states, enum[ComparisonResult](comparison["result"]))
+		v, c := verdictWithGap(states, enum[ComparisonResult](comparison["result"]), remoteGap)
 		code = c
 		o["outcome"] = VerdictOutcome
 		o["verdict"] = v
 		o["comparison"] = comparison
 	case Anchor:
-		own, _ := verdict(states, NoComparison)
+		own, _ := verdictWithGap(states, NoComparison, remoteGap)
 		o["own_verdict"] = own
 		a := r.anchor(own, states, checks, comparison)
 		o["anchor"] = a
@@ -285,4 +316,25 @@ func (r *request) evaluate() (object, int) {
 // AlwaysApplicable reports whether a dimension has no structural deciding fact (§6).
 func AlwaysApplicable(d Dimension) bool {
 	return rulebook.AlwaysApplicable(d)
+}
+
+// remoteGap implements V2's last clause over evaluated checks and dimensions.
+func (r *request) remoteGap(checks, dims array) bool {
+	green := map[Dimension]bool{}
+	for _, v := range dims {
+		d := obj(v)
+		state := enum[DimensionStatus](d["state"])
+		if state == DimensionGreen || state == DimensionXPass {
+			green[enum[Dimension](d["dimension"])] = true
+		}
+	}
+	remote, substantial := false, false
+	for _, v := range checks {
+		o := obj(v)
+		c := r.byID[str(o["id"])]
+		result := enum[CheckResult](o["result"])
+		remote = remote || result == NotRun
+		substantial = substantial || result == HeldCrediting && !boolean(c["surface"]) && green[enum[Dimension](c["dimension"])]
+	}
+	return remote && !substantial
 }

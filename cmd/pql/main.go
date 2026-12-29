@@ -33,8 +33,6 @@ type usageError struct{ err error }
 func (e *usageError) Error() string { return e.err.Error() }
 func (e *usageError) Unwrap() error { return e.err }
 
-var judging = judge.Judge
-
 // footprintEnabled is reserved for exercising the future live package footprint.
 var footprintEnabled bool
 

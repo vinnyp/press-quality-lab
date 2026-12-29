@@ -12,6 +12,7 @@ type shape struct {
 	fields   map[string]*shape
 	item     *shape
 	min      int
+	optional map[string]bool
 }
 
 func scalar(k string) *shape            { return &shape{kinds: k} }
@@ -30,6 +31,24 @@ var dimensionNames = func() []string {
 }()
 
 var inputShape = makeInputShape()
+
+var inputShape11 = makeInputShape11()
+
+func makeInputShape11() *shape {
+	root := fields(map[string]*shape{})
+	for k, v := range inputShape.fields {
+		root.fields[k] = v
+	}
+	required := fields(map[string]*shape{})
+	for k, v := range inputShape.fields["required"].item.fields {
+		required.fields[k] = v
+	}
+	required.fields["not_run"] = nullable(enumeration("remote"))
+	required.fields["surface"] = scalar("b")
+	required.optional = map[string]bool{"not_run": true, "surface": true}
+	root.fields["required"] = list(required)
+	return root
+}
 
 func makeInputShape() *shape {
 	s := scalar("s")
@@ -103,11 +122,19 @@ func valid(v any, s *shape) bool {
 		if s.fields == nil {
 			return true
 		}
-		if len(x) != len(s.fields) {
+		if len(x) > len(s.fields) {
 			return false
+		}
+		for k := range x {
+			if s.fields[k] == nil {
+				return false
+			}
 		}
 		for k, f := range s.fields {
 			e, ok := x[k]
+			if !ok && s.optional[k] {
+				continue
+			}
 			if !ok || !valid(e, f) {
 				return false
 			}
