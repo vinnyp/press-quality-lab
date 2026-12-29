@@ -1172,6 +1172,7 @@ def draft(root, offline_root=None):
            for suffix in ("env", "expected/oneOf/2/properties/computation/properties/files") ),
         ("schema/subject-file.schema.json", "/$defs/offline/properties/env"),
     }
+    # QS6: secret conditions refine the closed secret declaration.
     fragments = {
         ("schema/subject-file.schema.json", "/properties/secret/oneOf/2/if"),
         ("schema/subject-file.schema.json", "/properties/secret/oneOf/2/then"),
@@ -1179,24 +1180,13 @@ def draft(root, offline_root=None):
 
     # Conditional fragments refine objects closed and required at their owning site.
     fragments.update({
-        ('schema/behaviour.schema.json', '/$defs/run/properties/home_changes/properties/changes/items/if'),
-        ('schema/behaviour.schema.json', '/$defs/run/properties/home_changes/properties/changes/items/then'),
-        ('schema/behaviour.schema.json', '/$defs/run/properties/home_changes/properties/changes/items/else'),
+
+
         ('schema/behaviour.schema.json', '/$defs/end/oneOf/1/if'),
         ('schema/behaviour.schema.json', '/$defs/end/oneOf/1/then'),
         ('schema/behaviour.schema.json', '/$defs/end/oneOf/1/else'),
-        ('schema/behaviour.schema.json', '/if'),
-        ('schema/behaviour.schema.json', '/then'),
-        ('schema/behaviour.schema.json', '/then/properties/invocations/items'),
-        ('schema/behaviour.schema.json', '/then/properties/invocations/items/if'),
-        ('schema/behaviour.schema.json', '/then/properties/invocations/items/if/properties/key'),
-        ('schema/behaviour.schema.json', '/then/properties/invocations/items/then'),
-        ('schema/behaviour.schema.json', '/then/properties/invocations/items/else'),
-        ('schema/behaviour.schema.json', '/else'),
-        ('schema/behaviour.schema.json', '/else/properties/invocations/items'),
-        ('schema/case.schema.json', '/properties/input/if'),
-        ('schema/case.schema.json', '/properties/input/then'),
-        ('schema/case.schema.json', '/properties/input/else'),
+
+
         ('schema/case.schema.json', '/if'),
         ('schema/case.schema.json', '/then'),
         ('schema/case.schema.json', '/else'),
@@ -1234,6 +1224,7 @@ def draft(root, offline_root=None):
         ('schema/baseline.schema.json', '/properties/preimages/additionalProperties/allOf/6/then'),
     })
 
+    # QT5, QT6: key and fixture conditionals refine their closed owning objects.
     fragments.update({
         ('schema/behaviour.schema.json', '/$defs/key/oneOf/0/allOf/0/oneOf/0'),
         ('schema/behaviour.schema.json', '/$defs/key/oneOf/0/allOf/0/oneOf/1'),
@@ -1254,7 +1245,6 @@ def draft(root, offline_root=None):
         # A stored entry's standing ties named to at least one promotion and flagged to none.
         ("schema/baseline.schema.json", "/properties/standings/additionalProperties/oneOf/1/oneOf/0"),
         ("schema/baseline.schema.json", "/properties/standings/additionalProperties/oneOf/1/oneOf/1"),
-        # A fixture's expected result ties accepted to no refusal and refused to one.
     })
 
     # C29: the subject-lock seam refines the existing closed seam objects.
@@ -1266,7 +1256,7 @@ def draft(root, offline_root=None):
 
     # C26: equal baseline versions refine the existing closed baseline object.
     fragments.update({("schema/baseline.schema.json", pointer) for pointer in (
-        "/if", "/then/if", "/then/then", "/then/else")})
+        "/if", "/then/if", "/then/then")})
     # C29: live-agent values refine the same closed seam objects.
     fragments.update({
         ("schema/case.schema.json", f"/$defs/{kind}/properties/seams/items/allOf/0/{branch}")
@@ -1285,13 +1275,13 @@ def draft(root, offline_root=None):
     fragments.update({
         ("schema/record.schema.json", pointer)
         for pointer in ("/if", "/then", "/then/properties/live",
-                        "/then/properties/live/properties/approval", "/else",
+                        "/else",
                         "/else/properties/live", "/else/properties/live/properties/approval")
     })
     fragments.update({("schema/stated-plan.schema.json", pointer) for pointer in ("/if", "/else")})
     # C5: older subject versions exclude the steering member.
     fragments.update({("schema/subject-file.schema.json", pointer)
-                      for pointer in ("/allOf/0/if", "/allOf/0/else", "/else/if", "/else/then")})
+                      for pointer in ("/allOf/0/if", "/allOf/0/else", "/else/if")})
 
     arbitrary_values = {
             ("schema/case.schema.json", "/$defs/switches/items/oneOf/1/additionalProperties"),
@@ -1308,6 +1298,7 @@ def draft(root, offline_root=None):
             raise Error(f"allowlist path no longer resolves: {name} {pointer}") from exc
         return node
 
+    # QE2: each command environment maps arbitrary names to their value digests.
     open_objects.add(("schema/baseline.schema.json", "/properties/preimages/additionalProperties/properties/parameters/anyOf/4/properties/commands/items/properties/env"))
     # Collection 1.2's live and replay sites (live-and-replay.md).
     # Maps keyed by check id, environment name or command, and JSON objects the subject declares as tool arguments.
@@ -1377,28 +1368,16 @@ def draft(root, offline_root=None):
         # QE1: probes and members only version 1.4 has.
         ("schema/baseline.schema.json", "/allOf/0/if"),
         ("schema/baseline.schema.json", "/allOf/0/then"),
-        ("schema/baseline.schema.json", "/allOf/0/then/properties/preimages"),
         ("schema/baseline.schema.json", "/allOf/0/then/properties/preimages/additionalProperties"),
         ("schema/baseline.schema.json", "/allOf/0/then/properties/preimages/additionalProperties/properties/parameters"),
         ("schema/baseline.schema.json", "/then/else/if"),
         ("schema/baseline.schema.json", "/then/else/then"),
-        ("schema/baseline.schema.json", "/then/else/else"),
-        ("schema/behaviour.schema.json", "/$defs/key/oneOf/0/allOf/1/if"),
         ("schema/behaviour.schema.json", "/$defs/key/oneOf/0/allOf/1/then"),
-        ("schema/behaviour.schema.json", "/allOf/0/if"),
-        ("schema/behaviour.schema.json", "/allOf/0/then"),
-        ("schema/behaviour.schema.json", "/allOf/0/then/properties/invocations/items"),
-        ("schema/behaviour.schema.json", "/allOf/0/then/properties/invocations/items/properties/key"),
-        ("schema/subject-file.schema.json", "/$defs/command/allOf/0/if"),
+
         ("schema/subject-file.schema.json", "/$defs/command/allOf/0/then"),
-        ("schema/subject-file.schema.json", "/$defs/command/allOf/1/if"),
         ("schema/subject-file.schema.json", "/$defs/command/allOf/1/then"),
-        ("schema/subject-file.schema.json", "/$defs/live_command/if"),
         ("schema/subject-file.schema.json", "/$defs/live_command/then"),
-        ("schema/subject-file.schema.json", "/$defs/live_command/else"),
-        ("schema/subject-file.schema.json", "/$defs/tool/if"),
         ("schema/subject-file.schema.json", "/$defs/tool/then"),
-        ("schema/subject-file.schema.json", "/$defs/tool/else"),
         ("schema/subject-file.schema.json", "/$defs/tool/allOf/0/if"),
         ("schema/subject-file.schema.json", "/$defs/tool/allOf/0/then"),
         ("schema/subject-file.schema.json", "/$defs/tool_row_location/if"),
@@ -1422,8 +1401,7 @@ def draft(root, offline_root=None):
     baseline_gate = "/allOf/1/then/properties/preimages"
     preimage_gate = baseline_gate + "/additionalProperties/properties/parameters"
     fragments.update({("schema/subject-file.schema.json", pointer) for pointer in (
-        "/$defs/row_location/if", "/$defs/row_location/then",
-        "/$defs/refusal/oneOf/0", "/$defs/refusal/oneOf/1",
+        "/$defs/row_location/then",
         "/allOf/2/if", subject_gate, subject_gate + "/properties/offline/items",
         commands_gate, commands_gate + "/properties/refusal", commands_gate + "/properties/rows",
         commands_gate + "/properties/rows/properties/offline", commands_gate + "/properties/rows/properties/live",
@@ -1432,39 +1410,11 @@ def draft(root, offline_root=None):
     )})
     fragments.update({("schema/baseline.schema.json", pointer) for pointer in (
         "/then/else/else/if", "/then/else/else/then", "/then/else/else/else",
-        "/properties/preimages/additionalProperties/properties/parameters/anyOf/8/oneOf/0",
-        "/properties/preimages/additionalProperties/properties/parameters/anyOf/8/oneOf/1",
-        "/$defs/rows_parameter/properties/location/allOf/1/not",
-        "/allOf/1/if", "/allOf/1/then", baseline_gate, baseline_gate + "/additionalProperties", preimage_gate,
+        "/allOf/1/if", "/allOf/1/then", baseline_gate + "/additionalProperties", preimage_gate,
         preimage_gate + "/properties/commands/items", preimage_gate + "/properties/rows",
         preimage_gate + "/properties/rows/properties/location",
     )})
-    fragments.update({("schema/behaviour.schema.json", pointer) for pointer in (
-        "/$defs/key/oneOf/0/allOf/2/not", "/allOf/1/if", "/allOf/1/else",
-        "/allOf/1/else/properties/invocations/items", "/allOf/1/else/properties/invocations/items/properties/key",
-    )})
     fragments.update({("schema/recording-set.schema.json", "/$defs/facts/" + branch) for branch in ("if", "then", "else")})
-    # QT5: version 1.0 cut streams have null kept values in either kind of run.
-    fragments.update({("schema/behaviour.schema.json", pointer) for pointer in (
-        # QT5: the refusal check's runs keep their bytes even when cut.
-        "/allOf/0/else",
-        "/allOf/0/else/properties/invocations/items",
-        "/allOf/0/else/properties/invocations/items/if",
-        "/allOf/0/else/properties/invocations/items/if/properties/key",
-        "/allOf/0/else/properties/invocations/items/if/properties/key/properties/refusal",
-        "/allOf/0/else/properties/invocations/items/then",
-        "/allOf/0/else/properties/invocations/items/then/properties/confined/items",
-        "/allOf/0/else/properties/invocations/items/then/properties/confined/items/properties/stdout",
-        "/allOf/0/else/properties/invocations/items/then/properties/confined/items/properties/stderr",
-        "/allOf/0/then/properties/invocations/items/properties/confined/items",
-        "/allOf/0/then/properties/invocations/items/properties/unconfined/if",
-        "/allOf/0/then/properties/invocations/items/properties/unconfined/then",
-        *(f"/allOf/0/then/properties/invocations/items/properties/{run}/{branch}/allOf/{index}/{condition}{suffix}"
-          for run, branch in (("confined", "items"), ("unconfined", "then"))
-          for index, stream in enumerate(("stdout", "stderr"))
-          for condition in ("if", "then")
-          for suffix in ("", f"/properties/{stream}")),
-    )})
     # QP21: refusal environments map variable names to values or digests.
     open_objects.update({
         ("schema/subject-file.schema.json", "/$defs/refusal/properties/env"),
@@ -1511,8 +1461,7 @@ def draft(root, offline_root=None):
         ('schema/recording-set.schema.json', '/$defs/exchange_bound/allOf/2/if'),
         ('schema/recording-set.schema.json', '/$defs/exchange_bound/allOf/2/then'),
         ('schema/recording-set.schema.json', '/$defs/exchange_bound/allOf/2/then/properties/masks'),
-        ('schema/behaviour.schema.json', '/allOf/1/then'),
-        ('schema/behaviour.schema.json', '/allOf/1/then/properties/invocations/contains'),
+
         ('schema/behaviour.schema.json', '/$defs/key/oneOf/0/allOf/3/not'),
         ('schema/record.schema.json', '/allOf/0/if'),
         ('schema/record.schema.json', '/allOf/0/then'),
@@ -1524,6 +1473,26 @@ def draft(root, offline_root=None):
         ('schema/record.schema.json', '/$defs/listed/properties/masks/oneOf/1/properties/marked/items/then'),
         ('schema/record.schema.json', '/$defs/listed/properties/masks/oneOf/1/properties/marked/items/else'),
     })
+
+    # QT5: home-change conditionals refine each closed metadata observation.
+    fragments.update({('schema/behaviour.schema.json', '/$defs/run/properties/home_changes/items/' + branch)
+                      for branch in ('if', 'then', 'else')})
+
+    # QT5: could-not-start endings have empty, uncut streams in the closed run.
+    fragments.update({('schema/behaviour.schema.json', '/$defs/run/allOf/0/' + suffix)
+                      for suffix in ('if', 'if/properties/end', 'then',
+                                     'then/properties/stdout', 'then/properties/stderr')})
+
+    # QR22: version 2.0 offline baselines require rules; other lanes require standings.
+    fragments.update({('schema/baseline.schema.json', pointer) for pointer in (
+        '/allOf/2/if',
+        *(f'/allOf/3/oneOf/{index}' for index in range(5)),
+    )})
+    # QE23: mode conditionals refine the closed report and stored record.
+    fragments.update({(f'schema/{kind}.schema.json', pointer)
+        for kind, index in (('record', 2), ('json-report', 0), ('json-report', 1))
+        for pointer in ((f'/allOf/{index}/if', f'/allOf/{index}/then') +
+                        ((f'/allOf/{index}/else',) if (kind, index) != ('json-report', 1) else ()))})
 
     for name, pointer in open_objects | fragments | arbitrary_values:
         resolve_site(name, pointer)
@@ -1554,7 +1523,7 @@ def draft(root, offline_root=None):
                     optional = set(node.get("properties", {}))
                 # C29: these case inputs are optional; all earlier inputs remain required.
                 if site == ("schema/case.schema.json", "/properties/input"):
-                    optional.update({"agent", "agent_script", "steering_cap", "trial_store"})
+                    optional.update({"agent", "agent_script", "steering_cap", "trial_store", "approve"})
                 # C5, C10, C25: steering is conditional at these document roots.
                 if path == "" and name in {"schema/subject-file.schema.json", "schema/stated-plan.schema.json",
                                            "schema/record.schema.json", "schema/json-report.schema.json"}:
@@ -1566,6 +1535,10 @@ def draft(root, offline_root=None):
                     optional.add("steering_cap")
                 # QS13, QP15, QP21, QL12: optional declaration members at exact sites.
                 optional_sites = {
+                    # QR22 and QE23 require these members only in their matching lane or mode.
+                    ('schema/baseline.schema.json', ''): {'rules', 'standings'},
+                    ('schema/record.schema.json', ''): {'standing', 'statements', 'left_out', 'unstated', 'unstated_calls'},
+                    ('schema/json-report.schema.json', ''): {'standing', 'baseline_standing'},
                     ("schema/case.schema.json", "/$defs/host"): {"home_inspection"},
                     ("schema/subject-file.schema.json", "/$defs/command"): {'probe_opt_outs', 'rows', 'refusal', 'changes_remote', 'takes_arguments'},
                     ("schema/subject-file.schema.json", "/$defs/refusal"): {'env', 'read_back', 'text', 'preview'},
@@ -1585,6 +1558,7 @@ def draft(root, offline_root=None):
                        for site in ("2", "3", "4/properties/commands/items", "6", "7", "8", "9", "10", "11")},
                     # QE24, QT6: causes are conditional on the offline expected output.
                     ("schema/case.schema.json", "/$defs/judge_expect"): {"causes"},
+                    ("schema/case.schema.json", "/$defs/judge_expect_offline"): {"causes"},
                 }
                 optional.update(optional_sites.get(site, set()))
                 missing = set(node.get("properties", {})) - set(node.get("required", [])) - optional
@@ -1594,6 +1568,9 @@ def draft(root, offline_root=None):
                 for key_name, child in node.get(key, {}).items():
                     check_objects(child, name, path + "/" + key + "/" + key_name)
             for key in ("additionalProperties", "items", "propertyNames", "if", "then", "else", "not", "contains"):
+                # Negating the empty schema forbids every value; its body needs no constraint.
+                if key == "not" and node.get(key) == {}:
+                    continue
                 check_objects(node.get(key), name, path + "/" + key)
             for key in ("allOf", "anyOf", "oneOf", "prefixItems"):
                 for index, child in enumerate(node.get(key, [])):
@@ -1839,6 +1816,9 @@ def draft(root, offline_root=None):
             continue
         if path.name == "subject-file.json":
             name = "subject-file.schema.json"
+        elif path.name in {"baseline-20-offline.json", "baseline-20-replay.json"}:
+            # QR22: current-format baseline witnesses cover both lane shapes.
+            name = "baseline.schema.json"
         else:
             match = re.fullmatch(r"(subject-file|record|baseline|case|behaviour|named-list|promotion-log|promotion-fixture|json-report|suite-manifest|census-catalog|recording-set|stated-plan)-[0-9]{2,}\.json", path.name)
             if not match:
@@ -2077,7 +2057,7 @@ def collection_cases(root, cases_root, command, timeout, mode=None):
         if mode == "offline" and is_live:
             continue
         if mode == "live-replay" and not is_live:
-            raise Error("offline case in current folder: " + directory.name)
+            continue
         validate(case, "case.schema.json")
         if case["id"] != directory.name or case["id"] in ids:
             raise Error("case id differs from directory or is duplicate: " + case["id"])

@@ -48,6 +48,23 @@ def validate(value, schema):
     required.jsonschema.Draft202012Validator(ids.load(KIT / 'schema' / schema), registry=registry).validate(value)
 
 
+def upgrade_report(report, subject, mode, masks=None):
+    """QE23 and QL60: current report format for live and replay grades."""
+    collection.upgrade_report(report, subject, mode, masks)
+    report['report_version'] = '6'
+    report.pop('withdrawn', None)
+    report['rules'] = dict(approved=None, reason='unknown_commit', commit='unknown',
+        judge=dict(version='1.1', digest='0' * 64),
+        conformance=dict(version='2.0', digest='0' * 64),
+        steering=dict(version='1.3', digest='0' * 64))
+    if isinstance(report.get('refusal'), dict) and report['refusal']['rule'] == 'QL1':
+        # QE23: mode/scope validation precedes parsing the approved-rules list.
+        report['rules'] = None
+    report['offline'] = None
+    if report['baseline_standing'] is not None:
+        report['baseline_standing'] = 'none'
+
+
 def pointer(document, path):
     if path == '':
         return document
@@ -185,11 +202,7 @@ def refusal_row(refusal):
 
 
 def baseline_standing(entries, named_list):
-    """QR5 overall and QR8 withdrawal order, independent of engine code."""
-    kinds = [v if isinstance(v, str) else v['standing'] for v in entries.values()]
-    overall = ('flagged' if 'flagged' in kinds else 'no_entries' if not kinds else
-               'named' if all(k == 'named' for k in kinds) else
-               'none' if all(k == 'none' for k in kinds) else 'made_under_1_0')
+    """QL60: standing is none; preserve the historical withdrawal listing order."""
     active = {r['evidence_sha256'] for r in named_list if r.get('kind') == 'promotion'}
     active -= {r['evidence_sha256'] for r in named_list if r.get('kind') == 'withdrawal'}
     withdrawn = []
@@ -200,7 +213,7 @@ def baseline_standing(entries, named_list):
         promotions = [p['evidence_sha256'] for p in entry['promotions']]
         if not any(p in active for p in promotions):
             withdrawn.extend(p for p in promotions if p not in withdrawn)
-    return dict(entries=entries, overall=overall, withdrawn=withdrawn)
+    return dict(entries=entries, overall='none', withdrawn=withdrawn)
 
 
 def recording_digest(name):
@@ -276,7 +289,7 @@ def make_baseline(spec, subject, rows, document, binary, destination, mapping):
     else:
         raise ValueError('unknown baseline kind')
     keys = {e['check_id'] for e in baseline['entries']}
-    result = dict(baseline_version=KIT.name.rsplit('-', 1)[1], spec_version=KIT.name.rsplit('-', 1)[1], rulebook_version='1.0',
+    result = dict(baseline_version='1.5', spec_version='1.5', rulebook_version='1.0',
         subject_file_digest=hashlib.sha256((json.dumps(subject, indent=2, ensure_ascii=False) + '\n').encode()).hexdigest(), subject_file_path='subject.json', created_at='2026-12-03T00:00:00Z',
         baseline=baseline, standings=standings, lane=lane,
         preimages={k: v for k, v in preimages.items() if k in keys},
@@ -908,7 +921,7 @@ def build_derivation(spec, case_id, binary, directory, subject):
         _, rows, info = enumerate_spec(spec)
         report['listed'] = listed_object(subject, dict(spec, outcomes={}), rows, info, [], [], [(r['preimage'], r['id']) for r in rows],
                                          spec['scope'], observed=dict(hints='none_listed'))
-    collection.upgrade_report(report, subject, spec['mode'], masks=listed_masks(spec, rows) if rows else None)
+    upgrade_report(report, subject, spec['mode'], masks=listed_masks(spec, rows) if rows else None)
     live = dict(fixture=spec['fixture'], switches=spec['switches'], plan='plan.json' if plan else None,
         approval=spec['approval'] if plan else 'not_needed', recording=spec.get('recording') if spec['mode'] == 'replay' else None,
         replay_twin=None, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')]
@@ -919,7 +932,7 @@ def build_derivation(spec, case_id, binary, directory, subject):
     case = dict(id=case_id, rules=rules_of(spec, subject, []), kind='derivation-only',
         expect=dict(exit_code=code, rule=rejected or (refusal['rule'] if refusal else 'QL26'), report=report), twin=None,
         input=dict(subject_file='subject.json', request=spec['request'], scope=spec['scope'], form=spec['form'],
-            baseline=None, fixtures=[], verifier=None, host=None, mode=spec['mode'], live=live),
+            baseline=None, fixtures=[], mode=spec['mode'], live=live),
         named_check=None, invocations=[], covers=covers(spec),
         live_expect=dict(causes=[], plan_digest_matches=True if plan else None,
             observed_calls=0 if spec['mode'] == 'live' else None, refusal=refusal))
@@ -945,6 +958,11 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
         # A rebuild keeps the form version the baseline file was written under (QE1 accepts 1.2 to 1.5).
         previous = ids.load(case_dir / 'baseline.json')
         baseline.update(baseline_version=previous['baseline_version'], spec_version=previous['spec_version'])
+        # QL4 and WR15 retain the provenance of already measured baselines.
+        versions = {entry['check_id']: entry['rulebook_version'] for entry in previous['baseline']['entries']}
+        for entry in baseline['baseline']['entries']:
+            if entry['check_id'] in versions:
+                entry['rulebook_version'] = versions[entry['check_id']]
     if baseline:
         write(case_dir / 'baseline.json', baseline)
         document['baseline'] = baseline['baseline']
@@ -1038,10 +1056,10 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
     keys = invocation_keys(subject, rows, observations)
     pairs = [(r['preimage'], r['id']) for r in rows]
     report['listed'] = listed_object(subject, spec, rows, info, keys, evidence, pairs, spec['scope'])
-    collection.upgrade_report(report, subject, mode, masks=listed_masks(spec, rows))
+    upgrade_report(report, subject, mode, masks=listed_masks(spec, rows))
     case = dict(id=case_id, rules=rules_of(spec, subject, rows), kind=kind, expect=expect, twin=spec['twin'],
         input=dict(subject_file='subject.json', request=spec['request'], scope=spec['scope'], form=spec['form'], baseline='baseline.json' if baseline else None,
-            fixtures=[], verifier=None, host=None, mode=mode, live=dict(fixture=spec['fixture'], switches=spec['switches'],
+            fixtures=[], mode=mode, live=dict(fixture=spec['fixture'], switches=spec['switches'],
                 plan='plan.json' if plan else None, approval=spec['approval'], recording=spec.get('recording', 'twin') if mode == 'replay' else None,
                 replay_twin=twin_id, seams=([dict(name='origin-map', value=subject['live']['origin'] + '=127.0.0.1:0')] if mode == 'live' else []) + spec['seams'])),
         named_check=next((r['id'] for r in rows if r['selector'] == spec['named']), None),

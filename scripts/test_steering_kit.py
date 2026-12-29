@@ -4,6 +4,7 @@ import importlib.util
 import tempfile
 import json
 import shutil
+import runpy
 import subprocess
 from pathlib import Path
 import sys
@@ -24,11 +25,22 @@ class KitTests(unittest.TestCase):
     def test_current_case_inventory_unchanged(self):
         legacy = KIT.parent / 'steering-collection-1.2' / 'cases'
         current = KIT / 'cases'
-        self.assertEqual(len(list(current.glob('*/case.json'))), 227)
-        self.assertEqual(len(list(legacy.glob('*/case.json'))), 227)
+        normalize_expect = runpy.run_path(str(KIT.parents[2] / 'scripts/check-result-switch.py'))['normalize_expect']
         def files(root):
-            return {p.relative_to(root).as_posix(): p.read_bytes()
-                    for p in root.rglob('*') if p.is_file()}
+            result = {}
+            for path in root.rglob('*'):
+                if not path.is_file():
+                    continue
+                value = path.read_bytes()
+                if path.name == 'case.json':
+                    value = json.loads(value)
+                    if 'expect' in value:
+                        value['expect'] = normalize_expect(value['expect'])
+                    for step in value.get('steps', []):
+                        step['expect'] = normalize_expect(step['expect'])
+                result[path.relative_to(root).as_posix()] = value
+            return result
+        # U9/U11 permit result metadata changes only; inputs and other artifacts stay exact.
         self.assertEqual(files(current), files(legacy))
 
     def test_current_steering_integrity_step(self):

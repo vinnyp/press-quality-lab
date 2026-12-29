@@ -62,6 +62,8 @@ func DiscoveryInvocation(ch plan.Check, c observe.Controls, run observe.Run) Res
 		return InvocationOutcome(ch, c, run)
 	case observe.Exited, observe.EngineKill, observe.Crashed:
 		return Result{}
+	case observe.Unconfined, observe.ConfinementKill:
+		panic("legacy confinement attribution in offline grade")
 	default:
 		panic("unknown discovery attribution")
 	}

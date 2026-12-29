@@ -219,13 +219,21 @@ class BuilderTests(unittest.TestCase):
         self.build()
         self.assertEqual(before, self.snapshot())
 
+    def test_subject_version_15_live_and_replay(self):
+        self.spec['patch'].append(dict(op='replace', path='/subject_file_version', value='1.5'))
+        for case in self.build():
+            subject = builder.ids.load(self.root / 'cases' / case['id'] / 'subject.json')
+            self.assertEqual(subject['subject_file_version'], '1.5')
+            self.assertEqual(case['expect']['standing'], 'none')
+            self.assertEqual(case['expect']['report']['standing'], 'none')
+
     def test_report_version_and_members(self):
         for case in self.build():
             with self.subTest(mode=case['input']['mode']):
                 report = case['expect']['report']
-                self.assertEqual(report['report_version'], '5')
+                self.assertEqual(report['report_version'], '6')
                 self.assertEqual(set(report), {'report_version', 'host', 'standing',
-                    'baseline_standing', 'withdrawn', 'mode', 'live', 'refusal', 'listed'})
+                    'baseline_standing', 'mode', 'live', 'refusal', 'listed', 'rules', 'offline'})
                 self.assertEqual(set(report['listed']), {'probes', 'refusals', 'rows', 'hints', 'exclusions', 'masks', 'stdin'})
                 self.assertIsNotNone(report['live'])
                 self.assertEqual(set(report['live']), {'grade_id', 'summary'})
@@ -237,8 +245,8 @@ class BuilderTests(unittest.TestCase):
         self.spec['patch'].append({'op': 'remove', 'path': '/live'})
         case, = self.build()
         report = case['expect']['report']
-        self.assertEqual(report, {'report_version': '5', 'host': 'not_determined',
-            'standing': 'not_determined', 'baseline_standing': None, 'withdrawn': [],
+        self.assertEqual({k: v for k, v in report.items() if k not in ('rules', 'offline')}, {'report_version': '6', 'host': 'not_determined',
+            'standing': 'not_determined', 'baseline_standing': None,
             'mode': 'live', 'live': None, 'listed': None,
             'refusal': {'rule': 'QL10', 'cause': 'live_declarations_missing'}})
 
@@ -736,8 +744,8 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual(baseline['live_preimages'], {})
         self.assertEqual({e['tier'] for e in baseline['baseline']['entries']}, {'scripted'})
         for case in (live, twin):
-            self.assertEqual(case['expect']['baseline_standing']['overall'], 'flagged')
-            self.assertEqual(case['expect']['report']['baseline_standing'], 'flagged')
+            self.assertEqual(case['expect']['baseline_standing']['overall'], 'none')
+            self.assertEqual(case['expect']['report']['baseline_standing'], 'none')
             self.assertEqual(case['expect']['judge_output']['comparison']['result'], 'not_measured')
             self.assertEqual({e['class'] for e in case['expect']['judge_output']['comparison']['entries']}, {'missing'})
 
@@ -777,9 +785,9 @@ class BuilderTests(unittest.TestCase):
         baseline = self.baseline_file(case)
         self.assertNotEqual(baseline['lane'], 'replay/8cd60df3b4930270d4e9c0fb021f400ecdc017435dae59e8c750da77f3ad1956')
         self.assertEqual(case['kind'], 'derivation-only')
-        self.assertEqual(case['expect'], {'exit_code': 2, 'rule': 'QL4', 'report': {
-            'report_version': '5', 'host': 'not_determined', 'standing': 'not_determined',
-            'baseline_standing': None, 'withdrawn': [], 'mode': 'replay', 'live': None, 'listed': None,
+        self.assertEqual(dict(case['expect'], report={k: v for k, v in case['expect']['report'].items() if k not in ('rules', 'offline')}), {'exit_code': 2, 'rule': 'QL4', 'report': {
+            'report_version': '6', 'host': 'not_determined', 'standing': 'not_determined',
+            'baseline_standing': None, 'mode': 'replay', 'live': None, 'listed': None,
             'refusal': {'rule': 'QL4', 'cause': 'baseline_other_set'}}})
         self.assertEqual(sorted(p.name for p in (self.root / 'cases' / case['id']).iterdir()),
                          ['baseline.json', 'case.json', 'subject.json'])
@@ -834,12 +842,12 @@ class BuilderTests(unittest.TestCase):
             ({'a': {'standing': 'none'}}, 'none'), ({'a': 'made_under_1_0'}, 'made_under_1_0'),
             ({'a': named('a'), 'b': 'made_under_1_0'}, 'made_under_1_0'),
             ({'a': named('a'), 'b': {'standing': 'flagged'}}, 'flagged')]:
-            self.assertEqual(builder.baseline_standing(entries, [])['overall'], overall)
+            self.assertEqual(builder.baseline_standing(entries, [])['overall'], 'none')
         entries = {'z': named('x', 'b'), 'a': named('b', 'a'), 'c': named('active', 'missing')}
         rows = [{'kind': 'promotion', 'evidence_sha256': 'active'},
                 {'kind': 'promotion', 'evidence_sha256': 'a'}, {'kind': 'withdrawal', 'evidence_sha256': 'a'}]
         self.assertEqual(builder.baseline_standing(entries, rows),
-                         {'entries': entries, 'overall': 'named', 'withdrawn': ['b', 'a', 'x']})
+                         {'entries': entries, 'overall': 'none', 'withdrawn': ['b', 'a', 'x']})
 
     def test_ends_early_has_record_and_no_twin(self):
         live, twin = self.build()
@@ -1051,8 +1059,12 @@ class BuilderTests(unittest.TestCase):
         return {case['id']: case for case in cases}
 
     def test_rebuild_matches_committed(self):
-        names = ['cli-known-good', 'mcp-known-good', 'mcp-hints-writer-reader', 'cli-must-not-run-sync',
-                 'cli-rows-cut', 'mcp-rows-tools', 'mcp-must-not-run-plan-only', 'rejected-must-not-run-version-1-1']
+        names = [p.stem for p in sorted(builder.SPECS.glob('*.json')) if p.name != 'ids.json']
+        # Rebuilding retains historical measurement provenance; it does not remeasure baselines.
+        for baseline in (builder.KIT / 'cases').glob('*/baseline.json'):
+            target = self.root / 'cases' / baseline.parent.name / baseline.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(baseline.read_bytes())
         cases = self.built(*names)
         self.assertGreaterEqual(len(cases), len(names))
         for case_id in cases:
@@ -1065,14 +1077,21 @@ class BuilderTests(unittest.TestCase):
         # so a retired case is never built again.
         committed = (builder.KIT / 'CASES.md').read_text()
         self.built('cli-known-good')
-        self.built('cli-known-good')
+        case_list = self.root / 'CASES.md'
+        retired_row = '| case-999999 | retired | synthetic retirement control |'
+        text = case_list.read_text().replace('## Live and replay cases\n',
+            '## Live and replay cases\n' + retired_row + '\n')
+        case_list.write_text(text)
+        builder.build_specs([builder.SPECS / 'cli-known-good.json'], binary=self.binary,
+            destination=self.root / 'cases', mapping_file=self.root / 'ids.json', cases_md=case_list)
+        self.assertIn(retired_row, case_list.read_text())
+        self.assertFalse((self.root / 'cases/case-999999').exists())
         rebuilt = (self.root / 'CASES.md').read_text()
         heading = '## Live and replay cases\n'
         table = committed.split(heading)[1].split('\n## ')[0]
         self.assertEqual(rebuilt.split(heading)[0], committed.split(heading)[0])
         self.assertEqual(rebuilt.split(heading)[1].split('\n## ')[1:], committed.split(heading)[1].split('\n## ')[1:])
         retired = [line for line in table.split('\n') if '| retired |' in line]
-        self.assertTrue(retired)
         for line in retired:
             self.assertIn(line, rebuilt)
             self.assertFalse((self.root / 'cases' / line.split('|')[1].strip()).exists())

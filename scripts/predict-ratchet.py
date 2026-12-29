@@ -664,8 +664,9 @@ def predict_case(directory, built):
 
 
 def validate_rules(built):
-    valid = set((ROOT / 'internal/docrefs/unmapped-rules.txt').read_text().splitlines())
-    valid.update(load(ROOT / 'internal/docrefs/rule-ledger.json')['rules'])
+    # The predictor audits the sealed 1.0 corpus, including its retired rules.
+    valid = {rule for path in KIT.glob('*.md') if path.name != 'CASES.md'
+             for rule in re.findall(r'\*\*(Q[A-Z][0-9]+)\.', path.read_text())}
     for group in ('rejects', 'builds'):
         for rule in names(built[group]):
             if not re.fullmatch(r'Q[A-Z][0-9]+(?:\.[A-Za-z0-9_]+)?', rule) or rule.split('.')[0] not in valid:

@@ -78,6 +78,8 @@ func invocationOutcome(ch plan.Check, c observe.Controls, run observe.Run, e Evi
 			return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}
 		}
 		return Result{}
+	case observe.Unconfined, observe.ConfinementKill:
+		panic("legacy confinement attribution in offline grade")
 	default:
 		panic("QO5: unknown attribution")
 	}

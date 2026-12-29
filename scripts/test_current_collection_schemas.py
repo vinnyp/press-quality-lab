@@ -3,6 +3,8 @@
 import base64
 import copy
 import hashlib
+import importlib.util
+import shutil
 import json
 import os
 from pathlib import Path
@@ -279,6 +281,51 @@ class CurrentSchemasTest(unittest.TestCase):
                         'bytes': len(text), 'sha256': hashlib.sha256(text).hexdigest(),
                         'cut': False, 'head': text.decode(), 'kept': base64.b64encode(text).decode()}
                     self.assertEqual(check(changed), (1, ['synthetic.json: invalid key or private encoded text']))
+
+
+class DraftAuditTests(unittest.TestCase):
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory(prefix='pql-draft-audit-')
+        self.addCleanup(self.scratch.cleanup)
+        self.root = Path(self.scratch.name)
+        shutil.copytree(KIT / 'schema', self.root / 'schema')
+        for path in KIT.glob('*.md'):
+            shutil.copyfile(path, self.root / path.name)
+        (self.root / 'examples').mkdir()
+        spec = importlib.util.spec_from_file_location('draft_audit_common', KIT / 'common.py')
+        self.common = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.common)
+
+    def test_case_modes_select_from_the_shared_folder(self):
+        cases = self.root / 'cases'
+        cases.mkdir()
+        # Both are derivation-only, so this selection control starts no judge or subject.
+        for name in ('case-101', 'case-482'):
+            shutil.copytree(KIT / 'cases' / name, cases / name)
+        for mode in ('offline', 'live-replay', None):
+            with self.subTest(mode=mode):
+                self.assertEqual(self.common.collection_cases(KIT, cases, 'unused', 1, mode), 0)
+
+    def test_current_schema_audit_reaches_examples(self):
+        # Audit succeeds before the deliberately absent examples stop the full runner.
+        with self.assertRaisesRegex(self.common.Error, '^no examples$'):
+            self.common.draft(self.root)
+
+    def test_stale_exemption_is_rejected(self):
+        path = self.root / 'schema/behaviour.schema.json'
+        schema = json.loads(path.read_text())
+        del schema['$defs']['run']['properties']['home_changes']['items']['then']
+        path.write_text(json.dumps(schema))
+        with self.assertRaisesRegex(self.common.Error, 'allowlist path no longer resolves:.*home_changes/items/then'):
+            self.common.draft(self.root)
+
+    def test_unlisted_open_object_is_rejected(self):
+        path = self.root / 'schema/behaviour.schema.json'
+        schema = json.loads(path.read_text())
+        del schema['$defs']['run']['additionalProperties']
+        path.write_text(json.dumps(schema))
+        with self.assertRaisesRegex(self.common.Error, r'open object: schema/behaviour.schema.json /\$defs/run$'):
+            self.common.draft(self.root)
 
 
 if __name__ == '__main__':

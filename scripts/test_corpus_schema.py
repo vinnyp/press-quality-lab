@@ -44,18 +44,18 @@ class CaseIdPattern(unittest.TestCase):
 class SchemaControls(unittest.TestCase):
     def test_schema_examples(self):
         for name, record, baseline, error, message in [
-            ('missing_standing', 'record-01.json', None, jsonschema.ValidationError, None),
-            ('missing_standings', 'record-01.json', 'baseline-01.json', jsonschema.ValidationError, None),
-            ('swapped_standings', 'record-01.json', 'baseline-01.json', jsonschema.ValidationError, None),
-            ('invalid_record', 'record-01.json', None, jsonschema.ValidationError, None),
-            ('missing_mode', 'record-01.json', None, jsonschema.ValidationError, None),
-            ('missing_live', 'record-01.json', None, jsonschema.ValidationError, None),
-            ('missing_lane', 'record-01.json', 'baseline-01.json', jsonschema.ValidationError, None),
-            ('missing_live_preimages', 'record-01.json', 'baseline-01.json', jsonschema.ValidationError, None),
-            ('valid_record', 'record-01.json', None, None, 'corpus exports: 1 records and 0 baselines validated'),
-            ('valid_baseline', 'record-01.json', 'baseline-01.json', None, 'corpus exports: 1 records and 1 baselines validated'),
-            ('rejected_record', 'record-02.json', None, ValueError, 'corpus record was judge rejected: case-001'),
-            ('invalid_baseline', 'record-01.json', 'invalid/baseline-QE2-01.json', jsonschema.ValidationError, None),
+            ('missing_standing', 'record-101.json', None, jsonschema.ValidationError, None),
+            ('missing_standings', 'record-101.json', 'baseline-01.json', jsonschema.ValidationError, None),
+            ('swapped_standings', 'record-101.json', 'baseline-01.json', jsonschema.ValidationError, None),
+            ('invalid_record', 'record-101.json', None, jsonschema.ValidationError, None),
+            ('missing_mode', 'record-101.json', None, jsonschema.ValidationError, None),
+            ('missing_live', 'record-101.json', None, jsonschema.ValidationError, None),
+            ('missing_lane', 'record-101.json', 'baseline-01.json', jsonschema.ValidationError, None),
+            ('missing_live_preimages', 'record-101.json', 'baseline-01.json', jsonschema.ValidationError, None),
+            ('valid_record', 'record-101.json', None, None, 'corpus exports: 1 records and 0 baselines validated'),
+            ('valid_baseline', 'record-101.json', 'baseline-01.json', None, 'corpus exports: 1 records and 1 baselines validated'),
+            ('rejected_record', 'record-101.json', None, ValueError, 'corpus record was judge rejected: case-001'),
+            ('invalid_baseline', 'record-101.json', 'invalid/baseline-QE2-01.json', jsonschema.ValidationError, None),
         ]:
             with self.subTest(name=name), tempfile.TemporaryDirectory(prefix='pql-schema-') as temporary:
                 root = Path(temporary)
@@ -63,12 +63,19 @@ class SchemaControls(unittest.TestCase):
                 case = cases / 'case-001'
                 case.mkdir(parents=True)
                 (case / 'case.json').write_text(json.dumps({
-                    'id': 'case-001', 'kind': 'judge-checked', 'input': {'verifier': 'scripted'}}))
+                    'id': 'case-001', 'kind': 'judge-checked', 'input': {'mode': 'live'}}))
                 pending = root / 'pending.txt'
                 pending.write_text('')
                 copies = root / 'copies'
                 copies.mkdir()
                 (copies / 'case-001.record.json').write_bytes((KIT / 'examples' / record).read_bytes())
+                if name == 'rejected_record':
+                    path = copies / 'case-001.record.json'
+                    document = json.loads(path.read_text())
+                    document.update(judge_rejected=True,
+                                    judge_output=json.loads((KIT / 'examples/record-02.json').read_text())['judge_output'],
+                                    exit_code=70)
+                    path.write_text(json.dumps(document))
                 if name == 'invalid_record':
                     path = copies / 'case-001.record.json'
                     document = json.loads(path.read_text())
@@ -163,6 +170,21 @@ class EngineSchemaControls(unittest.TestCase):
             baseline.write_text(json.dumps(document))
             with self.assertRaises(jsonschema.ValidationError):
                 engine.validate_one(KIT, baseline)
+
+    def test_current_offline_baseline_omits_standings(self):
+        spec = importlib.util.spec_from_file_location('offline_engine_validation', Path(__file__).with_name('validate-engine-baselines.py'))
+        engine = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(engine)
+        with tempfile.TemporaryDirectory(prefix='pql-offline-baseline-') as temporary:
+            path = Path(temporary) / 'baseline.json'
+            document = json.loads((KIT / 'examples/baseline-20-offline.json').read_text())
+            self.assertNotIn('standings', document)
+            path.write_text(json.dumps(document))
+            engine.validate_one(KIT, path)
+            document['standings'] = {}
+            path.write_text(json.dumps(document))
+            with self.assertRaises(jsonschema.ValidationError):
+                engine.validate_one(KIT, path)
 
     def test_standing_key_set(self):
         spec = importlib.util.spec_from_file_location('key_set_validation', Path(__file__).with_name('validate-engine-baselines.py'))
