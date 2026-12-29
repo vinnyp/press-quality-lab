@@ -1002,7 +1002,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 
 		r := store.Record{Rules: result.Rules.Document(), Offline: result.Offline, Listed: result.Listed, Steering: steeringMember, Mode: result.Mode, Live: result.Live, Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
-		if s["seed"] != nil {
+		if _, declared := s["seed"].(string); declared {
 			digest, digestErr := plan.SeedDigest(in.Seed)
 			if digestErr != nil {
 				return 70, digestErr
