@@ -1,0 +1,79 @@
+# Conformance collection 2.0: what differs from 1.5
+
+Version 1.5 is the sealed folder `docs/specs/conformance-collection-1.5/`. This folder holds the current text. Its rules are 1.5's, except for those below. This file binds nothing.
+
+**Why there is a new version.** An offline grade no longer runs under a macOS confinement, so no macOS release has to be certified and offline grades run on Linux too. What the confinement prevented is now stated by the author, watched after the fact, or named as a limit. Offline baselines do not carry over, which is why the major number changes. Live and replay grades keep their rules and verdicts.
+
+**How to read the tables.** "Cases" names what shows the rule. A case is named by what it shows until its folder exists; the pull request that adds the case puts its number here. "Test" means an engine test, for a rule no case can express. "Seeded mistake" is the fault that a named case or test must catch.
+
+## New rules
+
+| Rule | What it says | Why | Cases | Seeded mistake |
+|---|---|---|---|---|
+| QS14 | A command states whether running it can change remote data; three states; the bare binary's default; a contradiction with `live` rejects the file | Nothing stops a remote call now, so the engine must know which calls to make | A remote delete, a remote reader, a command with no statement, an older file, and the rejected contradiction | A missing statement counts as local |
+| QS15 | Each call is judged whole: longest declared command, then six steps on the words after it | A local command's call can run an undeclared subcommand, such as `records purge 42` | One for each step, hidden and comma-separated names included, and help that failed, was cut or was never asked for | A word that names a known subcommand is taken for an argument; or `takes_arguments` applies when help failed; or 4,095 letters count as the probe's argument |
+| QS16 | Root `config_paths` and `comment` | The real-home guard needs paths in a file with no `live` part; JSON has no comments | A file with each; a comment in an older file is rejected | `live.config_paths` is used instead |
+| QO8 | Which checks are left out, which have no statement, how a runbook stops, and the second guard | It carries QS14 and QS15 into the required set, which the judge gets before collection | A runbook with a remote second step; the same with no statement later; a delete with a remote read-back; a refusal whose confirmation only help shows to be a subcommand | A remote call outranks a missing statement; or a later step still runs; or a left-out check gets evidence. Test for the guard: planning is bypassed and the source must refuse |
+| QH34 | The metadata of the declared store and the root `config_paths` in the user's real homes is compared before and after | It is the only sign that the subject ignored its temporary home | Test: a changed store, an unreadable path, and a leak found in the same grade | A leak finding survives the change; or an absent path counts as changed |
+| QE26 | The list, the warning and the approval | The subject and its computations run with the user's privileges | A case with no approval. Test: a typed `yes`, a piped `yes`, each line of the warning, each flag in the other mode | A piped `yes` approves; or the warning is not written when the flag is given |
+| QE27 | The sentences every offline result holds | A green now shows less than it did, and must say so | Every offline case compares them; one with no compared place, one with an unused live list | The sentence about the network is missing |
+| QE28 | What was not checked, on the verdict line, in the record and in the report | A run can be green with checks left out | A green run with one remote command; one of each reason in `unstated_calls` | The dimensions not checked are left off |
+| QR19, QR20, QR21 | The rules digests, approved sets, and what an approval is | A build must say which rules it used, since the text now changes in place | Test: a changed rule, a changed case, uncommitted changes, an unknown commit, several matches | A build with uncommitted changes reports an approved set |
+| QR22 | Which offline baselines are foreign; a grade refuses them and an anchor does not | A result measured under other rules is not comparable | A 1.5 baseline, and one with other digests, each with a grade and an anchor | An anchor carries an accepted regression over |
+| QT7, QT8 | Offline cases run real programs twice; host faults are engine tests | A scripted verifier showed only that rules map to a record | Test: a dropped call, a dropped case, a changed recording byte | A case that did not run counts as passed |
+
+## Changed rules
+
+| Rule | What changed | Why | Cases | Seeded mistake |
+|---|---|---|---|---|
+| QS1, QS5, QS6, QS7 | Subject-file version 1.5, with `live` optional; no new member may be a placeholder; settings that turn one declared command into another reject the file | The new declarations | A 1.5 file with no `live`; the rejected settings; each new member in an older file | The settings are accepted |
+| QS2 to QS13, QP7, QP10, QA4, QA9 | Wording only: "version 1.3 or later", and what the confinement did is dropped | | 1.5's | 1.5's |
+| §2's order, QO2, QO4 to QO7 | No confinement step. The order starts with left out, the real home, a placeholder, then a missing statement. A computation ended by any signal is `computation_failed` | | The `order:` tags | A missing statement decides before a placeholder |
+| QO5 | A `SIGKILL` the engine did not send is a crash | Nothing else sends one by design; live already reads it so | A form that kills itself | It is not observed |
+| QD3 | A listed command with no statement keeps discovery from holding | A file cannot be green while the engine does not know what a command does | A delete with no statement in a scope that never needs it | Only commands that a check needs count |
+| QD2, QD6 | Every listed command is asked for help, remote ones included, and nothing holds back one that ignores the request | Discovery needs every command's help, and QS15 needs it too | A remote command whose only call is its help request | Help is not asked of a remote command |
+| QP11 | A read is proved by success, a moved access time, an unchanged file and the disk's calibration. The second, killed run is gone | It needed the confinement | Held, leaked, replaced file, failed command. Test: a disk that records no reads | An unchanged access time still holds; or a rewritten file does |
+| QP14 | Its limits now name any leak outside the streams and the home | | none: a stated limit | none |
+| QP20, QP21 | A kill is no longer a sign that the confirmed call acts; the delete check runs only when every call is local; a check whose seed has no content is never held | A kill came from the confinement | A guarded local delete, the same without its guard, a confirmed call that changes nothing | A confirmed call that changed nothing passes the control |
+| QA4, QA5, QA6 | A computation is meant to read only what it is given, and nothing enforces it; the seed is checked after each one | It runs with the user's privileges | Test: a computation that changes the seed | The changed seed is used |
+| QH8, QH12, QH14, QH23 to QH27 | The rules stay with the confinement's part removed. They moved from `confinement.md` to `isolation.md` | WR33 of the plan keeps them | Test, one for each rule, with a program that breaks it | Each rule removed |
+| QH3 | None | | Test | The check is removed |
+| QH13 | None in what a program gets | | Test: an extra open file, a terminal; and the 1.5 cases for standard input | A descriptor is left open |
+| QE1 | The version string, the formats, and that the text changes in place until it is approved | | Every case | none: a wrong string fails every case |
+| QE2 | The new declarations and marks are in no id. No id changes | Declaring a command remote must not hide a failing check | A relabelled command against a baseline | `changes_remote` enters the id |
+| QE3, QE4, QE7, QE8 | `not_run` and `surface` are set; a left-out check has no evidence | Judge 1.1 | Every case with a remote command; a run where only surface checks passed | An undeclared bare run is not a surface check |
+| QE12, QE13, QE24 | The gate's causes and `confined_kill` are gone. `remote_effect_unstated` and `real_home_changed` are new | | The `cause:` tags | A wrong cause |
+| QE16, QE17, QE18 | What exits 2 and 70 follows the new and removed rules | | A refused approval and a foreign baseline | A refusal exits 70 |
+| QE19 | What is compared beside the judge's record, and what the runner fills | A real run holds the machine's and the build's own facts | Every case | Test: a wrong commit in the record |
+| QE22, QE23 | The scorecard shows the rules and whether they are approved; report version 6; the order of work | The standing is gone | Every case; the rejections, in order | The baseline is read before the subject file |
+| QE25 | Two signs of the confirmed control, not three | QP21 | The refusal cases | The sign is reported when it was not seen |
+| QR1, QR4, QR5 | They stay for the host facts, the commit and live baselines' standing. Their macOS certification parts are gone | | The live cases. Test for the commit | A build with changes reports its commit |
+| QT5, QT6 | Recordings are what a run is checked against, on either system, with one run each and no confinement members; `verifier` and `host` are gone from a case, and `approve` and `calls` are new | | Test: `scripts/check-recordings.py` | An altered recording passes |
+| QL1, QL2, QL4 to QL9, QL12, QL19, QL20, QL45, QL54, QL55, QL58 to QL60 | Version numbers, and the wording that named the confinement. A 1.5 file with no `live` is refused live. The report is version 6 | | 1.5's live and replay cases, whose verdicts, checks, causes and exit codes do not change; the refused file | The refused file starts the relay |
+| `credit-and-routes.md` §1, §3 | The routes that the confinement closed are listed as open, watched or stated limits | | none: they restate other rules | none |
+
+## Rules that are gone
+
+| Rule | Why |
+|---|---|
+| QH1, QH2, QH4 to QH7, QH9 to QH11, QH15 to QH22 | They defined the profile, the launcher, its markers, the self-test, what was refused, and how a kill was read |
+| QH28 | Its bounds on the profile are gone. The bounds that remain are in QH25 and QP13 |
+| QH29 to QH33 | The census of the operations of a macOS release |
+| QO1, QO3 | Confinement not applied, and a kill by it |
+| QR2, QR3, QR6 to QR18 | The standing, the named list, promotions, the published suite and its logs |
+| QT1 to QT4 | The scripted verifier and host. QT7 and QT8 replace them |
+| QL61 | It tied the released binary's package list to a run of the confinement suite |
+| QL63 | The private cases are to be published, so no rule keeps them apart |
+
+## Judgment calls
+
+The owner approved this text without reading it. These are the points where the plan left a choice, and the stricter reading was taken unless the entry says otherwise.
+
+1. **Left out is read from the file alone.** The judge gets the mark before collection. What help shows later changes only checks not already left out (QO8).
+2. **One missing statement among a stopped runbook's steps** makes every one of its remaining checks not observed, those of a remote step included.
+3. **A planted secret that lists one remote command** is left out whole. The author can take that command off the list.
+4. **A refusal whose seed has no content is never held.** Before, a kill could hold it, with a note that the remote effect was not seen.
+5. **Surface calls are read widely.** An authored `--help`, `-h` or `help` call, and any call of an undeclared bare binary such as `--version`, cannot by itself carry a run that left checks out (QE7).
+6. **The engine's own checks come before the question.** The pre-check runs first, so nobody approves a run that is then rejected. The controls run after it.
+7. **Host facts are read on macOS only.** They decide nothing.
+8. **Rules that name old errata** still take them, but only for clauses carried over unchanged.

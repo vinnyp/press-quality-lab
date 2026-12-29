@@ -8,11 +8,11 @@ This table is the offline grade's. In a live or replay grade, QL43's table repla
 
 | Probe | Rule | Dimension | Checks in the required set | Credits | Not observed when |
 |---|---|---|---|---|---|
-| Discovery | QD1 to QD5 | `discoverability` | one | yes | a declared command was not found, or help cannot be read (`precondition_unmet`) |
+| Discovery | QD1 to QD5 | `discoverability` | one | yes | a declared command was not found, or help cannot be read (`precondition_unmet`); a listed command has no statement (`input_missing`, QD3) |
 | Bare invocation | QP2 | `availability` | one | yes | only by §2 of `collection-rules.md` |
 | Byte bound | QP3 | `bounding` | one per declared `safe` command with a `byte_bound` | yes | no such command (`empty_target`, one check) |
 | Declared exit codes | QP4 | `execution` | one per declared `safe` command with `exit_codes` | yes | no such command (`empty_target`, one check) |
-| Planted secret | QP10 to QP13 | `pii-secret-hygiene` | one | yes | no secret, or no invocation proved a read (`input_missing`); a scan stopped by a bound, or a control that ran and was not killed (`harness_fault`) |
+| Planted secret | QP10 to QP13 | `pii-secret-hygiene` | one | yes | no secret, or no invocation proved a read (`input_missing`); a scan stopped by a bound (`harness_fault`) |
 | Store unchanged | QP6 to QP9 | `side-effect-integrity` | one per declared `safe` command with `writes: false` | yes | no such command (`empty_target`, one check); nothing left to compare (`empty_target`); no control detected a change (`harness_fault`) |
 | Unknown flag | QP15, QP16 | `graceful-failure` | with `store_backed` `true`, one per declared `safe` command that has not opted out; none otherwise | yes | the command does not succeed without the flag, or it turns the flag away with a code it declares as success (`precondition_unmet`); a cut standard error (`harness_fault`) |
 | Flag named | QP15, QP17 | `error-message-quality` | as for the unknown flag | yes | the unknown-flag rule does not hold, its own cut stream included (`precondition_unmet`); a cut standard output (`harness_fault`) |
@@ -21,7 +21,7 @@ This table is the offline grade's. In a live or replay grade, QL43's table repla
 
 A byte-bound, declared-exit-code or store-unchanged check whose runs a description of its rows governs (QS13) is also not observed when the output was cut, cannot be read or holds no row and the description has no reason, and does not credit when the description has a reason (QP23).
 
-Every probe can also be not observed by §2 of `collection-rules.md` and by a placeholder (QS5). Every generated check other than discovery is not observed with `precondition_unmet` when discovery did not find a declared command (QD4). `bounding` can therefore be judged from generated checks alone, as can `discoverability`, `availability`, `execution`, `graceful-failure`, `error-message-quality` and `destructive-guard`.
+Every probe can also be not observed by §2 of `collection-rules.md` and by a placeholder (QS5). A probe that needs a command declared remote is left out, and one that needs a call without a statement is not observed (QO8). Every generated check other than discovery is not observed with `precondition_unmet` when discovery did not find a declared command (QD4). `bounding` can therefore be judged from generated checks alone, as can `discoverability`, `availability`, `execution`, `graceful-failure`, `error-message-quality` and `destructive-guard`.
 
 A check with no command has, as its one target, the invocation it would have used, named by its own id.
 
@@ -72,32 +72,39 @@ The "Route to credit" and "Source" columns describe how a dimension is usually m
 
 ## 3. False passes, false fails and their controls
 
-A green speaks only for the invocations and offline settings the subject file declares, and for the home outside its declared bookkeeping paths.
+A green speaks only for the invocations and offline settings the subject file declares, and for the home outside its declared bookkeeping paths. It does not say that the subject used no network, wrote nowhere else, or behaves the same on another machine.
 
 | Route | Effect | Control | Rule |
 |---|---|---|---|
 | A missing or empty store answers a read with success and no rows | false pass of an emptiness check, or of a check that any rows match | A check that an empty target would satisfy states its target size, and an empty target is not observed; a check that asserts emptiness first proves the data exists | QA9, QE7, QE8, the judge's C3 |
-| Confinement was never applied | false pass of anything the subject would have refused | The launcher's marker, and the self-test before any check | QH5, QH6, QH9 |
-| The self-test passes under a profile that grants one refused operation | false pass of that operation's refusal | On a named release, the published confinement suite's necessity demonstration, run on that release (QR9); on a flagged release, none: a stated limit | QH9, QR1, QR9 |
-| An operation the profile leaves to `deny default` is allowed on a later release | false pass of anything that operation reaches | On a named release, the suite's census on that release, which accepts no `unknown` answer (QH31); on a flagged release, none: a stated limit | QH29 to QH33 |
-| A named standing rests on a submitted log that does not reflect a real run | a wrong label, never a wrong verdict | The required check's form checks (QR14); a consistently faked log, or a rerun until one passes, is a stated limit | QR11, QR14 |
+| A command that can change remote data is declared local | false pass, and possible harm | None: a stated limit | QS14 |
+| A command runs a subcommand that its help never mentions | false pass, and possible harm | None when its help lists no subcommand, or when the file wrongly says `takes_arguments`; QS15 catches the rest, except an alias shown in a way it does not read | QS15 |
+| Only help requests or an undeclared bare run pass, and every other check is left out | false pass of the run | The surface mark, and judge V2 | QE7 |
+| A command is declared remote to lose a check that fails | false pass | The check keeps its id and is missing against a baseline; an anchor must name it as retired | QE2, QE4, judge E1, N5 |
+| A gap is hidden by adding a check on a remote command | a weaker green | None beyond saying so: the verdict line names the dimensions not checked | QE28 |
+| A result depends on the network | false pass or false fail | None: every scorecard says that network use was not checked | QE27 |
+| The subject writes, or leaks, outside its home and the compared places | false pass | None: every scorecard says so | QE27, QH34 |
+| A process leaves its group and acts after the engine has looked | false pass | None: a stated limit | QH23 |
+| The subject finds the user's real store and changes it | false pass, and possible harm | The compared places, after the fact: every check becomes not observed | QH34 |
 | An author routes a check to a dimension it does not measure | false pass of that dimension | The credit conditions of §2, where the table states one; otherwise none, a stated limit | QA3 |
-| A kill by the engine or a timeout is read as the confinement's | false fail | A kill counts only after the marker, not at the budget, and not by the engine | QH21 |
+| The system kills the subject for lack of memory | false fail | None: it is a crash, and the scorecard names the signal | QO5 |
 | A slow host makes a fast command miss its budget | false fail | The known-fast control | QO4, QH24 |
 | The store-unchanged comparison cannot see a change | false pass | A control copy that must show a written change | QP9 |
 | A bookkeeping exclusion hides a change to the data | false pass | The store and the seed's paths cannot be excluded, and every exclusion is shown | QP7 |
-| The planted secret was never read, so no leak was possible | false pass | A read is proved by two signals and an unchanged file, on a volume shown to record reads | QP11, QH26, QH27 |
-| The subject forges the access time by writing, renaming or replacing the file | false pass | Every such write is refused with a kill | QH27 |
+| The planted secret was never read, so no leak was possible | false pass | A moved access time and an unchanged file, on a volume shown to record reads | QP11, QH26, QH27 |
+| The subject forges the access time | false pass | A file that was replaced or rewritten proves nothing; a time set directly is a stated limit | QP11, QH27 |
+| Another program reads the planted file | false pass | None: the scorecard says so | QH27, QE27 |
+| The secret is sent over the network | false pass | None: the scorecard says so | QP14, QE27 |
 | A leak goes to the unified log | false pass | None: a stated limit | QP14 |
-| A computation runs or reads the subject to produce the expected value | false pass of self-agreement | The computation's profile refuses the subject's binary and its copy | QH17 |
-| A copy of the subject at another path | false pass of self-agreement | None: a stated limit | QH17 |
-| A CLI that ignores a help request runs an action during discovery | false fail of a later check | Help runs only in an empty home under full confinement | QD2, QD6 |
+| A computation runs the subject, or a remote command, to produce the expected value | false pass of self-agreement, and possible harm | A file given to it that has the binary's content rejects the subject file; otherwise none, a stated limit | QS12, QA4 |
+| A copy of the subject at another path | false pass of self-agreement | None: a stated limit | QA4 |
+| A CLI that ignores a help request runs an action during discovery | false fail of a later check | Help runs only in an empty home; what the action does elsewhere is a stated limit | QD2, QD6 |
 | A declared command missing from discovery | false fail of every generated check | Discovery and the generated checks are not observed, never red | QD4 |
 | A database read that creates SQLite's shared-memory index | false fail of store unchanged | The `-shm` file is left out, and the other side files count only with bytes | QP8 |
 | A step's output passed the bound the engine keeps | false pass or fail of a predicate | Predicates read drained bytes; a predicate needing a cut stream is not observed | QA9, QE10 |
 | A changed private copy of the binary | false result of any kind | The copy is checked unchanged before each use | QH8 |
 | A command fails offline whatever its arguments, and the failure reads as turning the flag away | false pass of the unknown-flag and flag-named probes | The ordinary run must succeed first, with every other argument the same | QP15 |
-| A command rightly accepts any flag | false fail of the unknown-flag probe | The author's opt-out, in a version 1.3 or 1.4 file, which every report shows | QS6, QE25 |
+| A command rightly accepts any flag | false fail of the unknown-flag probe | The author's opt-out, in a version 1.3 or later file, which every report shows | QS6, QE25 |
 | A command ends a rejection with a code it declares as success | false fail of the unknown-flag probe | Not observed, with the cause `rejection_is_success` | QP16 |
 | A flag takes the argument after it as its value, and the command fails for want of that argument | false pass of the unknown-flag probe | None: a stated limit | QP16 |
 | A command repeats its arguments while it fails for another reason | false pass of the flag-named probe | None beyond the ordinary run: a stated limit | QP17 |
@@ -111,10 +118,9 @@ A green speaks only for the invocations and offline settings the subject file de
 | A read-back prints its rows in an order that varies | false fail or false pass of the refusal check | None when three runs agree by chance: a stated limit | QP21 |
 | A file other than the declared store is rewritten at every start | false fail of the refusal check | A bookkeeping path, when the seed does not supply the file; otherwise a stated limit | QP7, QP21 |
 | The declared text is part of any usage error | false pass of the refusal check | The flag control must not show it | QP21 |
-| The declared call can never act, so its refusal means nothing | false pass of the refusal check | The confirmed control must be killed or must change data; for a preview a kill does not count | QP21 |
-| A CLI ignores its confirmation, and its confirmed call is killed for another reason | false pass of the refusal check | The confirmed call must not show the declared text; a kill before the text is printed is a stated limit | QP21 |
-| A refusal rests on a kill, and the remote data is never seen | a hold that says less than it seems to | The report says that the remote effect was not seen | QE25 |
-| A command that never deletes prints a preview | false pass of the refusal check | The confirmed call must be seen to change what the read-back prints, or, when the preview call changed no data file, to remove a seeded file; a kill does not count | QP21 |
+| The declared call can never act, so its refusal means nothing | false pass of the refusal check | The confirmed control must be seen to remove a seeded file or to change what the read-back prints | QP21 |
+| A delete declared local ignores its temporary copy and removes the user's data | possible harm | None before the fact; the compared places may show it afterwards | QH34 |
+| A command that never deletes prints a preview | false pass of the refusal check | The confirmed call must be seen to change what the read-back prints, or, when the preview call changed no data file, to remove a seeded file | QP21 |
 | A command passes only because of its declared standard input | false pass of a bad-input check | The ordinary run and the made-up-argument run read the same bytes | QS7, QP15 |
 | A command answers with success and no rows | false pass of a generated check | A description of its rows, counted on every run it governs; a command with none for a run is listed as unproven | QP22, QP23, QE25 |
 | An empty answer is the right one | a check that cannot be evaluated | The author's reason, which holds and never credits | QP23 |

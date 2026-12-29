@@ -1,0 +1,11 @@
+# Steering collection 1.3: what differs from 1.2
+
+Version 1.2 is the sealed folder `docs/specs/steering-collection-1.2/`. This folder holds the current text. No rule about a trial, a pool, a price, a stop or a refusal changed, so every stored trial and every live baseline keeps counting. This file binds nothing.
+
+| Rule | What changed | Why | Cases | Seeded mistake |
+|---|---|---|---|---|
+| LS0 | The version string, what it goes with, and that the text changes in place until the owner approves it | One approved set now names all three specifications | none: a wrong string fails every case | none |
+| LS1 | A version 1.5 subject file may hold `steering` | Conformance 2.0 adds that version | A 1.5 file with a steering object | It is rejected |
+| LS11 | The condition's `rulebook` is described as the version of the judge's rules for trials. Its value stays `1.0` | Judge 1.1 did not change those rules, and a new value would start every pool again | none: the judge never looks inside a condition | The value follows the judge's version. The engine's test of a fixed condition digest catches it |
+| Every file | "conformance" stands before a rule id of the other specification, where "1.5" stood | The text no longer names a version in each reference | none | none |
+| LS41 | Prices are read as of steering 1.2's date. None changed | | 1.2's | 1.2's |

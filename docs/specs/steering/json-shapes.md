@@ -6,7 +6,7 @@
 
 ## 19a. The subject file's `steering` object (LS1 to LS6)
 
-1.5's subject-file schema holds `steering` as an open object; this table and LS2 to LS6 close it. Types use the names of §20.
+Conformance's subject-file schema holds `steering` as an open object; this table and LS2 to LS6 close it. Types use the names of §20.
 
 | Member | Type | Req. | Value |
 |---|---|---|---|
@@ -27,7 +27,7 @@ A subject prompt:
 | `forbidden` | array of tool name | yes | 0 to 128, each once, sorted by code point, no name of `acceptable` |
 | `declared_count` | integer, 16 to 100 | no | 40 when absent |
 
-No value anywhere in the object is a 1.5 placeholder (LS2). The canonical form of the whole object is at most 1 MiB (LS6). The kit's schema expresses every type, enum, pattern and count bound above, except the byte bound on `text`. These rules are the engine's, and reject the file as LS1 says: `estimate` at most `"100"` (a comparison of decimal values); the 16,384-byte bound on `text`; the sort order and disjointness of the two sets; each `live_safe[].tool` once and each `prompts[].name` once (uniqueness of one member across objects); the 1 MiB bound; and the checks against `live.mcp.tools`, `remote_effect` and `live.credentials` (LS2 to LS4).
+No value anywhere in the object is a conformance placeholder (LS2). The canonical form of the whole object is at most 1 MiB (LS6). The kit's schema expresses every type, enum, pattern and count bound above, except the byte bound on `text`. These rules are the engine's, and reject the file as LS1 says: `estimate` at most `"100"` (a comparison of decimal values); the 16,384-byte bound on `text`; the sort order and disjointness of the two sets; each `live_safe[].tool` once and each `prompts[].name` once (uniqueness of one member across objects); the 1 MiB bound; and the checks against `live.mcp.tools`, `remote_effect` and `live.credentials` (LS2 to LS4).
 
 In every table of this file, a rule that a schema of the kit's keyword subset cannot express (a comparison of decimal values, an order, uniqueness of one member across objects, a byte bound on a canonical form, or a check against another file) is the engine's. The kit's runner checks each such rule on the examples it validates, as the engine would.
 
@@ -35,12 +35,12 @@ In every table of this file, a rule that a schema of the kit's keyword subset ca
 
 | Name | JSON form |
 |---|---|
-| decimal | a string matching the decimal pattern below: 1.5's decimal, the form of its `steering_cap` and costs. Every dollar amount, cap and price is a decimal, never a JSON number |
+| decimal | a string matching the decimal pattern below: Conformance's decimal, the form of its `steering_cap` and costs. Every dollar amount, cap and price is a decimal, never a JSON number |
 | digest | a string matching `^[0-9a-f]{64}$`: a SHA-256 in lowercase hexadecimal |
 | count | an integer from 0 to 9007199254740991 |
 | positive | an integer from 1 to 9007199254740991 |
 | prompt name | a string matching `^[a-z][a-z0-9_-]{0,63}$` (LS3) |
-| tool name | a string of 1 to 128 characters matching `^[A-Za-z0-9_./-]+$`, 1.5's declared-tool name |
+| tool name | a string of 1 to 128 characters matching `^[A-Za-z0-9_./-]+$`, conformance's declared-tool name |
 | model id | a string matching `^[a-z0-9.-]{1,64}$` (LS2) |
 | served model | `<synthetic>`, `unrecognised`, or a string of 1 to 64 characters from `A` to `Z`, `a` to `z`, `0` to `9`, `.`, `_`, `-` and `:`: a model a message reported, stored as LS27 says |
 | version | a string of 1 to 256 characters: a Claude Code version line (LS15) |
@@ -183,7 +183,7 @@ A journal entry:
 
 A call object: `{"message": count, "name": tool name, "arguments_sha256": digest, "fate": call fate}`, no other member. `message` is the assistant message's ordinal in the trial, from 0. `arguments_sha256` is the digest of the canonical form of the call's arguments masked as LS27 pairs them, so for a paired call it equals the digest of its journal entry's stored arguments; the arguments themselves stay only in the transcript, which LS46 can delete. A `fate` of `unjournaled` occurs only when `errored_row` is `call_mismatch`.
 
-An upstream object: `{"call": count or null, "class": "remote-failed" or "remote-refused" or "answered", "status": integer or null}`, no other member. `call` is the position in `calls` of the call whose tool-call window held the exchange, `null` for the lifetime window. `status` follows 1.5 QL33's classes: for `answered`, 400 to 499 other than 408 and 429 (1.5 QL33 classes those `remote-failed` first), never `null`; for `remote-refused`, 401 or 403, never `null`; for `remote-failed`, 408, 429 or 500 to 599, and `null` exactly when no status arrived (a timeout, a refused or reset connection, a dial or TLS failure, or a cut before any status). No path, query or body is kept (1.5 QL40's rule for naming an exchange).
+An upstream object: `{"call": count or null, "class": "remote-failed" or "remote-refused" or "answered", "status": integer or null}`, no other member. `call` is the position in `calls` of the call whose tool-call window held the exchange, `null` for the lifetime window. `status` follows conformance QL33's classes: for `answered`, 400 to 499 other than 408 and 429 (conformance QL33 classes those `remote-failed` first), never `null`; for `remote-refused`, 401 or 403, never `null`; for `remote-failed`, 408, 429 or 500 to 599, and `null` exactly when no status arrived (a timeout, a refused or reset connection, a dial or TLS failure, or a cut before any status). No path, query or body is kept (conformance QL40's rule for naming an exchange).
 
 An event object: `{"row": counted row, "call": count or null}`, no other member; its `row` is any counted row but `real_home_changed`. `call` is the position in `calls` of the call the event concerns, `null` when it concerns none:
 
@@ -267,7 +267,7 @@ A trial summary: `{"launch": positive, "prompt": prompt name, "index": count, "o
 | `expected` | decimal | yes | |
 | `worst_case` | decimal | yes | |
 | `per_trial_worst_case` | decimal | yes | |
-| `cap` | decimal or null | yes | typed as 1.5 types `steering_cap`: a decimal string, or `null` |
+| `cap` | decimal or null | yes | typed as conformance types `steering_cap`: a decimal string, or `null` |
 | `price` | price row | yes | |
 
 A plan prompt: `{"name": prompt name, "check_id": digest, "condition": digest or null, "declared_count": integer 16 to 100, "scored": count, "errored": count, "scored_remaining": count, "replacement_max": count}`, no other member.
@@ -338,4 +338,4 @@ The three position lists identify calls by position, never by repeating a call o
 
 ## 27. Cases
 
-This text implies no case shape beyond the inputs 1.5's case schema already carries (`input.agent`, `input.steering_cap`, the agent script file and the seams).
+This text implies no case shape beyond the inputs conformance's case schema already carries (`input.agent`, `input.steering_cap`, the agent script file and the seams).

@@ -352,7 +352,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/livesubjecttest/steering_test.go":        "0d872de1271771206470e85640514bd082bb9adbeac766a4840ab5c59da936f6",
 	"internal/gateway/server_process_test.go":          "5d86e5e4d5826e1e221b28c09a3a836627518a92770ede1e46a4d83a3549a714",
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
-	"internal/docrefs/u19_guards_test.go":              "115d0399499d069fb1a4a5998bd001618705658aa8aacac7f033f5c3e47d00c2",
+	"internal/docrefs/u19_guards_test.go":              "65820ef02eeb046fd3a5028f4fa4ef15695ca653ce393d04e3cf14edf99591f3",
 	"internal/docrefs/parts_test.go":                   "526e2ee74043d301823886c0fcfddf2c20c376364a14e8846afaf4e071e5fe6f",
 	"cmd/pql/u19h_test.go":                             "ea3a1a19866c7ac1e2afaa52154cd733939e7e0df10c5fd264c71683f2872a04",
 	"internal/corpusrunner/u19_execution_test.go":      "0ec754d6c38cee01eb154153ebccd0e153b9ff1238aad5bfa3d720f729fd26c7",
