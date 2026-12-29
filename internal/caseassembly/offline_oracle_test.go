@@ -66,3 +66,21 @@ func TestOfflineOracleSourceRemainsSealed(t *testing.T) {
 		t.Fatal("sealed subject changed")
 	}
 }
+
+// QR22: a reviewed pre-collection refusal has neither a judge document nor a
+// collected record; narrower harnesses must not continue treating it as graded.
+func TestOfflineOracleLegacyRefusal(t *testing.T) {
+	root := kitpath.Resolve(".", ".")
+	source := filepath.Join(root, kitpath.Offline, "cases", "case-132")
+	var c Case
+	if err := Read(filepath.Join(source, "case.json"), &c); err != nil {
+		t.Fatal(err)
+	}
+	got, input, err := OfflineOracle(root, source, c)
+	if err != nil || got.Kind != "derivation-only" || got.Expect["rule"] != "QR22" || input != nil || got.Expect["judge_output"] != nil {
+		t.Fatal(got, input, err)
+	}
+	if c.Kind != "judge-checked" {
+		t.Fatal("sealed kind changed")
+	}
+}

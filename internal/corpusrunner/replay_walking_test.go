@@ -99,11 +99,11 @@ func assertWalkingRecordingParity(t *testing.T, recorded string) {
 	}
 	facts := walkingDocument(t, filepath.Join(recorded, "facts.json"))
 	wantFacts := walkingDocument(t, filepath.Join(offlineKit, "recordings/known-good-get/facts.json"))
-	// QL54, QL55: new sets use specification 1.5 and recording version 2.
-	if facts["spec_version"] != "1.5" {
+	// QL54, QL55: new sets use specification 2.0 and recording version 2.
+	if facts["spec_version"] != "2.0" {
 		t.Fatalf("new recording spec_version: %v", facts["spec_version"])
 	}
-	wantFacts["spec_version"] = "1.5"
+	wantFacts["spec_version"] = "2.0"
 	wantFacts["recording_version"] = "2"
 	// These four fields identify this newly built grade, rather than fixture data.
 	// The traffic comparison above ignores only relay-clock intervals.

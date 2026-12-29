@@ -21,8 +21,8 @@ func TestNamedListFlag(t *testing.T) {
 			checkCLI(t, []string{command, "subject", "--named-list"}, 64, "")
 			continue
 		}
-		checkCLI(t, []string{command, "subject", "--named-list", "x"}, 2, grade.ComputationWarning+"\nThe run was rejected before confinement was checked.\npql: rejected: QR6: named list override refused\n")
-		checkCLI(t, []string{command, "subject", "--named-list", ""}, 2, grade.ComputationWarning+"\nThe run was rejected before confinement was checked.\npql: rejected: QR6: named list override refused\n")
+		checkCLI(t, []string{command, "subject", "--named-list", "x"}, 2, grade.ComputationWarning+"\npql: rejected: QR6: named list override refused\n")
+		checkCLI(t, []string{command, "subject", "--named-list", ""}, 2, grade.ComputationWarning+"\npql: rejected: QR6: named list override refused\n")
 		checkCLI(t, []string{command, "subject", "--named-list"}, 64, "")
 	}
 }

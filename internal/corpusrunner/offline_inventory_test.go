@@ -14,6 +14,12 @@ import (
 )
 
 func compareResult(c caseassembly.Case, want map[string]any, r result) error {
+	caseassembly.SubstituteOfflineRules(&c, r.RuleFacts)
+	var factsError error
+	c, factsError = completeMachineFacts(c, r)
+	if factsError != nil {
+		return factsError
+	}
 	sealed := compareSealedResult(c, want, r)
 	if c.Input.Mode != "offline" {
 		return sealed
@@ -29,10 +35,10 @@ func compareResult(c caseassembly.Case, want map[string]any, r result) error {
 			break
 		}
 	}
-	if index < 0 {
+	if index < 0 && sealed != nil {
 		return sealed
 	}
-	if sealed == nil {
+	if index >= 0 && sealed == nil {
 		return fmt.Errorf("listed offline case passed: %s", c.ID)
 	}
 	var report any
@@ -52,15 +58,17 @@ func compareResult(c caseassembly.Case, want map[string]any, r result) error {
 	if !r.ReportExpected {
 		delete(expected, "report")
 		delete(actual, "report")
-		entry := listing.Cases[index]
-		changes := []caseassembly.OfflineDifference{}
-		for _, d := range entry.Differences {
-			if !strings.HasPrefix(d.Member, "/report/") && d.Member != "/report" {
-				changes = append(changes, d)
+		if index >= 0 {
+			entry := listing.Cases[index]
+			changes := []caseassembly.OfflineDifference{}
+			for _, d := range entry.Differences {
+				if !strings.HasPrefix(d.Member, "/report/") && d.Member != "/report" {
+					changes = append(changes, d)
+				}
 			}
+			entry.Differences = changes
+			listing.Cases[index] = entry
 		}
-		entry.Differences = changes
-		listing.Cases[index] = entry
 	}
 	return caseassembly.CheckOfflineDifferences(listing, c.ID, caseassembly.OfflineDocumentDifferences(expected, actual))
 }
@@ -94,8 +102,15 @@ func offlineAgreementCase(c caseassembly.Case) (caseassembly.Case, error) {
 			if d.Member == "/exit_code" {
 				c.Expect["exit_code"] = d.New
 			}
-			if d.Member == "/record_present" && d.New == true {
-				c.Kind = "judge-checked"
+			if d.Member == "/rule" {
+				c.Expect["rule"] = d.New
+			}
+			if d.Member == "/record_present" {
+				if d.New == true {
+					c.Kind = "judge-checked"
+				} else {
+					c.Kind = "derivation-only"
+				}
 			}
 		}
 	}
@@ -113,8 +128,12 @@ func offlineTraceCase(c caseassembly.Case, _ map[string]any) (caseassembly.Case,
 	for _, entry := range listing.Cases {
 		if entry.ID == c.ID {
 			for _, d := range entry.Differences {
-				if d.Member == "/record_present" && d.New == true {
-					c.Kind = "judge-checked"
+				if d.Member == "/record_present" {
+					if d.New == true {
+						c.Kind = "judge-checked"
+					} else {
+						c.Kind = "derivation-only"
+					}
 				}
 				if d.Member == "/additional_invocations" {
 					c.Invocations = append(append([]any{}, c.Invocations...), list(d.New)...)

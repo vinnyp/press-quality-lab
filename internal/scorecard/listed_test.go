@@ -124,7 +124,7 @@ func schemaObject(v any) object {
 
 // QE25: assertions below cover the rules named in the proof ledger.
 func TestListedVerdictAndSentences(t *testing.T) {
-	listed := object{"rows": object{"read": 3, "unproven": array{object{"words": array{"read"}}}}, "refusals": object{"checks": array{object{"words": array{"erase"}, "remote_effect_not_seen": true, "read_back": object{"words": array{"read"}}, "seed_has_content": false}}}}
+	listed := object{"rows": object{"read": 3, "unproven": array{object{"words": array{"read"}}}}, "refusals": object{"checks": array{object{"words": array{"erase"}, "read_back": object{"words": array{"read"}}, "seed_has_content": false}}}}
 	var out bytes.Buffer
 	if err := Render(&out, object{"request": "grade", "judge_output": object{}, "listed": listed}, nil, func(s string) string { return s }, nil); err != nil {
 		t.Fatal(err)

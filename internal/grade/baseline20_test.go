@@ -20,6 +20,12 @@ import (
 func baseline20Fixture(t *testing.T) strictjson.Object {
 	t.Helper()
 	doc := baselineFixture(t)
+	makeBaseline20(t, doc)
+	return doc
+}
+
+func makeBaseline20(t *testing.T, doc strictjson.Object) {
+	t.Helper()
 	doc["baseline_version"], doc["spec_version"] = "2.0", "2.0"
 	doc["lane"], doc["live_preimages"] = "offline", strictjson.Object{}
 	delete(doc, "standings")
@@ -31,7 +37,6 @@ func baseline20Fixture(t *testing.T) strictjson.Object {
 	if _, rule := store.ParseBaseline(strictjson.Write(doc)); rule != "" {
 		t.Fatal(rule)
 	}
-	return doc
 }
 
 // QR22: both named and lane-selected old baselines are refused before any

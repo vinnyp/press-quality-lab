@@ -224,7 +224,40 @@ func OfflineComparisonDocuments(c Case, input map[string]any, r OfflineObservati
 		expected["baseline_standing"] = oracleObject(c.Expect["baseline_standing"])["entries"]
 		actual["baseline_standing"] = r.Baseline["standings"]
 	}
+	// Universal format members are checked for every offline result, including
+	// cases with no semantic difference in the temporary inventory.
+	if offline := oracleObject(c.Expect["offline_format"]); offline != nil {
+		expected["record_format"], actual["record_format"] = nil, nil
+		if c.Expect["offline_collected"] == true {
+			format := map[string]any{"record_version": "2.0", "spec_version": "2.0", "rules": c.Expect["rules"]}
+			for _, field := range []string{"statements", "left_out", "unstated", "unstated_calls"} {
+				format[field] = offline[field]
+			}
+			expected["record_format"] = format
+		}
+		if r.Record != nil {
+			actual["record_format"] = offlineFormatProjection(r.Record, []string{"record_version", "spec_version", "rules", "statements", "left_out", "unstated", "unstated_calls", "standing"})
+		}
+		expected["baseline_format"], actual["baseline_format"] = nil, nil
+		if c.Input.Request == "anchor" && oracleObject(oracleObject(c.Expect["judge_output"])["anchor"])["result"] == "anchored" {
+			rules := oracleObject(c.Expect["rules"])
+			expected["baseline_format"] = map[string]any{"baseline_version": "2.0", "spec_version": "2.0", "rules": map[string]any{"judge": oracleObject(rules["judge"])["digest"], "conformance": oracleObject(rules["conformance"])["digest"], "approved": rules["approved"]}}
+		}
+		if r.Baseline != nil {
+			actual["baseline_format"] = offlineFormatProjection(r.Baseline, []string{"baseline_version", "spec_version", "rules", "standings"})
+		}
+	}
 	return expected, actual
+}
+
+func offlineFormatProjection(doc map[string]any, fields []string) map[string]any {
+	out := map[string]any{}
+	for _, field := range fields {
+		if value, present := doc[field]; present {
+			out[field] = value
+		}
+	}
+	return out
 }
 
 func projectOfflineInput(input map[string]any) any {

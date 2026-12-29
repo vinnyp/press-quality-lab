@@ -80,6 +80,22 @@ func TestOfflineDifferenceCapture(t *testing.T) {
 
 func writeOfflineDifferenceDocument(t *testing.T, directory string, c caseassembly.Case, input map[string]any, r result) {
 	t.Helper()
+	var subject, preimages map[string]any
+	source := filepath.Join(offlineKit, "cases", c.ID)
+	_ = caseassembly.Read(filepath.Join(source, c.Input.SubjectFile), &subject)
+	if c.Kind == "judge-checked" {
+		if err := caseassembly.Read(filepath.Join(source, "preimages.json"), &preimages); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var baseline map[string]any
+	if c.Input.Baseline != nil {
+		_ = caseassembly.Read(filepath.Join(source, *c.Input.Baseline), &baseline)
+	}
+	if err := caseassembly.CompleteOfflineExpectation(&c, input, subject, preimages, baseline); err != nil {
+		t.Fatal(err)
+	}
+	caseassembly.SubstituteOfflineRules(&c, r.RuleFacts)
 	var report any
 	lines := strings.Split(strings.TrimSpace(r.Stderr), "\n")
 	decoder := json.NewDecoder(strings.NewReader(lines[len(lines)-1]))

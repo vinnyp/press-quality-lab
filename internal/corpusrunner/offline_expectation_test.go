@@ -70,3 +70,20 @@ func TestOfflineInventoryAdapters(t *testing.T) {
 		t.Fatal("unlisted rejection allowed calls", err)
 	}
 }
+
+// QR22: refusal changes the agreement and trace treatment, while preserving
+// the original sealed case as an input to the difference checker.
+func TestOfflineLegacyRefusalAdapters(t *testing.T) {
+	c, _, subject, _ := fixture(t, "case-132")
+	agreementCase, err := offlineAgreementCase(c)
+	if err != nil || agreementCase.Kind != "derivation-only" || agreementCase.Expect["rule"] != "QR22" || spelling(agreementCase.Expect["exit_code"]) != "2" {
+		t.Fatal(agreementCase, err)
+	}
+	traceCase, err := offlineTraceCase(c, subject)
+	if err != nil || traceCase.Kind != "derivation-only" {
+		t.Fatal(traceCase, err)
+	}
+	if c.Kind != "judge-checked" || c.Expect["rule"] == "QR22" {
+		t.Fatal("sealed input changed", c)
+	}
+}

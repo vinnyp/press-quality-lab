@@ -4,7 +4,6 @@ package main
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -36,22 +35,6 @@ func reportCase(t *testing.T, id string) (caseassembly.Case, caseassembly.Layout
 	c, _, completionError = caseassembly.OfflineOracle(kitpath.Resolve(".", "."), source, c)
 	if completionError != nil {
 		t.Fatal(completionError)
-	}
-	// Pin the report format until U18; standing still identifies the active list.
-	listing, err := os.ReadFile("../../" + kitpath.Certified + "/named/corpus-list.jsonl")
-	if err != nil {
-		t.Fatal(err)
-	}
-	report, ok := c.Expect["report"].(map[string]any)
-	if !ok {
-		t.Fatal("report is not an object")
-	}
-	if standing, ok := report["standing"].(map[string]any); ok {
-		identity, ok := standing["list"].(map[string]any)
-		if !ok {
-			t.Fatal("standing list is not an object")
-		}
-		identity["sha256"] = fmt.Sprintf("%x", sha256.Sum256(listing))
 	}
 	l := caseassembly.Assemble(t, kit, source, runCase)
 	host := filepath.Join(l.Work, "host.json")
@@ -156,7 +139,7 @@ func TestReportCorpus(t *testing.T) {
 			t.Fatal(code)
 		}
 		report := readReport(t, diagnostic.String())
-		if report["host"] != "not_determined" || report["standing"] != "not_determined" || out.Len() != 0 {
+		if report["host"] != "not_determined" || report["standing"] != nil || out.Len() != 0 {
 			t.Fatal(report, out.String())
 		}
 	})
@@ -178,7 +161,6 @@ func TestWithdrawalReportBeyond64(t *testing.T) {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	want := []any{}
 	// Two entries can each retain <=64 promotions and together name 65.
 	// Descending digests ensure sorting instead of QR8 order is detected.
 	for i, id := range ids[:2] {
@@ -187,9 +169,7 @@ func TestWithdrawalReportBeyond64(t *testing.T) {
 			n := i*32 + j
 			digest := fmt.Sprintf("%064x", 1000-n)
 			refs = append(refs, map[string]any{"evidence_sha256": digest, "tested_commit": strings.Repeat("c", 40), "build": "TEST1", "arch": "arm64"})
-			if i == 0 || j > 0 {
-				want = append(want, digest)
-			}
+
 		}
 		entry, ok := standings[id].(map[string]any)
 		if !ok {
@@ -205,29 +185,22 @@ func TestWithdrawalReportBeyond64(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, diagnostic bytes.Buffer
-	if code := run(append(args, "--json"), strings.NewReader(""), &out, &diagnostic); code != 1 {
+	if code := run(append(args, "--json"), strings.NewReader(""), &out, &diagnostic); code != 2 {
 		t.Fatal(code, diagnostic.String())
 	}
 	report := readReport(t, diagnostic.String())
-	if !reflect.DeepEqual(report["withdrawn"], want) {
-		t.Fatalf("withdrawn got %v want %v", report["withdrawn"], want)
+	if !reflect.DeepEqual(report["refusal"], map[string]any{"rule": "QR22", "cause": "baseline_confined"}) {
+		t.Fatal(report)
 	}
-	// The same note reaches the scorecard, in precisely the same QR8 order.
+	for _, field := range []string{"standing", "baseline_standing", "withdrawn"} {
+		if _, present := report[field]; present {
+			t.Fatal("obsolete promotion metadata", field)
+		}
+	}
 	out.Reset()
 	diagnostic.Reset()
-	if code := run(args, strings.NewReader(""), &out, &diagnostic); code != 1 {
-		t.Fatal(code, diagnostic.String())
-	}
-	digests := []string{}
-	for _, v := range want {
-		s, ok := v.(string)
-		if !ok {
-			t.Fatal(v)
-		}
-		digests = append(digests, s)
-	}
-	if !strings.Contains(out.String(), "The named standing stored with the baseline rests on promotions since withdrawn: "+strings.Join(digests, ", ")+".") {
-		t.Fatal("scorecard lost withdrawal note", out.String())
+	if code := run(args, strings.NewReader(""), &out, &diagnostic); code != 2 || out.Len() != 0 || !strings.Contains(diagnostic.String(), "Anchor again.") {
+		t.Fatal(code, out.String(), diagnostic.String())
 	}
 	// Verify reading and displaying did not rewrite the stored standing.
 	after, err := os.ReadFile(l.Baseline)
@@ -239,12 +212,12 @@ func TestWithdrawalReportBeyond64(t *testing.T) {
 func TestStandingScorecardCases(t *testing.T) {
 	t.Setenv("PQL_SCRIPTED_TRACE", "")
 	for _, row := range []struct{ id, sentence string }{
-		{"case-181", "no baseline for this scope"},
-		{"case-001", "This macOS release (A-test.1, TEST1, arm64) is not named: pql's named list holds no active promotion of it made for this version of the specification and its confinement."},
-		{"case-964", "This macOS release (C-test.1, TEST1, arm64) is not named: pql's named list holds no active promotion of it made for this version of the specification and its confinement."},
+		{"case-181", "Anchor again."},
+		{"case-001", "Network use was not checked, and a result may depend on the network."},
+		{"case-964", "These rules are not approved: the build's commit is unknown."},
 		{"case-169", "pql grade: green (exit 0)"},
-		{"case-158", "Tested at 9821cda855403d3b5d895acf62e25bd39260f9a6, edaf6fa6f4192ef27c1fd79494ff445fda831266 against this binary's 89b46ff877963f8636b54275536de8129578a87e."},
-		{"case-174", "The named standing stored with the baseline rests on promotions since withdrawn: 3ec3ed3d9a946a47b01da516342b9fe1e8d57a3d77ccd882074d11c0f0c35a7f."},
+		{"case-158", "These rules are not approved: the build's commit is unknown."},
+		{"case-174", "Anchor again."},
 	} {
 		t.Run(strings.ReplaceAll(row.id, "-", "_"), func(t *testing.T) {
 			_, _, args := reportCase(t, row.id)
@@ -257,7 +230,7 @@ func TestStandingScorecardCases(t *testing.T) {
 			}
 			var out, diagnostic bytes.Buffer
 			code := run(args, strings.NewReader(""), &out, &diagnostic)
-			if code == 70 || !strings.Contains(out.String(), row.sentence) {
+			if code == 70 || !strings.Contains(out.String()+diagnostic.String(), row.sentence) {
 				t.Fatal(code, out.String(), diagnostic.String())
 			}
 			if row.id == "case-964" && strings.Contains(out.String(), "is not on pql's named list") {
@@ -266,8 +239,8 @@ func TestStandingScorecardCases(t *testing.T) {
 			if row.id == "case-181" && strings.Contains(out.String(), "Baseline:") {
 				t.Fatal("empty baseline standing displayed", out.String())
 			}
-			if row.id == "case-001" && !strings.Contains(out.String(), "This result rests on this machine's self-test.") {
-				t.Fatal("missing self-test qualification")
+			if row.id == "case-001" && strings.Contains(out.String(), "self-test") {
+				t.Fatal("obsolete confinement qualification")
 			}
 			if row.id == "case-169" && strings.Contains(out.String(), "Confinement could not be verified on this machine.") {
 				t.Fatal("retired gate advice survived", out.String())

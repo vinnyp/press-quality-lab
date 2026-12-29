@@ -12,8 +12,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
-// QE1, QR5, QR17: assertions below cover the rules named in the proof ledger.
-// QL6: earlier baseline entries retain their ids and held outcomes.
+// QE1, QR22: common entries retain their ids and held outcomes in a current
+// baseline; the old offline format is refused and an anchor ignores it.
 func TestPreviousBaselineComparison(t *testing.T) {
 	o, d, root := scriptedAnchorFixture(t)
 	code, err := Run(o, d, io.Discard)
@@ -28,11 +28,10 @@ func TestPreviousBaselineComparison(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if baseline["baseline_version"] != "1.5" || baseline["spec_version"] != "1.5" {
+	if baseline["baseline_version"] != "2.0" || baseline["spec_version"] != "2.0" {
 		t.Fatal("written baseline version", baseline["baseline_version"], baseline["spec_version"])
 	}
 	earlierProbeBaseline(baseline)
-	baseline["baseline_version"], baseline["spec_version"] = "1.3", "1.3"
 	path := filepath.Join(t.TempDir(), "baseline.json")
 	if err := os.WriteFile(path, strictjson.Write(baseline), 0600); err != nil {
 		t.Fatal(err)
@@ -76,5 +75,45 @@ func TestPreviousBaselineComparison(t *testing.T) {
 		if !found {
 			t.Fatalf("common id absent: %v", id)
 		}
+	}
+	checkLegacyOfflineBaseline(t, o, d, baseline, "1.3")
+}
+
+// QR22: an old offline baseline is refused by a grade and ignored by an
+// anchor. TestBaseline20LegacyCompare keeps its comparison in live and replay.
+func checkLegacyOfflineBaseline(t *testing.T, o Options, d Dependencies, baseline strictjson.Object, version string) {
+	t.Helper()
+	baseline["baseline_version"], baseline["spec_version"] = version, version
+	delete(baseline, "rules")
+	standings := strictjson.Object{}
+	for _, value := range subjectArray(subjectObject(baseline["baseline"])["entries"]) {
+		standings[stringValue(subjectObject(value)["check_id"])] = strictjson.Object{"standing": "flagged", "os_version": nil, "os_build": nil, "arch": nil, "promotions": strictjson.Array{}}
+	}
+	baseline["standings"] = standings
+	if _, rule := store.ParseBaseline(strictjson.Write(baseline)); rule != "" {
+		t.Fatal("legacy fixture", rule)
+	}
+	o.Baseline = filepath.Join(t.TempDir(), "legacy.json")
+	if err := os.WriteFile(o.Baseline, strictjson.Write(baseline), 0600); err != nil {
+		t.Fatal(err)
+	}
+	o.Anchor = false
+	var saved store.Record
+	d.Write = func(r store.Record) error { saved = r; return nil }
+	code, err := Run(o, d, io.Discard)
+	assertFailure(t, code, err, 2, "QR22", "baseline_confined")
+	if saved.JudgeInput != nil {
+		t.Fatal("foreign baseline collected")
+	}
+	o.Anchor = true
+	var result Result
+	d.Result = &result
+	code, err = Run(o, d, io.Discard)
+	if code != 0 || err != nil {
+		t.Fatal(code, err)
+	}
+	input := subjectObject(saved.JudgeInput)
+	if saved.JudgeInput == nil || input["baseline"] != nil || result.ForeignBaseline != "baseline_confined" {
+		t.Fatal("foreign baseline not ignored", input, result)
 	}
 }

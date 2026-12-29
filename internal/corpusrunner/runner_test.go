@@ -365,6 +365,9 @@ func runGradeAt(kit, binary string, c caseassembly.Case, l caseassembly.Layout, 
 		return result{}, err
 	}
 	args := []string{c.Input.Request, filepath.Join(l.Subject, c.Input.SubjectFile), "--verifier", "scripted", "--host", hp, "--behaviour", recording}
+	if c.Input.Mode == "offline" {
+		args = append(args, "--approve-unconfined")
+	}
 	args = append(args, "--scope", strings.Join(c.Input.Scope, ","))
 	if l.Baseline != "" {
 		args = append(args, "--baseline", l.Baseline)
@@ -386,6 +389,12 @@ func runGradeAt(kit, binary string, c caseassembly.Case, l caseassembly.Layout, 
 	cmd.Stderr = &stderr
 	stdout, runErr := cmd.Output()
 	r := result{Stdout: stdout, Stderr: stderr.String(), ReportExpected: len(jsonMode) > 0 && jsonMode[0]}
+	if c.Input.Mode == "offline" {
+		r.RuleFacts, err = caseassembly.OfflineBuildRulesExpectation(kitpath.Resolve(".", "."), binary)
+		if err != nil {
+			return r, err
+		}
+	}
 	if runErr != nil {
 		var exit *exec.ExitError
 		if !errors.As(runErr, &exit) {
@@ -963,27 +972,47 @@ func TestPendingComparisonControls(t *testing.T) {
 	}
 }
 
-// recordSchema checks the 1.1 export prerequisites; check.sh validates the full schema.
+// recordSchema checks current export prerequisites; check.sh validates the full schema.
 func recordSchema(document map[string]any) error {
 	for _, field := range []string{"record_version", "spec_version"} {
-		if document[field] != kitpath.Version {
-			return fmt.Errorf("record schema differs: missing %s %s", field, kitpath.Version)
+		if document[field] != "2.0" {
+			return fmt.Errorf("record schema differs: missing %s 2.0", field)
 		}
 	}
-	if _, ok := document["standing"].(map[string]any); !ok {
-		return errors.New("record schema differs: missing standing object")
+	if object(document["rules"]) == nil {
+		return errors.New("record schema differs: missing rules object")
+	}
+	if document["mode"] == "offline" {
+		if _, present := document["standing"]; present {
+			return errors.New("record schema differs: offline standing")
+		}
+		for _, field := range []string{"statements", "unstated", "unstated_calls"} {
+			if _, ok := document[field].([]any); !ok {
+				return fmt.Errorf("record schema differs: missing %s list", field)
+			}
+		}
+		if _, present := document["left_out"]; !present {
+			return errors.New("record schema differs: missing left_out")
+		}
+	} else if document["mode"] == "live" || document["mode"] == "replay" {
+		if document["standing"] != "none" {
+			return errors.New("record schema differs: missing standing none")
+		}
+	} else {
+		return errors.New("record schema differs: missing mode")
 	}
 	return nil
 }
+
 func TestRecordSchemaControls(t *testing.T) {
 	var document map[string]any
-	if err := caseassembly.Read(filepath.Join(offlineKit, "examples/record-01.json"), &document); err != nil {
+	if err := caseassembly.Read(filepath.Join("../../"+kitpath.Current, "examples/record-01.json"), &document); err != nil {
 		t.Fatal(err)
 	}
 	if err := recordSchema(document); err != nil {
 		t.Fatal(err)
 	}
-	for _, field := range []string{"record_version", "spec_version", "standing"} {
+	for _, field := range []string{"record_version", "spec_version", "rules", "statements", "left_out", "unstated", "unstated_calls"} {
 		t.Run(field, func(t *testing.T) {
 			value := document[field]
 			delete(document, field)

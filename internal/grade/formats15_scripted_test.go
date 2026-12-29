@@ -11,7 +11,8 @@ import (
 	"testing"
 )
 
-// QE1, QE2, QL6, QR5, QR17: a 1.4 baseline remains complete against the current grade.
+// QE1, QE2, QR22: current entries remain complete; a 1.4 offline baseline
+// is refused, while TestBaseline20LegacyCompare keeps live/replay comparison.
 func TestBaseline14Comparison(t *testing.T) {
 	o, d, root := scriptedAnchorFixture(t)
 	code, err := Run(o, d, io.Discard)
@@ -26,10 +27,9 @@ func TestBaseline14Comparison(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if baseline["baseline_version"] != "1.5" || baseline["spec_version"] != "1.5" {
+	if baseline["baseline_version"] != "2.0" || baseline["spec_version"] != "2.0" {
 		t.Fatal("written version", baseline["baseline_version"], baseline["spec_version"])
 	}
-	baseline["baseline_version"], baseline["spec_version"] = "1.4", "1.4"
 	baselinePath := filepath.Join(t.TempDir(), "baseline.json")
 	if err := os.WriteFile(baselinePath, strictjson.Write(baseline), 0600); err != nil {
 		t.Fatal(err)
@@ -66,4 +66,5 @@ func TestBaseline14Comparison(t *testing.T) {
 			t.Fatal("missing baseline check", id)
 		}
 	}
+	checkLegacyOfflineBaseline(t, o, d, baseline, "1.4")
 }

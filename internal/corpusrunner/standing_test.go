@@ -8,35 +8,48 @@ import (
 )
 
 func TestStoredStandingComparison(t *testing.T) {
-	// QE19: QR3 fields compare exactly, including order and one-byte changes.
+	// QE19/QR5: offline records have no standing; live/replay compare none exactly.
 	c, in, _, _ := fixture(t, "case-001")
-	r := result{Exit: expectedExit(t, c), Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": clone(t, object(c.Expect["host"])), "standing": clone(t, object(c.Expect["standing"]))}}
+	r := result{Exit: expectedExit(t, c), Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": c.Expect["host"]}}
+	fillOfflineRecordFixture(c, r.Record)
 	assertError(t, compareResult(c, in, r), "")
-	object(r.Record["standing"])["binary_commit"] = "unknowN"
-	assertError(t, compareResult(c, in, r), "stored standing differs")
+	r.Record["standing"] = nil
+	assertError(t, compareResult(c, in, r), "offline differences do not match inventory: case-001")
+	for _, mode := range []string{"live", "replay"} {
+		t.Run(mode, func(t *testing.T) {
+			c, in, _, _ := fixture(t, "case-468")
+			c.Input.Mode = mode
+			r := result{Exit: expectedExit(t, c), MachineHost: object(c.Expect["host"]), BinaryCommit: "unknown", Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": c.Expect["host"], "standing": "none"}}
+			assertError(t, compareResult(c, in, r), "")
+			r.Record["standing"] = "flagged"
+			assertError(t, compareResult(c, in, r), "stored standing differs")
+		})
+	}
 }
 
 func TestStoredPromotionOrder(t *testing.T) {
-	// QR3/QE19: promotion arrays retain list order, rather than comparing as sets.
+	// QE27: statement arrays keep their order, as the retired promotion lists did.
 	c, in, _, _ := fixture(t, "case-158")
-	r := result{Exit: expectedExit(t, c), Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": c.Expect["host"], "standing": clone(t, object(c.Expect["standing"]))}}
+	r := result{Exit: expectedExit(t, c), Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": c.Expect["host"]}}
+	fillOfflineRecordFixture(c, r.Record)
 	assertError(t, compareResult(c, in, r), "")
-	refs := list(object(r.Record["standing"])["promotions"])
-	if len(refs) < 2 {
-		t.Fatal("fixture must have multiple promotions")
+	statements := append([]any{}, list(r.Record["statements"])...)
+	if len(statements) < 2 {
+		t.Fatal("fixture must have multiple statements")
 	}
-	refs[0], refs[1] = refs[1], refs[0]
-	assertError(t, compareResult(c, in, r), "stored standing differs")
+	statements[0], statements[1] = statements[1], statements[0]
+	r.Record["statements"] = statements
+	assertError(t, compareResult(c, in, r), "offline differences do not match inventory: case-158")
 }
 
 func TestBaselineStandingComparison(t *testing.T) {
-	// QE19: only a baseline actually written by an anchor is compared.
+	// QE19/QR5: only a baseline actually written by an anchor is compared.
 	for _, name := range []string{"Entry", "Missing"} {
 		t.Run(name, func(t *testing.T) {
-			c, in, _, _ := fixture(t, "case-172")
+			c, in, _, _ := fixture(t, "case-468")
 			c.Input.Request = "anchor"
 			baseline := map[string]any{"standings": clone(t, object(object(c.Expect["baseline_standing"])["entries"]))}
-			r := result{Exit: expectedExit(t, c), Baseline: baseline, Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": c.Expect["host"], "standing": c.Expect["standing"]}}
+			r := result{Exit: expectedExit(t, c), MachineHost: object(c.Expect["host"]), BinaryCommit: "unknown", Baseline: baseline, Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": c.Expect["host"], "standing": c.Expect["standing"]}}
 			assertError(t, compareResult(c, in, r), "")
 			want := "baseline standing differs"
 			if name == "Missing" {
@@ -45,7 +58,7 @@ func TestBaselineStandingComparison(t *testing.T) {
 				want = "written baseline missing"
 			} else {
 				for _, v := range object(baseline["standings"]) {
-					object(v)["os_build"] = "TEST2"
+					object(v)["grade_id"] = "wrong"
 					break
 				}
 			}
@@ -55,19 +68,23 @@ func TestBaselineStandingComparison(t *testing.T) {
 }
 
 func TestMachineFactsSubstitution(t *testing.T) {
-	// QE19: only the stated machine facts replace a real case's expectations.
+	// QE19: only independently read machine and build facts replace expectations.
 	c, in, _, _ := fixture(t, "case-069")
 	host := map[string]any{"os_version": "independent", "os_build": nil, "arch": nil}
-	recorded := clone(t, object(c.Expect["standing"]))
-	recorded["binary_commit"] = strings.Repeat("a", 40)
-	r := result{Exit: expectedExit(t, c), MachineHost: host, BinaryCommit: strings.Repeat("a", 40), Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": host, "standing": recorded}}
+	rules := clone(t, object(c.Expect["rules"]))
+	commit := strings.Repeat("a", 40)
+	rules["commit"], rules["reason"] = commit, "no_match"
+	r := result{Exit: expectedExit(t, c), MachineHost: host, BinaryCommit: commit, RuleFacts: rules, Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": host}}
+	fillOfflineRecordFixture(c, r.Record)
+	r.Record["rules"] = rules
 	assertError(t, compareResult(c, in, r), "")
 	r.Record["host"] = map[string]any{"os_version": "independenT", "os_build": nil, "arch": nil}
 	assertError(t, compareResult(c, in, r), "stored host differs")
 }
 
 func TestMachineBaselineSubstitution(t *testing.T) {
-	// QE19: substitute the four measured results only; carried entries retain their recorded facts.
+	// QR5/QR22: offline baselines carry rules provenance and no per-entry host
+	// standing, regardless of which measured results or carried entries they hold.
 	for _, status := range []string{"held_crediting", "held_non_crediting", "failed", "failed_expected", "out_of_scope", "unobserved"} {
 		t.Run(status, func(t *testing.T) {
 			c, in, _, _ := fixture(t, "case-069")
@@ -75,23 +92,19 @@ func TestMachineBaselineSubstitution(t *testing.T) {
 			c.Expect = clone(t, c.Expect)
 			host := map[string]any{"os_version": "independent", "os_build": "BUILD", "arch": "arm64"}
 			commit := strings.Repeat("a", 40)
-			recorded := clone(t, object(c.Expect["standing"]))
-			recorded["binary_commit"] = commit
-			entry := map[string]any{"standing": "flagged", "os_version": nil, "os_build": nil, "arch": nil, "promotions": []any{}}
-			c.Expect["baseline_standing"] = map[string]any{"overall": "flagged", "withdrawn": []any{}, "entries": map[string]any{"measured": clone(t, entry), "outside": clone(t, entry)}}
+			rules := clone(t, object(c.Expect["rules"]))
+			rules["commit"], rules["reason"] = commit, "no_match"
 			output := clone(t, object(c.Expect["judge_output"]))
 			output["checks"] = []any{map[string]any{"id": "measured", "result": status}, map[string]any{"id": "outside", "result": "out_of_scope"}}
+			output["anchor"] = map[string]any{"result": "anchored"}
 			c.Expect["judge_output"] = output
-			measured := clone(t, entry)
-			if status != "out_of_scope" && status != "unobserved" {
-				for k, v := range host {
-					measured[k] = v
-				}
-			}
-			r := result{Exit: expectedExit(t, c), MachineHost: host, BinaryCommit: commit, Baseline: map[string]any{"standings": map[string]any{"measured": measured, "outside": clone(t, entry)}}, Record: map[string]any{"judge_input": in, "judge_output": output, "judge_rejected": false, "host": host, "standing": recorded}}
+			baseline := map[string]any{"baseline_version": "2.0", "spec_version": "2.0", "rules": map[string]any{"judge": object(rules["judge"])["digest"], "conformance": object(rules["conformance"])["digest"], "approved": nil}}
+			r := result{Exit: expectedExit(t, c), MachineHost: host, BinaryCommit: commit, RuleFacts: rules, Baseline: baseline, Record: map[string]any{"judge_input": in, "judge_output": output, "judge_rejected": false, "host": host}}
+			fillOfflineRecordFixture(c, r.Record)
+			r.Record["rules"] = rules
 			assertError(t, compareResult(c, in, r), "")
-			object(object(r.Baseline["standings"])["outside"])["os_version"] = "independent"
-			assertError(t, compareResult(c, in, r), "baseline standing differs")
+			baseline["standings"] = map[string]any{"outside": host}
+			assertError(t, compareResult(c, in, r), "offline differences do not match inventory: case-069")
 		})
 	}
 }

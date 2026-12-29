@@ -47,7 +47,11 @@ func fixtureAt(t *testing.T, kit, id string) (caseassembly.Case, map[string]any,
 		read(t, filepath.Join(source, "preimages.json"), &pre)
 	}
 	if filepath.Clean(kit) == filepath.Clean(offlineKit) {
-		if err := caseassembly.CompleteOfflineExpectation(&c, input, subject, pre); err != nil {
+		var baseline map[string]any
+		if c.Input.Baseline != nil {
+			_ = caseassembly.Read(filepath.Join(source, *c.Input.Baseline), &baseline)
+		}
+		if err := caseassembly.CompleteOfflineExpectation(&c, input, subject, pre, baseline); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -157,6 +161,7 @@ func TestComparatorMutations(t *testing.T) {
 func TestResultAndRatchet(t *testing.T) {
 	c, input, _, _ := fixture(t, "case-001")
 	r := result{Exit: expectedExit(t, c), Record: map[string]any{"judge_input": input, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": c.Expect["host"], "standing": c.Expect["standing"]}}
+	fillOfflineRecordFixture(c, r.Record)
 	assertError(t, compareResult(c, input, r), "")
 	r.Record = nil
 	assertError(t, compareResult(c, input, r), "stored record missing")

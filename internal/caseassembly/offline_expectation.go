@@ -8,11 +8,11 @@ import (
 	"strings"
 )
 
-// CompleteOfflineExpectation adapts only the two format differences shared by
-// sealed offline cases: judge 1.1 output and QE7 surface marks. It never walks
-// into a baseline or changes evidence, outcomes, or the sealed files. The
-// preimages and subject file, rather than the engine's plan, supply the oracle.
-func CompleteOfflineExpectation(c *Case, input, subject, preimages map[string]any) error {
+// CompleteOfflineExpectation completes the differences shared by sealed
+// offline cases: judge 1.1 output, QE7 surface marks and 2.0 result metadata.
+// It never changes a baseline, evidence, outcomes or the sealed files. The
+// subject, preimages and sealed observations supply the independent oracle.
+func CompleteOfflineExpectation(c *Case, input, subject, preimages map[string]any, baselines ...map[string]any) error {
 	if c.Input.Mode != "offline" {
 		return nil
 	}
@@ -62,7 +62,7 @@ func CompleteOfflineExpectation(c *Case, input, subject, preimages map[string]an
 			check["surface"] = true
 		}
 	}
-	return nil
+	return CompleteOfflineFormat(c, subject, preimages, baselines...)
 }
 
 func expectedSurface(subject, pre map[string]any) bool {

@@ -28,7 +28,14 @@ func OfflineOracle(root, source string, c Case) (Case, map[string]any, error) {
 			}
 		}
 	}
-	if err := CompleteOfflineExpectation(&c, input, subject, preimages); err != nil {
+	if subject == nil {
+		_ = Read(filepath.Join(source, c.Input.SubjectFile), &subject)
+	}
+	var baseline map[string]any
+	if c.Input.Baseline != nil {
+		_ = Read(filepath.Join(source, *c.Input.Baseline), &baseline)
+	}
+	if err := CompleteOfflineExpectation(&c, input, subject, preimages, baseline); err != nil {
 		return c, nil, err
 	}
 	listing, err := ReadOfflineDifferences(root)
@@ -74,6 +81,8 @@ func ApplyOfflineOracle(c Case, input map[string]any, listing OfflineDifferenceL
 	}
 	if expected["record_present"] == true {
 		c.Kind = "judge-checked"
+	} else {
+		c.Kind = "derivation-only"
 	}
 	c.Invocations = append(append([]any{}, c.Invocations...), oracleArray(expected["additional_invocations"])...)
 	causes := oracleObject(expected["causes"])

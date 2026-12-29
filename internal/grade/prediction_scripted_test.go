@@ -68,6 +68,23 @@ func TestPredictedCheckEndings(t *testing.T) {
 				t.Fatal(err)
 			}
 			layout := caseassembly.Assemble(t, kit, source, c)
+			if c.Input.Baseline != nil && c.Input.Request != "anchor" {
+				completed, _, err := caseassembly.OfflineOracle(kitpath.Resolve(".", "."), source, c)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if completed.Expect["rule"] == "QR22" {
+					options := Options{SubjectFile: filepath.Join(layout.Subject, c.Input.SubjectFile), Scope: c.Input.Scope, Baseline: layout.Baseline, Scripted: true}
+					deps := Dependencies{ReadStoreRoot: func() (string, error) { return filepath.Join(layout.Config, "absent"), nil }, IDs: func() (int, int) { return 1000, 1000 }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+						t.Fatal("collection after foreign baseline refusal")
+						return nil, nil, nil
+					}}
+					code, err := Run(options, deps, &bytes.Buffer{})
+					assertFailure(t, code, err, 2, "QR22", "baseline_confined")
+					counts["foreign_baseline"]++
+					return
+				}
+			}
 			data, err := os.ReadFile(filepath.Join(layout.Subject, c.Input.SubjectFile))
 			if err != nil {
 				t.Fatal(err)
@@ -292,7 +309,7 @@ func TestPredictedCheckEndings(t *testing.T) {
 			counts["decide"]++
 		})
 	}
-	if !reflect.DeepEqual(counts, map[string]int{"decide": 118, "derivation": 31}) {
+	if !reflect.DeepEqual(counts, map[string]int{"decide": 112, "derivation": 31, "foreign_baseline": 6}) {
 		t.Fatalf("phase counts %v", counts)
 	}
 }

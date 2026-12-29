@@ -22,8 +22,8 @@ import (
 )
 
 func TestStandingCorpus(t *testing.T) {
-	// QR3, QT3: every scripted judge-checked case exercises the command's real
-	// standing and host wiring in process; expectations stay independent.
+	// QE17, QT3: every sealed scripted judge-checked case exercises the
+	// command's host and 2.0 record wiring; expectations stay independent.
 	t.Setenv("PQL_SCRIPTED_TRACE", "")
 	kit := "../../" + kitpath.Offline
 	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
@@ -74,7 +74,13 @@ func TestStandingCorpus(t *testing.T) {
 			var saved store.Record
 			d.Result = &result
 			d.Write = func(r store.Record) error { saved = r; return nil }
-			_, err = grade.Run(grade.Options{SubjectFile: filepath.Join(l.Subject, c.Input.SubjectFile), Scope: c.Input.Scope, Scripted: true, Baseline: l.Baseline, Anchor: c.Input.Request == "anchor"}, d, io.Discard)
+			code, err := grade.Run(grade.Options{SubjectFile: filepath.Join(l.Subject, c.Input.SubjectFile), Scope: c.Input.Scope, Scripted: true, Baseline: l.Baseline, Anchor: c.Input.Request == "anchor"}, d, io.Discard)
+			if c.Expect["rule"] == "QR22" {
+				if code != 2 || err == nil || saved.JudgeInput != nil || result.Refusal["cause"] != "baseline_confined" {
+					t.Fatal(code, err, result)
+				}
+				return
+			}
 			failure := err
 			defer func() {
 				if pending[c.ID] && failure == nil {
@@ -98,41 +104,34 @@ func TestStandingCorpus(t *testing.T) {
 				return
 			}
 
-			if expected, ok := c.Expect["baseline_standing"].(map[string]any); ok {
-				raw, e := json.Marshal(result.WithdrawalNote)
-				if e != nil {
-					t.Fatal(e)
-				}
-				var note any
-				if e := json.Unmarshal(raw, &note); e != nil {
-					t.Fatal(e)
-				}
-				expectedReport, ok := c.Expect["report"].(map[string]any)
-				if !ok {
-					t.Fatal("expected report is not an object")
-				}
-				if !reflect.DeepEqual(note, expected["withdrawn"]) || result.Report()["baseline_standing"] != expectedReport["baseline_standing"] {
-					failure = fmt.Errorf("baseline standing or withdrawal differs")
-					return
-				}
-			}
-
-			if c.Expect["baseline_standing"] == nil && (result.BaselineStanding != "" || len(result.WithdrawalNote) != 0) {
-				failure = fmt.Errorf("unexpected baseline standing")
+			if len(result.WithdrawalNote) != 0 {
+				failure = fmt.Errorf("offline withdrawal metadata survived")
 				return
 			}
-
-			raw, err := json.Marshal(result.Standing)
+			if _, present := result.Report()["standing"]; present {
+				failure = fmt.Errorf("offline report holds standing")
+				return
+			}
+			if _, present := result.Report()["baseline_standing"]; present {
+				failure = fmt.Errorf("offline report holds baseline standing")
+				return
+			}
+			raw, err := json.Marshal(saved.Document())
 			if err != nil {
 				t.Fatal(err)
 			}
-			var got any
-			if err := json.Unmarshal(raw, &got); err != nil {
+			decoder = json.NewDecoder(bytes.NewReader(raw))
+			decoder.UseNumber()
+			var record map[string]any
+			if err := decoder.Decode(&record); err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(got, c.Expect["standing"]) {
-				t.Errorf("standing got %s want %v", raw, c.Expect["standing"])
+			expectedFormat, actualFormat := caseassembly.OfflineComparisonDocuments(c, nil, caseassembly.OfflineObservation{Record: record})
+			if !reflect.DeepEqual(expectedFormat["record_format"], actualFormat["record_format"]) {
+				failure = fmt.Errorf("offline record format differs: got %v want %v", actualFormat["record_format"], expectedFormat["record_format"])
+				return
 			}
+			var got any
 			raw, err = json.Marshal(saved.Host)
 			if err != nil {
 				t.Fatal(err)
@@ -143,23 +142,7 @@ func TestStandingCorpus(t *testing.T) {
 			if !reflect.DeepEqual(got, c.Expect["host"]) {
 				t.Errorf("host got %s want %v", raw, c.Expect["host"])
 			}
-			raw, err = json.Marshal(saved.Document())
-			if err != nil {
-				t.Fatal(err)
-			}
-			var record map[string]any
-			if err := json.Unmarshal(raw, &record); err != nil {
-				t.Fatal(err)
-			}
-			for _, field := range []string{"record_version", "spec_version"} {
-				if record[field] != kitpath.Version {
-					failure = fmt.Errorf("missing %s %s", field, kitpath.Version)
-					return
-				}
-			}
-			if _, ok := record["standing"].(map[string]any); !ok {
-				failure = fmt.Errorf("missing standing object")
-			}
+
 		})
 	}
 }
