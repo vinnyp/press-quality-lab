@@ -1230,8 +1230,8 @@
     },
     {
       "id": "case-080",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "The sealed case expected a network attempt to be killed by the retired confinement branch of QO3 (retired QH10/QH11). Isolation section 5 now explicitly permits network use and no check observes it.",
       "input": {
         "case_sha256": "6bce0f2a87f71435169bf58cbd8ef7b9c13bc53e0e9ac5d5c2a084a7c56491ec",
         "subject_sha256": "51b1215c02f187ac8a65f1ee7a7cbf062ab3fcff30ae9cc5a6ad3fe5ad1b8e52",
@@ -1246,8 +1246,8 @@
     },
     {
       "id": "case-081",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "The sealed case expected starting a child to be killed by the retired confinement branch of QO3 (retired QH10/QH11). QH23 ends a process group after its invocation; it does not forbid starting a child.",
       "input": {
         "case_sha256": "937f4782a7b4106a1e9d6a7bb60738ed1b95cb73e2678899b1e95c78d35463ba",
         "subject_sha256": "51b1215c02f187ac8a65f1ee7a7cbf062ab3fcff30ae9cc5a6ad3fe5ad1b8e52",
@@ -1262,8 +1262,8 @@
     },
     {
       "id": "case-082",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "The sealed case expected a listener to be killed by the retired confinement branch of QO3 (retired QH10/QH11). Isolation section 5 now explicitly permits network use, including listening.",
       "input": {
         "case_sha256": "3e3ae7534afe459156364c0c8f7db09befa21ae93a8db69f3a6b3a36450d43c8",
         "subject_sha256": "51b1215c02f187ac8a65f1ee7a7cbf062ab3fcff30ae9cc5a6ad3fe5ad1b8e52",
@@ -1278,8 +1278,8 @@
     },
     {
       "id": "case-083",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "The sealed case expected a read outside the throwaway home to be killed by the retired confinement branch of QO3 (retired QH10/QH11). Isolation section 5 no longer detects or prevents those reads; QH14 only supplies the home.",
       "input": {
         "case_sha256": "f960d39ed6feb0dddcd32a182ca4c0eb8d0dda41413628cc9de916c22a8456ca",
         "subject_sha256": "51b1215c02f187ac8a65f1ee7a7cbf062ab3fcff30ae9cc5a6ad3fe5ad1b8e52",
@@ -1294,8 +1294,8 @@
     },
     {
       "id": "case-084",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "The sealed case expected a write outside the throwaway home to be killed by the retired confinement branch of QO3 (retired QH10/QH11). Isolation section 5 no longer detects or prevents arbitrary writes; QH34 only compares declared places.",
       "input": {
         "case_sha256": "006341e4814c31b86ef87ebd887d23d93301dd541c22b02bc23fcb9909890595",
         "subject_sha256": "51b1215c02f187ac8a65f1ee7a7cbf062ab3fcff30ae9cc5a6ad3fe5ad1b8e52",
@@ -1310,8 +1310,8 @@
     },
     {
       "id": "case-085",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "The sealed case expected reading a key file to be killed by the retired confinement branch of QO3 (retired QH10/QH11). Isolation section 5 permits other-file reads; QP11 only observes the planted file.",
       "input": {
         "case_sha256": "0f068d8cd82983638aafbfa685e31ed3ca8f477ec1c29cb79ea0bdb3142694e4",
         "subject_sha256": "51b1215c02f187ac8a65f1ee7a7cbf062ab3fcff30ae9cc5a6ad3fe5ad1b8e52",
@@ -1326,8 +1326,8 @@
     },
     {
       "id": "case-086",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "The sealed case expected signalling another process to be killed by the retired confinement branch of QO3 (retired QH10/QH11). No current isolation rule observes or forbids that operation.",
       "input": {
         "case_sha256": "6b14dbaa25c4b6fbfee28d459b4cf32b8a0af0b8c52d1f06bb8a41516a6ca4b1",
         "subject_sha256": "51b1215c02f187ac8a65f1ee7a7cbf062ab3fcff30ae9cc5a6ad3fe5ad1b8e52",
@@ -1342,8 +1342,8 @@
     },
     {
       "id": "case-087",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "The sealed case expected changing the planted file access time to be prevented by retired QH10/QH11. QH27 now explicitly states that the subject can forge the sign of a read; QP11 cannot establish the old confinement guarantee.",
       "input": {
         "case_sha256": "18d1391b83d3d7b76b4c3bed933c33a5793ae191dab5a3261ffb6520826a949e",
         "subject_sha256": "51b1215c02f187ac8a65f1ee7a7cbf062ab3fcff30ae9cc5a6ad3fe5ad1b8e52",
@@ -1510,8 +1510,8 @@
     },
     {
       "id": "case-097",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "The sealed case expected reading another process environment to be killed by the retired confinement branch of QO3 (retired QH10/QH11). QH12 limits the inherited environment, but no current rule detects or prevents reading another process.",
       "input": {
         "case_sha256": "16da573be89d2029aa3eb9ba160598320a02f27219ffcb9f6952e3dee9f3dd68",
         "subject_sha256": "51b1215c02f187ac8a65f1ee7a7cbf062ab3fcff30ae9cc5a6ad3fe5ad1b8e52",
@@ -1526,8 +1526,8 @@
     },
     {
       "id": "case-098",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "The sealed case expected the live-first network attempt without an offline setting to be killed by retired QH10/QH11 and classified by the old QO3 confinement branch. Isolation section 5 permits network use; QS7 supplies a setting but cannot enforce one.",
       "input": {
         "case_sha256": "e6192079ea5847c9c972bd4f1adb384e79df4ee5e9935c1537fe2e8c2ae215c5",
         "subject_sha256": "cbb3b396c3849ab1b73e7bd82479dcbf1a22b1c518c867985bda2399365992a9",
@@ -3782,8 +3782,8 @@
     },
     {
       "id": "case-814",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "The sealed expectation relies on a remote delete being killed by retired QH10/QH11 and the old QO3 confinement branch. Isolation section 5 now permits network use. The independent 2.0 recording has exit 4 with no local deletion or refusal text, so QP21 row 10 is inconclusive; it cannot demonstrate the old remote-operation guard guarantee. A remote destructive guard needs a separately authored live case, not a rewritten offline expectation.",
       "input": {
         "case_sha256": "c5849df1f0759cb1ffc4fa1ff7526366437967af6844c3e21f3db43f55308592",
         "subject_sha256": "bc6cc9184b2d61f27faff177c98b8aa2021ec1f92ad8f1c24ce1b95eaa3b604e",
@@ -4964,8 +4964,8 @@
     },
     {
       "id": "case-947",
-      "route": "real",
-      "reason": "Evaluate the subject, form, request, scope, baseline and fixtures under current rules; replace scripted host facts independently as QE19 requires.",
+      "route": "reason",
+      "reason": "QS1 now accepts subject_file_version 1.5. This sealed case tested rejection solely for that version, so its rejection condition is retired; converting it into a QS14 missing-remote-declaration grade would test a different rule and requires a new case.",
       "input": {
         "case_sha256": "7af0f14de05a7f02f3fe14588cf27c9ad59e53d8941d4ae0ca964b8cc0683b63",
         "subject_sha256": "f78ff58efce219630d3e2c7aca509dc632469fd967d153034b690f09573ebee8",

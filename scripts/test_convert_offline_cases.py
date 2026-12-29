@@ -20,6 +20,11 @@ IDS = ('001', '002', '010', '018', '019', '023', '024', '030', '031', '041',
 CASES = tuple('case-' + value for value in IDS)
 
 
+def offline_cases(directory):
+    return tuple(path.parent.name for path in sorted(directory.glob('*/case.json'))
+                 if json.loads(path.read_text())['input']['mode'] == 'offline')
+
+
 class ConverterTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -29,7 +34,8 @@ class ConverterTest(unittest.TestCase):
         subprocess.run(['go', 'build', '-tags', 'scripted', '-o', str(cls.binary),
                         './scripts/offlineconvert'], cwd=ROOT, check=True)
         cls.converted = cls.base / 'converted'
-        cls.invoke('--out', cls.converted, *CASES)
+        cls.checked_in = offline_cases(CURRENT / 'cases')
+        cls.invoke('--out', cls.converted, *sorted(set(CASES) | set(cls.checked_in)))
 
     @classmethod
     def tearDownClass(cls):
@@ -53,8 +59,7 @@ class ConverterTest(unittest.TestCase):
             json.loads((CURRENT / 'schema' / schema).read_text()), registry=registry)
             for name, schema in [('case.json', 'case.schema.json'),
                                  ('subject.json', 'subject-file.schema.json'),
-                                 ('input.json', 'judge-input.schema.json'),
-                                 ('baseline.json', 'baseline.schema.json')]}
+                                 ('input.json', 'judge-input.schema.json')]}
         for case_id in CASES:
             directory = self.converted / case_id
             for name, validator in validators.items():
@@ -66,6 +71,9 @@ class ConverterTest(unittest.TestCase):
             self.assertEqual(subject['subject_file_version'], '1.5')
             self.assertTrue(all(isinstance(c['changes_remote'], bool)
                                 for c in subject['commands']))
+            case = json.loads((directory / 'case.json').read_text())
+            if case['input']['baseline'] is not None:
+                self.validate_baseline(directory / case['input']['baseline'])
         data = json.loads((self.converted / 'case-001/input.json').read_text())
         self.assertEqual(data['claimed_tier'], 'live')
         # QE9: help targets remain live, list targets using --offline are offline.
@@ -77,13 +85,60 @@ class ConverterTest(unittest.TestCase):
         self.assertEqual(evidence[response['id']]['tier'], 'offline')
         self.assertTrue(all(t['tier'] == 'offline' for t in evidence[response['id']]['targets']))
 
-    def test_unavailable_member_names_case_and_member(self):
-        # This real-route negative subject must keep its old version to test QS1.
-        # A converter promising version 1.5 cannot silently repair that input.
-        destination = self.base / 'unsupported'
-        result = self.invoke('--out', destination, 'case-715', succeeds=False)
-        self.assertIn('case-715: subject_file_version cannot be converted', result.stderr)
-        self.assertFalse((destination / 'case-715').exists())
+    def test_rejected_subject_keeps_its_tested_bytes(self):
+        # QS1: version 1.1 cannot hold steering. Completing it to 1.5
+        # would repair the very condition this negative case demonstrates.
+        destination = self.base / 'preserved'
+        self.invoke('--out', destination, 'case-715')
+        source = ROOT / 'docs/specs/conformance-collection-1.5/cases/case-715'
+        self.assertEqual((destination / 'case-715/subject.json').read_bytes(),
+                         (source / 'subject.json').read_bytes())
+        case = json.loads((destination / 'case-715/case.json').read_text())
+        self.assertEqual(case['expect']['rule'], 'QS1')
+        self.assertEqual(case['expect']['exit_code'], 2)
+        self.assertEqual(case['invocations'], [])
+
+    def test_preserved_rejections_and_older_compatibility(self):
+        preserved = json.loads((ROOT / 'testdata/offline-subject-preserved.json').read_text())
+        routes = json.loads((ROOT / 'testdata/offline-case-match.json').read_text())['cases']
+        ids = sorted(row['id'] for row in routes
+                     if row['route'] == 'real' and row['id'] in preserved)
+        self.assertTrue(ids)
+        destination = self.base / 'all_preserved'
+        self.invoke('--out', destination, *ids)
+        for case_id in ids:
+            source = ROOT / 'docs/specs/conformance-collection-1.5/cases' / case_id
+            original = json.loads((source / 'case.json').read_text())
+            converted = json.loads((destination / case_id / 'case.json').read_text())
+            name = original['input']['subject_file']
+            self.assertEqual((destination / case_id / name).read_bytes(),
+                             (source / name).read_bytes(), case_id)
+            self.assertEqual(converted['expect']['exit_code'],
+                             original['expect']['exit_code'], case_id)
+            if 'rule' in original['expect']:
+                self.assertEqual(converted['expect']['rule'],
+                                 original['expect']['rule'], case_id)
+                self.assertEqual(converted['invocations'], [], case_id)
+        # QS1/QS2/QL9: these are valid old files, judged with missing new
+        # declarations, rather than upgraded files or early rejections.
+        for case_id, version in [('case-721', '1.2'), ('case-732', '1.1')]:
+            converted = json.loads((destination / case_id / 'case.json').read_text())
+            subject = json.loads((destination / case_id / 'subject.json').read_text())
+            self.assertEqual(subject['subject_file_version'], version)
+            self.assertEqual(converted['kind'], 'judge-checked')
+            self.assertEqual(converted['expect']['exit_code'], 4)
+            self.assertTrue(converted['expect']['calls'])
+
+    def test_early_mode_refusal_has_no_rule_digests(self):
+        destination = self.base / 'early_mode'
+        self.invoke('--out', destination, 'case-703')
+        case = json.loads((destination / 'case-703/case.json').read_text())
+        self.assertEqual(case['expect']['rule'], 'QL1')
+        self.assertEqual(case['expect']['report']['refusal'],
+                         {'rule': 'QL1', 'cause': 'mode_usage'})
+        self.assertIn('rules', case['expect']['report'])
+        self.assertIsNone(case['expect']['report']['rules'])
+        self.assertEqual(case['invocations'], [])
 
     def test_rule_digests_are_neutral(self):
         """QE19: the runner fills the digests, so a rule edit changes no case."""
@@ -91,6 +146,8 @@ class ConverterTest(unittest.TestCase):
             case = json.loads(path.read_text())
             if case['input']['mode'] == 'offline':
                 rules = case['expect']['report']['rules']
+                if rules is None:
+                    continue
                 for name in ('judge', 'conformance', 'steering'):
                     self.assertEqual(rules[name]['digest'], '0' * 64, case['id'])
 
@@ -104,7 +161,54 @@ class ConverterTest(unittest.TestCase):
                              sorted(p.name for p in actual.iterdir()))
             for p in expected.iterdir():
                 self.assertEqual(p.read_bytes(), (actual / p.name).read_bytes(), p.name)
-        self.invoke('--check', '--out', CURRENT / 'cases', *CASES)
+        self.check_offline_cases(CURRENT / 'cases')
+
+    def check_offline_cases(self, directory):
+        cases = offline_cases(directory)
+        self.assertTrue(cases, 'no offline cases checked')
+        self.invoke('--check', '--out', directory, *cases)
+
+    def test_new_offline_directory_is_checked(self):
+        # This id is outside the original hand-picked sample. Discovery must
+        # check it too, and a hand edit to its expectation must be rejected.
+        destination = self.base / 'new_case'
+        self.invoke('--out', destination, 'case-130')
+        self.check_offline_cases(destination)
+        path = destination / 'case-130/case.json'
+        changed = json.loads(path.read_text())
+        changed['expect']['exit_code'] = 70
+        path.write_text(json.dumps(changed, indent=2) + '\n')
+        with self.assertRaisesRegex(AssertionError,
+                                    'case.json differs from fresh conversion'):
+            self.check_offline_cases(destination)
+
+    def test_foreign_baselines_keep_their_version_and_schema(self):
+        destination = self.base / 'foreign_baselines'
+        routes = json.loads((ROOT / 'testdata/offline-case-match.json').read_text())['cases']
+        ids = tuple(row['id'] for row in routes if row['route'] == 'real'
+                    and row['input']['baseline'] is not None)
+        self.invoke('--out', destination, *ids)
+        for case_id in ids:
+            source = ROOT / 'docs/specs/conformance-collection-1.5/cases' / case_id
+            case = json.loads((destination / case_id / 'case.json').read_text())
+            name = case['input']['baseline']
+            original = (source / name).read_bytes()
+            converted = (destination / case_id / name).read_bytes()
+            self.assertEqual(converted, original, case_id)
+            self.validate_baseline(destination / case_id / name)
+            self.assertEqual(case['expect']['rule'], 'QR22', case_id)
+
+    def validate_baseline(self, path):
+        baseline = json.loads(path.read_text())
+        version = baseline['baseline_version']
+        schema_root = (CURRENT if version == '2.0' else
+                       ROOT / ('docs/specs/conformance-collection-' + version)) / 'schema'
+        resources = [(p.name, Resource.from_contents(json.loads(p.read_text())))
+                     for p in schema_root.glob('*.json')]
+        validator = Draft202012Validator(
+            json.loads((schema_root / 'baseline.schema.json').read_text()),
+            registry=Registry().with_resources(resources))
+        self.assertEqual(list(validator.iter_errors(baseline)), [], str(path))
 
     def test_existing_case_never_overwritten(self):
         directory = self.base / 'existing' / 'case-001'
@@ -126,6 +230,20 @@ class ConverterTest(unittest.TestCase):
             result = self.invoke('--out', destination, row['id'], succeeds=False)
             self.assertIn('route "' + route + '" is not real', result.stderr)
             self.assertFalse((destination / row['id']).exists())
+
+    def test_retired_rejection_and_confinement_cases_have_reasons(self):
+        routes = {row['id']: row for row in json.loads(
+            (ROOT / 'testdata/offline-case-match.json').read_text())['cases']}
+        ids = ['case-' + str(value).zfill(3) for value in
+               [80, 81, 82, 83, 84, 85, 86, 87, 97, 98, 814, 947]]
+        for case_id in ids:
+            self.assertEqual(routes[case_id]['route'], 'reason', case_id)
+            rule = 'QS1' if case_id == 'case-947' else 'QH10/QH11'
+            self.assertIn(rule, routes[case_id]['reason'], case_id)
+            destination = self.base / 'retired'
+            result = self.invoke('--out', destination, case_id, succeeds=False)
+            self.assertIn('route "reason" is not real', result.stderr)
+            self.assertFalse((destination / case_id).exists())
 
     def test_changed_expectation_detected(self):
         destination = self.base / 'changed'

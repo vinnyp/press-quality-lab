@@ -872,16 +872,19 @@ The destination must not exist. Check existing bytes with the same command and
 `testdata/offline-case-match.json`, accepts only the `real` route, and uses the
 independent expectations in `internal/caseassembly/` and the reviewed differences
 in `testdata/offline-legacy-differences.json`. It runs neither the engine nor the
-subject. Subject declarations are version 1.5. QE9's real target tiers replace
+subject. Subject declarations are completed to version 1.5 unless the case tests
+a rejection or older-version compatibility; those subjects retain their bytes. QE9's real target tiers replace
 the scripted tiers; QE19's machine and build facts remain independently
 substitutable by the later runner. Descriptive evidence members retain sealed
-values; QE19 does not compare their content. Baseline entries, preimages and standings stay unchanged. The foreign 1.1
-baseline envelope becomes 1.5 (adding its offline lane and empty live preimages)
-to meet the current schema; it remains foreign under QR22.
+values; QE19 does not compare their content. Baseline files retain their original versions and bytes. QE1 reads versions
+1.0 and 1.1 outside the current schema; QR22 refuses a confined baseline before
+collection. Each converted baseline is validated against its own version's schema.
 The converter removes citations to retired rules, adds `expect.rule` when needed,
 and rejects an empty rule list or a `covers` tag naming an undefined rule.
-The route inventory has 293 real, 10 fault and 16 reason entries; case-963 is a
+The route inventory has 281 real, 10 fault and 28 reason entries; case-963 is a
 reason entry because resolves-home only exercised the retired macOS profile.
+Case-947 is a reason entry because QS1 now accepts its version 1.5; turning
+that version-rejection case into a QS14 grade would test a different rule.
 
 | Case | Purpose under the current rules |
 |---|---|
@@ -909,3 +912,21 @@ The baseline comparison pilot deliberately retains its confined baseline. QR22 r
 it; it does not exercise a completed comparison against a 2.0 baseline. Making
 that baseline current would change the case's input and requires a separately
 authored case and independent expectation.
+
+The following sealed cases also have route `reason`. Their expected observations
+needed the retired confinement; replacing those observations would give each a
+different purpose. No expectation is taken from a new engine run.
+
+| Cases | Retired observation and current rule |
+|---|---|
+| case-080, case-082, case-098 | Network attempt or listener killed by QH10/QH11 and the old QO3 confinement branch; isolation §5 now permits network use. QS7 cannot enforce an offline setting. |
+| case-081 | Child creation killed by QH10/QH11; QH23 ends groups but does not forbid creation. |
+| case-083, case-084, case-085 | Outside-home read or write killed by QH10/QH11; isolation §5 permits it, and QH34 observes only declared places. |
+| case-086, case-097 | Signalling a process or reading its environment killed by QH10/QH11; no current rule observes either. QH12 limits inherited variables only. |
+| case-087 | Forging access time prevented by QH10/QH11; QH27 now explicitly calls that possible and QP11 uses only the sign. |
+| case-814 | Remote delete killed by QH10/QH11 and the old QO3 branch. The 2.0 recording has no local deletion or refusal text, so QP21 row 10 cannot measure the remote guard. A live case would need its own inputs and expectation. |
+
+Case-060 and case-091 drop the old coverage tags `order:QS5>QA7` and
+`order:QS5>QD4`: QO8 now stands between those guards. Neither case exercises
+QO8, so neither claims a replacement ordering pair. Their expectations stay
+unchanged.

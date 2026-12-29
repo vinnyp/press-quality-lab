@@ -94,3 +94,5 @@ The owner approved this text without reading it. These are the points where the 
 
 - case-071 takes route `reason`: it expected judge rule N1's `test_run`, which refuses an anchor of a scripted run. Every offline case is now a real run, so no offline grade can reach it.
 - case-963 takes route `reason`: resolves-home only exercised the retired QH15 macOS profile, and its system-dependent source violates QT5.
+- case-080 to case-087, case-097, case-098 and case-814 take route `reason`: each expected the confinement to stop the program (the network, a child process, another process, a file outside its home, or a changed access time). The rules now allow all of these, and [isolation.md](isolation.md) §5 says so.
+- case-947 takes route `reason`: it expected subject file version 1.5 to be rejected, and QS1 now reads that version.

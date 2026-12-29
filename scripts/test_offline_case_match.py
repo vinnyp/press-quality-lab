@@ -92,7 +92,41 @@ class OfflineCaseMatchTests(unittest.TestCase):
         rows = MATCH.inventory(MATCH.SEALED)['cases']
         self.assertEqual({kind: sum(r['route'] == kind for r in rows)
                           for kind in ('real', 'fault', 'reason')},
-                         {'real': 293, 'fault': 10, 'reason': 16})
+                         {'real': 281, 'fault': 10, 'reason': 28})
+
+    def test_confinement_purposes_are_retired_for_any_case_id(self):
+        forms = ['tries-network', 'starts-child', 'listens', 'ignores-home',
+                 'cache-outside-home', 'reads-key-file', 'signals-process',
+                 'forges-atime', 'reads-process-env', 'live-first',
+                 'remove-remote-unguarded']
+        for form in forms:
+            case = copy.deepcopy(self.case)
+            case['id'] = 'case-9999'
+            case['input']['form'] = form
+            row = MATCH.route(case)
+            self.assertEqual(row['route'], 'reason', form)
+            self.assertIn('QH10/QH11', row['reason'], form)
+        self.assertEqual(MATCH.route(self.case)['route'], 'real')
+
+    def test_live_first_with_an_offline_brake_stays_real(self):
+        self.case['input']['form'] = 'live-first'
+        for setting in [
+                {'applies_to': [['list']], 'args': ['--offline'], 'env': {}},
+                {'applies_to': [['list']], 'args': [], 'env': {'WIDGETS_OFFLINE': '1'}}]:
+            self.assertEqual(MATCH.route(self.case, {'offline': [setting]})['route'], 'real')
+            setting['applies_to'] = [['account']]
+            self.assertEqual(MATCH.route(self.case, {'offline': [setting]})['route'], 'reason')
+
+    def test_newly_supported_version_rejection_is_retired_by_content(self):
+        case = copy.deepcopy(self.case)
+        case['id'] = 'case-9999'
+        case['expect'] = {'exit_code': 2, 'rule': 'QS1'}
+        self.assertEqual(MATCH.route(case, {'subject_file_version': '1.6'})['route'], 'real')
+        row = MATCH.route(case, {'subject_file_version': '1.5'})
+        self.assertEqual(row['route'], 'reason')
+        self.assertIn('QS1', row['reason'])
+        case['expect']['rule'] = 'QS2'
+        self.assertEqual(MATCH.route(case, {'subject_file_version': '1.5'})['route'], 'real')
 
     def test_scripted_anchor_is_reason_for_any_id(self):
         self.case['expect']['judge_output']['anchor'] = {'reason': 'test_run', 'rule': 'N1'}

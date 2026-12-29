@@ -49,8 +49,8 @@ func encode(v any) ([]byte, error) {
 	return append(b, '\n'), err
 }
 
-// conversion retains sealed ancillary inputs except the explicitly upgraded
-// foreign-baseline envelope. Changed expectations come from caseassembly's
+// conversion retains sealed ancillary inputs, including baseline versions.
+// Changed expectations come from caseassembly's
 // independent oracle, with real tiers assigned under QE9.
 func conversion(root, id string) (map[string][]byte, error) {
 	if !regexp.MustCompile(`^case-([0-9]{3}|[1-9][0-9]{3})$`).MatchString(id) {
@@ -123,10 +123,10 @@ func conversion(root, id string) (map[string][]byte, error) {
 		return nil, fmt.Errorf("subject: %w", err)
 	}
 	var subject, preimages, behaviour, baseline map[string]any
-	if err := decode(subjectBytes, &subject); err != nil {
+	if err := decode(subjectBytes, &subject); err != nil && completed.Kind == "judge-checked" {
 		return nil, fmt.Errorf("subject: %w", err)
 	}
-	if subject["subject_file_version"] != "1.5" {
+	if subject["subject_file_version"] != "1.5" && !caseassembly.PreserveOfflineSubject(c) {
 		return nil, fmt.Errorf("subject_file_version cannot be converted without changing the tested input")
 	}
 	if completed.Kind == "judge-checked" {
@@ -189,7 +189,11 @@ func conversion(root, id string) (map[string][]byte, error) {
 	sourceInput := document["input"].(map[string]any)
 	delete(sourceInput, "host")
 	delete(sourceInput, "verifier")
-	files[c.Input.SubjectFile] = append(bytes.TrimRight(subjectBytes, "\n"), '\n')
+	if caseassembly.PreserveOfflineSubject(c) {
+		files[c.Input.SubjectFile] = subjectBytes
+	} else {
+		files[c.Input.SubjectFile] = append(bytes.TrimRight(subjectBytes, "\n"), '\n')
+	}
 	// QE19 excludes descriptive expected/observed values from comparison, but
 	// the complete judge-input schema still requires them and the evaluator.
 	if completed.Kind == "judge-checked" {
@@ -226,18 +230,6 @@ func conversion(root, id string) (map[string][]byte, error) {
 		delete(files, "input.json")
 		delete(files, "preimages.json")
 	}
-	// Baseline 1.0/1.1 envelopes predate the current schema. A QR22 case
-	// retains its confined-baseline meaning in a 1.5 envelope: entries,
-	// preimages and standings are unchanged, and it remains foreign.
-	if c.Input.Baseline != nil && completed.Expect["rule"] == "QR22" &&
-		(baseline["baseline_version"] == "1.0" || baseline["baseline_version"] == "1.1") {
-		baseline["baseline_version"], baseline["spec_version"] = "1.5", "1.5"
-		baseline["lane"], baseline["live_preimages"] = "offline", map[string]any{}
-		files[*c.Input.Baseline], err = encode(baseline)
-		if err != nil {
-			return nil, err
-		}
-	}
 	files["case.json"], err = encode(document)
 	return files, err
 }
@@ -246,6 +238,10 @@ func conversion(root, id string) (map[string][]byte, error) {
 // computes the three digests, so an edit to a rule must not change a case.
 func neutralRuleDigests(expect map[string]any) error {
 	report, _ := expect["report"].(map[string]any)
+	// QE23 permits null when the run ends before the rules list is parsed.
+	if value, present := report["rules"]; present && value == nil {
+		return nil
+	}
 	rules, _ := report["rules"].(map[string]any)
 	for _, name := range []string{"judge", "conformance", "steering"} {
 		entry, ok := rules[name].(map[string]any)
@@ -440,7 +436,14 @@ func currentRules(root, id string, document, expect map[string]any) error {
 	}
 	document["rules"] = rules
 	ruleTag := regexp.MustCompile(`Q[A-Z]+[0-9]+`)
+	covers := []any{}
 	for _, tag := range document["covers"].([]any) {
+		// Section 2 now puts QO8 between QS5 and these later guards.
+		// The old cases do not exercise QO8, so claim no replacement pair.
+		if tag == "order:QS5>QA7" || tag == "order:QS5>QD4" {
+			continue
+		}
+		covers = append(covers, tag)
 		for _, rule := range ruleTag.FindAllString(tag.(string), -1) {
 			if !defined[rule] {
 				return fmt.Errorf("%s: covers tag %s names undefined rule %s", id, tag, rule)
@@ -448,6 +451,7 @@ func currentRules(root, id string, document, expect map[string]any) error {
 		}
 	}
 
+	document["covers"] = covers
 	return nil
 }
 

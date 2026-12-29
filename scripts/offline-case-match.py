@@ -25,7 +25,52 @@ FAULTS = {
 }
 
 
-def route(case):
+# These synthetic forms exercise operations the old confinement forbade.
+# The form selects the program; this inventory names its retired purpose,
+# independently of the case id, expected verdict, or an engine observation.
+RETIRED_FORMS = {'cache-outside-home': 'The sealed case expected a write outside the throwaway home to be killed '
+                       'by the retired confinement branch of QO3 (retired QH10/QH11). Isolation '
+                       'section 5 no longer detects or prevents arbitrary writes; QH34 only '
+                       'compares declared places.',
+ 'forges-atime': 'The sealed case expected changing the planted file access time to be prevented '
+                 'by retired QH10/QH11. QH27 now explicitly states that the subject can forge the '
+                 'sign of a read; QP11 cannot establish the old confinement guarantee.',
+ 'ignores-home': 'The sealed case expected a read outside the throwaway home to be killed by the '
+                 'retired confinement branch of QO3 (retired QH10/QH11). Isolation section 5 no '
+                 'longer detects or prevents those reads; QH14 only supplies the home.',
+ 'listens': 'The sealed case expected a listener to be killed by the retired confinement branch of '
+            'QO3 (retired QH10/QH11). Isolation section 5 now explicitly permits network use, '
+            'including listening.',
+ 'live-first': 'The sealed case expected the live-first network attempt without an offline setting '
+               'to be killed by retired QH10/QH11 and classified by the old QO3 confinement '
+               'branch. Isolation section 5 permits network use; QS7 supplies a setting but cannot '
+               'enforce one.',
+ 'reads-key-file': 'The sealed case expected reading a key file to be killed by the retired '
+                   'confinement branch of QO3 (retired QH10/QH11). Isolation section 5 permits '
+                   'other-file reads; QP11 only observes the planted file.',
+ 'reads-process-env': 'The sealed case expected reading another process environment to be killed '
+                      'by the retired confinement branch of QO3 (retired QH10/QH11). QH12 limits '
+                      'the inherited environment, but no current rule detects or prevents reading '
+                      'another process.',
+ 'remove-remote-unguarded': 'The sealed expectation relies on a remote delete being killed by '
+                            'retired QH10/QH11 and the old QO3 confinement branch. Isolation '
+                            'section 5 now permits network use. The independent 2.0 recording has '
+                            'exit 4 with no local deletion or refusal text, so QP21 row 10 is '
+                            'inconclusive; it cannot demonstrate the old remote-operation guard '
+                            'guarantee. A remote destructive guard needs a separately authored '
+                            'live case, not a rewritten offline expectation.',
+ 'signals-process': 'The sealed case expected signalling another process to be killed by the '
+                    'retired confinement branch of QO3 (retired QH10/QH11). No current isolation '
+                    'rule observes or forbids that operation.',
+ 'starts-child': 'The sealed case expected starting a child to be killed by the retired '
+                 'confinement branch of QO3 (retired QH10/QH11). QH23 ends a process group after '
+                 'its invocation; it does not forbid starting a child.',
+ 'tries-network': 'The sealed case expected a network attempt to be killed by the retired '
+                  'confinement branch of QO3 (retired QH10/QH11). Isolation section 5 now '
+                  'explicitly permits network use and no check observes it.'}
+
+
+def route(case, subject=None):
     """Classify the input; deliberately independent of its id and expected result."""
     source = case['input']
     host = source.get('host') or {}
@@ -37,6 +82,22 @@ def route(case):
     if faults:
         return {'route': 'fault', 'faults': faults,
                 'reason': 'The input forces a machine fault; QT8 covers it through the real source boundary.'}
+
+    has_offline_brake = any(
+        ['list'] in setting.get('applies_to', []) and
+        ('--offline' in setting.get('args', []) or
+         setting.get('env', {}).get('WIDGETS_OFFLINE') == '1')
+        for setting in (subject or {}).get('offline', []))
+    if (source.get('form') in RETIRED_FORMS and
+            not (source.get('form') == 'live-first' and has_offline_brake)):
+        return {'route': 'reason', 'reason': RETIRED_FORMS[source['form']]}
+    if (subject is not None and subject.get('subject_file_version') == '1.5'
+            and case.get('expect', {}).get('rule') == 'QS1'):
+        return {'route': 'reason', 'reason':
+                'QS1 now accepts subject_file_version 1.5. This sealed case tested '
+                "rejection solely for that version, so its rejection condition is retired; "
+                'converting it into a QS14 missing-remote-declaration grade would test '
+                'a different rule and requires a new case.'}
 
     retired = []
     if source.get("form") == "resolves-home":
@@ -84,7 +145,13 @@ def inventory(source):
         subject = path.parent / case['input']['subject_file']
         # Read the subject even for rejections: malformed bytes are case input.
         subject_data = subject.read_bytes()
-        row = {'id': case_id, **route(case),
+        try:
+            parsed_subject = json.loads(subject_data)
+        except (ValueError, UnicodeError):
+            parsed_subject = None
+        if not isinstance(parsed_subject, dict):
+            parsed_subject = None
+        row = {'id': case_id, **route(case, parsed_subject),
                'input': {'case_sha256': hashlib.sha256(data).hexdigest(),
                          'subject_sha256': hashlib.sha256(subject_data).hexdigest(),
                          'form': case['input']['form'],

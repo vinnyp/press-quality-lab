@@ -29,6 +29,7 @@ func TestCurrentRules(t *testing.T) {
 		want   []any
 		fault  string
 	}{
+		{"nonadjacent", []any{"QS1"}, map[string]any{}, []any{"order:QS5>QA7", "order:QS5>QD4"}, []any{"QS1"}, ""},
 		{"filter", []any{"QS1", "QT2"}, map[string]any{}, []any{}, []any{"QS1"}, ""},
 		{"add", []any{"QT2"}, map[string]any{"rule": "QR22"}, []any{}, []any{"QR22"}, ""},
 		{"once", []any{"QR22"}, map[string]any{"rule": "QR22"}, []any{}, []any{"QR22"}, ""},
@@ -47,6 +48,9 @@ func TestCurrentRules(t *testing.T) {
 			}
 			if err != nil {
 				t.Fatal(err)
+			}
+			if len(doc["covers"].([]any)) != 0 {
+				t.Fatalf("retired ordering tags remain: %v", doc["covers"])
 			}
 			if !reflect.DeepEqual(doc["rules"], row.want) {
 				t.Fatalf("got %v, want %v", doc["rules"], row.want)
