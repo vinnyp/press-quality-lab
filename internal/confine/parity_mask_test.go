@@ -97,7 +97,14 @@ func (p *parityCapture) afterObserve(key observe.Key, spec observe.Spec, _ obser
 
 func TestParityAfterObserve(t *testing.T) {
 	// QT5, QE18: masking validates raw digests and owns the producer's mutable facts.
-	home := t.TempDir()
+	workspace, err := throwaway.Create(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := filepath.Join(workspace.Path(), "home")
+	if err := throwaway.EmptyHome(home, workspace); err != nil {
+		t.Fatal(err)
+	}
 	canary := "pqlcanary0123456789abcdef0123456789abcdef"
 	payload := []byte(canary + "\n")
 	if err := os.WriteFile(filepath.Join(home, "debug.log"), payload, 0600); err != nil {
@@ -115,7 +122,7 @@ func TestParityAfterObserve(t *testing.T) {
 	spec := observe.Spec{HomePath: home, Canary: canary}
 	key := observe.Key{}
 	fresh := func() *parityCapture {
-		p := &parityCapture{source: parityObserveRun{raw}}
+		p := &parityCapture{source: parityObserveRun{raw}, workspace: workspace}
 		if _, err := p.Observe(key, spec); err != nil {
 			t.Fatal(err)
 		}

@@ -52,7 +52,7 @@ func (w *Workspace) stageRelay(engine string, beforeOpen func()) (c LiveCopy, er
 	if err = checkRelayFD(in, false); err != nil {
 		return LiveCopy{}, err
 	}
-	dir, err := os.MkdirTemp(w.path, "staging-")
+	dir, err := w.temporaryDirectory()
 	if err != nil {
 		return LiveCopy{}, err
 	}

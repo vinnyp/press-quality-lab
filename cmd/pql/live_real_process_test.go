@@ -314,7 +314,7 @@ func TestLiveSourceRealScenario(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, err := throwaway.SnapshotHome(home)
+	before, err := throwaway.SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -536,7 +536,7 @@ func testErrorPathSources(t *testing.T, scenario string, source *liveCommandSour
 							t.Fatal(err)
 						}
 					}
-					before, err := throwaway.SnapshotHome(home)
+					before, err := throwaway.SnapshotHomeStandalone(home)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -618,7 +618,7 @@ func testKeyLeakSources(t *testing.T, scenario string, source *liveCommandSource
 				if err != nil {
 					t.Fatal(err)
 				}
-				before, err := throwaway.SnapshotHome(home)
+				before, err := throwaway.SnapshotHomeStandalone(home)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -690,7 +690,7 @@ func testSyncEngineWire(t *testing.T, scenario string, source *liveCommandSource
 				if err != nil {
 					t.Fatal(err)
 				}
-				before, err := throwaway.SnapshotHome(home)
+				before, err := throwaway.SnapshotHomeStandalone(home)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -999,7 +999,7 @@ func testAuthoredSources(t *testing.T, scenario string, source *liveCommandSourc
 				key = plan.ProbeKey("bare", nil, words, 1)
 			}
 			home := filepath.Join(w.Path(), "authored_"+string(mode))
-			if err := throwaway.PrepareLiveHome(home); err != nil {
+			if err := throwaway.PrepareLiveHomeStandalone(home); err != nil {
 				t.Fatal(err)
 			}
 			spec := observe.Spec{HomePath: home, BudgetSeconds: 10, NeedsCredential: true, Preimage: pre}

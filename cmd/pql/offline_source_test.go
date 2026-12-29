@@ -58,7 +58,7 @@ func offlineTestSourceMode(t *testing.T, script, input string, mode os.FileMode)
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, err := throwaway.SnapshotHome(home)
+	before, err := throwaway.SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestOfflineSourcePlantedAndLeaks(t *testing.T) {
 }
 func offlineTestSnapshot(t *testing.T, home string) observe.HomeSnapshot {
 	t.Helper()
-	v, err := throwaway.SnapshotHome(home)
+	v, err := throwaway.SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}

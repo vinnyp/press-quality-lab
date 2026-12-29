@@ -58,6 +58,9 @@ func runAttribution(run observe.Run) observe.Attribution {
 }
 
 func probeEnd(c observe.Controls, run observe.Run) Result {
+	if run.HomeUnavailable {
+		return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 7}
+	}
 	switch runAttribution(run) {
 	case observe.CouldNotStart:
 		return Result{Outcome: NotObserved, Reason: "could_not_start", Level: 7}

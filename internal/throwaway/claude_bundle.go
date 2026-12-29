@@ -59,7 +59,7 @@ func (w *Workspace) stageClaudeWithDirectoryOpen(executable string, beforeOpen, 
 		return c, "", fmt.Errorf("%w: %w", ErrClaudeExecutableMissing, statErr)
 	}
 	defer func() { err = classifyClaudeCopyError(executable, err) }()
-	directory, err := os.MkdirTemp(w.path, "staging-claude-")
+	directory, err := w.temporaryDirectory()
 	if err != nil {
 		return c, "", err
 	}

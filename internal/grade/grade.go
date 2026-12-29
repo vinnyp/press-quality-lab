@@ -1306,7 +1306,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	if d.Collect == nil {
 		d.Collect = func(p plan.Plan, source observe.Source) ([]collect.Check, error) {
-			return collect.Collect(p, source, collect.Options{RunDirectory: workspace.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory, PathCreated: d.PathCreated})
+			return collect.Collect(p, source, collect.Options{Workspace: workspace, RunDirectory: workspace.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory, PathCreated: d.PathCreated})
 		}
 	}
 	tracked := &controlsSource{Source: source}

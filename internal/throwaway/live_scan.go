@@ -18,8 +18,8 @@ type LiveScanOptions struct {
 }
 
 // ScanLiveHome inspects a used home without changing its permissions.
-func ScanLiveHome(home string, o LiveScanOptions, workspace ...*Workspace) (ScanResult, error) {
-	return scanLiveHomeWith(home, o, max(FileScanLimit, o.StoreMax), TotalScanLimit+o.StoreMax, temporaryHomeHooks(workspace...))
+func ScanLiveHome(home string, o LiveScanOptions, workspace *Workspace) (ScanResult, error) {
+	return scanLiveHomeWith(home, o, max(FileScanLimit, o.StoreMax), TotalScanLimit+o.StoreMax, temporaryHomeHooks(workspace))
 }
 func scanLiveHome(home string, o LiveScanOptions, fileLimit, totalLimit int64) (out ScanResult, err error) {
 	return scanLiveHomeWith(home, o, fileLimit, totalLimit, defaultHomeHooks(openHomeFile))

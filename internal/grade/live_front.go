@@ -561,7 +561,7 @@ func approvalDecimal(s string, point bool) bool {
 
 // liveCollect owns the transport closer before collection can invoke a subject.
 func liveCollect(p plan.Plan, source observe.LiveSource, w *throwaway.Workspace, d Dependencies, planned Planned) ([]collect.Check, error) {
-	return collect.CollectLive(p, source, collect.Options{RunDirectory: w.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory, PathCreated: d.PathCreated})
+	return collect.CollectLive(p, source, collect.Options{Workspace: w, RunDirectory: w.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory, PathCreated: d.PathCreated})
 }
 
 // liveJudgeCounts reads the judge's results, never evidence-side resolutions.

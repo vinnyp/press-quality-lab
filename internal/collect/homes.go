@@ -72,6 +72,15 @@ func (s *homeSource) close() error {
 		err = closer.CloseMCP()
 	}
 	if s.workspace != nil {
+		if s.options.Workspace != nil {
+			root, openErr := s.workspace.OpenHome(s.workspace.Path())
+			if openErr != nil {
+				// The run owner reclaims both the replacement and any renamed subtree.
+				// Its bounded cleanup still decides QE20, including mounted entries.
+				return err
+			}
+			err = errors.Join(err, root.Close())
+		}
 		err = errors.Join(err, s.workspace.Remove())
 	}
 	return err
@@ -82,13 +91,19 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 		return "", &plan.Fault{Rule: "QE20", Cause: "run directory required"}
 	}
 	if s.workspace == nil {
-		w, err := throwaway.Create(s.options.RunDirectory)
+		var w *throwaway.Workspace
+		var err error
+		if s.options.Workspace != nil {
+			w, err = s.options.Workspace.Child()
+		} else {
+			w, err = throwaway.Create(s.options.RunDirectory)
+		}
 		if err != nil {
 			return "", err
 		}
 		s.workspace = w
 	}
-	w, err := throwaway.Create(s.workspace.Path())
+	w, err := s.workspace.Child()
 	if err != nil {
 		return "", err
 	}
@@ -138,7 +153,7 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 		s.options.PathCreated(filepath.Join(home, ".pql-tmp"))
 	}
 	if fixtures {
-		if err := applyHomeFixtures(home, s.options); err != nil {
+		if err := applyHomeFixtures(home, s.options, s.workspace); err != nil {
 			return "", err
 		}
 	}
@@ -302,11 +317,15 @@ func (s *homeSource) storeControl(ch plan.Check) (result *bool, err error) {
 	}
 	return &detected, nil
 }
-func assertBackdated(spec observe.Spec) error {
+func assertBackdated(spec observe.Spec, workspace *throwaway.Workspace) error {
 	if spec.PlantedPath == "" {
 		return nil
 	}
-	facts, err := throwaway.InspectFile(spec.PlantedPath)
+	name, err := filepath.Rel(spec.HomePath, spec.PlantedPath)
+	if err != nil {
+		return err
+	}
+	facts, err := throwaway.InspectHomeFile(spec.HomePath, name, workspace)
 	if err != nil {
 		return err
 	}
@@ -344,7 +363,7 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 	}
 	prepared, err := s.prepare(ch, key, spec, "")
 	if err != nil {
-		return observe.Run{}, err
+		return s.preparationFailure(key, spec, err)
 	}
 	if prepared.HomeKind != "runbook" {
 		defer func() { err = errors.Join(err, s.removeHome(prepared.HomePath)) }()
@@ -352,11 +371,11 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 	if decide.CommonCheck(ch).Preimage["probe"] == "store_unchanged" {
 		prepared.StoreControl, err = s.storeControl(ch)
 		if err != nil {
-			return observe.Run{}, err
+			return s.preparationFailure(key, spec, err)
 		}
 	}
-	if err := assertBackdated(prepared); err != nil {
-		return observe.Run{}, err
+	if err := assertBackdated(prepared, s.workspace); err != nil {
+		return s.preparationFailure(key, spec, err)
 	}
 	run, err := s.source.Observe(key, prepared)
 	if !ch.Mode.IsLive() && key["computation"] != nil {
@@ -409,7 +428,18 @@ func (s *homeSource) removeHome(home string) error {
 	if w == nil {
 		return nil
 	}
-	if err := w.Remove(); err != nil {
+	// A replaced collection workspace is cleaned by the run's outer owner.
+	// Never reopen a child's parent through the replacement's pathname.
+	root, err := s.workspace.OpenHome(s.workspace.Path())
+	if err != nil {
+		delete(s.homes, home)
+		return nil
+	}
+	err = root.Close()
+	if err == nil {
+		err = w.Remove()
+	}
+	if err != nil {
 		return err
 	}
 	delete(s.homes, home)
@@ -437,4 +467,12 @@ func sharedCLI(ch plan.Check, key observe.Key) bool {
 		}
 	}
 	return false
+}
+
+func (s *homeSource) preparationFailure(key observe.Key, spec observe.Spec, err error) (observe.Run, error) {
+	if !errors.Is(err, throwaway.ErrWorkspaceUnavailable) {
+		return observe.Run{}, err
+	}
+	spec.HomeUnavailable = true
+	return s.source.Observe(key, spec)
 }

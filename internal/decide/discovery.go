@@ -43,6 +43,9 @@ func (d *Discovery) hasDiscoveryRequest() bool {
 
 // DiscoveryInvocation decides only QO1 to QO4, leaving every other end to QD5.
 func DiscoveryInvocation(ch plan.Check, c observe.Controls, run observe.Run) Result {
+	if run.HomeUnavailable {
+		return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 7}
+	}
 	if ch.Mode.IsLive() {
 		r := liveInvocationOutcome(ch, run, Evidence{})
 		if r.FailureKind == "crashed" || r.FailureKind == "wrong_exit" || run.End.EngineKilled && r.Reason == "harness_fault" && r.Cause == "" {

@@ -6,9 +6,9 @@ import (
 	"syscall"
 )
 
-func temporaryHomeHooks(workspace ...*Workspace) homeHooks {
+func temporaryHomeHooks(workspace *Workspace) homeHooks {
 	h := defaultHomeHooks(openHomeFile)
-	h.root = func(home string) (*os.Root, error) { return openTemporaryHome(home, workspace...) }
+	h.root = func(home string) (*os.Root, error) { return openTemporaryHome(home, workspace) }
 	return h
 }
 

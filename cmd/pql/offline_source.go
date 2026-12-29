@@ -146,6 +146,9 @@ func (s *offlineSource) Controls() (observe.Controls, error) {
 }
 
 func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe.Run, err error) {
+	if spec.HomeUnavailable {
+		return unreadableHomeRun(spec), nil
+	}
 	defer func() {
 		if err != nil {
 			var fault *grade.Error
@@ -224,7 +227,7 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 	// invocation. That is unavailable evidence, not an engine failure.
 	homeRoot, homeErr := s.workspace.OpenHome(spec.HomePath)
 	if homeErr != nil {
-		return unreadableHomeRun(), nil
+		return unreadableHomeRun(spec), nil
 	}
 	if err := homeRoot.Close(); err != nil {
 		return run, err

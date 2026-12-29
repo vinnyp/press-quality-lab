@@ -51,6 +51,9 @@ func InvocationOutcome(ch plan.Check, c observe.Controls, run observe.Run) Resul
 }
 
 func invocationOutcome(ch plan.Check, c observe.Controls, run observe.Run, e Evidence) Result {
+	if run.HomeUnavailable {
+		return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 7}
+	}
 	if ch.Mode.IsLive() {
 		return liveInvocationOutcome(ch, run, e)
 	}

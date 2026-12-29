@@ -59,7 +59,7 @@ func TestExcludedEntriesNeverReachSource(t *testing.T) {
 		command["must_not_run"] = "requires input"
 		tool := discoveryObject(discoveryArray(mcp["tools"])[0])
 		tool["must_not_run"] = "requires input"
-		snapshot, err := throwaway.SnapshotHome("../../testdata/live-subject/assets/" + homeText(sub["seed"]))
+		snapshot, err := throwaway.SnapshotHomeStandalone("../../testdata/live-subject/assets/" + homeText(sub["seed"]))
 		if err != nil {
 			t.Fatal(err)
 		}

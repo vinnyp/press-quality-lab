@@ -22,6 +22,10 @@ import (
 
 // reviewOffline runs the real source, collector and judge with test-owned homes.
 func reviewOffline(t *testing.T, s *offlineSource, sub subject.File, home, account string, inspect ...func([]collect.Check)) (int, store.Record, error) {
+	return reviewOfflineUsing(t, s, sub, home, account, nil, inspect...)
+}
+
+func reviewOfflineUsing(t *testing.T, s *offlineSource, sub subject.File, home, account string, wrap func(observe.Source) observe.Source, inspect ...func([]collect.Check)) (int, store.Record, error) {
 	t.Helper()
 	t.Setenv("HOME", home)
 	file := filepath.Join(filepath.Dir(s.resolver.Subject.Executable), "subject.json")
@@ -40,11 +44,14 @@ func reviewOffline(t *testing.T, s *offlineSource, sub subject.File, home, accou
 			if actual != nil {
 				actual.guardAccountHome = account
 			}
+			if wrap != nil && err == nil {
+				return wrap(actual), func() error { return nil }, nil
+			}
 			return actual, func() error { return nil }, err
 		},
 		Judge: judge.Judge, Write: func(r store.Record) error { saved = r; return nil },
 		Collect: func(p plan.Plan, source observe.Source) ([]collect.Check, error) {
-			checks, err := collect.Collect(p, source, collect.Options{RunDirectory: actual.workspace.Path()})
+			checks, err := collect.Collect(p, source, collect.Options{Workspace: actual.workspace, RunDirectory: actual.workspace.Path()})
 			if err == nil {
 				for _, check := range inspect {
 					check(checks)

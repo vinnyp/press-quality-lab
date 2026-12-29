@@ -19,7 +19,7 @@ func TestRefusalPartialInspection(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	before, err := SnapshotHome(home)
+	before, err := SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,7 +20,9 @@ type End struct {
 type Run struct {
 	// GroupLeft means QH23 could not end the process group within five seconds.
 	GroupLeft bool
-	Live      *LiveFacts
+	// HomeUnavailable means the identity-checked home could not be opened.
+	HomeUnavailable bool
+	Live            *LiveFacts
 	// BytesDropped marks deliberately discarded capture bytes; this run cannot be projected.
 	BytesDropped   bool
 	Details        RunDetails

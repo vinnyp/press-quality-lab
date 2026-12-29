@@ -24,8 +24,8 @@ type NamedFile struct {
 }
 
 // WriteHomeFiles writes only within a home through a rooted handle.
-func WriteHomeFiles(home string, files []NamedFile, workspace ...*Workspace) (err error) {
-	root, err := openTemporaryHome(home, workspace...)
+func WriteHomeFiles(home string, files []NamedFile, workspace *Workspace) (err error) {
+	root, err := openTemporaryHome(home, workspace)
 	if err != nil {
 		return err
 	}
@@ -50,8 +50,8 @@ func WriteHomeFiles(home string, files []NamedFile, workspace ...*Workspace) (er
 }
 
 // EmptyHome creates the home and its private temporary directory.
-func EmptyHome(home string, workspace ...*Workspace) (err error) {
-	root, err := makeHomeRoot(home, workspace...)
+func EmptyHome(home string, workspace *Workspace) (err error) {
+	root, err := makeHomeRoot(home, workspace)
 	if err != nil {
 		return err
 	}
@@ -68,8 +68,8 @@ func EmptyHome(home string, workspace ...*Workspace) (err error) {
 
 // PlantGivenCanary replaces exactly one token and returns the written digest.
 // It deliberately does not backdate: the before-snapshot must precede that.
-func PlantGivenCanary(home, name, token, canary string, workspace ...*Workspace) (digest string, err error) {
-	root, err := openTemporaryHome(home, workspace...)
+func PlantGivenCanary(home, name, token, canary string, workspace *Workspace) (digest string, err error) {
+	root, err := openTemporaryHome(home, workspace)
 	if err != nil {
 		return "", err
 	}
@@ -108,8 +108,8 @@ func PlantGivenCanary(home, name, token, canary string, workspace ...*Workspace)
 }
 
 // BackdatePlanted changes metadata only, after the before-snapshot.
-func BackdatePlanted(home, name string, workspace ...*Workspace) (facts FileFacts, err error) {
-	root, err := openTemporaryHome(home, workspace...)
+func BackdatePlanted(home, name string, workspace *Workspace) (facts FileFacts, err error) {
+	root, err := openTemporaryHome(home, workspace)
 	if err != nil {
 		return facts, err
 	}
@@ -124,12 +124,12 @@ func BackdatePlanted(home, name string, workspace ...*Workspace) (facts FileFact
 	if err := root.Chtimes(name, info.ModTime().Add(-24*time.Hour), info.ModTime()); err != nil {
 		return facts, err
 	}
-	return InspectHomeFile(home, name, workspace...)
+	return InspectHomeFile(home, name, workspace)
 }
 
 // AppendStoreControl appends one byte only to the declared regular store.
-func AppendStoreControl(home, name string, workspace ...*Workspace) (err error) {
-	root, err := openTemporaryHome(home, workspace...)
+func AppendStoreControl(home, name string, workspace *Workspace) (err error) {
+	root, err := openTemporaryHome(home, workspace)
 	if err != nil {
 		return err
 	}

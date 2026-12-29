@@ -131,7 +131,7 @@ func TestKeyLeakFile(t *testing.T) {
 		{"broad", value, 0644, true}, {"group_read", value, 0640, true}, {"group_write", value, 0660, true}, {"two_newlines", value + "\n\n", 0600, true}, {"other", value + "x", 0600, true},
 	} {
 		t.Run(r.name, func(t *testing.T) {
-			home := t.TempDir()
+			workspace, home := keyLeakTestHome(t)
 			if e := os.WriteFile(filepath.Join(home, "auth"), []byte(r.content), r.mode); e != nil {
 				t.Fatal(e)
 			}
@@ -140,7 +140,7 @@ func TestKeyLeakFile(t *testing.T) {
 			}
 			cfg := relaywire.Config{Credentials: []relaywire.Credential{{Env: "SYNTH", Secret: true, Values: []string{value}}}}
 			c := newKeyLeakCollector(cfg, livemask.New([]livemask.Credential{{Value: value, Secret: true}}, nil).Subset([]string{value}))
-			c.home(home, strictjson.Object{"key_file": strictjson.Object{"path": "auth"}}, "", map[string]string{"SYNTH": value}, cfg)
+			c.home(home, strictjson.Object{"key_file": strictjson.Object{"path": "auth"}}, "", map[string]string{"SYNTH": value}, cfg, workspace)
 			got := c.result()
 			if got.Found != r.found || got.ScanBound {
 				t.Fatalf("scan %+v", got)
@@ -296,15 +296,15 @@ func TestKeyLeakNotSecretShape(t *testing.T) {
 }
 
 func TestU19gSharedHome(t *testing.T) {
-	home := t.TempDir()
+	workspace, home := keyLeakTestHome(t)
 	cfg := relaywire.Config{Credentials: []relaywire.Credential{{Env: "SUPPLIED", Secret: true}}}
 	c := newKeyLeakCollector(cfg, nil)
 	l := strictjson.Object{"key_file": strictjson.Object{"path": "auth"}}
-	c.home(home, l, "", map[string]string{"SUPPLIED": "earlier_value"}, cfg)
+	c.home(home, l, "", map[string]string{"SUPPLIED": "earlier_value"}, cfg, workspace)
 	if err := os.WriteFile(filepath.Join(home, "auth"), []byte("earlier_value\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	c.home(home, l, "", map[string]string{"SUPPLIED": "later_value"}, cfg)
+	c.home(home, l, "", map[string]string{"SUPPLIED": "later_value"}, cfg, workspace)
 	if got := c.result(); got.Found || got.ScanBound {
 		t.Fatalf("shared home %+v", got)
 	}

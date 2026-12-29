@@ -149,12 +149,12 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 		a, err := observe.OfflineAttribute(run)
 		if ch.Mode.IsLive() {
 			a, err = observe.Exited, nil
-			if run.CopyChanged {
+			if run.CopyChanged || run.HomeUnavailable {
 				a = observe.CouldNotStart
 			} else if run.Live == nil {
 				return nil, nil, &plan.Fault{Rule: "QL8", Cause: "live discovery lacks final facts"}
 			}
-			if run.CopyChanged || run.Live.CouldNotStart {
+			if run.CopyChanged || run.HomeUnavailable || run.Live.CouldNotStart {
 				a = observe.CouldNotStart
 			} else if observe.LiveEngineEnded(run.End, run.Live.Timing) || run.End.Signal != 0 || run.End.SignalName != "" {
 				a = observe.Crashed

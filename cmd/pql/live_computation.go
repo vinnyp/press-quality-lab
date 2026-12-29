@@ -65,9 +65,9 @@ func (s *liveCommandSource) invokeComputation(key observe.Key, spec observe.Spec
 			declared[name] = liveString(v)
 		}
 	}
-	home, err := filepath.EvalSymlinks(spec.HomePath)
+	home, err := s.process.Workspace.ResolveHome(spec.HomePath)
 	if err != nil {
-		return run, err
+		return unreadableHomeRun(spec), nil
 	}
 	var input *os.File
 	if len(spec.ExchangeReads) > 0 {

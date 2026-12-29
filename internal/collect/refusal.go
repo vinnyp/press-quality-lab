@@ -13,8 +13,9 @@ import (
 )
 
 type refusalState struct {
-	homes map[string]string
-	facts observe.RefusalFacts
+	homes       map[string]string
+	unavailable map[string]bool
+	facts       observe.RefusalFacts
 }
 
 func (s *homeSource) refusalState(id string) *refusalState {
@@ -23,7 +24,7 @@ func (s *homeSource) refusalState(id string) *refusalState {
 	}
 	state := s.refusals[id]
 	if state == nil {
-		state = &refusalState{homes: map[string]string{}}
+		state = &refusalState{homes: map[string]string{}, unavailable: map[string]bool{}}
 		s.refusals[id] = state
 	}
 	return state
@@ -101,13 +102,20 @@ func (s *homeSource) observeRefusal(ch plan.Check, key observe.Key, spec observe
 		}
 	} else {
 		home, err = s.fresh(ch, "seed", true)
+		if errors.Is(err, throwaway.ErrWorkspaceUnavailable) {
+			spec.HomeUnavailable = true
+			home = filepath.Join(s.workspace.Path(), "unavailable-"+role, "home")
+			state.unavailable[home] = true
+			err = nil
+		}
 		if err != nil {
 			return run, err
 		}
 		state.homes[role] = home
 	}
+	spec.HomeUnavailable = spec.HomeUnavailable || state.unavailable[home]
 	workspace := s.homes[home]
-	if workspace == nil || filepath.Join(workspace.Path(), "home") != home {
+	if !spec.HomeUnavailable && (workspace == nil || filepath.Join(workspace.Path(), "home") != home) {
 		return run, &plan.Fault{Rule: "QH14", Cause: "refusal home was not made by engine"}
 	}
 	spec.HomePath, spec.HomeKind = home, "seed"
@@ -115,9 +123,13 @@ func (s *homeSource) observeRefusal(ch plan.Check, key observe.Key, spec observe
 	if err != nil {
 		return run, err
 	}
-	if role == "unconfirmed" || role == "confirmed" {
+	if (role == "unconfirmed" || role == "confirmed") && !spec.HomeUnavailable {
 		state.facts.SeedHasContent = observe.RefusalSeedFile(spec.Before, homeText(ch.Subject["store"]), refusalBooks(ch)) != ""
 		spec.StoreControl, err = s.refusalControl(ch, spec.Before)
+		if errors.Is(err, throwaway.ErrWorkspaceUnavailable) {
+			spec.HomeUnavailable = true
+			err = nil
+		}
 		if err != nil {
 			return run, err
 		}

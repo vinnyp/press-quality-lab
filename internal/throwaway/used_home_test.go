@@ -86,6 +86,9 @@ func TestUsedHomeReplacement(t *testing.T) {
 			if err != nil || !live.Unreadable {
 				t.Fatalf("live/replay scan: %+v %v", live, err)
 			}
+			if _, err := w.ResolveHome(home); err == nil {
+				t.Error("resolved substituted home")
+			}
 			if _, err := InspectHomeFile(home, "kept", w); err == nil {
 				t.Error("metadata read substituted home")
 			}

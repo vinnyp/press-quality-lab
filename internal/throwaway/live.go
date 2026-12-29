@@ -13,13 +13,17 @@ import (
 // LiveHome copies a seed and creates missing XDG directories and empty temporary
 // storage. Runbooks retain the returned path across their steps.
 func (w *Workspace) LiveHome(seed string) (_ string, err error) {
-	parent, err := os.MkdirTemp(w.path, "live-")
+	parent, err := w.temporaryDirectory()
 	if err != nil {
 		return "", err
 	}
 	home := filepath.Join(parent, "home")
 	if seed == "" {
-		err = os.Mkdir(home, 0700)
+		var root *os.Root
+		root, err = makeHomeRoot(home, w)
+		if err == nil {
+			err = root.Close()
+		}
 	} else {
 		err = CopySeed(seed, home, w)
 	}
@@ -34,8 +38,8 @@ func (w *Workspace) LiveHome(seed string) (_ string, err error) {
 }
 
 // PrepareLiveHome creates missing XDG directories and a new empty temporary directory.
-func PrepareLiveHome(home string, workspace ...*Workspace) (err error) {
-	root, err := makeHomeRoot(home, workspace...)
+func PrepareLiveHome(home string, workspace *Workspace) (err error) {
+	root, err := makeHomeRoot(home, workspace)
 	if err != nil {
 		return err
 	}
@@ -62,7 +66,7 @@ func (w *Workspace) StageLive(source string, executable bool, directory string) 
 	if directory == "" {
 		return c, fmt.Errorf("declared directory required")
 	}
-	dir, err := os.MkdirTemp(w.path, "staging-")
+	dir, err := w.temporaryDirectory()
 	if err != nil {
 		return c, err
 	}
@@ -110,7 +114,12 @@ func (w *Workspace) stageLiveFD(in *os.File, executable bool, dir string) (c Liv
 	if executable {
 		mode = 0700
 	}
-	out, err := os.OpenFile(c.Path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+	root, err := w.OpenHome(dir)
+	if err != nil {
+		return c, err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	out, err := root.OpenFile("copy", os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {
 		return c, err
 	}
@@ -149,5 +158,5 @@ func NullInput() (*os.File, error) { return os.Open(os.DevNull) }
 // PartialLiveFile keeps incomplete recording files inside the swept workspace.
 // Publishing a completed recording belongs to U14.
 func (w *Workspace) PartialLiveFile() (*os.File, error) {
-	return os.CreateTemp(w.path, "recording-partial-")
+	return w.temporaryFile()
 }

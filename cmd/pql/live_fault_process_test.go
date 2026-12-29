@@ -336,7 +336,7 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 		}
 		return
 	}
-	before, err := throwaway.SnapshotHome(home)
+	before, err := throwaway.SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}

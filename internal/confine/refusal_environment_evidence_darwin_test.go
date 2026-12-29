@@ -89,7 +89,7 @@ func TestSourceRefusalEnvironment(t *testing.T) {
 			if err := os.Mkdir(filepath.Join(homePath, ".pql-tmp"), 0700); err != nil {
 				t.Fatal(err)
 			}
-			before, err := throwaway.SnapshotHome(homePath)
+			before, err := throwaway.SnapshotHomeStandalone(homePath)
 			if err != nil {
 				t.Fatal(err)
 			}

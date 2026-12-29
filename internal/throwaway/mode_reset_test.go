@@ -28,12 +28,12 @@ func TestOfflineModeReset(t *testing.T) {
 				t.Fatal(err)
 			}
 			if mode == "scan" {
-				got, err := ScanHome(home, "", []ScanForm{{Name: "plain", Text: "value"}}, nil, nil, false)
+				got, err := ScanHomeStandalone(home, "", []ScanForm{{Name: "plain", Text: "value"}}, nil, nil, false)
 				if err != nil || got.Unreadable || !reflect.DeepEqual(got.Leaks, []ScanLeak{{Place: "home/locked/data", Encoding: "plain"}}) {
 					t.Fatalf("scan %+v: %v", got, err)
 				}
 			} else {
-				got, err := SnapshotHome(home)
+				got, err := SnapshotHomeStandalone(home)
 				if err != nil || got.Unreadable || len(got.Entries) != 2 || got.Entries[1].Path != "locked/data" || got.Entries[1].Digest != "cd42404d52ad55ccfa9aca4adc828aa5800ad9d385a0671fbcbf724118320619" {
 					t.Fatalf("snapshot %+v: %v", got, err)
 				}

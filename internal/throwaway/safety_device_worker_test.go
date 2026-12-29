@@ -38,7 +38,7 @@ func TestSafetyDeviceInspection(t *testing.T) {
 					t.Error(err)
 				}
 			})
-			control, err := SnapshotHome(home)
+			control, err := SnapshotHomeStandalone(home)
 			if err != nil || control.Unreadable || len(control.Entries) != 2 || control.Entries[1].Digest == "" {
 				t.Fatalf("same-device control %+v: %v", control, err)
 			}

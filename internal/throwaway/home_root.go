@@ -29,7 +29,12 @@ func openHomeRootWith(parent *os.Root, name string, pinned func()) (root *os.Roo
 // openRoot reopens the workspace through its parent, refuses links and mounts,
 // and compares the descriptor with the identity captured by Create.
 func (w *Workspace) openRoot() (root *os.Root, err error) {
-	parent, err := os.OpenRoot(filepath.Dir(w.path))
+	var parent *os.Root
+	if w.parent != nil {
+		parent, err = w.parent.openRoot()
+	} else {
+		parent, err = os.OpenRoot(filepath.Dir(w.path))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -73,13 +78,24 @@ func (w *Workspace) OpenHome(home string) (root *os.Root, err error) {
 	return root, nil
 }
 
-// Standalone callers have no workspace provenance to validate. Production
-// inspection supplies its workspace; the standalone form still refuses a
-// final link or mount (and is useful for owner-created fixture homes).
-func openTemporaryHome(home string, workspaces ...*Workspace) (root *os.Root, err error) {
-	if len(workspaces) > 0 && workspaces[0] != nil {
-		return workspaces[0].OpenHome(home)
+// standaloneWorkspace is private to the explicitly named fixture/owner APIs.
+var standaloneWorkspace = &Workspace{}
+
+func openTemporaryHome(home string, workspace *Workspace) (*os.Root, error) {
+	if workspace == nil {
+		return nil, errHomeUnreadable
 	}
+	if workspace != standaloneWorkspace {
+		root, err := workspace.OpenHome(home)
+		if err != nil {
+			return nil, errors.Join(ErrWorkspaceUnavailable, err)
+		}
+		return root, nil
+	}
+	return openStandaloneHome(home)
+}
+
+func openStandaloneHome(home string) (root *os.Root, err error) {
 	parent, err := os.OpenRoot(filepath.Dir(home))
 	if err != nil {
 		return nil, err
@@ -90,11 +106,11 @@ func openTemporaryHome(home string, workspaces ...*Workspace) (root *os.Root, er
 
 // makeHomeRoot creates only an immediate child of an already checked parent.
 // It also handles a reused home without following a replacement link.
-func makeHomeRoot(home string, workspace ...*Workspace) (*os.Root, error) {
-	return createHomeRoot(home, true, workspace...)
+func makeHomeRoot(home string, workspace *Workspace) (*os.Root, error) {
+	return createHomeRoot(home, true, workspace)
 }
-func createHomeRoot(home string, reuse bool, workspace ...*Workspace) (root *os.Root, err error) {
-	parent, err := openTemporaryHome(filepath.Dir(home), workspace...)
+func createHomeRoot(home string, reuse bool, workspace *Workspace) (root *os.Root, err error) {
+	parent, err := openTemporaryHome(filepath.Dir(home), workspace)
 	if err != nil {
 		return nil, err
 	}

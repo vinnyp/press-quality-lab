@@ -55,8 +55,8 @@ func unsignedStatField(field reflect.Value) (uint64, bool) {
 }
 
 // InspectHomeFile reads a temporary home's metadata through its pinned ancestors.
-func InspectHomeFile(home, name string, workspace ...*Workspace) (facts FileFacts, err error) {
-	root, err := openTemporaryHome(home, workspace...)
+func InspectHomeFile(home, name string, workspace *Workspace) (facts FileFacts, err error) {
+	root, err := openTemporaryHome(home, workspace)
 	if err != nil {
 		return facts, err
 	}

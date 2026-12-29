@@ -9,6 +9,8 @@ type Key = map[string]any
 
 // Spec supplies the immutable planned context for one invocation.
 type Spec struct {
+	// HomeUnavailable records a failed identity-checked home preparation.
+	HomeUnavailable     bool
 	HomePath, HomeKind  string
 	Canary, PlantedPath string
 	PlantedBefore       FileFacts

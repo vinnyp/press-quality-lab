@@ -24,6 +24,7 @@ var ErrTimeLimit = errors.New("throwaway time limit reached")
 // Workspace is a private directory. Its path remains available after failure
 // so the exit funnel can report it and a subsequent sweep can retry removal.
 type Workspace struct {
+	parent      *Workspace
 	path        string
 	device      uint64
 	identity    os.FileInfo
@@ -78,7 +79,12 @@ func (w *Workspace) remove(b *budget) (err error) {
 			err = fmt.Errorf("remove workspace %q: %w", w.path, err)
 		}
 	}()
-	parent, err := os.OpenRoot(filepath.Dir(w.path))
+	var parent *os.Root
+	if w.parent != nil {
+		parent, err = w.parent.openRoot()
+	} else {
+		parent, err = os.OpenRoot(filepath.Dir(w.path))
+	}
 	if err != nil {
 		return err
 	}

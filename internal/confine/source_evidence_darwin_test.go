@@ -83,22 +83,22 @@ func (f sourceFixture) plantedAt(t *testing.T, name string) observe.Spec {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := throwaway.EmptyHome(home); err != nil {
+	if err := throwaway.EmptyHomeStandalone(home); err != nil {
 		t.Fatal(err)
 	}
-	if err := throwaway.WriteHomeFiles(home, []throwaway.NamedFile{{Name: name, Data: []byte("secret-token")}, {Name: "store", Data: []byte("store_value")}, {Name: ".pql-tmp/replacement", Data: []byte("replacement")}}); err != nil {
+	if err := throwaway.WriteHomeFilesStandalone(home, []throwaway.NamedFile{{Name: name, Data: []byte("secret-token")}, {Name: "store", Data: []byte("store_value")}, {Name: ".pql-tmp/replacement", Data: []byte("replacement")}}); err != nil {
 		t.Fatal(err)
 	}
 	canary := "pqlcanary11111111111111111111111111111111"
-	digest, err := throwaway.PlantGivenCanary(home, name, "secret-token", canary)
+	digest, err := throwaway.PlantGivenCanaryStandalone(home, name, "secret-token", canary)
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, err := throwaway.SnapshotPlanted(home, name, digest)
+	before, err := throwaway.SnapshotPlantedStandalone(home, name, digest)
 	if err != nil {
 		t.Fatal(err)
 	}
-	facts, err := throwaway.BackdatePlanted(home, name)
+	facts, err := throwaway.BackdatePlantedStandalone(home, name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +315,7 @@ func TestSourceStoreControl(t *testing.T) {
 	// QP9: a real control copy detects an appended byte; its untouched twin detects none.
 	f := realSourceFixture(t, nil)
 	seed := t.TempDir()
-	if err := throwaway.WriteHomeFiles(seed, []throwaway.NamedFile{{Name: "store", Data: []byte("store_value")}}); err != nil {
+	if err := throwaway.WriteHomeFilesStandalone(seed, []throwaway.NamedFile{{Name: "store", Data: []byte("store_value")}}); err != nil {
 		t.Fatal(err)
 	}
 	for range 25 {
@@ -325,23 +325,23 @@ func TestSourceStoreControl(t *testing.T) {
 				t.Fatal(err)
 			}
 			home := filepath.Join(w.Path(), "home")
-			if err := throwaway.CopySeed(seed, home); err != nil {
+			if err := throwaway.CopySeedStandalone(seed, home); err != nil {
 				t.Fatal(err)
 			}
-			if err := throwaway.EmptyHome(home); err != nil {
+			if err := throwaway.EmptyHomeStandalone(home); err != nil {
 				t.Fatal(err)
 			}
-			before, err := throwaway.SnapshotHome(home)
+			before, err := throwaway.SnapshotHomeStandalone(home)
 			if err != nil {
 				t.Fatal(err)
 			}
 			spec := observe.Spec{HomePath: home, Before: before}
 			if appendByte {
-				if err := throwaway.AppendStoreControl(spec.HomePath, "store"); err != nil {
+				if err := throwaway.AppendStoreControlStandalone(spec.HomePath, "store"); err != nil {
 					t.Fatal(err)
 				}
 			}
-			after, err := throwaway.SnapshotHome(spec.HomePath)
+			after, err := throwaway.SnapshotHomeStandalone(spec.HomePath)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -583,7 +583,7 @@ func TestSourceDirectoryRename(t *testing.T) {
 		}
 		assertSourceRaw(t, clean, "attempt_read\nread_value\n", false, true)
 		storeSpec := f.planted(t)
-		if err := throwaway.WriteHomeFiles(storeSpec.HomePath, []throwaway.NamedFile{{Name: "ordinary/store", Data: []byte("store_value")}}); err != nil {
+		if err := throwaway.WriteHomeFilesStandalone(storeSpec.HomePath, []throwaway.NamedFile{{Name: "ordinary/store", Data: []byte("store_value")}}); err != nil {
 			t.Fatal(err)
 		}
 		storeActive = true

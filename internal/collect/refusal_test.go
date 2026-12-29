@@ -50,7 +50,7 @@ func (s *refusalSource) Observe(k observe.Key, spec observe.Spec) (observe.Run, 
 	}
 	changes := []observe.HomeChange{}
 	if (role == "unconfirmed" || role == "confirmed") && role != s.absent {
-		after, err := throwaway.SnapshotHome(spec.HomePath)
+		after, err := throwaway.SnapshotHomeStandalone(spec.HomePath)
 		if err != nil {
 			return observe.Run{}, err
 		}
@@ -250,7 +250,7 @@ func TestRefusalControlWithoutStore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		before, err := throwaway.SnapshotHome(home)
+		before, err := throwaway.SnapshotHomeStandalone(home)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -352,7 +352,7 @@ func TestRefusalControlUsesOwnComparison(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, err := throwaway.SnapshotHome(home)
+	before, err := throwaway.SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}

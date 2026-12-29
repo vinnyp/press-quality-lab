@@ -41,7 +41,7 @@ type homeHooks struct {
 }
 
 func defaultHomeHooks(open homeOpener) homeHooks {
-	return homeHooks{root: func(home string) (*os.Root, error) { return openTemporaryHome(home) }, openRoot: func(r *os.Root, n string) (*os.Root, error) { return openHomeRoot(r, n) }, openDirectory: func(r *os.Root) (*os.File, error) {
+	return homeHooks{root: func(home string) (*os.Root, error) { return openStandaloneHome(home) }, openRoot: func(r *os.Root, n string) (*os.Root, error) { return openHomeRoot(r, n) }, openDirectory: func(r *os.Root) (*os.File, error) {
 		return r.OpenFile(".", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_DIRECTORY, 0)
 	}, open: open, chmod: func(r *os.Root, n string, m os.FileMode) error { return chmodHomeEntry(r, n, m) }, now: time.Now, entryLimit: MaxWalkEntries}
 }
@@ -229,16 +229,16 @@ func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry,
 }
 
 // SnapshotHome reads names, kinds and regular-file contents, never link targets.
-func SnapshotHome(home string, workspace ...*Workspace) (HomeSnapshot, error) {
-	return snapshotHomeWith(home, temporaryHomeHooks(workspace...))
+func SnapshotHome(home string, workspace *Workspace) (HomeSnapshot, error) {
+	return snapshotHomeWith(home, temporaryHomeHooks(workspace))
 }
 func snapshotHome(home string, open homeOpener) (HomeSnapshot, error) {
 	return snapshotHomeWith(home, defaultHomeHooks(open))
 }
 
 // SnapshotPlanted uses the digest from planting without reading that file again.
-func SnapshotPlanted(home, name, digest string, workspace ...*Workspace) (HomeSnapshot, error) {
-	return snapshotHomeKnown(home, temporaryHomeHooks(workspace...), name, digest)
+func SnapshotPlanted(home, name, digest string, workspace *Workspace) (HomeSnapshot, error) {
+	return snapshotHomeKnown(home, temporaryHomeHooks(workspace), name, digest)
 }
 func snapshotHomeWith(home string, hooks homeHooks) (HomeSnapshot, error) {
 	return snapshotHomeKnown(home, hooks, "", "")
@@ -380,7 +380,7 @@ func homeRemovalReader(snapshot HomeSnapshot) func(string) bool {
 }
 
 // CopySeed creates a fresh home and copies only regular-file bytes and directories.
-func CopySeed(seed, home string, workspace ...*Workspace) (err error) {
+func CopySeed(seed, home string, workspace *Workspace) (err error) {
 	src, err := os.OpenRoot(seed)
 	if err != nil {
 		return err
@@ -390,7 +390,7 @@ func CopySeed(seed, home string, workspace ...*Workspace) (err error) {
 	if err != nil {
 		return err
 	}
-	dst, err := createHomeRoot(home, false, workspace...)
+	dst, err := createHomeRoot(home, false, workspace)
 	if err != nil {
 		return err
 	}
@@ -423,8 +423,8 @@ func CopySeed(seed, home string, workspace ...*Workspace) (err error) {
 }
 
 // PlantCanary replaces a unique token in a fresh home and backdates access time.
-func PlantCanary(home, name, token string, workspace ...*Workspace) (canary string, err error) {
-	root, err := openTemporaryHome(home, workspace...)
+func PlantCanary(home, name, token string, workspace *Workspace) (canary string, err error) {
+	root, err := openTemporaryHome(home, workspace)
 	if err != nil {
 		return "", err
 	}

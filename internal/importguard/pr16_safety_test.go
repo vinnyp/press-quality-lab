@@ -301,7 +301,9 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
 	"cmd/pql/real_cases_test.go":                            "5dd2d9c7c8b351d7ee9c94fa926bba18db77d5df6c4fcc70ffd22375e1ea4894",
-	"cmd/pql/used_home_test.go":                             "c8f17e2e13c19ded2b1c41a127fb94fa34ec45591847bf7b0b3ef7c109b9e1ef",
+	"cmd/pql/u15_integration_test.go":                       "8825d87e4ade3cbeb080294aa67f8f227e269adc029e07e73b362bda56c88484",
+	"cmd/pql/used_home_grade_test.go":                       "dbd429a9f8d2269b0c1bac728c48c82e6df4f4aa19c196dbb5129d3e892dde21",
+	"cmd/pql/used_home_test.go":                             "4208aec2e2b5f1359e524e9aa914d10caac05e3fa79546a5ec0c3aeb7ccd26d4",
 	"internal/throwaway/safety_mount_worker_darwin_test.go": "d5b2de2fd5b6050f3f86a24974222b37d9db482ec996fba911b28bca6927c099",
 	"cmd/pql/safety_approval_worker_test.go":                "22924dc2e52ed3dcf4afdf85d6b7294dae6a9ba39969ae3bb0d573f7ad811452",
 
@@ -311,7 +313,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/real_runs_test.go":                            "c621ae428b7f9ff78415e9cf8594a0c93f3ecf4cf72812c6faa5cd4cab943ccd",
 	"cmd/pql/offline_faults_test.go":                       "094f57b283152e077709224c3165489b6d4f576d6275ddf4943547daf48a4715",
 	"cmd/pql/offline_safety_test.go":                       "beb13e817649c7f5e3bd246b5c5023d40dc8fdf032f14051e479ad10acf0a24d",
-	"cmd/pql/offline_source_test.go":                       "60b8355e8146da7de5104dda7eb6861889a764dad6485264279b214b6cfd8308",
+	"cmd/pql/offline_source_test.go":                       "0b0a4e177af3d1e90c362bb8bc56a6972aaaee478128f3add58952015be354be",
 	"internal/throwaway/groups_test.go":                    "5b9ab181141a09688567e6acbfa5f3c0243d79be1ab62653aaab654db5771fad",
 	"internal/unconfined/offline_test.go":                  "85cc2788039568b810874a177c021852d639ef915c95716f45498c189ba43080",
 	"cmd/pql/replay_mcp_start_test.go":                     "f2ca60f1353ab7fe6315befc033841c46e02e3565be96b762aca7d024baeef2f",
@@ -385,8 +387,8 @@ var reviewedProcessTests = map[string]string{
 	"internal/mcp/wire_test.go":                        "f00392ee5c022b440d96d4b19e457cb09b1788286aa5775bc2eb2b8b5d2f26ab",
 	"cmd/pql/replay_grade_test.go":                     "9934250568fe7e87275673ee63b6c97cbcade2100e9c8ec25831d80668ad7579",
 	"cmd/pql/live_real_api_process_test.go":            "e576df96da00606873df4465b78cc26849b89e8031825429ab68077d278d768c",
-	"cmd/pql/live_real_process_test.go":                "b33c55dd77faba69534ff7bf2630e6c317998c106b38bad818eef26ca53929d0",
-	"cmd/pql/live_fault_process_test.go":               "fff8d3206b1c85e658a4b978275dff63c6b47139fbd34305026e9720d3e634f9",
+	"cmd/pql/live_real_process_test.go":                "85e457b8c31a3f97618d16dfaf5f344b38816ad6a801a638f9f0ef0078908b19",
+	"cmd/pql/live_fault_process_test.go":               "1d5afe9eb589b5908ac2b4ba3c371881e55d471f3d31a42f87bbbb91313c28d5",
 	"cmd/pql/replay_masks_test.go":                     "1c2a580f28cacaacc08b458398b109d98c8277e0671099c86f70714a03d263a7",
 	"internal/corpusrunner/live_walking_test.go":       "9585903269d0c71c2918f3642512ba0f6f4f00d4c022982f48e9b0f587aa03b9",
 	"cmd/pql/live_walking_scripted_test.go":            "99c0b52285c92dbeab68c71a9539d67d18850bcb3bfd26bff60cf70b5df15b76",

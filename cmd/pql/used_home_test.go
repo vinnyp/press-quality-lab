@@ -208,7 +208,7 @@ func TestLiveReplayReusedHomeUnreadable(t *testing.T) {
 					}
 				}
 				got, err := source.Invoke(observe.Key{"words": plan.Array{"records"}}, observe.Spec{HomePath: home}, observe.LiveInput{})
-				if err != nil || !got.Markers.CouldNotStart || !got.Details.Home.Unreadable {
+				if err != nil || !got.HomeUnavailable || !got.Details.Home.Unreadable {
 					t.Fatalf("unreadable reused home: %+v %v", got, err)
 				}
 				if err := w.Remove(); err != nil {
@@ -221,4 +221,17 @@ func TestLiveReplayReusedHomeUnreadable(t *testing.T) {
 			})
 		}
 	}
+}
+
+func keyLeakTestHome(t *testing.T) (*throwaway.Workspace, string) {
+	t.Helper()
+	w, err := throwaway.Create(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, err := w.LiveHome("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return w, home
 }

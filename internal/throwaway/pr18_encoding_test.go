@@ -40,7 +40,7 @@ func TestPR18LeakEncodingTable(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(home, "leaked"), []byte(row.text), 0600); err != nil {
 				t.Fatal(err)
 			}
-			got, err := ScanHome(home, "", forms, []byte(row.text), nil, false)
+			got, err := ScanHomeStandalone(home, "", forms, []byte(row.text), nil, false)
 			var want []ScanLeak
 			for _, place := range []string{"stdout", "home/leaked"} {
 				for _, encoding := range row.encodings {
