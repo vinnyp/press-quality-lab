@@ -97,11 +97,10 @@ func Safe(judge func([]byte) ([]byte, int), input []byte) (output []byte, exitCo
 	return
 }
 func emptyOutput() object {
-	return object{"rulebook_version": "1.0", "outcome": nil, "rejected_by": nil, "exit_code": nil, "scope": nil, "verdict": nil, "own_verdict": nil, "counts": nil, "stale_markers": array{}, "checks": array{}, "dimensions": array{}, "groups": array{}, "comparison": nil, "set_aside": array{}, "earlier_pools": array{}, "anchor": nil}
+	return object{"rulebook_version": "1.1", "outcome": nil, "rejected_by": nil, "exit_code": nil, "scope": nil, "verdict": nil, "own_verdict": nil, "counts": nil, "stale_markers": array{}, "checks": array{}, "dimensions": array{}, "groups": array{}, "comparison": nil, "set_aside": array{}, "earlier_pools": array{}, "anchor": nil}
 }
-func rejectionVersion(rule Rule, version rulesVersion) ([]byte, int) {
+func rejection(rule Rule) ([]byte, int) {
 	o := emptyOutput()
-	o["rulebook_version"] = string(version)
 	o["outcome"] = Rejected
 	o["rejected_by"] = rule
 	o["exit_code"] = 2
@@ -110,26 +109,18 @@ func rejectionVersion(rule Rule, version rulesVersion) ([]byte, int) {
 
 // Judge decides a request without consulting external state.
 func Judge(input []byte) (output []byte, exitCode int) {
-	return judgeVersion(input, rules10)
-}
-func judgeVersion(input []byte, version rulesVersion) ([]byte, int) {
-	s := inputShape
-	if version == rules11 {
-		s = inputShape11
-	}
-	v, ok := readDocument(input, s)
+	v, ok := readDocument(input, inputShape)
 	if !ok {
-		return rejectionVersion(X12, version)
+		return rejection(X12)
 	}
 	decodeEnums(obj(v))
 	r := newRequest(obj(v))
-	r.version = version
 	if rule := r.earlyRejection(); rule != "" {
-		return rejectionVersion(rule, version)
+		return rejection(rule)
 	}
 	r.collect()
 	if rule := r.lateRejection(); rule != "" {
-		return rejectionVersion(rule, version)
+		return rejection(rule)
 	}
 	o, code := r.evaluate()
 	return write(o), code

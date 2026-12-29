@@ -131,6 +131,20 @@ func TestCase004(t *testing.T) {
 	}
 	got := assertType[map[string]any](t, decoded(t, strictjson.Write(doc)))
 	want := assertType[map[string]any](t, decoded(t, read(root+"/cases/case-004/input.json")))
+	// QE7 adds the file-fixed surface mark to the historical request.
+	discovery := ""
+	for _, ch := range p.Checks {
+		if ch.Preimage["probe"] == "discovery" {
+			discovery = ch.ID
+		}
+	}
+	for _, value := range assertType[[]any](t, want["required"]) {
+		r := assertType[map[string]any](t, value)
+		if r["id"] == discovery {
+			r["surface"] = true
+		}
+	}
+
 	for _, v := range []map[string]any{got, want} {
 		for _, name := range []string{"required", "evidence"} {
 			a := assertType[[]any](t, v[name])

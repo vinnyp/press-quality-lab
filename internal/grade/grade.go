@@ -807,12 +807,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	for _, scope := range o.Scope {
 		scopes = append(scopes, scope)
 	}
-	if err := plan.LeftOutFault(p); err != nil {
-		return 70, failure(70, "QO8", err.Error())
-	}
 	required := strictjson.Array{}
 	for _, ch := range p.Checks {
-		required = append(required, ch.Required)
+		required = append(required, plan.JudgeRequired(ch))
 	}
 	rawFacts, factsOK := s["facts"].(strictjson.Object)
 	if !factsOK {

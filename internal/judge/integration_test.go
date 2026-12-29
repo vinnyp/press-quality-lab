@@ -16,15 +16,14 @@ func TestPublishedInputsNeverDefect(t *testing.T) {
 		name, path string
 		judge      func([]byte) ([]byte, int)
 	}{
-		{"Judge10", "../../docs/specs/judge-1.0/cases/*/input.json", Judge},
-		{"Judge11", "../../docs/specs/judge/cases/*/input.json", Judge11},
+		{"Judge11", "../../docs/specs/judge/cases/*/input.json", Judge},
 	} {
 		t.Run(kit.name, func(t *testing.T) {
 			inputs, err := filepath.Glob(kit.path)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if (kit.name == "Judge10" && len(inputs) != 383) || (kit.name == "Judge11" && len(inputs) < 488) {
+			if len(inputs) < 488 {
 				t.Fatalf("unexpected case count %d", len(inputs))
 			}
 			for _, path := range inputs {

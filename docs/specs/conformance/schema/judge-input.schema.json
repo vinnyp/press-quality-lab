@@ -175,6 +175,17 @@
               "string",
               "null"
             ]
+          },
+          "not_run": {
+            "enum": [
+              "remote",
+              null
+            ],
+            "description": "Optional. Omitted is null."
+          },
+          "surface": {
+            "type": "boolean",
+            "description": "Optional. Omitted is false."
           }
         }
       }

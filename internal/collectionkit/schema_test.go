@@ -18,7 +18,7 @@ import (
 
 const offlineKit = "../../" + kitpath.Offline
 const currentKit = "../../" + kitpath.Current
-const sealed = "../../docs/specs/judge-1.0"
+const currentJudge = "../../docs/specs/judge"
 
 func read(t *testing.T, name string) []byte {
 	t.Helper()
@@ -89,8 +89,8 @@ func enumSites(t *testing.T, root any, v any, path string, found map[string][]an
 func TestJudgeSchemaCopies(t *testing.T) {
 	for _, name := range []string{"judge-input.schema.json", "judge-output.schema.json"} {
 		t.Run(strings.ReplaceAll(name, ".", "_"), func(t *testing.T) {
-			if !bytes.Equal(read(t, filepath.Join(currentKit, "schema", name)), read(t, filepath.Join(sealed, "schema", name))) {
-				t.Fatal("schema differs from sealed judge")
+			if !bytes.Equal(read(t, filepath.Join(currentKit, "schema", name)), read(t, filepath.Join(currentJudge, "schema", name))) {
+				t.Fatal("schema differs from current judge")
 			}
 		})
 	}
@@ -875,10 +875,14 @@ func testSchemaEnums(t *testing.T, schemaKit string) {
 	}
 	policies["subject-file.schema.json/$defs/row_location/properties/single_record"] = policy{owned: `[true]`}
 	policies["subject-file.schema.json/$defs/row_location/then/properties/format"] = policy{owned: `["json"]`}
+	judgeKit := offlineKit
+	if schemaKit == currentKit {
+		judgeKit = currentJudge
+	}
 	oracles := map[string]map[string][]any{}
 	for _, name := range []string{"judge-input.schema.json", "judge-output.schema.json"} {
 		var v any
-		decode(t, read(t, filepath.Join(sealed, "schema", name)), &v)
+		decode(t, read(t, filepath.Join(judgeKit, "schema", name)), &v)
 		sites := map[string][]any{}
 		enumSites(t, v, v, "", sites, nil)
 		oracles[name] = sites
@@ -945,7 +949,7 @@ func testSchemaEnums(t *testing.T, schemaKit string) {
 			}
 			for _, value := range values {
 				if !slices.ContainsFunc(expected, func(want any) bool { return reflect.DeepEqual(want, value) }) {
-					t.Errorf("%s enum value %v absent from sealed judge site", key, value)
+					t.Errorf("%s enum value %v absent from judge schema site", key, value)
 				}
 			}
 		}

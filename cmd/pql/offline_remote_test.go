@@ -116,7 +116,7 @@ func TestOfflineRemoteStarts(t *testing.T) {
 			s, log := remoteStartSource(t, r.listing, r.code)
 			p := remoteStartPlan(t, s, r.words, r.statement, r.takes, r.offline)
 			checks, err := collect.Collect(p, s, collect.Options{RunDirectory: s.workspace.Path()})
-			if (err != nil) != r.remote {
+			if err != nil {
 				t.Fatalf("err %v", err)
 			}
 			want := []string{"--help", "records --help"}
@@ -222,7 +222,7 @@ func TestOfflineRemoteRunbookStarts(t *testing.T) {
 			}
 			p = selectRemoteChecks(p, func(ch plan.Check) bool { return ch.Preimage["probe"] == "discovery" || ch.Preimage["probe"] == nil })
 			checks, err := collect.Collect(p, s, collect.Options{RunDirectory: s.workspace.Path()})
-			if (err != nil) != (third != nil) {
+			if err != nil {
 				t.Fatal(err)
 			}
 			assertRemoteStarts(t, log, []string{"--help", "records --help", "records first --help", "records second --help", "records third --help", "records first"})
@@ -259,7 +259,7 @@ func TestOfflineRemoteRefusalStarts(t *testing.T) {
 				return ch.Preimage["probe"] == "discovery" || ch.Preimage["probe"] == "refusal"
 			})
 			checks, err := collect.Collect(p, s, collect.Options{RunDirectory: s.workspace.Path()})
-			if (err != nil) == unstated {
+			if err != nil {
 				t.Fatal(err)
 			}
 			assertRemoteStarts(t, log, []string{"--help", "records --help", "records read --help"})

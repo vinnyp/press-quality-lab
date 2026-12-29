@@ -32,24 +32,6 @@ var dimensionNames = func() []string {
 
 var inputShape = makeInputShape()
 
-var inputShape11 = makeInputShape11()
-
-func makeInputShape11() *shape {
-	root := fields(map[string]*shape{})
-	for k, v := range inputShape.fields {
-		root.fields[k] = v
-	}
-	required := fields(map[string]*shape{})
-	for k, v := range inputShape.fields["required"].item.fields {
-		required.fields[k] = v
-	}
-	required.fields["not_run"] = nullable(enumeration("remote"))
-	required.fields["surface"] = scalar("b")
-	required.optional = map[string]bool{"not_run": true, "surface": true}
-	root.fields["required"] = list(required)
-	return root
-}
-
 func makeInputShape() *shape {
 	s := scalar("s")
 	ns := nullable(s)
@@ -67,14 +49,16 @@ func makeInputShape() *shape {
 	targets := list(target)
 	targets.min = 1
 	entry := fields(map[string]*shape{"check_id": s, "kind": kind, "dimension": dim, "result": enumShape(BaselineHeld, BaselineFailed), "rulebook_version": s, "tier": tier, "condition": ns, "k": ni, "n": ni})
-	return fields(map[string]*shape{
+	root := fields(map[string]*shape{
 		"request": enumShape(Grade, Anchor), "scope": list(s), "claimed_tier": enumShape(Live, Scripted),
 		"subject_facts": fields(map[string]*shape{"read_only": nb, "has_destructive_ops": nb, "store_backed": nb, "has_cli": nb, "bounding": nullable(enumShape(NoBounding, DeclaredBounding))}),
-		"required":      list(fields(map[string]*shape{"id": s, "kind": kind, "dimension": dim, "record": ns, "crediting": b, "empty_satisfiable": b, "asserts_emptiness": b, "precondition": ns, "declared_count": ni, "condition": ns, "condition_a": ns})),
+		"required":      list(fields(map[string]*shape{"id": s, "kind": kind, "dimension": dim, "record": ns, "crediting": b, "empty_satisfiable": b, "asserts_emptiness": b, "precondition": ns, "declared_count": ni, "condition": ns, "condition_a": ns, "not_run": nullable(enumeration("remote")), "surface": b})),
 		"evidence":      list(fields(map[string]*shape{"check_id": s, "outcome": outcome, "reason": nullable(enumShape(HarnessFault, CouldNotStart, InputMissing, PreconditionUnmet, EmptyTarget, PlaceholderUnfilled, ComputationFailed, EarlierStepFailed, NetworkAttempted, NetworkUnverifiable, LiveNotRun, JudgementUnverified)), "failure_kind": nullable(enumeration("predicate wrong_exit crashed over_budget")), "target_size": ni, "precondition_observed": nb, "tier": tier, "expected": scalar("*"), "observed": scalar("*"), "targets": targets, "evaluator": evaluator})),
 		"trials":        list(fields(map[string]*shape{"check_id": s, "arm": nullable(enumShape(ArmA, ArmB)), "condition": s, "trial_index": i, "declared_count": i, "outcome": outcome, "errored": b, "tier": trialTier, "model": s, "sampling": nullable(scalar("o")), "framing": s, "evaluator": evaluator, "grade": nullable(enumeration("full partial none"))})),
 		"markers":       list(fields(map[string]*shape{"record": s, "dimension": dim})), "baseline": nullable(fields(map[string]*shape{"entries": list(entry)})), "retired": list(s), "accepted_regressions": list(s),
 	})
+	root.fields["required"].item.optional = map[string]bool{"not_run": true, "surface": true}
+	return root
 }
 func valid(v any, s *shape) bool {
 	if s.kinds == "*" {

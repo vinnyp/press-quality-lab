@@ -54,9 +54,6 @@ func TestRemoteRunbookMarks(t *testing.T) {
 					t.Fatal("statement entered check identity")
 				}
 			}
-			if (LeftOutFault(p) != nil) != r.remote {
-				t.Fatal("missing temporary judge fault")
-			}
 		})
 	}
 }

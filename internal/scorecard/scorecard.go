@@ -134,11 +134,14 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		}
 	}
 	listed := func(c object) bool {
-		return evidence[text(c["id"])]["unasserted_4xx"] == true || c["result"] == "unobserved" || c["result"] == "failed" || c["result"] == "failed_expected"
+		return evidence[text(c["id"])]["unasserted_4xx"] == true || c["result"] == "not_run" || c["result"] == "unobserved" || c["result"] == "failed" || c["result"] == "failed_expected"
 	}
 	showCheck := func(c object) {
 		id := text(c["id"])
-		p.line("  check " + id + ": " + text(c["result"]) + reason(c))
+		p.line("  check " + id + ": " + checkWord(c["result"]) + reason(c))
+		if c["result"] == "not_run" {
+			return
+		}
 		action(c["id"], nil)
 		for _, detail := range display[id].Scorecard {
 			p.line("  " + detail)
@@ -180,7 +183,7 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 	shown := map[int]bool{}
 	for _, v := range arr(output["dimensions"]) {
 		d := obj(v)
-		p.line("dimension " + text(d["dimension"]) + ": " + text(d["state"]) + reason(d))
+		p.line("dimension " + text(d["dimension"]) + ": " + checkWord(d["state"]) + reason(d))
 		action(nil, d["dimension"])
 		for i, v := range arr(output["checks"]) {
 			c := obj(v)
@@ -212,6 +215,9 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 	}
 	p.line(fmt.Sprintf("held checks: %d", counts["held_crediting"]+counts["held_non_crediting"]))
 	p.line(fmt.Sprintf("check results: unobserved=%d failed=%d failed_expected=%d held_crediting=%d held_non_crediting=%d", counts["unobserved"], counts["failed"], counts["failed_expected"], counts["held_crediting"], counts["held_non_crediting"]))
+	if counts["not_run"] > 0 {
+		p.line(fmt.Sprintf("not checked checks: %d", counts["not_run"]))
+	}
 	p.line("counts: xfail=" + text(obj(output["counts"])["xfail"]) + " xpass=" + text(obj(output["counts"])["xpass"]))
 	renderListed(p, obj(doc["listed"]))
 	// Iterate stored evidence order, never the display map's iteration order.
@@ -349,4 +355,11 @@ func renderLiveSummary(p *printer, summary object) {
 		p.line("total calls: " + text(cost["total_calls"]) + "; total cost: " + text(cost["total_cost"]))
 		p.line("Calls bypassing the base URL were not counted.")
 	}
+}
+
+func checkWord(v any) string {
+	if v == "not_run" || v == "NOT-CHECKED" {
+		return "not checked"
+	}
+	return text(v)
 }

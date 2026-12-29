@@ -22,7 +22,7 @@ run_step() {
    gate) [[ "$PART" == all && "${CHECK_SKIP_GATE:-0}" != 1 ]] || return 0 ;;
    build|collection-state|uv-deps) ;; # Shared prerequisites for kits and corpus.
    corpus-records) [[ "$PART" == all || "$PART" == corpus* ]] || return 0 ;;
-   kit|judge-cases|current-judge-controls|current-judge-kit|current-judge-cases|current-conformance-kit|current-steering-kit|collection-legacy-kit-*|collection-validation|approved-tests) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
+   kit|judge-cases|current-judge-controls|current-judge-kit|current-conformance-kit|current-steering-kit|collection-legacy-kit-*|collection-validation|approved-tests) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
    *) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-2 ]] || return 0 ;;
  esac
  if [[ "$LIST_STEPS" == 1 && "$name" == collection-validation ]]; then
@@ -92,19 +92,11 @@ need python3
 check_sealed_kit docs/specs/judge-1.0
 }
 
-check_judge_cases() {
-step judge-cases 'run published judge cases'
-need uv
-(
- cd docs/specs/judge-1.0
-JUDGE="${ROOT//\'/\'\\\'\'}"
-PYTHONDONTWRITEBYTECODE=1 uv run --offline runner.py --judge "'$JUDGE/bin/pql' judge" --cases cases
-)
-}
-
 check_current_judge_controls() {
 step current-judge-controls "test current judge check controls"
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_current_judge.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-judge-switch.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_judge_switch.py
 }
 
 check_current_judge_kit() {
@@ -115,10 +107,10 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-current-judge.py "$ROOT/do
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B scripts/check-current-judge.py --schemas "$ROOT/docs/specs/judge"
 }
 
-check_current_judge_cases() {
-step current-judge-cases 'build judge 1.1 and run current judge cases'
-GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go test -tags judge_1_1 -run '^TestJudgeSelectedVersion$' -count=1 ./cmd/pql
-GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go build -tags judge_1_1 -o bin/pql-judge-1.1 ./cmd/pql
+check_judge_cases() {
+step judge-cases 'run the judge cases with the normal binary'
+GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go test -run '^TestJudgeSelectedVersion$' -count=1 ./cmd/pql
+GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go build -o bin/pql ./cmd/pql
 (
  current_judge_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pql-current-judge.XXXXXX")
  [[ -n "$current_judge_tmp" ]] || exit 1
@@ -127,7 +119,7 @@ GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go build -tags judge_1_1 -o 
  kit_state "$ROOT/docs/specs/judge" "$current_judge_tmp"
  check_sealed_kit "$COLLECTION_KIT"
  cd "$COLLECTION_KIT"
- JUDGE=$(python3 -I -B -c 'import shlex, sys; print(shlex.quote(sys.argv[1]))' "$ROOT/bin/pql-judge-1.1")
+ JUDGE=$(python3 -I -B -c 'import shlex, sys; print(shlex.quote(sys.argv[1]))' "$ROOT/bin/pql")
  PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 runner.py --judge "$JUDGE judge" --cases cases
 )
 }
@@ -465,7 +457,6 @@ run_step current-judge-controls check_current_judge_controls
 run_step kit check_kit
 run_step judge-cases check_judge_cases
 run_step current-judge-kit check_current_judge_kit
-run_step current-judge-cases check_current_judge_cases
 run_step collection-legacy-kit-1.0 check_legacy_kit docs/specs/conformance-collection-1.0
 run_step collection-legacy-kit-1.1 check_legacy_kit docs/specs/conformance-collection-1.1
 run_step collection-legacy-kit-1.2 check_legacy_kit docs/specs/conformance-collection-1.2

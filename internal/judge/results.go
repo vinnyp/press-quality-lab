@@ -244,7 +244,7 @@ func (r *request) dimensions(checks array) (array, array, array, object, map[Dim
 }
 func (r *request) evaluate() (object, int) {
 	o := emptyOutput()
-	o["rulebook_version"] = string(r.version)
+	o["rulebook_version"] = "1.1"
 	scope := array{}
 	for _, s := range []Scope{ConformanceScope, DestructiveScope, SteeringScope, CompareScope} {
 		if r.scopes[s] {

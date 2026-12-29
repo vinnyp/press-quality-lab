@@ -547,9 +547,6 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		checks[i].Result = decide.FinalOverride(checks[i].Plan, checks[i].Result)
 		checks[i].Result = decide.DiscoveryOverride(checks[i].Plan, checks[i].Result, discovery)
 	}
-	if err := plan.LeftOutFault(p); err != nil {
-		return decided(), err
-	}
 	return decided(), nil
 }
 

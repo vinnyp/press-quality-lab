@@ -156,7 +156,7 @@ func (h shapeHook) Child(k string) (strictjson.Hook, bool) {
 	if s == inputShape.fields["trials"].item && k == "grade" {
 		mode = strictjson.Discard
 	}
-	if (s == inputShape.fields["required"].item || s == inputShape11.fields["required"].item) && k == "precondition" {
+	if (s == inputShape.fields["required"].item) && k == "precondition" {
 		mode = strictjson.Note
 	}
 	if c, ok := child.(shapeHook); ok {

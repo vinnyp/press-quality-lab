@@ -1022,7 +1022,7 @@
       "outcome": "verdict",
       "own_verdict": null,
       "rejected_by": null,
-      "rulebook_version": "1.0",
+      "rulebook_version": "1.1",
       "scope": [
         "conformance"
       ],

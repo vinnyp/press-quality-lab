@@ -240,8 +240,29 @@ func makeAnchorExpected(f fixture, rule Rule, reason any, checks array, entries,
 	f.want["exit_code"] = 5
 	var baseline any
 	if rule == N7 {
+		entries = arr(clone(entries))
 		f.want["outcome"] = "anchored"
 		f.want["exit_code"] = 0
+		for _, value := range entries {
+			e := obj(value)
+			d := str(e["dimension"])
+			made := false
+			for _, scope := range arr(f.in["scope"]) {
+				switch scope {
+				case "conformance":
+					made = made || d != "destructive-guard" && d != "cli-mcp-parity" && d != "steering" && d != "tool-description-efficacy"
+				case "destructive":
+					made = made || d == "destructive-guard"
+				case "steering":
+					made = made || d == "steering"
+				case "compare":
+					made = made || d == "tool-description-efficacy"
+				}
+			}
+			if made {
+				e["rulebook_version"] = "1.1"
+			}
+		}
 		baseline = object{"entries": entries}
 	}
 	f.want["anchor"] = object{"result": f.want["outcome"], "rule": rule, "reason": reason, "checks": checks, "baseline": baseline, "replaced": replaced}
@@ -258,7 +279,9 @@ func conformanceEntries(f fixture) array {
 		if str(o["result"]) == "failed_expected" || str(o["result"]) == "failed" {
 			result = "failed"
 		}
-		entries = append(entries, baselineEntry(id, "plain", str(f.c(id)["dimension"]), result))
+		e := baselineEntry(id, "plain", str(f.c(id)["dimension"]), result)
+		e["rulebook_version"] = "1.1"
+		entries = append(entries, e)
 	}
 	return entries
 }

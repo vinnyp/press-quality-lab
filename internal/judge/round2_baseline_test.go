@@ -22,13 +22,13 @@ func TestE2ExactVersionString(t *testing.T) {
 				e := baselineEntry(id, kind, d, "held")
 				e["rulebook_version"] = version
 				class, er, result, rr := "not_compared", E2, "not_measured", R2
-				if version == "1.0" {
+				if version == "1.0" || version == "1.1" {
 					class, er, result, rr = "same", E5, "not_regressed", R3
 				} else {
 					f.runVerdict("PROVISIONAL", "gaps", "not_measured", 4)
 				}
 				if kind == "prompt" {
-					if version == "1.0" {
+					if version == "1.0" || version == "1.1" {
 						er = E10
 					} else {
 						er = E7

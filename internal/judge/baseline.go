@@ -259,7 +259,7 @@ func (r *request) anchor(own object, states map[DimensionStatus]bool, checks arr
 		if failed(result) {
 			stored = BaselineFailed
 		}
-		e := object{"check_id": c["id"], "kind": c["kind"], "dimension": c["dimension"], "result": stored, "rulebook_version": string(r.version), "tier": r.storedTier(c), "condition": nil, "k": nil, "n": nil}
+		e := object{"check_id": c["id"], "kind": c["kind"], "dimension": c["dimension"], "result": stored, "rulebook_version": "1.1", "tier": r.storedTier(c), "condition": nil, "k": nil, "n": nil}
 		if enum[Kind](c["kind"]) == Prompt {
 			e["condition"] = c["condition"]
 			e["k"] = o["k"]

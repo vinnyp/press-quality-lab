@@ -63,6 +63,11 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 	checks := append([]plan.Check(nil), in.Plan.Checks...)
 	sort.Slice(checks, func(i, j int) bool { return checks[i].ID < checks[j].ID })
 	for _, ch := range checks {
+		required = append(required, plan.JudgeRequired(ch))
+		if !in.Mode.IsLive() && ch.Remote.LeftOut {
+			continue
+		}
+
 		r, ok := in.Results[ch.ID]
 		if !ok || r.Result.Outcome == "" {
 			return nil, nil, &Fault{"QE8"}
@@ -75,11 +80,6 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 		} else if (r.Result.Outcome != "held" && r.Result.Outcome != "not_held") || r.Result.Reason != "" {
 			return nil, nil, &Fault{"QE13"}
 		}
-		req := Object{}
-		for k, v := range ch.Required {
-			req[k] = v
-		}
-		required = append(required, req)
 		keys := ch.Keys
 		if r.Keys != nil {
 			keys = r.Keys
@@ -184,9 +184,9 @@ func Build(in Input) (docResult Object, display EvidenceCopy, buildErr error) {
 	doc := Object{"request": in.Request, "scope": in.Scope, "claimed_tier": tier, "subject_facts": in.SubjectFacts, "markers": markers, "required": required, "evidence": evidence, "baseline": nil, "retired": Array{}, "accepted_regressions": Array{}, "trials": Array{}}
 	maskText(doc, in.Masker)
 	display = EvidenceCopy{}
-	for i, v := range evidence {
+	for _, v := range evidence {
 		e := object(v)
-		id := checks[i].ID
+		id := e["check_id"].(string)
 		display[id] = EvidenceValues{Expected: cloneValue(e["expected"]), Observed: cloneValue(e["observed"])}
 	}
 	if err := bound(doc, evidence); err != nil {

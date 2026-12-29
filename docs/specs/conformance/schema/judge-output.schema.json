@@ -24,7 +24,7 @@
   ],
   "properties": {
     "rulebook_version": {
-      "const": "1.0"
+      "const": "1.1"
     },
     "outcome": {
       "enum": [
@@ -188,6 +188,7 @@
           },
           "result": {
             "enum": [
+              "not_run",
               "unobserved",
               "failed",
               "failed_expected",
@@ -201,7 +202,7 @@
               "string",
               "null"
             ],
-            "pattern": "^(C[1-8]|P[013-5]|K[1-4])$"
+            "pattern": "^(C[0-8]|P[013-5]|K[1-4])$"
           },
           "reason": {
             "enum": [
@@ -221,6 +222,7 @@
               "no_evidence",
               "placeholder_unfilled",
               "precondition_unmet",
+              "remote",
               "trials_short",
               null
             ]
@@ -395,18 +397,20 @@
               "XFAIL",
               "XPASS",
               "GREEN",
+              "NOT-CHECKED",
               "UNCOVERED"
             ]
           },
           "rule": {
             "type": "string",
-            "pattern": "^D[0-8]$"
+            "pattern": "^(D[0-8]|D7a)$"
           },
           "reason": {
             "enum": [
               "placeholder_unfilled",
               "scope_not_requested",
               "live_not_run",
+              "remote",
               null
             ]
           }
@@ -441,12 +445,13 @@
               "GAPPED",
               "KNOWN-DEFECT",
               "GREEN",
+              "NOT-CHECKED",
               "N/A"
             ]
           },
           "rule": {
             "type": "string",
-            "pattern": "^G[1-6]$"
+            "pattern": "^(G[1-6]|G5a)$"
           }
         }
       }

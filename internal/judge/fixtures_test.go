@@ -39,7 +39,7 @@ func baselineEntry(id, kind, d, result string) object {
 	return e
 }
 func expectedBase(steering bool) object {
-	o := object{"rulebook_version": "1.0", "outcome": "verdict", "rejected_by": nil, "exit_code": 0, "scope": array{"conformance"}, "verdict": object{"token": "PASSED", "sub_label": nil, "plain": "green"}, "own_verdict": nil, "counts": object{"xfail": 0, "xpass": 0}, "stale_markers": array{}, "checks": array{}, "dimensions": array{}, "groups": array{}, "comparison": object{"result": "none", "rule": B1, "next_action": nil, "entries": array{}, "new": array{}}, "set_aside": array{}, "earlier_pools": array{}, "anchor": nil}
+	o := object{"rulebook_version": "1.1", "outcome": "verdict", "rejected_by": nil, "exit_code": 0, "scope": array{"conformance"}, "verdict": object{"token": "PASSED", "sub_label": nil, "plain": "green"}, "own_verdict": nil, "counts": object{"xfail": 0, "xpass": 0}, "stale_markers": array{}, "checks": array{}, "dimensions": array{}, "groups": array{}, "comparison": object{"result": "none", "rule": B1, "next_action": nil, "entries": array{}, "new": array{}}, "set_aside": array{}, "earlier_pools": array{}, "anchor": nil}
 	if steering {
 		o["scope"] = array{"steering"}
 	}
@@ -157,7 +157,7 @@ func assertBytes(t *testing.T, input []byte, want object) {
 	}
 }
 func rejectedExpected(rule Rule) object {
-	return object{"rulebook_version": "1.0", "outcome": "rejected", "rejected_by": rule, "exit_code": 2, "scope": nil, "verdict": nil, "own_verdict": nil, "counts": nil, "stale_markers": array{}, "checks": array{}, "dimensions": array{}, "groups": array{}, "comparison": nil, "set_aside": array{}, "earlier_pools": array{}, "anchor": nil}
+	return object{"rulebook_version": "1.1", "outcome": "rejected", "rejected_by": rule, "exit_code": 2, "scope": nil, "verdict": nil, "own_verdict": nil, "counts": nil, "stale_markers": array{}, "checks": array{}, "dimensions": array{}, "groups": array{}, "comparison": nil, "set_aside": array{}, "earlier_pools": array{}, "anchor": nil}
 }
 func sortObjects(a array, key string) {
 	for i := 1; i < len(a); i++ {

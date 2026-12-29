@@ -103,14 +103,3 @@ func markOffline(p *Plan, help subject.HelpStatements, fileOnly bool) {
 		}
 	}
 }
-
-// LeftOutFault prevents the current judge from receiving an unsupported not_run.
-// The mark remains on the planned check for the later judge migration.
-func LeftOutFault(p Plan) error {
-	for _, ch := range p.Checks {
-		if !ch.Mode.IsLive() && ch.Remote.LeftOut {
-			return &Fault{Rule: "QO8", Cause: "offline check " + ch.ID + " left out as remote; judge support is not yet available"}
-		}
-	}
-	return nil
-}
