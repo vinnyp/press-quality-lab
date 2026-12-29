@@ -18,8 +18,9 @@ func TestBuildLiveForms(t *testing.T) {
 	if len(manifest) != 131 {
 		t.Fatalf("form count %d", len(manifest))
 	}
+	run := formRunner(t, 131)
 	for form := range manifest {
-		t.Run(form, func(t *testing.T) {
+		run(form, true, func(t *testing.T) {
 			binary := BuildLive(t, form)
 			info, err := os.Stat(binary)
 			if err != nil || info.Size() == 0 {
