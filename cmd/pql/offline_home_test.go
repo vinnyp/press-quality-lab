@@ -146,7 +146,7 @@ func TestOfflineHomeGuardGrade(t *testing.T) {
 	}
 	var saved store.Record
 	var actual *offlineSource
-	d := grade.Dependencies{IDs: func() (int, int) { return 1000, 1000 }, Stderr: io.Discard,
+	d := grade.Dependencies{OfflineApproval: func(grade.Planned) error { return nil }, IDs: func() (int, int) { return 1000, 1000 }, Stderr: io.Discard,
 		ReadStoreRoot: func() (string, error) { return filepath.Join(t.TempDir(), "absent"), nil },
 		Workspace:     func() (*throwaway.Workspace, error) { return throwaway.BeginAt(filepath.Join(t.TempDir(), "work")) },
 		Source: func(p grade.Planned, w *throwaway.Workspace) (observe.Source, func() error, error) {

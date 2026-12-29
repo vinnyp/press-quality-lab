@@ -300,12 +300,15 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
+	"internal/throwaway/safety_mount_worker_darwin_test.go": "7a9347f794a31095a8b72688521a0007b54754f30df0c3c5638057d6654e7776",
+	"cmd/pql/safety_approval_worker_test.go":                "30ea70b780aa1e9a1da54926d25b8e89a944ba83150a147e27997557b1106e45",
+
 	"cmd/pql/offline_released_test.go":                     "7b50c7dd28059d583ef7f4d7d7ebe3000e7ac89903d996968d48fe804bce19b2",
 	"internal/subject/version15_test.go":                   "e6d5fd000358c454058cf796f8d2da78db9c8b9c393d5e680d153263067c9969",
 	"cmd/pql/offline_decision_test.go":                     "2b8cf180ab93cb0f723a1167c2f342a0fceb80aef00772ec7509d21f87724129",
 	"cmd/pql/real_runs_test.go":                            "c621ae428b7f9ff78415e9cf8594a0c93f3ecf4cf72812c6faa5cd4cab943ccd",
 	"cmd/pql/offline_faults_test.go":                       "0e5d2a661449922da9e989718cb71f800a3ba54df7a5a47a270786427a6e5586",
-	"cmd/pql/offline_safety_test.go":                       "39a151543edfeda2c277663978daca468f84559379c859b855acae2c9b00716f",
+	"cmd/pql/offline_safety_test.go":                       "beb13e817649c7f5e3bd246b5c5023d40dc8fdf032f14051e479ad10acf0a24d",
 	"cmd/pql/offline_source_test.go":                       "095eb32077b547759806986de057c3eac868ccc7d254d64cf7855dda3bebecf3",
 	"internal/throwaway/groups_test.go":                    "5b9ab181141a09688567e6acbfa5f3c0243d79be1ab62653aaab654db5771fad",
 	"internal/unconfined/offline_test.go":                  "85cc2788039568b810874a177c021852d639ef915c95716f45498c189ba43080",
@@ -422,7 +425,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/hidden_selftest_test.go":                  "8734be4fe52b4ff1780b7f23326d1b77d36b42ba4ac01598069f71f0e1c904e1",
 	"cmd/pql/hidden_test.go":                           "47dd89f11748d6a3a0de755ee78f2ddbcdc6b11718d8e82c5b9cdb1e3e0654d2",
 	"cmd/pql/main_test.go":                             "1ff394d6cd06d4ebe1aa86ba0abfb6c1498b08550e5bdb7140501c37bd29ebe7",
-	"cmd/pql/pipeline_test.go":                         "33172a09db779911abea3f2274ae4726ccbeea49245419eee589f63d6011c632",
+	"cmd/pql/pipeline_test.go":                         "1cc5fa363b0c3bc7662cc4e4baaaecc049acf54cfca463c99115c138771f51af",
 	"internal/collectionkit/subject_test.go":           "031397c333c893706cdd1da62dc5fed7133c0cf1649ebb59f29cd2df90b45885",
 	"internal/corpusrunner/offline_capture_test.go":    "54a5fab7f944eccbf5c56d24adc8569ae8571e950415fe5630af56fbe97eee3e",
 	"internal/corpusrunner/controls_test.go":           "2955660087f999e9d782f9c42f96db38082883a83682262caa535196806f7eba",

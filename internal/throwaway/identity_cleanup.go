@@ -31,15 +31,19 @@ func removeEntry(parent *os.Root, name string, b *budget) (err error) {
 		if e != nil {
 			return e
 		}
+		var failures error
 		for _, entry := range entries {
 			if entry.Name() == "started-sets.json" || entry.Name() == "process.json" {
 				continue
 			}
 			if e = removeWalkEntry(root, entry.Name(), b); e != nil {
-				return e
+				if !errors.Is(e, errOtherDevice) {
+					return errors.Join(failures, e)
+				}
+				failures = errors.Join(failures, e)
 			}
 		}
-		return nil
+		return failures
 	}
 	err = removeWalkEntry(parent, name, b)
 	if err != nil && len(data) > 0 {
@@ -76,6 +80,9 @@ func readPublication(root *os.Root) ([]byte, error) {
 
 // beforeOpen is a test seam for replacement after the no-follow metadata check.
 func readPublicationWith(root *os.Root, beforeOpen func()) (data []byte, err error) {
+	if err := checkHomeDevice(root, "process.json", nil); err != nil {
+		return nil, err
+	}
 	parent, err := root.OpenFile(".", os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW, 0)
 	if err != nil {
 		return nil, err
@@ -98,6 +105,11 @@ func readPublicationWith(root *os.Root, beforeOpen func()) (data []byte, err err
 		return nil, err
 	}
 	f := os.NewFile(uintptr(fd), "process.json")
+	expected, parentErr := fileDevice(parent)
+	actual, deviceErr := fileDevice(f)
+	if parentErr != nil || deviceErr != nil || !sameDevice(expected, actual) {
+		return nil, errors.Join(errOtherDevice, parentErr, deviceErr, f.Close())
+	}
 	info, err = f.Stat()
 	if err == nil && (!info.Mode().IsRegular() || info.Size() > 4096) {
 		err = errNotRegular

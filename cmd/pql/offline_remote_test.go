@@ -325,7 +325,7 @@ func TestOfflineGuardGradeExit(t *testing.T) {
 	}
 	judges := 0
 	var actual *offlineSource
-	d := grade.Dependencies{IDs: func() (int, int) { return 1000, 1000 }, ReadStoreRoot: func() (string, error) { return filepath.Join(t.TempDir(), "absent"), nil }, Stderr: io.Discard,
+	d := grade.Dependencies{OfflineApproval: func(grade.Planned) error { return nil }, IDs: func() (int, int) { return 1000, 1000 }, ReadStoreRoot: func() (string, error) { return filepath.Join(t.TempDir(), "absent"), nil }, Stderr: io.Discard,
 		Workspace: func() (*throwaway.Workspace, error) { return throwaway.BeginAt(filepath.Join(t.TempDir(), "run")) },
 		Judge:     func(raw []byte) ([]byte, int) { judges++; return judge.Judge(raw) },
 		Source: func(p grade.Planned, w *throwaway.Workspace) (observe.Source, func() error, error) {

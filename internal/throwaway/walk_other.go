@@ -4,12 +4,14 @@ package throwaway
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"time"
 )
 
 type budget struct {
+	device    deviceReader
 	remaining int
 	deadline  time.Time
 	now       func() time.Time
@@ -17,6 +19,12 @@ type budget struct {
 
 func removeWalkEntry(parent *os.Root, name string, b *budget) (err error) {
 	if err = b.check(true); err != nil {
+		return err
+	}
+	if err := checkHomeDevice(parent, name, b.device); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
 		return err
 	}
 	info, err := parent.Lstat(name)
@@ -48,9 +56,10 @@ func removeWalkEntry(parent *os.Root, name string, b *budget) (err error) {
 	}
 	// Only leaves or directories whose children were already removed reach here.
 	// In particular, symlinks and special entries are never opened.
-	return parent.RemoveAll(name)
+	return parent.Remove(name)
 }
 func removeChildren(root *os.Root, b *budget) (err error) {
+	var failures error
 	dir, err := root.Open(".")
 	if err != nil {
 		return err
@@ -63,11 +72,14 @@ func removeChildren(root *os.Root, b *budget) (err error) {
 		entries, readErr := dir.ReadDir(1)
 		for _, entry := range entries {
 			if err = removeWalkEntry(root, entry.Name(), b); err != nil {
-				return err
+				if !errors.Is(err, errOtherDevice) {
+					return errors.Join(failures, err)
+				}
+				failures = errors.Join(failures, fmt.Errorf("%s: %w", entry.Name(), err))
 			}
 		}
 		if readErr == io.EOF {
-			return nil
+			return failures
 		}
 		if readErr != nil {
 			return readErr

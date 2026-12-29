@@ -75,7 +75,7 @@ func TestPredictedCheckEndings(t *testing.T) {
 				}
 				if completed.Expect["rule"] == "QR22" {
 					options := Options{SubjectFile: filepath.Join(layout.Subject, c.Input.SubjectFile), Scope: c.Input.Scope, Baseline: layout.Baseline, Scripted: true}
-					deps := Dependencies{ReadStoreRoot: func() (string, error) { return filepath.Join(layout.Config, "absent"), nil }, IDs: func() (int, int) { return 1000, 1000 }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+					deps := Dependencies{OfflineApproval: func(Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return filepath.Join(layout.Config, "absent"), nil }, IDs: func() (int, int) { return 1000, 1000 }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 						t.Fatal("collection after foreign baseline refusal")
 						return nil, nil, nil
 					}}
@@ -95,7 +95,7 @@ func TestPredictedCheckEndings(t *testing.T) {
 			if prediction.Kind == "derivation-only" && (strings.HasPrefix(expectedRule, "QS") || expectedRule == "QP7" || expectedRule == "QP10" || expectedRule == "QA4" || expectedRule == "QA9") {
 				options := Options{SubjectFile: filepath.Join(layout.Subject, c.Input.SubjectFile), Scope: c.Input.Scope, Scripted: true}
 				var output bytes.Buffer
-				code, err := Run(options, Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, IDs: func() (int, int) { return 1000, 1000 }}, &output)
+				code, err := Run(options, Dependencies{OfflineApproval: func(Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, IDs: func() (int, int) { return 1000, 1000 }}, &output)
 				var refusal *Error
 				if code != 2 || !errors.As(err, &refusal) || refusal.Rule != expectedRule || output.Len() != 0 {
 					t.Fatalf("U9: code=%d error=%v output=%q; want exit 2 %s", code, err, output.String(), expectedRule)
@@ -148,7 +148,7 @@ func TestPredictedCheckEndings(t *testing.T) {
 				// QE6: predicted refusals stop at the pre-check; pending cases follow the real loop.
 				var output strings.Builder
 				workspaceParent := t.TempDir()
-				dependencies := Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil },
+				dependencies := Dependencies{OfflineApproval: func(Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil },
 					Workspace: func() (*throwaway.Workspace, error) {
 						return throwaway.BeginAt(filepath.Join(workspaceParent, "workspaces"))
 					},

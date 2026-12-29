@@ -13,10 +13,13 @@ func chmodHomeEntry(root *os.Root, name string, mode os.FileMode) (err error) {
 }
 
 func chmodHomeEntryWith(root *os.Root, name string, mode os.FileMode, beforeChange func()) (err error) {
+	if err := checkHomeDevice(root, name, nil); err != nil {
+		return err
+	}
 	if name == "." {
 		return root.Chmod(name, mode)
 	}
-	f, err := OpenChild(root, name, 0x200000) // Linux O_PATH; syscall omits it on amd64.
+	f, err := openHomeChild(root, name, 0x200000) // Linux O_PATH; syscall omits it on amd64.
 	if err != nil {
 		return err
 	}

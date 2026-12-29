@@ -2,6 +2,7 @@ package throwaway
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"syscall"
@@ -12,6 +13,7 @@ import (
 )
 
 type budget struct {
+	device deviceReader
 	// beforeDirectoryOpen is a deterministic test seam, scoped to one walk.
 	beforeDirectoryOpen func(int, string)
 	remaining           int
@@ -19,16 +21,14 @@ type budget struct {
 	now                 func() time.Time
 }
 
-// setattrAt is the one raw syscall: x/sys v0.38.0 has no setattrlistat
-// wrapper. Every pointer is passed directly in the syscall expression so it
-// remains live, as required by Go's unsafe.Pointer syscall rules.
+// setattrAt is the raw no-follow metadata operation x/sys does not wrap.
 func setattrAt(fd int, name string, attribute uint32, data unsafe.Pointer, size uintptr) error {
 	path, err := unix.BytePtrFromString(name)
 	if err != nil {
 		return err
 	}
 	attrs := unix.Attrlist{Bitmapcount: 5, Commonattr: attribute}
-	//lint:ignore SA1019 x/sys has no setattrlistat wrapper; the hostile-home spike requires this parent-relative no-follow call.
+	//lint:ignore SA1019 x/sys has no setattrlistat wrapper.
 	_, _, errno := syscall.Syscall6(unix.SYS_SETATTRLISTAT, uintptr(fd), uintptr(unsafe.Pointer(path)), uintptr(unsafe.Pointer(&attrs)), uintptr(data), size, unix.FSOPT_NOFOLLOW)
 	if errno != 0 {
 		return errno
@@ -41,10 +41,17 @@ func prepareAt(fd int, name string) error {
 	if err := unix.Fstatat(fd, name, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
 		return err
 	}
-	// Preserve outside inode metadata. The confinement.md file-link kill
-	// prevents subjects from creating these multiply-linked leaves.
+	// Subjects run unconfined and can create hard links to outside inodes.
+	// Preserve the metadata of multiply-linked leaves.
 	if st.Mode&unix.S_IFMT != unix.S_IFDIR && st.Nlink > 1 {
 		return nil
+	}
+	var parentStat unix.Stat_t
+	if err := unix.Fstat(fd, &parentStat); err != nil {
+		return err
+	}
+	if !sameDevice(uint64(st.Dev), uint64(parentStat.Dev)) {
+		return errOtherDevice
 	}
 	flags := st.Flags &^ uint32(unix.UF_IMMUTABLE|unix.UF_APPEND)
 	if err := setattrAt(fd, name, unix.ATTR_CMN_FLAGS, unsafe.Pointer(&flags), unsafe.Sizeof(flags)); err != nil {
@@ -74,10 +81,27 @@ func removeWalkEntry(parent *os.Root, name string, b *budget) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, dir.Close()) }()
+	if err := checkHomeDevice(parent, name, b.device); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
 	return removeAt(int(dir.Fd()), name, b)
 }
 func removeAt(parent int, name string, b *budget) (err error) {
 	if err := b.check(true); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(homeDescriptorPath(uintptr(parent)))
+	if err != nil {
+		return err
+	}
+	deviceErr := checkHomeDevice(root, name, b.device)
+	if err := errors.Join(deviceErr, root.Close()); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
 		return err
 	}
 	if err := prepareAt(parent, name); err != nil {
@@ -106,6 +130,11 @@ func removeAt(parent int, name string, b *budget) (err error) {
 			return err
 		}
 		dir := os.NewFile(uintptr(fd), name)
+		var parentStat, childStat unix.Stat_t
+		statErr := errors.Join(unix.Fstat(parent, &parentStat), unix.Fstat(fd, &childStat))
+		if statErr != nil || !sameDevice(uint64(parentStat.Dev), uint64(childStat.Dev)) {
+			return errors.Join(errOtherDevice, statErr, dir.Close())
+		}
 		childErr := removeChildrenAt(dir, b)
 		if err := errors.Join(childErr, dir.Close()); err != nil {
 			return err
@@ -122,6 +151,7 @@ func removeAt(parent int, name string, b *budget) (err error) {
 	return err
 }
 func removeChildrenAt(dir *os.File, b *budget) error {
+	var failures error
 	for {
 		if err := b.check(false); err != nil {
 			return err
@@ -129,11 +159,14 @@ func removeChildrenAt(dir *os.File, b *budget) error {
 		names, readErr := dir.Readdirnames(1)
 		for _, name := range names {
 			if err := removeAt(int(dir.Fd()), name, b); err != nil {
-				return err
+				if !errors.Is(err, errOtherDevice) {
+					return errors.Join(failures, err)
+				}
+				failures = errors.Join(failures, fmt.Errorf("%s: %w", name, err))
 			}
 		}
 		if readErr == io.EOF {
-			return nil
+			return failures
 		}
 		if readErr != nil {
 			return readErr

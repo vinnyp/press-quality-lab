@@ -97,6 +97,7 @@ func (w *Workspace) publish(p Process, groups []Process) (err error) {
 func Sweep(parent string, lookup ProcessLookup, options ...SweepOptions) (err error) {
 	opts := SweepOptions{End: EndGroup, Report: os.Stderr}
 	if len(options) > 0 {
+		opts.device = options[0].device
 		if options[0].End != nil {
 			opts.End = options[0].End
 		}
@@ -166,7 +167,7 @@ func Sweep(parent string, lookup ProcessLookup, options ...SweepOptions) (err er
 				err = nil
 				continue
 			}
-			b := &budget{remaining: MaxWalkEntries, deadline: time.Now().Add(MaxWalkDuration), now: time.Now}
+			b := &budget{device: opts.device, remaining: MaxWalkEntries, deadline: time.Now().Add(MaxWalkDuration), now: time.Now}
 			if err = removeEntry(root, name, b); err != nil {
 				sweepReport(opts.Report, "cannot remove", filepath.Join(parent, name), err)
 				err = nil

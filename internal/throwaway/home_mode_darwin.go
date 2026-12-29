@@ -14,8 +14,8 @@ func chmodHomeEntry(root *os.Root, name string, mode os.FileMode) (err error) {
 }
 
 func chmodHomeEntryWith(root *os.Root, name string, mode os.FileMode, beforeChange func()) (err error) {
-	if name == "." {
-		return root.Chmod(name, mode)
+	if err := checkHomeDevice(root, name, nil); err != nil {
+		return err
 	}
 	info, err := root.Lstat(name)
 	if err != nil {
@@ -24,6 +24,9 @@ func chmodHomeEntryWith(root *os.Root, name string, mode os.FileMode, beforeChan
 	if info.Mode()&os.ModeSymlink != 0 {
 		return errHomeUnreadable
 	}
+	if name == "." {
+		return root.Chmod(name, mode)
+	}
 	parent, err := root.Open(".")
 	if err != nil {
 		return err
@@ -31,6 +34,9 @@ func chmodHomeEntryWith(root *os.Root, name string, mode os.FileMode, beforeChan
 	defer func() { err = errors.Join(err, parent.Close()) }()
 	if beforeChange != nil {
 		beforeChange()
+	}
+	if err := checkHomeDevice(root, name, nil); err != nil {
+		return err
 	}
 	return unix.Fchmodat(int(parent.Fd()), name, uint32(mode.Perm()), unix.AT_SYMLINK_NOFOLLOW)
 }

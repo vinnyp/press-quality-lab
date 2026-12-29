@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -55,7 +56,18 @@ func TestOfflineSafety(t *testing.T) {
 				if err := syscall.Fstat(200, &stat); err != syscall.EBADF {
 					t.Fatalf("descriptor 200 already occupied: %v", err)
 				}
-				if err := syscall.Dup2(int(f.Fd()), 200); err != nil {
+				// F_DUPFD is portable across Darwin and both Linux architectures.
+				// It deliberately leaves this witness descriptor inheritable.
+				if err := func() error {
+					fd, _, errno := syscall.Syscall(syscall.SYS_FCNTL, f.Fd(), syscall.F_DUPFD, 200)
+					if errno != 0 {
+						return errno
+					}
+					if fd != 200 {
+						return errors.Join(fmt.Errorf("duplicate descriptor: got %d", fd), syscall.Close(int(fd)))
+					}
+					return nil
+				}(); err != nil {
 					t.Fatal(err)
 				}
 				defer func() {

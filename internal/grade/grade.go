@@ -878,9 +878,15 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return precheck(rule, o.BaselineSet || o.Baseline != "" || o.Anchor && len(retired) > 0)
 		}
 	}
-	if !o.Mode.IsLive() && d.OfflineApproval != nil {
+	if !o.Mode.IsLive() {
+		if d.OfflineApproval == nil {
+			return 70, failure(70, "QE26", "offline approval hook missing")
+		}
 		if err := d.OfflineApproval(planned); err != nil {
 			var refusal *Error
+			if errors.As(err, &refusal) && refusal.Code == 70 {
+				return 70, err
+			}
 			if errors.As(err, &refusal) && refusal.Rule == "QE26" {
 				result.Refusal = strictjson.Object{"rule": refusal.Rule, "cause": refusal.Cause}
 			}

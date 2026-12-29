@@ -78,7 +78,7 @@ func TestPR18AnchorScope(t *testing.T) {
 			calls := 0
 			requiredIDs := []map[string]bool{}
 			collectionDependencies = func(commandOptions) grade.Dependencies {
-				return grade.Dependencies{IDs: func() (int, int) { return 1000, 1000 }, ReadStoreRoot: func() (string, error) { return root, nil }, StoreRoot: func() (string, error) { return root, nil }, Workspace: func() (*throwaway.Workspace, error) { return throwaway.BeginAt(filepath.Join(t.TempDir(), "runs")) },
+				return grade.Dependencies{OfflineApproval: func(grade.Planned) error { return nil }, IDs: func() (int, int) { return 1000, 1000 }, ReadStoreRoot: func() (string, error) { return root, nil }, StoreRoot: func() (string, error) { return root, nil }, Workspace: func() (*throwaway.Workspace, error) { return throwaway.BeginAt(filepath.Join(t.TempDir(), "runs")) },
 					Source: func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 						s, e := scripted.Read(host, recording, &bytes.Buffer{})
 						return s, func() error { return nil }, e

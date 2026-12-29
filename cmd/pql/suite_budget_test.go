@@ -46,7 +46,7 @@ func TestGradeIgnoresSuiteScale(t *testing.T) {
 		}
 		source := &budgetSource{}
 		collectionDependencies = func(commandOptions) grade.Dependencies {
-			return grade.Dependencies{IDs: func() (int, int) { return 1000, 1000 }, ReadStoreRoot: func() (string, error) { return filepath.Join(dir, "absent"), nil }, Workspace: func() (*throwaway.Workspace, error) { return throwaway.BeginAt(filepath.Join(dir, "runs")) }, Source: func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+			return grade.Dependencies{OfflineApproval: func(grade.Planned) error { return nil }, IDs: func() (int, int) { return 1000, 1000 }, ReadStoreRoot: func() (string, error) { return filepath.Join(dir, "absent"), nil }, Workspace: func() (*throwaway.Workspace, error) { return throwaway.BeginAt(filepath.Join(dir, "runs")) }, Source: func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 				return source, func() error { return nil }, nil
 			}}
 		}

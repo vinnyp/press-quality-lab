@@ -55,7 +55,7 @@ func TestOfflineGradeCauseBoundary(t *testing.T) {
 			}
 			var saved store.Record
 			var checks []collect.Check
-			deps := grade.Dependencies{
+			deps := grade.Dependencies{OfflineApproval: func(grade.Planned) error { return nil },
 				IDs:           func() (int, int) { return 1000, 1000 },
 				ReadStoreRoot: func() (string, error) { return filepath.Join(dir, "absent"), nil },
 				StoreRoot:     func() (string, error) { return filepath.Join(dir, "durable"), nil },

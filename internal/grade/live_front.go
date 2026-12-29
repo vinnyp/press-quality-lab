@@ -301,6 +301,9 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 		if e != nil {
 			return e
 		}
+		if !json {
+			b = []byte(ApprovalLine(nil, "%s", doc))
+		}
 		if _, e = writer.Write(append(b, '\n')); e != nil {
 			return e
 		}

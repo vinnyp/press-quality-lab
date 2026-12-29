@@ -64,6 +64,11 @@ func scanLiveHomeWith(home string, o LiveScanOptions, fileLimit, totalLimit int6
 			detail("home scan time bound reached")
 			break
 		}
+		if entry.Unreadable {
+			out.Unreadable = true
+			detail("home/" + entry.Path + ": entry could not be read")
+			continue
+		}
 		if o.Entry != nil {
 			o.Entry(entry.Path, entry.Info)
 		}
@@ -106,6 +111,9 @@ func scanLiveHomeWith(home string, o LiveScanOptions, fileLimit, totalLimit int6
 			continue
 		}
 		readErr := withParent(root, entry.Path, func(parent *os.Root, name string) error {
+			if err := checkHomeDevice(parent, name, hooks.device); err != nil {
+				return err
+			}
 			f, e := hooks.open(parent, name)
 			if e != nil {
 				return e

@@ -18,6 +18,7 @@ type lookupFailure struct{ error }
 func (e *lookupFailure) Unwrap() error { return e.error }
 
 type SweepOptions struct {
+	device deviceReader
 	End    func(int) error
 	Report io.Writer
 }

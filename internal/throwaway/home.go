@@ -27,6 +27,7 @@ type homeFile interface {
 }
 type homeOpener func(*os.Root, string) (homeFile, error)
 type homeHooks struct {
+	device          deviceReader
 	listed          func(string)
 	missingMetadata func(string)
 	entryLimit      int
@@ -56,6 +57,9 @@ func linked(info os.FileInfo) bool {
 	return !ok || st.Nlink > 1
 }
 func checkedHomeFile(root *os.Root, name string, h homeHooks) (homeFile, error) {
+	if err := checkHomeDevice(root, name, h.device); err != nil {
+		return nil, err
+	}
 	before, err := root.Lstat(name)
 	if err != nil {
 		return nil, err
@@ -103,7 +107,13 @@ func withParent(root *os.Root, name string, fn func(*os.Root, string) error) (er
 }
 
 func openHomeFile(root *os.Root, name string) (homeFile, error) {
-	return root.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	var f homeFile
+	err := withParent(root, name, func(parent *os.Root, leaf string) error {
+		var err error
+		f, err = openHomeChild(parent, leaf, os.O_RDONLY)
+		return err
+	})
+	return f, err
 }
 
 func homeNames(root *os.Root, reset bool) ([]HomeEntry, error) {
@@ -181,6 +191,11 @@ func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry,
 			}
 			full := path.Join(prefix, name)
 			entries = append(entries, HomeEntry{Path: full, Kind: kind, Size: info.Size(), Info: info})
+			if e := checkHomeDevice(parent, name, h.device); e != nil {
+				entries[len(entries)-1].Unreadable = true
+				unreadable = errHomeUnreadable
+				continue
+			}
 			if kind != "directory" {
 				continue
 			}

@@ -101,7 +101,7 @@ func parityDiscover(t *testing.T, root string) parityPartition {
 			t.Fatal(err)
 		}
 		opts := grade.Options{SubjectFile: filepath.Join(layout.Subject, c.Input.SubjectFile), Scope: c.Input.Scope, Baseline: layout.Baseline, Anchor: c.Input.Request == "anchor", Scripted: true}
-		deps := grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, Workspace: func() (*throwaway.Workspace, error) {
+		deps := grade.Dependencies{OfflineApproval: func(grade.Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, Workspace: func() (*throwaway.Workspace, error) {
 			return throwaway.BeginAt(filepath.Join(layout.Work, "workspaces"))
 		}, IDs: func() (int, int) { return 1000, 1000 }, AccountHome: func() (string, error) { return layout.Home, nil }, Stderr: io.Discard, StoreRoot: func() (string, error) { return layout.Config, nil }, Write: func(store.Record) error { return nil }, Source: func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 			s, err := scripted.Read(host, parityRead(t, filepath.Join(kit, "behaviour", c.Input.Form+".json")), &trace)

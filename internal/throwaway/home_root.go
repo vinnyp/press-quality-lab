@@ -13,7 +13,7 @@ func openHomeRoot(parent *os.Root, name string) (root *os.Root, err error) {
 }
 
 func openHomeRootWith(parent *os.Root, name string, pinned func()) (root *os.Root, err error) {
-	f, err := OpenChild(parent, name, syscall.O_RDONLY|syscall.O_DIRECTORY)
+	f, err := openHomeChild(parent, name, syscall.O_RDONLY|syscall.O_DIRECTORY)
 	if err != nil {
 		return nil, err
 	}

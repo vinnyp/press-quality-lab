@@ -25,6 +25,7 @@ var ErrTimeLimit = errors.New("throwaway time limit reached")
 // so the exit funnel can report it and a subsequent sweep can retry removal.
 type Workspace struct {
 	path        string
+	device      uint64
 	mu          sync.Mutex
 	owner       Process
 	groups      []Process
@@ -38,7 +39,15 @@ func Create(parent string) (*Workspace, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Workspace{path: path}, nil
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, errors.Join(err, os.Remove(path))
+	}
+	device, statErr := fileDevice(f)
+	if err := errors.Join(statErr, f.Close()); err != nil {
+		return nil, errors.Join(err, os.Remove(path))
+	}
+	return &Workspace{path: path, device: device}, nil
 }
 func (w *Workspace) Path() string { return w.path }
 
@@ -72,6 +81,23 @@ func (w *Workspace) remove(b *budget) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, parent.Close()) }()
+	f, err := parent.OpenFile(".", metadataOpenFlags, 0)
+	if err != nil {
+		return err
+	}
+	device, statErr := fileDevice(f)
+	if err := errors.Join(statErr, f.Close()); err != nil {
+		return err
+	}
+	if w.device != 0 && !sameDevice(w.device, device) {
+		return errOtherDevice
+	}
+	if err := checkHomeDevice(parent, filepath.Base(w.path), b.device); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
 	return removeEntry(parent, filepath.Base(w.path), b)
 }
 
