@@ -51,6 +51,8 @@ def check_behaviour2(document):
                 findings.append('planted observation disagrees with key')
             if key['computation'] is None and run['printed_value'] is not None:
                 findings.append('subject has computation value')
+            if run['end']['kind'] == 'could_not_start' and (run['leak_scan']['leaks'] or run['printed_value'] is not None):
+                findings.append('unstarted program has a result')
             paths = []
             for change in run['home_changes']:
                 RECORDER['privacy'](change['path'])

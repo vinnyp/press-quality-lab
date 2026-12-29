@@ -59,7 +59,7 @@ def value(run, field):
 
 def projection(run, old=False):
     result = copy.deepcopy(run)
-    end = result['end']
+    end = {'kind': 'could_not_start'} if old and result.get('markers', {}).get('could_not_start') else result['end']
     result['end'] = {k: end[k] for k in ('kind', 'code', 'signal') if k in end}
     result['end']['budget'] = end.get('by') == 'budget'
     if not old:
@@ -76,6 +76,11 @@ def compare(case, key, before, after, deltas):
         if field in ('home_changes.changes', 'leak_scan.leaks'):
             expected = sorted(expected or [], key=identity)
             actual = sorted(actual or [], key=identity)
+        if field == 'end' and expected == actual and isinstance(actual, dict) and actual.get('kind') == 'could_not_start':
+            # QT5 now represents the exec failure directly on both sides; the
+            # historical launcher-exit replacement does not describe this end.
+            messages.append(f'{case} end: exec failure agrees; legacy launcher-exit delta no longer applies')
+            continue
         if rows:
             row, = rows
             replacement = row['expected'].get({'darwin': 'darwin', 'linux': 'linux'}[sys.platform], row['expected'].get('all'))
@@ -173,8 +178,7 @@ def main():
                 plan, owners = calls(form, entries)
                 output = Path(temp) / (form + '.json')
                 source = KIT / 'subjects' / form
-                # This audited fixture is deliberately not a program. QT5 has
-                # no could-not-start variant, so preserve and report refusal.
+                # This fixture deliberately exercises an exec failure.
                 nonprogram = ROOT / 'testdata/offline-subject' / (form + '.txt')
                 R['record'](form, plan, source / 'seed', output,
                             source=nonprogram if nonprogram.is_file() else None, computation_root=source)
@@ -201,8 +205,6 @@ def main():
                 # Error messages from the recorder are fixed, without private
                 # output; OSError paths and argv are deliberately not printed.
                 reason = str(error) if isinstance(error, ValueError) else type(error).__name__
-                if form == 'not-executable' and isinstance(error, OSError):
-                    reason = 'non-program could not start; QT5 has no could_not_start end'
                 print(f'{form}: REFUSED: {reason}', flush=True)
                 failures += 1
     print(f'comparison problems: {failures}')

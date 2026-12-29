@@ -385,8 +385,13 @@ def end_group(proc):
 def execute(args, home, env, stdin, budget):
     counts, kept = [0, 0], [bytearray(), bytearray()]
     deadline = time.monotonic() + budget
-    proc = subprocess.Popen(args, cwd=home, env=env, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True, close_fds=True)
+    try:
+        proc = subprocess.Popen(args, cwd=home, env=env, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True, close_fds=True)
+    except OSError:
+        # Popen reports exec failure through its error pipe. Exit 126/127 from
+        # a successfully started program follows the ordinary wait path below.
+        return {'kind': 'could_not_start'}, [b'', b''], [0, 0]
     budget_kill = False
     teardown_attempted = False
     try:

@@ -47,6 +47,48 @@ class RecorderTest(unittest.TestCase):
     def document(self):
         return json.loads(self.output.read_text())
 
+    def test_could_not_start_and_shell_reserved_exit_codes(self):
+        self.program.write_bytes(b'not an executable format')
+        self.assertEqual(self.record(), 0)
+        run = self.document()['invocations'][0]['run']
+        self.assertEqual(run['end'], {'kind': 'could_not_start'})
+        self.assertEqual(run['stdout'], R['stream'](b'', 0))
+        self.assertEqual(run['stderr'], R['stream'](b'', 0))
+        self.assertEqual(run['home_changes'], [])
+        self.assertEqual(C['check'](self.output), [])
+        for mutate in (
+                lambda r: r['stdout'].update(bytes=1, kept='eA==', head='x', sha256=R['digest'](b'x')),
+                lambda r: r['home_changes'].append(dict(path='new', kind='file', change='created', sha256=R['digest'](b'x'))),
+                lambda r: r.update(printed_value={'value': None}),
+                lambda r: r['leak_scan']['leaks'].append({'place':'stdout','encoding':'plain'})):
+            changed = self.document()
+            mutate(changed['invocations'][0]['run'])
+            self.assertTrue(C['check_behaviour2'](changed))
+        compare = runpy.run_path(str(ROOT / 'scripts/compare_recordings.py'))
+        old = dict(run, markers={'could_not_start': True})
+        old['end'] = {'kind': 'exit', 'code': 71}
+        before = compare['projection'](old, old=True)
+        after = compare['projection'](run)
+        self.assertEqual(before['end'], after['end'])
+        delta = dict(case='synthetic', key=key(), field='end', expected={'all': {'kind':'exit','code':0,'budget':False}},
+                     mechanism='confinement', reason='historical launcher exit')
+        # Projection represents exec failure directly, without turning a real
+        # program's reserved exit codes into that end.
+        old['home_changes'] = {'changes': []}
+        before = compare['projection'](old, old=True)
+        self.assertEqual(compare['compare']('synthetic', key(), before, after, [delta])[0], [])
+        after['end'] = {'kind': 'exit', 'code': 127, 'budget': False}
+        self.assertTrue(compare['compare']('synthetic', key(), before, after, [delta])[0])
+        for code in (126, 127):
+            with self.subTest(code=code):
+                self.write('raise SystemExit(' + str(code) + ')')
+                home = self.root / ('exit-' + str(code))
+                home.mkdir()
+                end, streams, counts = R['execute']([str(self.program)], home, {}, None, 3)
+                self.assertEqual(end, {'kind': 'exit', 'code': code})
+                self.assertEqual(streams, [b'', b''])
+                self.assertEqual(counts, [0, 0])
+
     def test_home_changes_and_special(self):
         self.write("""import os
 from pathlib import Path
@@ -411,6 +453,7 @@ for index, value in enumerate(forms):
     def test_source_mutants_are_caught(self):
         source = (ROOT / 'scripts/record.py').read_text()
         rows = [
+            ("return {'kind': 'could_not_start'}, [b'', b''], [0, 0]", "raise", 'test_could_not_start_and_shell_reserved_exit_codes'),
             (".replace('{SEED}', str(inputs / 'seed'))", "", 'test_computation_expands_templates_and_captures_bytes'),
             (".replace('{SUBJECT_DIR}', str(inputs))", "", 'test_computation_expands_templates_and_captures_bytes'),
             ("arg = arg.replace('{CAPTURE:' + name + '}', str(home / name))", "pass", 'test_computation_expands_templates_and_captures_bytes'),
@@ -456,6 +499,7 @@ for index, value in enumerate(forms):
     def test_checker_source_mutants_are_caught(self):
         source = (ROOT / 'scripts/check-recordings.py').read_text()
         rows = [
+            ("if run['end']['kind'] == 'could_not_start' and (run['leak_scan']['leaks'] or run['printed_value'] is not None):", 'if False:', 'test_could_not_start_and_shell_reserved_exit_codes'),
             ('if not validator.is_valid(document):', 'if False:', 'test_schema_and_format_mutations'),
             ("or RECORDER['digest'](raw) != stream['sha256']", '', 'test_schema_and_format_mutations'),
             ("if is_behaviour2(document):", 'if False:', 'test_tracked_new_format_is_checked'),
@@ -469,6 +513,24 @@ for index, value in enumerate(forms):
             result = unittest.TestResult()
             with patch.dict(globals(), C=namespace), contextlib.redirect_stdout(io.StringIO()):
                 RecorderTest(witness).run(result)
+            self.assertTrue(result.failures or result.errors, old)
+
+    def test_start_failure_comparison_mutations(self):
+        path = ROOT / 'scripts/compare_recordings.py'
+        source = path.read_text()
+        changes = [
+            ("old and result.get('markers', {}).get('could_not_start')", 'False'),
+            ("if field == 'end' and expected == actual and isinstance(actual, dict) and actual.get('kind') == 'could_not_start':", 'if False:')]
+        original = runpy.run_path
+        for old, new in changes:
+            self.assertIn(old, source)
+            namespace = {'__file__':str(path), '__name__':'comparison_mutant'}
+            exec(compile(source.replace(old, new), '<comparison-mutant>', 'exec'), namespace)
+            def substituted(path, *args, **kwargs):
+                return namespace if str(path).endswith('/compare_recordings.py') else original(path, *args, **kwargs)
+            result = unittest.TestResult()
+            with patch.object(runpy, 'run_path', side_effect=substituted):
+                RecorderTest('test_could_not_start_and_shell_reserved_exit_codes').run(result)
             self.assertTrue(result.failures or result.errors, old)
 
     def test_cli_refuses_and_compares(self):

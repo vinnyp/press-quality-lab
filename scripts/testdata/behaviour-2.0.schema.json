@@ -461,7 +461,61 @@
             }
           ]
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "end": {
+                "properties": {
+                  "kind": {
+                    "const": "could_not_start"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "stdout": {
+                "properties": {
+                  "bytes": {
+                    "const": 0
+                  },
+                  "cut": {
+                    "const": false
+                  },
+                  "kept": {
+                    "const": ""
+                  },
+                  "head": {
+                    "const": ""
+                  }
+                }
+              },
+              "stderr": {
+                "properties": {
+                  "bytes": {
+                    "const": 0
+                  },
+                  "cut": {
+                    "const": false
+                  },
+                  "kept": {
+                    "const": ""
+                  },
+                  "head": {
+                    "const": ""
+                  }
+                }
+              },
+              "home_changes": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
     },
     "end": {
       "oneOf": [
@@ -528,6 +582,18 @@
               "by": {
                 "type": "null"
               }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "could_not_start"
             }
           }
         }
