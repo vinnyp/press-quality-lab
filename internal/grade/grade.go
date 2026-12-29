@@ -984,7 +984,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 		liveJudgeCounts(planned.Plan, output, result.Live, checks)
 		if !o.Mode.IsLive() {
-			fillOffline(result.Offline, s, checks, output, d.Masker)
+			fillOffline(result.Offline, s, p.Checks, checks, output, d.Masker)
 			if result.ForeignBaseline != "" {
 				result.Offline["foreign_baseline"] = result.ForeignBaseline
 			}

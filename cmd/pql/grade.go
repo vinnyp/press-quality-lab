@@ -180,7 +180,7 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 	command := &cobra.Command{
 		Use:   name + " <subject-file>",
 		Short: "Collect evidence for " + name,
-		Long:  "Collect evidence for " + name + ". The text output is not a stable interface; use --json for scripts and agents.\n\n" + grade.ComputationWarning + "\n\n" + grade.LiveWarning + "\n\n" + grade.ReplayWarning,
+		Long:  "Collect evidence for " + name + ". The text output is not a stable interface; use --json for scripts and agents.\n\n" + grade.ComputationWarning + "\n\nOffline, live and replay run with your privileges, without confinement.\n\n" + grade.LiveWarning + "\n\n" + grade.ReplayWarning,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return &usageError{errors.New("exactly one subject-file is required")}
@@ -233,7 +233,7 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 	command.Flags().BoolVar(&options.PlanOnly, "plan-only", false, "State the live plan without starting processes")
 	command.Flags().StringVar(&options.Approve, "approve", "", "Approve digest:calls:cost:nonce")
 	command.Flags().Var(&offlineApprovalFlag{approved: &options.ApproveUnconfined}, "approve-unconfined", "Approve running offline with your privileges")
-	command.Flags().Lookup("approve-unconfined").NoOptDefVal = "approve"
+	command.Flags().Lookup("approve-unconfined").NoOptDefVal = "true"
 	command.Flags().StringVar(&options.ReplayFrom, "replay-from", "", "Read a recording set for replay")
 	command.Flags().StringVar(&options.RecordTo, "record-to", "", "Write a live recording set")
 	addLiveSeamFlag(command, &options)

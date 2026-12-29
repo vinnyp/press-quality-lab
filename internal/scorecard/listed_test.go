@@ -129,11 +129,16 @@ func TestListedVerdictAndSentences(t *testing.T) {
 	if err := Render(&out, object{"request": "grade", "judge_output": object{}, "listed": listed}, nil, func(s string) string { return s }, nil); err != nil {
 		t.Fatal(err)
 	}
+	for _, forbidden := range []string{"killed", "held on the kill alone", "The remote effect was not seen.", "The read-back (read) was not shown"} {
+		if strings.Contains(out.String(), forbidden) {
+			t.Fatal("obsolete kill sign", out.String())
+		}
+	}
 	first := strings.SplitN(out.String(), "\n", 2)[0]
 	if !strings.Contains(first, "rows unproven: 1 of 3") {
 		t.Fatal(out.String())
 	}
-	for _, want := range []string{"The remote effect was not seen.", "The read-back (read) was not shown to see what the delete removes.", "No local comparison was made.", "read"} {
+	for _, want := range []string{"No local comparison was made.", "read"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatal(want, out.String())
 		}

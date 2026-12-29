@@ -28,7 +28,7 @@ func TestListedRefusalEarlyResolution(t *testing.T) {
 		}
 		got := Listed(plan.Plan{Scopes: []rulebook.Scope{"destructive"}, Checks: []plan.Check{ch}}, plan.OfflineMode, sub, map[string]Resolution{ch.ID: {Result: r}}, nil)
 		row := object(array(object(got["refusals"])["checks"])[0])
-		for _, name := range []string{"confirmed_killed", "confirmed_removed_file", "store_bytes_changed"} {
+		for _, name := range []string{"confirmed_removed_file", "store_bytes_changed"} {
 			if made && row[name] != true || !made && row[name] != nil {
 				t.Fatalf("made %v: %s: %#v", made, name, row)
 			}

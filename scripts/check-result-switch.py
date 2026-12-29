@@ -26,8 +26,17 @@ def normalize_expect(expect):
     versions(value)
     for key in RESULT_MEMBERS:
         value.pop(key, None)
+    def remove_retired_signs(listed):
+        if isinstance(listed, dict):
+            refusals = listed.get('refusals')
+            if isinstance(refusals, dict):
+                for check in refusals.get('checks', []):
+                    for key in ('confirmed_killed', 'remote_effect_not_seen'):
+                        check.pop(key, None)
+    remove_retired_signs(value.get('listed'))
     report = value.get('report')
     if isinstance(report, dict):
+        remove_retired_signs(report.get('listed'))
         if report.get('mode') in ('live', 'replay'):
             if report.get('baseline_standing') is not None:
                 report['baseline_standing'] = 'none'

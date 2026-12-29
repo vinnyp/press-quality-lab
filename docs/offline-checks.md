@@ -703,7 +703,7 @@ The store is a directory named `pql`:
 | macOS | `~/Library/Application Support/pql` |
 | Linux | `$XDG_CONFIG_HOME/pql` when that variable is set, otherwise `~/.config/pql` |
 
-The directory above `pql` must exist. On a fresh Linux account, create `~/.config` first, or the run ends with exit 70 and `record was not stored`. Directories have mode 0700 and files 0600. The warning names the path before each run.
+The engine creates missing parent directories. Directories are created with mode 0700 and files with 0600. The warning names the path before each run.
 
 Inside it, each subject file has one directory, named by the SHA-256 of the file's full path. Each run record is a file in that directory, named with 64 hexadecimal digits and `.json`.
 

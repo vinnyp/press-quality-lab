@@ -1409,11 +1409,9 @@
                       "read_back",
                       "seed_has_content",
                       "store_bytes_changed",
-                      "confirmed_killed",
                       "confirmed_removed_file",
                       "read_back_differed",
-                      "changed_paths",
-                      "remote_effect_not_seen"
+                      "changed_paths"
                     ],
                     "properties": {
                       "check_id": {
@@ -1482,12 +1480,6 @@
                           "null"
                         ]
                       },
-                      "confirmed_killed": {
-                        "type": [
-                          "boolean",
-                          "null"
-                        ]
-                      },
                       "confirmed_removed_file": {
                         "type": [
                           "boolean",
@@ -1508,9 +1500,6 @@
                           "minLength": 1,
                           "maxLength": 4096
                         }
-                      },
-                      "remote_effect_not_seen": {
-                        "type": "boolean"
                       }
                     }
                   }

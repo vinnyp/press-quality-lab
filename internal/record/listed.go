@@ -126,7 +126,7 @@ func listedRefusals(p plan.Plan, sub Object, results map[string]Resolution) Obje
 		for _, name := range names {
 			env = append(env, name)
 		}
-		row := Object{"check_id": ch.ID, "words": ch.Preimage["words"], "args": declaration["args"], "env_names": env, "text": declaration["text"], "confirm": declaration["confirm"], "read_back": declaration["read_back"], "seed_has_content": nil, "store_bytes_changed": nil, "confirmed_killed": nil, "confirmed_removed_file": nil, "read_back_differed": nil, "changed_paths": Array{}, "remote_effect_not_seen": false}
+		row := Object{"check_id": ch.ID, "words": ch.Preimage["words"], "args": declaration["args"], "env_names": env, "text": declaration["text"], "confirm": declaration["confirm"], "read_back": declaration["read_back"], "seed_has_content": nil, "store_bytes_changed": nil, "confirmed_removed_file": nil, "read_back_differed": nil, "changed_paths": Array{}}
 		_, seedPlaceholder := object(sub["seed"])["placeholder"]
 		if len(results) > 0 && !seedPlaceholder {
 			row["seed_has_content"] = listedSeedHasContent(ch)
@@ -134,10 +134,8 @@ func listedRefusals(p plan.Plan, sub Object, results map[string]Resolution) Obje
 		if detail := results[ch.ID].Result.Refusal; detail != nil {
 			row["seed_has_content"] = listedBool(detail.SeedHasContent)
 			row["store_bytes_changed"] = listedBool(detail.StoreBytesChanged)
-			row["confirmed_killed"] = listedBool(detail.ConfirmedKilled)
 			row["confirmed_removed_file"] = listedBool(detail.ConfirmedRemovedSeed)
 			row["read_back_differed"] = listedBool(detail.ReadConfirmedDiffered)
-			row["remote_effect_not_seen"] = detail.KillOnly
 			paths := Array{}
 			for _, path := range detail.ChangedPaths {
 				paths = append(paths, path)

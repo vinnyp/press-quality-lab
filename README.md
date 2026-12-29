@@ -31,7 +31,9 @@ Never install with `-tags scripted`. That build is for continuous integration on
 
 **An offline grade runs your tool unconfined.** The subject (the tool being graded) and the computations in your subject file run with your own privileges, in temporary homes set by environment only. They can read your files and credentials, change them, and use the network. So a grade starts nothing until you type `yes` at a terminal or pass `--approve-unconfined`. Anything else exits 2.
 
-You state for each command whether it can change data in a remote service (`changes_remote`), and only commands you state as local run, apart from a `--help` request to every command. A command that ignores that request runs. Grading another person's subject file runs their programs on this machine.
+You state for each command whether it can change data in a remote service (`changes_remote`), and only commands you state as local run, apart from a `--help` request to every command. A command that ignores that request runs.
+
+Warning: grading another person's subject file runs their computations on this machine.
 
 `pql` does not check network use, or files outside the temporary homes and the places you list for comparison. It stores what the subject prints and masks only the planted secret and the values your file declares. See [`docs/offline-checks.md`](docs/offline-checks.md).
 

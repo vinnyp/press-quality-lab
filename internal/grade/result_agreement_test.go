@@ -53,7 +53,7 @@ func TestResultFactsAgree(t *testing.T) {
 	offline["statements"] = offlineStatements(OfflineHomeFacts{Compared: []string{"state", "config"}, LiveConfigPathsUnused: true}, checks)
 	offline["compared"] = strictjson.Array{"state", "config"}
 	s := subject.File{"subject_file_version": "1.5", "commands": strictjson.Array{strictjson.Object{"words": strictjson.Array{"send"}, "changes_remote": true}, strictjson.Object{"words": strictjson.Array{"missing"}}}}
-	fillOffline(offline, s, checks, output, record.NewMasker(nil, nil))
+	fillOffline(offline, s, summaryPlans(checks), checks, output, record.NewMasker(nil, nil))
 	result := Result{Mode: "offline", Rules: &identity, Offline: offline}
 	saved := store.Record{Mode: "offline", Rules: identity.Document(), Offline: offline, JudgeInput: input, JudgeOutput: output, Request: "grade", ExitCode: code}
 	doc, report := saved.Document(), result.Report()
@@ -127,7 +127,7 @@ func TestOfflineSummaryCallDetails(t *testing.T) {
 		{Plan: plan.Check{ID: "a", Remote: plan.CallMark{Unstated: true, Reasons: []subject.CallStatement{second, never}}}, Discovery: &decide.Discovery{UndeclaredNames: []plan.Array{{"found"}, {"later"}}}},
 	}
 	dst := emptyOffline()
-	fillOffline(dst, s, checks, strictjson.Object{}, record.NewMasker(nil, nil))
+	fillOffline(dst, s, summaryPlans(checks), checks, strictjson.Object{}, record.NewMasker(nil, nil))
 	want := strictjson.Array{strictjson.Object{"command": strictjson.Array{"declared"}, "source": "declared"}, strictjson.Object{"command": strictjson.Array{"found"}, "source": "help"}, strictjson.Object{"command": strictjson.Array{"later"}, "source": "help"}}
 	if !strictjson.EqualJSON(dst["unstated"], want) {
 		t.Fatal("unstated order", dst)
@@ -154,4 +154,12 @@ func TestOfflineSummaryCallDetails(t *testing.T) {
 			t.Fatal("scorecard lost", line)
 		}
 	}
+}
+
+func summaryPlans(checks []collect.Check) []plan.Check {
+	out := []plan.Check{}
+	for _, ch := range checks {
+		out = append(out, ch.Plan)
+	}
+	return out
 }

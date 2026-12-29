@@ -142,3 +142,28 @@ func TestOfflineFileEditsAndDestructiveSelection(t *testing.T) {
 		t.Fatal("excluded or unstated delete named", warning)
 	}
 }
+
+func TestOfflineHelp(t *testing.T) {
+	for _, command := range []string{"grade", "anchor"} {
+		var out, diagnostic bytes.Buffer
+		if code := run([]string{command, "--help"}, strings.NewReader(""), &out, &diagnostic); code != 0 {
+			t.Fatal(code, diagnostic.String())
+		}
+		text := out.String()
+		if !strings.Contains(text, "Offline, live and replay run with your privileges, without confinement.") {
+			t.Fatal(text)
+		}
+		found := false
+		for _, line := range strings.Split(text, "\n") {
+			if strings.Contains(line, "--approve-unconfined") {
+				found = true
+			}
+			if strings.Contains(line, "--approve-unconfined") && !strings.Contains(line, "--approve-unconfined    ") {
+				t.Fatal("flag has a value placeholder", line)
+			}
+		}
+		if !found {
+			t.Fatal("approval switch missing from help", text)
+		}
+	}
+}

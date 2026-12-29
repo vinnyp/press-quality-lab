@@ -21,9 +21,9 @@ import (
 type offlineApprovalFlag struct{ approved *bool }
 
 func (f *offlineApprovalFlag) String() string { return "false" }
-func (f *offlineApprovalFlag) Type() string   { return "approval" }
+func (f *offlineApprovalFlag) Type() string   { return "bool" }
 func (f *offlineApprovalFlag) Set(value string) error {
-	if value != "approve" || *f.approved {
+	if value != "true" || *f.approved {
 		return errors.New("--approve-unconfined takes no value and may occur only once")
 	}
 	*f.approved = true

@@ -47,6 +47,10 @@ func NewWithApprovalSweep(root string, now time.Time, nonce string) (*Store, err
 	return s, nil
 }
 func privateDirectory(path string) error {
+	// Create only missing ancestors; existing parent permissions are not ours.
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return err
+	}
 	if err := os.Mkdir(path, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 		return err
 	}
