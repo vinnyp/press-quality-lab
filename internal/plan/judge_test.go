@@ -5,6 +5,7 @@ import (
 	"testing"
 )
 
+// QE7: offline not_run and surface marks are omitted in other modes.
 func TestJudgeRequiredMarks(t *testing.T) {
 	for _, row := range []struct {
 		name            string
@@ -50,6 +51,7 @@ func TestJudgeRequiredMarks(t *testing.T) {
 	}
 }
 
+// QE7: marks apply only to plain offline checks.
 func TestOnlyPlainOfflineChecksGetMarks(t *testing.T) {
 	for _, kind := range []string{"prompt", "comparison"} {
 		ch := Check{Required: Object{"kind": kind}, Preimage: Object{"probe": "discovery"}, Remote: CallMark{LeftOut: true}}
@@ -59,6 +61,7 @@ func TestOnlyPlainOfflineChecksGetMarks(t *testing.T) {
 	}
 }
 
+// QE7: ordinary controls and computations do not make a check surface.
 func TestSurfaceJudgedCallsOnly(t *testing.T) {
 	ch := Check{Subject: Object{"commands": Array{Object{"words": Array{"read"}}}}, Required: Object{"kind": "plain"}, Preimage: Object{"probe": "unknown_flag"}, Keys: []Object{{"words": Array{"read"}}, {"words": Array{"read", "--help"}}}}
 	for _, probe := range []string{"unknown_flag", "flag_named", "long_argument"} {
@@ -77,6 +80,7 @@ func TestSurfaceJudgedCallsOnly(t *testing.T) {
 	}
 }
 
+// QE7: confirmation and read-back calls are controls, not judged calls.
 func TestRefusalSurfaceIgnoresControls(t *testing.T) {
 	ch := Check{Subject: Object{"commands": Array{Object{"words": Array{"erase"}}}}, Required: Object{"kind": "plain"}, Preimage: Object{"probe": "refusal"}, Keys: []Object{
 		{"words": Array{"erase", "--help"}, "refusal": Object{"role": "unconfirmed"}},

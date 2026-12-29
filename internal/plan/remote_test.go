@@ -86,6 +86,7 @@ func TestRemoteRefusalAndSecretMarks(t *testing.T) {
 	}
 }
 
+// QE3: help cannot change exclusions fixed from the file before collection.
 func TestHelpKeepsFileExclusion(t *testing.T) {
 	p := remoteRunbook(t, true, false)
 	// Help makes an earlier call unstated. The already excluded suffix stays excluded.

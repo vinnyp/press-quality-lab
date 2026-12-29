@@ -106,7 +106,7 @@ func TestBaseline20Foreign(t *testing.T) {
 	}
 }
 
-// QR22, QE23: an anchor says in the scorecard and the report why it used no baseline.
+// QR22, QE22, QE23: an anchor says in the scorecard and the report why it used no baseline.
 func TestBaseline20ForeignAnchorStated(t *testing.T) {
 	old := baselineFixture(t)
 	other := baseline20Fixture(t)

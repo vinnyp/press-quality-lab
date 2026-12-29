@@ -107,7 +107,7 @@ func TestResultFactsAgree(t *testing.T) {
 }
 
 func TestCrashSignalNamedBesideCheck(t *testing.T) {
-	// QO5: the predicate's failed check keeps the signal in its display copy.
+	// QE28 QO5: the predicate's failed check keeps the signal in its display copy.
 	display := record.EvidenceCopy{}
 	checks := []collect.Check{{Plan: plan.Check{ID: "crash"}, Result: decide.Result{Outcome: "not_held", FailureKind: "crashed"}, Invocations: []observe.Invocation{{Run: observe.Run{End: observe.End{Signal: 9, SignalName: "SIGKILL"}}}}}}
 	addScorecardDetails(display, checks, record.NewMasker(nil, nil))

@@ -33,6 +33,7 @@ func TestResultRulesBeforeSubject(t *testing.T) {
 	}
 }
 
+// QE22 QE27: publication preserves rules identity and statements on every surface.
 func TestResultRulesSurfaces(t *testing.T) {
 	for _, mode := range []string{"offline", "live", "replay"} {
 		for _, kind := range []string{"unknown_commit", "no_match", "approved"} {
@@ -110,6 +111,7 @@ func TestResultRulesSurfaces(t *testing.T) {
 	}
 }
 
+// QE27: exact sentences, ordering and all conditional combinations.
 func TestOfflineResultStatements(t *testing.T) {
 	common := strictjson.Array{
 		"This grade ran without confinement. The subject and its computations ran with your privileges, in temporary homes set by environment only.",

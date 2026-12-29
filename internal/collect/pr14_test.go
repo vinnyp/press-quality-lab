@@ -88,7 +88,7 @@ func TestPR14UndeclaredPreview(t *testing.T) {
 }
 
 func TestPR14UndeclaredByteBound(t *testing.T) {
-	// QD3: the byte cap has a held twin at exactly 1 MiB, independently of the entry cap.
+	// QE28 QD3: the byte cap has a held twin at exactly 1 MiB, independently of the entry cap.
 	for _, past := range []bool{false, true} {
 		_, d, _ := resolveWalk(t, discoveryCheck(), func(w plan.Array) observe.Run {
 			if len(w) > 0 {

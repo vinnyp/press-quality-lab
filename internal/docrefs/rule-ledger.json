@@ -2495,6 +2495,132 @@
         "file": "cmd/pql/offline_safety_test.go",
         "function": "TestOfflineSafety"
       }
+    ],
+    "QE2": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentIdentityDeclarations"
+      }
+    ],
+    "QE3": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentFixedSetThroughCollection"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/remote_test.go",
+        "function": "TestHelpKeepsFileExclusion"
+      }
+    ],
+    "QE7": [
+      {
+        "kind": "test",
+        "file": "internal/plan/judge_test.go",
+        "function": "TestJudgeRequiredMarks"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/judge_test.go",
+        "function": "TestOnlyPlainOfflineChecksGetMarks"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/judge_test.go",
+        "function": "TestSurfaceJudgedCallsOnly"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/judge_test.go",
+        "function": "TestRefusalSurfaceIgnoresControls"
+      }
+    ],
+    "QE8": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentFixedSetThroughCollection"
+      }
+    ],
+    "QE22": [
+      {
+        "kind": "test",
+        "file": "internal/grade/result_facts_test.go",
+        "function": "TestResultRulesSurfaces"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20ForeignAnchorStated"
+      }
+    ],
+    "QE25": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentRemoteRefusalListed"
+      },
+      {
+        "kind": "test",
+        "file": "internal/record/listed_test.go",
+        "function": "TestListedRefusalFacts"
+      }
+    ],
+    "QE27": [
+      {
+        "kind": "test",
+        "file": "internal/grade/result_facts_test.go",
+        "function": "TestResultRulesSurfaces"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_facts_test.go",
+        "function": "TestOfflineResultStatements"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/refusal_facts_test.go",
+        "function": "TestOfflineRefusalFactsAtEachStep"
+      }
+    ],
+    "QE28": [
+      {
+        "kind": "test",
+        "file": "internal/grade/refusal_facts_test.go",
+        "function": "TestOfflineOmissionsPublished"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/refusal_facts_test.go",
+        "function": "TestOfflineUnstatedPublished"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_agreement_test.go",
+        "function": "TestResultFactsAgree"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_agreement_test.go",
+        "function": "TestOfflineSummaryCallDetails"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_agreement_test.go",
+        "function": "TestCrashSignalNamedBesideCheck"
+      },
+      {
+        "kind": "test",
+        "file": "internal/collect/offline_names_test.go",
+        "function": "TestOfflineUnstatedNamesBound"
+      },
+      {
+        "kind": "test",
+        "file": "internal/collect/pr14_test.go",
+        "function": "TestPR14UndeclaredByteBound"
+      }
     ]
   }
 }
