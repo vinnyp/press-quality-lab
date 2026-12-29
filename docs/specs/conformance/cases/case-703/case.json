@@ -1,0 +1,57 @@
+{
+  "covers": [
+    "mode:offline:steering:refused",
+    "refusal:mode_usage"
+  ],
+  "expect": {
+    "exit_code": 2,
+    "report": {
+      "host": "not_determined",
+      "listed": null,
+      "live": null,
+      "mode": "offline",
+      "offline": {
+        "compared": [],
+        "foreign_baseline": null,
+        "left_out": null,
+        "statements": [],
+        "unstated": [],
+        "unstated_calls": []
+      },
+      "refusal": {
+        "cause": "mode_usage",
+        "rule": "QL1"
+      },
+      "report_version": "6",
+      "rules": null
+    },
+    "rule": "QL1"
+  },
+  "id": "case-703",
+  "input": {
+    "baseline": null,
+    "fixtures": [],
+    "form": "known-good",
+    "live": null,
+    "mode": "offline",
+    "request": "grade",
+    "scope": [
+      "conformance",
+      "steering"
+    ],
+    "subject_file": "subject.json"
+  },
+  "invocations": [],
+  "kind": "derivation-only",
+  "live_expect": null,
+  "named_check": null,
+  "rules": [
+    "QL1",
+    "QL58",
+    "QL59",
+    "QL60",
+    "QT6",
+    "QE25"
+  ],
+  "twin": null
+}

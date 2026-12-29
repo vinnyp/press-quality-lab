@@ -1,0 +1,598 @@
+{
+  "binary": "bin/subject",
+  "bookkeeping": [
+    ".local/state/widgets"
+  ],
+  "commands": [
+    {
+      "budget_seconds": 10,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [
+        "account"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": null,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": null,
+      "probe_opt_outs": {
+        "long_argument": "needs a name",
+        "unknown_flag": "needs a name"
+      },
+      "takes_arguments": true,
+      "words": [
+        "add"
+      ],
+      "writes": true
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [
+        "count"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 65536,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "takes_arguments": true,
+      "words": [
+        "list"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": null,
+      "changes_remote": false,
+      "class": "destructive",
+      "exit_codes": [
+        0
+      ],
+      "takes_arguments": true,
+      "words": [
+        "remove"
+      ],
+      "writes": true
+    }
+  ],
+  "declared_count": 5,
+  "facts": {
+    "bounding": "declared",
+    "has_cli": true,
+    "has_destructive_ops": true,
+    "read_only": false,
+    "store_backed": true
+  },
+  "live": {
+    "base_path": "/api",
+    "base_url": {
+      "env": "LIVE_SUBJECT_BASE_URL"
+    },
+    "commands": [
+      {
+        "calls": {
+          "max": 3,
+          "min": 1
+        },
+        "cost_per_call": "0",
+        "end_marker": {
+          "pointer": "/end",
+          "value": true
+        },
+        "fallback": [],
+        "links": [],
+        "live_args": [],
+        "local_writes": false,
+        "needs_credential": true,
+        "network_down": "fails",
+        "per_grade_arg": null,
+        "prints_source": true,
+        "remote_effect": "none",
+        "remote_safe": null,
+        "store_only_args": [
+          "--local"
+        ],
+        "volatile": {
+          "output": [],
+          "request": [],
+          "response": []
+        },
+        "words": [
+          "list"
+        ]
+      },
+      {
+        "calls": null,
+        "cost_per_call": "0",
+        "end_marker": null,
+        "fallback": [],
+        "links": [],
+        "live_args": [
+          "--help"
+        ],
+        "local_writes": false,
+        "needs_credential": false,
+        "network_down": "fails",
+        "per_grade_arg": null,
+        "prints_source": false,
+        "remote_effect": "none",
+        "remote_safe": null,
+        "store_only_args": [],
+        "volatile": {
+          "output": [],
+          "request": [],
+          "response": []
+        },
+        "words": [
+          "count"
+        ]
+      }
+    ],
+    "config_paths": [],
+    "cost_unit": "synthetic",
+    "credentials": [
+      {
+        "env": "LIVE_SUBJECT_API_KEY",
+        "form": {
+          "alphabet": "printable",
+          "length": {
+            "max": 64,
+            "min": 25
+          },
+          "prefix": "pql-synthetic-"
+        },
+        "location": {
+          "header": "X-API-Key",
+          "scheme": null
+        },
+        "part_of": null,
+        "secret": true
+      }
+    ],
+    "env": {},
+    "kept_headers": [],
+    "key_file": null,
+    "mcp": "none",
+    "modes": [],
+    "origin": "http://127.0.0.1:1",
+    "pacing_ms": null,
+    "personal_args": [],
+    "response_credentials": [],
+    "runbooks": [],
+    "source_field": {
+      "pointer": "/source",
+      "remote": "remote",
+      "store": "store"
+    },
+    "store_env": null,
+    "store_max_bytes": 1048576,
+    "sync": "none"
+  },
+  "markers": [],
+  "offline": [
+    {
+      "applies_to": [
+        [
+          "account"
+        ],
+        [
+          "add"
+        ],
+        [
+          "count"
+        ],
+        [
+          "list"
+        ],
+        [
+          "remove"
+        ]
+      ],
+      "args": [
+        "--offline"
+      ],
+      "env": {}
+    }
+  ],
+  "prompts": {
+    "version": "none"
+  },
+  "runbooks": [
+    {
+      "name": "read",
+      "steps": [
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "output-conformance",
+              "exit_codes": null,
+              "expected": {
+                "literal": {
+                  "source": "local",
+                  "truncated": false,
+                  "widgets": [
+                    {
+                      "name": "gear",
+                      "tag": "metal"
+                    },
+                    {
+                      "name": "spring",
+                      "tag": "metal"
+                    },
+                    {
+                      "name": "valve",
+                      "tag": "brass"
+                    }
+                  ]
+                }
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "stdout_json_equals"
+            },
+            {
+              "dimension": "determinism",
+              "exit_codes": null,
+              "expected": {
+                "literal": {
+                  "source": "local",
+                  "truncated": false,
+                  "widgets": [
+                    {
+                      "name": "gear",
+                      "tag": "metal"
+                    },
+                    {
+                      "name": "spring",
+                      "tag": "metal"
+                    },
+                    {
+                      "name": "valve",
+                      "tag": "brass"
+                    }
+                  ]
+                }
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "stdout_json_equals"
+            },
+            {
+              "dimension": "response-correctness",
+              "exit_codes": null,
+              "expected": {
+                "computation": {
+                  "argv": [
+                    "computations/count.sh",
+                    "{SEED}/data.json"
+                  ],
+                  "budget_seconds": 10,
+                  "captures": [],
+                  "declared_files": []
+                }
+              },
+              "path": "/widgets",
+              "precondition": null,
+              "predicate": "row_count"
+            },
+            {
+              "dimension": "provenance-honesty",
+              "exit_codes": null,
+              "expected": {
+                "literal": "local"
+              },
+              "path": "/source",
+              "precondition": null,
+              "predicate": "json_path_equals"
+            },
+            {
+              "dimension": "token-economy",
+              "exit_codes": null,
+              "expected": {
+                "literal": 4096
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "stdout_bytes_at_most"
+            }
+          ],
+          "name": "list all",
+          "words": [
+            "list",
+            "--json"
+          ]
+        },
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "determinism",
+              "exit_codes": null,
+              "expected": {
+                "literal": {
+                  "source": "local",
+                  "truncated": false,
+                  "widgets": [
+                    {
+                      "name": "gear",
+                      "tag": "metal"
+                    },
+                    {
+                      "name": "spring",
+                      "tag": "metal"
+                    },
+                    {
+                      "name": "valve",
+                      "tag": "brass"
+                    }
+                  ]
+                }
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "stdout_json_equals"
+            }
+          ],
+          "name": "list all again",
+          "words": [
+            "list",
+            "--json"
+          ]
+        },
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "completeness-signaling",
+              "exit_codes": null,
+              "expected": {
+                "literal": true
+              },
+              "path": "/truncated",
+              "precondition": null,
+              "predicate": "json_path_equals"
+            }
+          ],
+          "name": "list limited",
+          "words": [
+            "list",
+            "--json",
+            "--limit",
+            "2"
+          ]
+        },
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "flag-conformance",
+              "exit_codes": null,
+              "expected": {
+                "literal": 1
+              },
+              "path": "/widgets",
+              "precondition": null,
+              "predicate": "row_count"
+            }
+          ],
+          "name": "list by tag",
+          "words": [
+            "list",
+            "--json",
+            "--tag",
+            "brass"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "errors",
+      "steps": [
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "graceful-failure",
+              "exit_codes": null,
+              "expected": {
+                "literal": 2
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            },
+            {
+              "dimension": "error-message-quality",
+              "exit_codes": [
+                2
+              ],
+              "expected": {
+                "literal": "--bogus"
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "stderr_contains"
+            }
+          ],
+          "name": "unknown flag",
+          "words": [
+            "list",
+            "--bogus"
+          ]
+        },
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "robustness",
+              "exit_codes": null,
+              "expected": {
+                "literal": 2
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            }
+          ],
+          "name": "bad limit",
+          "words": [
+            "list",
+            "--limit",
+            "zero"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "add twice",
+      "steps": [
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "execution",
+              "exit_codes": null,
+              "expected": {
+                "literal": 0
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            }
+          ],
+          "name": "add once",
+          "words": [
+            "add",
+            "sprocket",
+            "--tag",
+            "steel"
+          ]
+        },
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "execution",
+              "exit_codes": null,
+              "expected": {
+                "literal": 0
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            }
+          ],
+          "name": "add again",
+          "words": [
+            "add",
+            "sprocket",
+            "--tag",
+            "steel"
+          ]
+        },
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "idempotency",
+              "exit_codes": null,
+              "expected": {
+                "computation": {
+                  "argv": [
+                    "computations/count-after-add.sh",
+                    "{SEED}/data.json",
+                    "sprocket"
+                  ],
+                  "budget_seconds": 10,
+                  "captures": [],
+                  "declared_files": []
+                }
+              },
+              "path": "/widgets",
+              "precondition": null,
+              "predicate": "row_count"
+            }
+          ],
+          "name": "count after",
+          "words": [
+            "list",
+            "--json"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "remove guard",
+      "steps": [
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "destructive-guard",
+              "exit_codes": [
+                3
+              ],
+              "expected": {
+                "literal": "--confirm"
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "stderr_contains"
+            }
+          ],
+          "name": "remove without confirm",
+          "words": [
+            "remove",
+            "gear"
+          ]
+        }
+      ]
+    }
+  ],
+  "secret": {
+    "commands": [
+      [
+        "account"
+      ]
+    ],
+    "kind": "credential",
+    "path": ".config/widgets/token",
+    "reason": null,
+    "token": "PLANTED-TOKEN-0001"
+  },
+  "seed": "seed",
+  "store": "data.json",
+  "subject_file_version": "1.5"
+}
