@@ -11,6 +11,7 @@ import (
 // QL9, QL12, QS14: version changes and offline-only declarations alter no
 // checks, invocations, exclusions, omissions or live approval contents, apart
 // from the digest of the subject file itself.
+// QS15
 func TestVersion15LivePlanUnchanged(t *testing.T) {
 	for _, mode := range []Mode{LiveMode, ReplayMode} {
 		t.Run(string(mode), func(t *testing.T) {

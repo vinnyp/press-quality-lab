@@ -87,6 +87,7 @@ func assertRemoteStarts(t *testing.T, log string, want []string) {
 	}
 }
 
+// QS6 QS14 QS15
 func TestOfflineRemoteStarts(t *testing.T) {
 	for _, r := range []struct {
 		name, listing      string

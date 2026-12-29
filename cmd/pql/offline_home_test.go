@@ -89,6 +89,7 @@ func TestOfflineSourceUnreadableBeforeStillRuns(t *testing.T) {
 	}
 }
 
+// QS16
 func TestOfflineHomeFactsNoPlacesAndRootOrder(t *testing.T) {
 	for _, root := range []bool{false, true} {
 		t.Run(map[bool]string{false: "none", true: "root"}[root], func(t *testing.T) {

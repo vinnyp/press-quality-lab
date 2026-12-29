@@ -2621,6 +2621,304 @@
         "file": "internal/collect/pr14_test.go",
         "function": "TestPR14UndeclaredByteBound"
       }
+    ],
+    "QS1": [
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15Declarations"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15InheritsVersion14"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/version15_test.go",
+        "function": "TestVersion15OfflineGrade"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/current_qs_test.go",
+        "function": "TestCurrentVersion15Steering"
+      }
+    ],
+    "QS5": [
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15Declarations"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qs_test.go",
+        "function": "TestCurrentPlaceholderLeavesRemoteOut"
+      }
+    ],
+    "QS6": [
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15Declarations"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15InheritsVersion14"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteStarts"
+      }
+    ],
+    "QS7": [
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15OfflineCommandSwitch"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15OfflineStepCommandSwitch"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15InheritsVersion14"
+      }
+    ],
+    "QS14": [
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15LivePairs"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/call_statement_test.go",
+        "function": "TestCallStatementTable"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/current_qs_test.go",
+        "function": "TestCurrentBareStatement"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/version15_test.go",
+        "function": "TestVersion15LivePlanUnchanged"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteStarts"
+      }
+    ],
+    "QS15": [
+      {
+        "kind": "test",
+        "file": "internal/subject/call_statement_test.go",
+        "function": "TestCallStatementTable"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/current_qs_test.go",
+        "function": "TestCurrentProbeWordPosition"
+      },
+      {
+        "kind": "test",
+        "file": "internal/observe/help_statement_test.go",
+        "function": "TestHelpStatementNames"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteStarts"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/version15_test.go",
+        "function": "TestVersion15LivePlanUnchanged"
+      },
+      {
+        "kind": "test",
+        "file": "internal/observe/current_qs_test.go",
+        "function": "TestCurrentHelpReadInFull"
+      }
+    ],
+    "QS16": [
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15Declarations"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qs_test.go",
+        "function": "TestCurrentConfigCommentIdentity"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_home_test.go",
+        "function": "TestOfflineHomeFactsNoPlacesAndRootOrder"
+      }
+    ],
+    "QR1": [
+      {
+        "kind": "test",
+        "file": "internal/grade/host_facts_test.go",
+        "function": "TestUnreadHostFacts"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/host_facts_test.go",
+        "function": "TestHostCharacterBounds"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/host_facts_test.go",
+        "function": "TestLinuxHostFacts"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qs_test.go",
+        "function": "TestCurrentHostFactsDoNotDecide"
+      }
+    ],
+    "QR4": [
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestBinaryCommit"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestApproval"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/current_qs_test.go",
+        "function": "TestCurrentModifiedStatus"
+      }
+    ],
+    "QR5": [
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20Write"
+      },
+      {
+        "kind": "test",
+        "file": "internal/store/baseline20_test.go",
+        "function": "TestBaseline20LiveLane"
+      }
+    ],
+    "QR19": [
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestApproval"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestVersionsAndPythonDigest"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/current_qs_test.go",
+        "function": "TestCurrentApprovalEverySpecification"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/current_qs_test.go",
+        "function": "TestCurrentEmbeddedRulesAwayFromTree"
+      }
+    ],
+    "QR20": [
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestApproval"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestInvalidList"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/current_qs_test.go",
+        "function": "TestCurrentApprovalEverySpecification"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/current_qs_test.go",
+        "function": "TestCurrentModifiedStatus"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_facts_test.go",
+        "function": "TestResultRulesBeforeSubject"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_facts_test.go",
+        "function": "TestResultRulesSurfaces"
+      }
+    ],
+    "QR22": [
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20Foreign"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20ForeignAnchorStated"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20Rules"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20Write"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/baseline_test.go",
+        "function": "TestBaselineApprovedPair"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qs_test.go",
+        "function": "TestCurrentForeignDigestPipeline"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qs_test.go",
+        "function": "TestCurrentNonOfflineBaselineNotForeign"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineWarningAndEdits"
+      }
+    ],
+    "QR21": [
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestApprovalLifecycle"
+      }
     ]
   }
 }

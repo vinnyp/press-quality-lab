@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// QS15
 func TestHelpStatementNames(t *testing.T) {
 	text := "Commands:\n  delete, rm,erase  delete\n  hidden  (hidden) internal\n  help  help\n  completion  completion\n  list  [aliases: ls]\n"
 	for _, state := range []string{"read", "failed", "cut"} {

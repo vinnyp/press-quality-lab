@@ -65,6 +65,7 @@ func answer(t *testing.T, files fs.FS, list []byte, info debug.BuildInfo) Result
 	return got
 }
 
+// QR4 QR19 QR20
 func TestApproval(t *testing.T) {
 	files := copyRules(t)
 	info := cleanInfo(strings.Repeat("a", 40))
@@ -134,6 +135,7 @@ func TestApproval(t *testing.T) {
 	})
 }
 
+// QR4
 func TestBinaryCommit(t *testing.T) {
 	for _, revision := range []string{strings.Repeat("a", 39), strings.Repeat("a", 41), strings.Repeat("A", 40), strings.Repeat("g", 40), strings.Repeat("a", 40) + "\n"} {
 		if got := BinaryCommit(cleanInfo(revision)); got != "unknown" {
@@ -147,6 +149,7 @@ func TestBinaryCommit(t *testing.T) {
 	}
 }
 
+// QR20
 func TestInvalidList(t *testing.T) {
 	files := copyRules(t)
 	info := cleanInfo(strings.Repeat("a", 40))
@@ -194,6 +197,7 @@ func TestInvalidList(t *testing.T) {
 	}
 }
 
+// QR19
 func TestVersionsAndPythonDigest(t *testing.T) {
 	got, err := Describe(cleanInfo(strings.Repeat("a", 40)))
 	if err != nil {
@@ -211,7 +215,8 @@ func TestVersionsAndPythonDigest(t *testing.T) {
 			t.Fatalf("version mismatch: %s %s", row.path, row.version)
 		}
 	}
-	cmd := exec.Command("uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "../../scripts/check-approved.py", "--digests")
+	python := schemaPython(t)
+	cmd := exec.Command(python[0], append(python[1:len(python):len(python)], "../../scripts/check-approved.py", "--digests")...)
 	data, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("Python digest: %v: %s", err, data)
@@ -226,7 +231,30 @@ func TestVersionsAndPythonDigest(t *testing.T) {
 	}
 }
 
+// schemaPython is a Python with jsonschema. The gate's jobs have none, so the
+// test is skipped there; check.sh runs it with the requirement set.
+func schemaPython(t *testing.T) []string {
+	t.Helper()
+	for _, command := range [][]string{
+		{"python3", "-I", "-B"},
+		{"uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", "-B"},
+	} {
+		probe := append(command[1:len(command):len(command)], "-c", "import jsonschema")
+		if exec.Command(command[0], probe...).Run() == nil {
+			return command
+		}
+	}
+	if os.Getenv("PQL_REQUIRE_RECORDING_SCHEMA") == "1" {
+		t.Fatal("schema validation required: no Python with jsonschema")
+	}
+	t.Skip("no Python with jsonschema, directly or in uv's offline cache")
+	return nil
+}
+
+// QR20 QR21: the list approves by digest, and an approved version's rules
+// never change.
 func TestApprovalLifecycle(t *testing.T) {
+	python := schemaPython(t)
 	out, err := exec.Command("sh", "-c", `set -eu; p=$(mktemp -d "${TMPDIR:-/tmp}/pql-ruleset.XXXXXX"); test -n "$p"; printf "%s" "$p"`).CombinedOutput()
 	if err != nil {
 		t.Fatal(err)
@@ -262,7 +290,7 @@ func TestApprovalLifecycle(t *testing.T) {
 	commit := func() { t.Helper(); git("add", "."); git("commit", "--quiet", "-m", "test: synthetic rules lifecycle") }
 	check := func(want string) {
 		t.Helper()
-		cmd := exec.Command("uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "../../scripts/check-approved.py", "--root", dir)
+		cmd := exec.Command(python[0], append(python[1:len(python):len(python)], "../../scripts/check-approved.py", "--root", dir)...)
 		data, err := cmd.CombinedOutput()
 		if err != nil || strings.TrimSpace(string(data)) != want {
 			t.Fatalf("checker: %v: %s", err, data)
@@ -303,4 +331,48 @@ func TestApprovalLifecycle(t *testing.T) {
 		t.Fatalf("engine fix: %+v", fixed)
 	}
 	check("checked 1 approved set(s)")
+	for _, row := range []struct{ folder, file, version string }{
+		{"judge", "rulebook.md", JudgeVersion},
+		{"conformance", "collection-rules.md", ConformanceVersion},
+		{"steering", "steering-rules.md", SteeringVersion},
+	} {
+		path := filepath.Join(dir, "docs/specs", row.folder, row.file)
+		original, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		write := func(text string) {
+			t.Helper()
+			if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(string(original) + "\nA correction.\n")
+		data, err := exec.Command(python[0], append(python[1:len(python):len(python)], "../../scripts/check-approved.py", "--root", dir)...).CombinedOutput()
+		if want := row.folder + ": changed rules reuse an approved version " + row.version; err == nil || !strings.Contains(string(data), want) {
+			t.Fatalf("changed rules of an approved version accepted: %v: %s", err, data)
+		}
+		write(strings.Replace(string(original), "version:** `"+row.version+"`", "version:** `99.0`", 1) + "\nA correction.\n")
+		check("checked 1 approved set(s)")
+		write(string(original))
+	}
+	// An approval that is edited to follow changed rules no longer matches its tag.
+	var listing struct {
+		Approved []map[string]any `json:"approved"`
+	}
+	if err := json.Unmarshal(list, &listing); err != nil {
+		t.Fatal(err)
+	}
+	listing.Approved[0]["judge"].(map[string]any)["digest"] = strings.Repeat("a", 64)
+	changed, err := json.Marshal(listing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "docs/specs/approved.json"), changed, 0600); err != nil {
+		t.Fatal(err)
+	}
+	data, err := exec.Command(python[0], append(python[1:len(python):len(python)], "../../scripts/check-approved.py", "--root", dir)...).CombinedOutput()
+	if err == nil || !strings.Contains(string(data), "rules-1: judge version or digest differs from tag's tree") {
+		t.Fatalf("edited approval accepted: %v: %s", err, data)
+	}
 }

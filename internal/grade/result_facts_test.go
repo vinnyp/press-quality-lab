@@ -16,6 +16,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
+// QR20
 func TestResultRulesBeforeSubject(t *testing.T) {
 	o, d, _ := fixture(t)
 	var result Result
@@ -34,6 +35,7 @@ func TestResultRulesBeforeSubject(t *testing.T) {
 }
 
 // QE22 QE27: publication preserves rules identity and statements on every surface.
+// QR20
 func TestResultRulesSurfaces(t *testing.T) {
 	for _, mode := range []string{"offline", "live", "replay"} {
 		for _, kind := range []string{"unknown_commit", "no_match", "approved"} {

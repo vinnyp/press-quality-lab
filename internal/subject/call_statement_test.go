@@ -7,6 +7,7 @@ import (
 	"testing"
 )
 
+// QS14 QS15
 func TestCallStatementTable(t *testing.T) {
 	type row struct {
 		name     string

@@ -37,6 +37,7 @@ func TestOfflineApprovalMissingAndFlag(t *testing.T) {
 	}
 }
 
+// QR22
 func TestOfflineWarningAndEdits(t *testing.T) {
 	p := grade.Planned{Binary: grade.Executable{Path: "/synthetic/bin\n\x1b"}, Subject: subject.File{"subject_file_version": "1.5", "commands": plan.Array{plan.Object{"words": plan.Array{"unknown"}}, plan.Object{"words": plan.Array{"delete"}, "changes_remote": false, "class": "destructive"}}}}
 	p.Plan.Checks = []plan.Check{{ID: "a", Keys: []plan.Object{{"words": plan.Array{"delete"}}}}}

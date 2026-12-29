@@ -301,7 +301,7 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
 	"cmd/pql/offline_released_test.go":                     "7b50c7dd28059d583ef7f4d7d7ebe3000e7ac89903d996968d48fe804bce19b2",
-	"internal/subject/version15_test.go":                   "5617f844bbd92020d1a989c63edb4fea18141db67a56bce2f9f2ac5c0d8fbc80",
+	"internal/subject/version15_test.go":                   "e6d5fd000358c454058cf796f8d2da78db9c8b9c393d5e680d153263067c9969",
 	"cmd/pql/offline_decision_test.go":                     "2b8cf180ab93cb0f723a1167c2f342a0fceb80aef00772ec7509d21f87724129",
 	"cmd/pql/real_runs_test.go":                            "c621ae428b7f9ff78415e9cf8594a0c93f3ecf4cf72812c6faa5cd4cab943ccd",
 	"cmd/pql/offline_faults_test.go":                       "0e5d2a661449922da9e989718cb71f800a3ba54df7a5a47a270786427a6e5586",
@@ -443,7 +443,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/races_test.go":                 "80294b7b84968e95d0f1e5ec9f256efa5611c84845017885c6745d1a16ba334a",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
 	"cmd/pql/claude_compat_test.go":                    "692fa306f70a04b1eb8a9a60637218b46918ba5ccd95780d28e950864dce1d5d",
-	"internal/ruleset/ruleset_test.go":                 "8389e468134d3b2063a5b333c41600e867387aec716798e773ee34d38809ce2f",
+	"internal/ruleset/ruleset_test.go":                 "d995cbb16cfe91c9e44d3a6ce8599301a3e0b8e44a0dd9f63f277f8d781172d6",
 }
 
 func processTestDigest(data []byte) (string, bool, error) {
