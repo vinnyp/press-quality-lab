@@ -67,7 +67,7 @@ func reportCase(t *testing.T, id string) (caseassembly.Case, caseassembly.Layout
 		d.Write = func(store.Record) error { return nil }
 		return d
 	}
-	args := []string{c.Input.Request, "--verifier", "scripted", "--host", host, "--behaviour", filepath.Join(kit, "behaviour", c.Input.Form+".json"), "--scope", strings.Join(c.Input.Scope, ",")}
+	args := []string{c.Input.Request, "--approve-unconfined", "--verifier", "scripted", "--host", host, "--behaviour", filepath.Join(kit, "behaviour", c.Input.Form+".json"), "--scope", strings.Join(c.Input.Scope, ",")}
 	if l.Baseline != "" {
 		args = append(args, "--baseline", l.Baseline)
 	}

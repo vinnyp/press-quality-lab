@@ -31,6 +31,7 @@ func TestPR16RunUnarmed(t *testing.T) {
 	var saved store.Record
 	reached := false
 	collectionDependencies = func(o commandOptions) grade.Dependencies {
+		o.ApproveUnconfined = true
 		d := old(o)
 		if d.Builder != nil {
 			t.Fatal("run armed the Darwin builder")

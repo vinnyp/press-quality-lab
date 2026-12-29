@@ -60,7 +60,7 @@ func TestStandingCorpus(t *testing.T) {
 			if err := os.WriteFile(host, b, 0600); err != nil {
 				t.Fatal(err)
 			}
-			d := collectionDependencies(commandOptions{Verifier: "scripted", Host: host, Behaviour: filepath.Join(kit, "behaviour", c.Input.Form+".json")})
+			d := collectionDependencies(commandOptions{ApproveUnconfined: true, Verifier: "scripted", Host: host, Behaviour: filepath.Join(kit, "behaviour", c.Input.Form+".json")})
 			d.IDs = func() (int, int) { return 1000, 1000 }
 			d.Workspace = func() (*throwaway.Workspace, error) { return throwaway.BeginAt(l.Work) }
 			d.ReadStoreRoot = func() (string, error) { return filepath.Join(l.Config, "absent"), nil }

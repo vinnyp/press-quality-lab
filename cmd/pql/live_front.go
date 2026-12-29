@@ -36,6 +36,18 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 		}
 		return refuse(64, "QL1", "unknown_mode")
 	}
+	if o.Mode != "offline" && cmd.Flags().Changed("approve-unconfined") {
+		if _, err := io.WriteString(cmd.ErrOrStderr(), "Use --approve for this mode.\n"); err != nil {
+			return err
+		}
+		return refuse(2, "QL1", "mode_usage")
+	}
+	if o.Mode == "offline" && cmd.Flags().Changed("approve") {
+		if _, err := io.WriteString(cmd.ErrOrStderr(), "Use --approve-unconfined for offline mode.\n"); err != nil {
+			return err
+		}
+		return refuse(2, "QL1", "mode_usage")
+	}
 	steering := slices.Contains(strings.FieldsFunc(scope, func(r rune) bool { return r == '+' || r == ',' }), "steering")
 	if result != nil {
 		result.SteeringRequested = o.Mode == "live" && steering

@@ -116,6 +116,9 @@ func buildGradeSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 func setProductionBuilder() { productionBuilder = confine.ProductionBuilder() }
 
 func prepareGradeDependencies(o commandOptions, d *grade.Dependencies) {
+	if o.Mode == "offline" || o.Mode == "" {
+		d.OfflineApproval = func(p grade.Planned) error { return approveOffline(o, p) }
+	}
 	if o.Verifier != "scripted" {
 		d.BinaryCommit = binaryCommit
 		return

@@ -32,6 +32,7 @@ type commandOptions struct {
 	PlanOnly                           bool
 	Approve                            string
 	ApproveSet                         bool
+	ApproveUnconfined                  bool
 	Seams                              []string
 	Input                              io.Reader
 	JSON                               bool
@@ -220,6 +221,8 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 	command.Flags().StringVar(&options.Mode, "mode", "offline", "Collection mode")
 	command.Flags().BoolVar(&options.PlanOnly, "plan-only", false, "State the live plan without starting processes")
 	command.Flags().StringVar(&options.Approve, "approve", "", "Approve digest:calls:cost:nonce")
+	command.Flags().Var(&offlineApprovalFlag{approved: &options.ApproveUnconfined}, "approve-unconfined", "Approve running offline with your privileges")
+	command.Flags().Lookup("approve-unconfined").NoOptDefVal = "approve"
 	command.Flags().StringVar(&options.ReplayFrom, "replay-from", "", "Read a recording set for replay")
 	command.Flags().StringVar(&options.RecordTo, "record-to", "", "Write a live recording set")
 	addLiveSeamFlag(command, &options)

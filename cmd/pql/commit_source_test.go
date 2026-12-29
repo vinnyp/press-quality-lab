@@ -17,7 +17,7 @@ import (
 
 func TestReleasedCommitThroughRun(t *testing.T) {
 	// QR4: production wiring passes the build information's commit through Run.
-	d := collectionDependencies(commandOptions{Verifier: "real"})
+	d := collectionDependencies(commandOptions{ApproveUnconfined: true, Verifier: "real"})
 	if d.BinaryCommit == nil {
 		t.Fatal("released commit wiring missing")
 	}

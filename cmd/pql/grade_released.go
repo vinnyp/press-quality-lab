@@ -23,6 +23,9 @@ func addTestEntryFlags(command *cobra.Command, options *commandOptions) {
 }
 
 func validateTestEntry(command *cobra.Command, options commandOptions) error {
+	if command.Flags().Changed("approve-unconfined") {
+		return &usageError{errors.New("--approve-unconfined requires the unconfined offline source (not released yet)")}
+	}
 	if options.Verifier != "real" && options.Verifier != "scripted" {
 		return &usageError{errors.New("unknown verifier")}
 	}

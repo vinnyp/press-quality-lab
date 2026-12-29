@@ -79,6 +79,8 @@ type LiveHomeGuard interface {
 // Source is constructed inside the funnel. Its trace closes only after groups
 // end and the collector stops; otherwise a stuck collector may still hold it.
 type Dependencies struct {
+	// OfflineApproval runs after the pre-check, before source construction or controls.
+	OfflineApproval func(Planned) error
 	// approvalNonce is retained across store opens until the approval row reads it.
 	approvalNonce    string
 	ReadReplay       func(string, string, string) (*ReplaySet, error)
@@ -667,6 +669,8 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return 2, err
 		}
 	}
+	// QR22 foreign-baseline handling belongs here, after every baseline has
+	// been read and before planning, host facts, or the approval question.
 	fixed := in.Input
 	fixed.Mode = o.Mode
 	fixed.Baseline, fixed.Anchor = false, false
@@ -836,6 +840,15 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if preOutput["outcome"] == "rejected" {
 			rule := stringValue(preOutput["rejected_by"])
 			return precheck(rule, o.BaselineSet || o.Baseline != "" || o.Anchor && len(retired) > 0)
+		}
+	}
+	if !o.Mode.IsLive() && d.OfflineApproval != nil {
+		if err := d.OfflineApproval(planned); err != nil {
+			var refusal *Error
+			if errors.As(err, &refusal) && refusal.Rule == "QE26" {
+				result.Refusal = strictjson.Object{"rule": refusal.Rule, "cause": refusal.Cause}
+			}
+			return 2, err
 		}
 	}
 	collectionFault := false
