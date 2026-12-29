@@ -10,7 +10,6 @@ import (
 	"slices"
 
 	"github.com/spf13/cobra"
-	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/gateway"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
@@ -25,7 +24,10 @@ var liveTerminalCheck = liveTerminal
 
 func liveApprovalTerminal(f *os.File) bool { return liveTerminalCheck(f) }
 
+func useNamedStanding(commandOptions) bool { return true }
+
 func addTestEntryFlags(command *cobra.Command, options *commandOptions) {
+	command.Flags().StringVar(&options.NamedList, "named-list", "", "Named list override (refused)")
 	command.Flags().StringVar(&options.Verifier, "verifier", "real", "Network verifier")
 	command.Flags().StringVar(&options.Host, "host", "", "Scripted host file")
 	command.Flags().StringVar(&options.Behaviour, "behaviour", "", "Scripted recording file")
@@ -97,9 +99,9 @@ func scriptedInputError(err error) error {
 	return errors.Join(&scripted.Error{Code: 2, Rule: "QT1", Detail: "scripted input unreadable"}, err)
 }
 
-func buildGradeSource(o commandOptions, p grade.Planned, w *throwaway.Workspace, builder grade.Builder) (observe.Source, func() error, error) {
+func buildGradeSource(o commandOptions, p grade.Planned, w *throwaway.Workspace, _ grade.Builder) (observe.Source, func() error, error) {
 	if o.Verifier != "scripted" {
-		source, err := confine.NewSource(p, p.Host, w, p.Launcher, builder)
+		source, err := newOfflineSource(p, w)
 		return source, func() error { return nil }, err
 	}
 	source, close, err := buildScriptedSource(o)
@@ -113,7 +115,7 @@ func buildGradeSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 }
 
 // setProductionBuilder is called only by main.
-func setProductionBuilder() { productionBuilder = confine.ProductionBuilder() }
+func setProductionBuilder() {}
 
 func prepareGradeDependencies(o commandOptions, d *grade.Dependencies) {
 	if o.Mode == "offline" || o.Mode == "" {

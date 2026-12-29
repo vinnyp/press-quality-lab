@@ -39,6 +39,14 @@ func TestReplayCommandFlags(t *testing.T) {
 		{"bad-scope", []string{"--mode", "replay", "--replay-from", "set", "--scope", "destructive"}, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
+			unknown := ""
+			for _, flag := range []string{"verifier", "host", "behaviour"} {
+				for _, arg := range row.flags {
+					if arg == "--"+flag && newCollectionCommand("grade").Flags().Lookup(flag) == nil {
+						unknown = flag
+					}
+				}
+			}
 			reached := false
 			runGrade = func(o commandOptions) error {
 				reached = true
@@ -52,6 +60,12 @@ func TestReplayCommandFlags(t *testing.T) {
 			}
 			var out, diag bytes.Buffer
 			code := run(append([]string{"grade", "absent", "--json"}, row.flags...), strings.NewReader(""), &out, &diag)
+			if unknown != "" {
+				if code != 64 || reached || !strings.Contains(diag.String(), "unknown flag: --"+unknown) {
+					t.Fatalf("%d %v %s", code, reached, diag.String())
+				}
+				return
+			}
 			if row.valid {
 				if code != 0 || !reached {
 					t.Fatalf("%d %s", code, diag.String())

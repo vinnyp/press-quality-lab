@@ -25,7 +25,7 @@ type offlineInvocation struct {
 	Computation                  bool
 }
 
-// offlineSource is deliberately unconnected to the released command's builder.
+// offlineSource runs approved offline subjects and computations.
 // Controls report unconfined measurements, without claiming a sandbox proof.
 type offlineSource struct {
 	guardAccountHome string

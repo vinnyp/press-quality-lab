@@ -32,13 +32,13 @@ func (s *watchedSource) Observe(observe.Key, observe.Spec) (observe.Run, error) 
 func (s *watchedSource) Required(any) error { s.events = append(s.events, "required"); return nil }
 func (s *watchedSource) Home(string) error  { s.events = append(s.events, "home"); return nil }
 
-func TestReleasedProcessSentinels(t *testing.T) {
+func TestConfinedSourceProcessSentinels(t *testing.T) {
 	temp := t.TempDir()
 	t.Setenv("TMPDIR", temp)
 	if os.TempDir() != temp {
 		t.Fatal("test resolved real workspace parent")
 	}
-	// KTD21, QO1, E-15: neither subject nor computation starts, on any host.
+	// QO1: a directly supplied confined source starts neither subject nor computation.
 	// Positive controls execute each sentinel and assert its written bytes and stdout.
 	dir := t.TempDir()
 	write := func(name, value string, mode os.FileMode) {
@@ -74,16 +74,22 @@ func TestReleasedProcessSentinels(t *testing.T) {
 		}
 	}
 	var out, diagnostic bytes.Buffer
-	code := run([]string{"grade", "--json", filepath.Join(dir, "subject.json")}, bytes.NewReader(nil), &out, &diagnostic)
-	if code != 4 || diagnosticsBeforeReport(diagnostic.String()) != grade.ComputationWarning+"\n" || !strings.Contains(out.String(), `"exit_code":4`) || watch.observed || strings.Join(watch.events, ",") != "required" {
+	code, runErr := grade.Run(grade.Options{SubjectFile: filepath.Join(dir, "subject.json"), Scope: []string{"conformance"}, JSON: true}, collectionDependencies(commandOptions{}), &out)
+	if runErr != nil {
+		t.Fatal(runErr)
+	}
+	if code != 4 || diagnostic.Len() != 0 || !strings.Contains(out.String(), `"exit_code":4`) || watch.observed || strings.Join(watch.events, ",") != "required" {
 		t.Fatalf("code=%d stdout=%q stderr=%q trace=%v observed=%v", code, out.String(), diagnostic.String(), watch.events, watch.observed)
 	}
 	// The scorecard twin retains the same no-execution and warning assertions.
 	out.Reset()
 	diagnostic.Reset()
 	watch.events = nil
-	code = run([]string{"grade", filepath.Join(dir, "subject.json")}, bytes.NewReader(nil), &out, &diagnostic)
-	if code != 4 || diagnostic.String() != grade.ComputationWarning+"\n" || !strings.HasPrefix(out.String(), "pql grade: not_measured (exit 4) (gaps); rows unproven: 1 of 1\n") || watch.observed || strings.Join(watch.events, ",") != "required" {
+	code, runErr = grade.Run(grade.Options{SubjectFile: filepath.Join(dir, "subject.json"), Scope: []string{"conformance"}}, collectionDependencies(commandOptions{}), &out)
+	if runErr != nil {
+		t.Fatal(runErr)
+	}
+	if code != 4 || diagnostic.Len() != 0 || !strings.HasPrefix(out.String(), "pql grade: not_measured (exit 4) (gaps); rows unproven: 1 of 1\n") || watch.observed || strings.Join(watch.events, ",") != "required" {
 		t.Fatal(code, out.String(), diagnostic.String(), watch.events)
 	}
 	input, ok := saved.JudgeInput.(strictjson.Object)

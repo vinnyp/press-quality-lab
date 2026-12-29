@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/store"
@@ -13,8 +14,8 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
-func TestPR16RunUnarmed(t *testing.T) {
-	// KTD19, QR1, QO1: run with a Darwin host still supplies no real builder.
+func TestPR16ConfinedSourceUnarmed(t *testing.T) {
+	// QO1: the confined source with no builder stays refusing on a Darwin host.
 	root := t.TempDir()
 	if err := os.Mkdir(filepath.Join(root, "bin"), 0700); err != nil {
 		t.Fatal(err)
@@ -41,10 +42,10 @@ func TestPR16RunUnarmed(t *testing.T) {
 			return grade.Host{OperatingSystem: "darwin", ProductVersion: "27.2", Build: "synthetic", Architecture: "arm64"}, nil
 		}
 		d.Write = func(r store.Record) error { saved = r; return nil }
-		source := d.Source
 		d.Source = func(p grade.Planned, w *throwaway.Workspace) (observe.Source, func() error, error) {
 			reached = true
-			s, close, err := source(p, w)
+			s, err := confine.NewSource(p, p.Host, w, p.Launcher, d.Builder)
+			close := func() error { return nil }
 			if err != nil {
 				return s, close, err
 			}
@@ -60,7 +61,11 @@ func TestPR16RunUnarmed(t *testing.T) {
 		return d
 	}
 	var out, diagnostic bytes.Buffer
-	code := run([]string{"grade", "--json", file}, bytes.NewReader(nil), &out, &diagnostic)
+	d := collectionDependencies(commandOptions{})
+	code, err := grade.Run(grade.Options{SubjectFile: file, Scope: []string{"conformance"}, JSON: true}, d, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if code != 4 || !reached {
 		t.Fatalf("run %d reached %v stderr %q", code, reached, diagnostic.String())
 	}

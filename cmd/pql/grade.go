@@ -77,16 +77,19 @@ func (e *collectionExit) Error() string {
 var productionBuilder grade.Builder
 
 var collectionDependencies = func(o commandOptions) grade.Dependencies {
-	list, listErr := standing.Parse(selectedNamedList())
-	d := grade.Dependencies{WithdrawalNote: func(doc strictjson.Object) []string { return baselineWithdrawal(list, doc) }, ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder}
+	d := grade.Dependencies{ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder}
 	d.Source = func(p grade.Planned, w *throwaway.Workspace) (source observe.Source, close func() error, err error) {
 		return buildGradeSource(o, p, w, d.Builder)
 	}
-	d.Standing = func() (func(grade.Host, observe.Controls) grade.Standing, error) {
-		if listErr != nil {
-			return nil, listErr
+	if useNamedStanding(o) {
+		list, listErr := standing.Parse(selectedNamedList())
+		d.WithdrawalNote = func(doc strictjson.Object) []string { return baselineWithdrawal(list, doc) }
+		d.Standing = func() (func(grade.Host, observe.Controls) grade.Standing, error) {
+			if listErr != nil {
+				return nil, listErr
+			}
+			return standingDecision(list), nil
 		}
-		return standingDecision(list), nil
 	}
 	prepareGradeDependencies(o, &d)
 	prepareLiveDependencies(o, &d)
@@ -238,7 +241,6 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 	command.Flags().StringVar(&options.AgentScript, "agent-script", "", "Scripted agent input (test builds only)")
 	command.Flags().StringVar(&options.TrialStore, "trial-store", "", "Scripted trial store (test builds only)")
 	command.Flags().StringVar(&options.SteeringCap, "steering-cap", "", "Dollar cap on steering trials")
-	command.Flags().StringVar(&options.NamedList, "named-list", "", "Named list override (refused)")
 	command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens offline; plus-separated tokens in live and replay")
 	if name == "grade" {
 		command.Flags().StringVar(&options.Baseline, "baseline", "", "Baseline file")
