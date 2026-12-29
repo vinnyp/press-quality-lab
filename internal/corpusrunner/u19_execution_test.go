@@ -316,7 +316,7 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 		}
 		digest = u19PlanDigest(t, expected)
 		if live["plan_only"] == true {
-			u19Compare(t, c, nil, code, out, diagnostic, store, set, digest, inherited)
+			u19Compare(t, c, nil, code, out, diagnostic, store, set, digest, inherited, resultRules(t, engine))
 			return nil
 		}
 		approvalPlan := expected
@@ -374,7 +374,7 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 			u19ClearRecords(t, store)
 			continue
 		}
-		record = u19Compare(t, c, want, code, out, diagnostic, store, set, digest, received)
+		record = u19Compare(t, c, want, code, out, diagnostic, store, set, digest, received, resultRules(t, engine))
 		if repeat == 0 {
 			first = record
 		} else if mode == "replay" {
@@ -549,11 +549,12 @@ func u19Host(t testing.TB) map[string]any {
 	}
 	return host
 }
-func u19Compare(t *testing.T, c, want map[string]any, code int, out, diagnostic []byte, store, set, digest string, values []string) map[string]any {
+func u19Compare(t *testing.T, c, want map[string]any, code int, out, diagnostic []byte, store, set, digest string, values []string, rules map[string]any) map[string]any {
 	t.Helper()
 	u19Scan(t, store, set, diagnostic, values)
 	expected := clone(t, object(c["expect"]))
 	reportWant := object(expected["report"])
+	substituteResultRules(reportWant, rules)
 	{
 		if expected["host"] != "not_determined" {
 			expected["host"] = u19Host(t)
@@ -608,6 +609,9 @@ func u19Compare(t *testing.T, c, want map[string]any, code int, out, diagnostic 
 	record := u19Read(t, records[0])
 	if err := compareInput(object(record["judge_input"]), want); err != nil {
 		t.Fatal(err)
+	}
+	if record["record_version"] != "2.0" || record["spec_version"] != "2.0" || !reflect.DeepEqual(record["rules"], rules) {
+		t.Fatal("stored result identity differs")
 	}
 	for _, field := range []string{"judge_output", "host", "standing"} {
 		if !reflect.DeepEqual(record[field], expected[field]) {

@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Check U11 result migration against sealed cases, retaining all other facts."""
+import copy
+import json
+from pathlib import Path
+
+RESULT_MEMBERS = {'rules', 'statements', 'left_out', 'unstated', 'unstated_calls',
+                  'compared', 'foreign_baseline'}
+
+
+def normalize_expect(expect):
+    """Remove only U11's result members; keep every judge decision and input."""
+    value = copy.deepcopy(expect)
+    def versions(node):
+        if isinstance(node, dict):
+            for key, member in node.items():
+                if key == 'rulebook_version' and member == '1.0':
+                    node[key] = '1.1'
+                elif key in ('record_version', 'spec_version') and member == '1.5':
+                    node[key] = '2.0'
+                else:
+                    versions(member)
+        elif isinstance(node, list):
+            for member in node:
+                versions(member)
+    versions(value)
+    for key in RESULT_MEMBERS:
+        value.pop(key, None)
+    report = value.get('report')
+    if isinstance(report, dict):
+        if report.get('mode') in ('live', 'replay'):
+            if report.get('baseline_standing') is not None:
+                report['baseline_standing'] = 'none'
+            baseline = value.get('baseline_standing')
+            if isinstance(baseline, dict) and 'overall' in baseline:
+                baseline['overall'] = 'none'
+        for key in RESULT_MEMBERS | {'offline', 'withdrawn'}:
+            report.pop(key, None)
+        if report.get('mode') == 'offline':
+            report.pop('standing', None)
+            report.pop('baseline_standing', None)
+        if 'report_version' in report:
+            report['report_version'] = '6'
+    return value
+
+
+def check(root=Path('.')):
+    count = 0
+    for current, sealed in [('conformance', 'conformance-collection-1.5'),
+                            ('steering', 'steering-collection-1.2')]:
+        for path in sorted((root / 'docs/specs' / current / 'cases').glob('*/case.json')):
+            original = root / 'docs/specs' / sealed / 'cases' / path.parent.name / path.name
+            before, after = json.loads(original.read_text()), json.loads(path.read_text())
+            current_expects = [after.get('expect', {})] + [step['expect'] for step in after.get('steps', [])]
+            for expect in current_expects:
+                report = expect.get('report')
+                if isinstance(report, dict) and 'report_version' in report and report['report_version'] != '6':
+                    raise ValueError(f'{path}: report_version is not 6')
+            for node in (before, after):
+                if 'expect' in node:
+                    node['expect'] = normalize_expect(node['expect'])
+                for step in node.get('steps', []):
+                    step['expect'] = normalize_expect(step['expect'])
+            if before != after:
+                raise ValueError(f'{path}: changed beyond U11 result members and versions')
+            count += 1
+    if not count:
+        raise ValueError('no cases checked')
+    return count
+
+
+if __name__ == '__main__':
+    print(f'{check()} cases preserve sealed expectations apart from U11 result members and versions')

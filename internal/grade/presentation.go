@@ -24,10 +24,6 @@ func (r Result) Report() strictjson.Object {
 	if r.BaselineStanding != "" && r.BaselineStanding != "no_entries" {
 		baseline = r.BaselineStanding
 	}
-	withdrawn := strictjson.Array{}
-	for _, digest := range r.WithdrawalNote {
-		withdrawn = append(withdrawn, digest)
-	}
 	mode := r.Mode
 	if mode == "" {
 		mode = "not_determined"
@@ -44,14 +40,29 @@ func (r Result) Report() strictjson.Object {
 		listed = r.Listed
 	}
 	var offline any
-	if r.Offline != nil {
+	if mode == "offline" && r.Offline != nil {
 		offline = r.Offline
 	}
 	var rules any
 	if r.Rules != nil {
 		rules = r.Rules.Document()
 	}
-	report := strictjson.Object{"rules": rules, "offline": offline, "report_version": "5", "listed": listed, "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
+	report := strictjson.Object{"rules": rules, "offline": offline, "report_version": "6", "listed": listed, "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline}
+	if mode == "live" || mode == "replay" {
+		if r.Standing.Standing != "" {
+			report["standing"] = "none"
+		}
+		if baseline != nil {
+			report["baseline_standing"] = "none"
+		}
+	}
+	if mode != "live" && mode != "replay" {
+		delete(report, "standing")
+		delete(report, "baseline_standing")
+	}
+	if mode == "offline" && offline == nil {
+		report["offline"] = emptyOffline()
+	}
 	if r.Mode == "live" && r.SteeringRequested {
 		report["steering"] = nil
 		if steering := r.recoveryReport(); steering != nil {
@@ -73,6 +84,9 @@ func (r Result) rejectionNotes() []string {
 }
 
 func (r Result) standingNotes() []string {
+	if r.Mode == "offline" {
+		return []string{}
+	}
 	if r.Mode == "live" || r.Mode == "replay" {
 		subject := "The subject and its computations ran"
 		if scope := subjectArray(r.statedPlan["scope"]); len(scope) == 1 && scope[0] == "steering" {

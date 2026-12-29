@@ -127,8 +127,8 @@ func (r Record) Document() strictjson.Object {
 	}
 	doc := strictjson.Object{
 		"rules":                r.Rules,
-		"record_version":       "1.5",
-		"spec_version":         "1.5",
+		"record_version":       "2.0",
+		"spec_version":         "2.0",
 		"mode":                 r.mode(),
 		"live":                 r.live(),
 		"listed":               r.Listed,
@@ -148,8 +148,15 @@ func (r Record) Document() strictjson.Object {
 		"offline_settings":     nonnil(r.OfflineSettings),
 		"bookkeeping_excluded": nonnil(r.BookkeepingExcluded),
 	}
-	if r.mode() == "offline" && r.Offline != nil {
-		doc["statements"] = r.Offline["statements"]
+	if r.mode() == "offline" {
+		delete(doc, "standing")
+		for _, key := range []string{"statements", "left_out", "unstated", "unstated_calls"} {
+			doc[key] = r.Offline[key]
+			if key != "left_out" {
+				values, _ := r.Offline[key].(strictjson.Array)
+				doc[key] = nonnil(values)
+			}
+		}
 	}
 	if r.Steering != nil {
 		doc["steering"] = r.Steering

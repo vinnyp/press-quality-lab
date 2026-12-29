@@ -118,6 +118,20 @@ func reportSchemaError(t *testing.T, value any) error {
 				if !found {
 					return false
 				}
+			case "allOf":
+				branches, ok := rule.([]any)
+				if !ok {
+					t.Fatal("invalid allOf")
+				}
+				for _, branch := range branches {
+					schema, ok := branch.(map[string]any)
+					if !ok {
+						t.Fatal("invalid allOf branch")
+					}
+					if !check(schema, v, file) {
+						return false
+					}
+				}
 			case "oneOf":
 				branches, ok := rule.([]any)
 				if !ok {
@@ -281,9 +295,9 @@ func reportSchemaError(t *testing.T, value any) error {
 
 // QE23: the report's own members are refused when they break the schema.
 func TestReportSchemaRefusals(t *testing.T) {
-	for _, name := range []string{"Duplicate", "Digest", "Extra", "Host"} {
+	for _, name := range []string{"Standing", "Extra", "Host", "Version", "OfflineExtra", "MissingOffline"} {
 		t.Run(name, func(t *testing.T) {
-			raw := []byte(`{"report_version":"5","listed":null,"mode":"offline","live":null,"refusal":null,"host":{"os_version":"release","os_build":null,"arch":null},"standing":"not_determined","baseline_standing":null,"withdrawn":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`)
+			raw := []byte(`{"report_version":"6","rules":null,"offline":{"statements":[],"left_out":null,"unstated":[],"unstated_calls":[],"compared":[],"foreign_baseline":null},"listed":null,"mode":"offline","live":null,"refusal":null,"host":{"os_version":"release","os_build":null,"arch":null}}`)
 			var value map[string]any
 			if err := json.Unmarshal(raw, &value); err != nil {
 				t.Fatal(err)
@@ -292,18 +306,18 @@ func TestReportSchemaRefusals(t *testing.T) {
 				t.Fatal("positive control", err)
 			}
 			switch name {
-			case "Duplicate":
-				value["withdrawn"] = []any{strings.Repeat("a", 64), strings.Repeat("a", 64)}
-			case "Digest":
-				value["withdrawn"] = []any{"BAD"}
+			case "Standing":
+				value["standing"] = "none"
 			case "Extra":
 				value["extra"] = nil
 			case "Host":
-				host, ok := value["host"].(map[string]any)
-				if !ok {
-					t.Fatal("host fixture is not an object")
-				}
-				host["os_version"] = strings.Repeat("a", 33)
+				value["host"].(map[string]any)["os_version"] = strings.Repeat("a", 33)
+			case "Version":
+				value["report_version"] = "5"
+			case "OfflineExtra":
+				value["offline"].(map[string]any)["extra"] = true
+			case "MissingOffline":
+				delete(value, "offline")
 			}
 			if err := reportSchemaError(t, value); err == nil {
 				t.Fatal("invalid report accepted")

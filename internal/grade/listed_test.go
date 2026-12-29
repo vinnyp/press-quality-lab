@@ -10,10 +10,10 @@ import (
 )
 
 // QE1, QE23: assertions below cover the rules named in the proof ledger.
-// QL60: report version 5 carries the listed snapshot or null before fixation.
+// QL60: report version 6 carries the listed snapshot or null before fixation.
 func TestReportListedSnapshot(t *testing.T) {
 	report := (Result{}).Report()
-	if report["report_version"] != "5" || report["listed"] != nil {
+	if report["report_version"] != "6" || report["listed"] != nil {
 		t.Fatal(report)
 	}
 	listed := strictjson.Object{"probes": nil, "refusals": nil, "rows": nil, "hints": nil, "exclusions": nil}

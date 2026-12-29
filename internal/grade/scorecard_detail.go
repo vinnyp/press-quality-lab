@@ -18,6 +18,15 @@ const hintContradictionAction = "A tool's hint says something else than the subj
 // judge input. It explains a decision already made by the predicate layer.
 func addScorecardDetails(display record.EvidenceCopy, checks []collect.Check, masker *record.Masker) {
 	for _, ch := range checks {
+		if ch.Result.Outcome == "not_held" && ch.Result.FailureKind == "crashed" {
+			value := display[ch.Plan.ID]
+			for _, inv := range append(append([]observe.Invocation{}, ch.Captures...), ch.Invocations...) {
+				if inv.Run.End.Signal != 0 && !inv.Run.End.EngineKilled {
+					value.Scorecard = append(value.Scorecard, scorecardRunEnd(inv.Run))
+				}
+			}
+			display[ch.Plan.ID] = value
+		}
 		if !ch.Plan.Mode.IsLive() {
 			continue
 		}

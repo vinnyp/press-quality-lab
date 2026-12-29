@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "record.schema.json",
-  "title": "Conformance collection 1.5 stored record",
+  "title": "Conformance 2.0 stored record",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -21,17 +21,17 @@
     "bookkeeping_excluded",
     "offline_settings",
     "subject_file_path",
-    "standing",
     "mode",
     "live",
-    "listed"
+    "listed",
+    "rules"
   ],
   "properties": {
     "record_version": {
-      "const": "1.5"
+      "const": "2.0"
     },
     "spec_version": {
-      "const": "1.5"
+      "const": "2.0"
     },
     "request": {
       "enum": [
@@ -313,14 +313,7 @@
       "maxLength": 4096
     },
     "standing": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/standing"
-        },
-        {
-          "const": "none"
-        }
-      ]
+      "const": "none"
     },
     "mode": {
       "enum": [
@@ -344,6 +337,231 @@
     },
     "listed": {
       "$ref": "#/$defs/listed"
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "approved": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^rules-[0-9]+$"
+        },
+        "reason": {
+          "enum": [
+            "unknown_commit",
+            "no_match",
+            null
+          ]
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^(unknown|[0-9a-f]{40})$"
+        },
+        "judge": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "version",
+            "digest"
+          ]
+        },
+        "conformance": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "version",
+            "digest"
+          ]
+        },
+        "steering": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "version",
+            "digest"
+          ]
+        }
+      },
+      "required": [
+        "approved",
+        "reason",
+        "commit",
+        "judge",
+        "conformance",
+        "steering"
+      ]
+    },
+    "statements": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "left_out": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "dimension": {
+                    "type": "string"
+                  },
+                  "runbook": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "step": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "commands": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "dimension",
+                  "runbook",
+                  "step",
+                  "commands"
+                ]
+              }
+            },
+            "passed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "not_checked": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "count",
+            "checks",
+            "passed",
+            "not_checked"
+          ]
+        }
+      ]
+    },
+    "unstated": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "enum": [
+              "declared",
+              "help"
+            ]
+          }
+        },
+        "required": [
+          "command",
+          "source"
+        ]
+      }
+    },
+    "unstated_calls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "matched": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "help": {
+            "enum": [
+              "read",
+              "not_read",
+              "not_asked"
+            ]
+          }
+        },
+        "required": [
+          "command",
+          "matched",
+          "help"
+        ]
+      }
     }
   },
   "$defs": {
@@ -1856,12 +2074,16 @@
         "properties": {
           "approval": {
             "properties": {
-              "steering_cap": false
+              "steering_cap": {
+                "not": {}
+              }
             }
           }
         }
       },
-      "steering": false
+      "steering": {
+        "not": {}
+      }
     }
   },
   "allOf": [
@@ -1905,6 +2127,47 @@
                 "type": "null"
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "offline"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "statements",
+          "left_out",
+          "unstated",
+          "unstated_calls"
+        ],
+        "properties": {
+          "standing": {
+            "not": {}
+          }
+        }
+      },
+      "else": {
+        "required": [
+          "standing"
+        ],
+        "properties": {
+          "statements": {
+            "not": {}
+          },
+          "left_out": {
+            "not": {}
+          },
+          "unstated": {
+            "not": {}
+          },
+          "unstated_calls": {
+            "not": {}
           }
         }
       }

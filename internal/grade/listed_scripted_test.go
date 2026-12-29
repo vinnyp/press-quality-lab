@@ -27,7 +27,7 @@ func TestListedSteeringOnlyPlan(t *testing.T) {
 	if doc["plan_version"] != "3" || len(subjectArray(doc["exclusions"])) != 0 || len(subjectArray(doc["gaps"])) != 0 {
 		t.Fatal(doc)
 	}
-	if r.Report()["report_version"] != "5" {
+	if r.Report()["report_version"] != "6" {
 		t.Fatal(r.Report())
 	}
 	if _, ok := r.Report()["steering"].(strictjson.Object); !ok {

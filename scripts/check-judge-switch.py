@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Verify that current case expectations differ only in the judge version.
+"""Verify that current case expectations differ only in U9/U11 result members.
 
 Baseline inputs and every file other than case.json remain outside this update.
 """
 import copy
 import json
+import runpy
 from pathlib import Path
 
 
@@ -21,6 +22,7 @@ def update_versions(value):
 
 
 def check(root=Path('.')):
+    normalize = runpy.run_path(str(Path(__file__).with_name("check-result-switch.py")))["normalize_expect"]
     count = 0
     for current, sealed in [('conformance', 'conformance-collection-1.5'),
                             ('steering', 'steering-collection-1.2')]:
@@ -33,6 +35,11 @@ def check(root=Path('.')):
                 update_versions(expected["expect"])
             for step in expected.get("steps", []):
                 update_versions(step["expect"])
+            for node in (expected, after):
+                if "expect" in node:
+                    node["expect"] = normalize(node["expect"])
+                for step in node.get("steps", []):
+                    step["expect"] = normalize(step["expect"])
             if after != expected:
                 raise ValueError(f'{path}: changed beyond judge version')
             count += 1
@@ -42,6 +49,6 @@ def check(root=Path('.')):
 
 
 if __name__ == '__main__':
-    print(f'{check()} cases preserve sealed expectations apart from judge version')
+    print(f'{check()} cases preserve sealed expectations apart from judge version and U11 result members')
     import runpy
     runpy.run_path(str(Path(__file__).with_name('check-baseline-switch.py')), run_name='__main__')

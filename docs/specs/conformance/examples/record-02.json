@@ -1,6 +1,6 @@
 {
-  "record_version": "1.5",
-  "spec_version": "1.5",
+  "record_version": "2.0",
+  "spec_version": "2.0",
   "request": "grade",
   "scope": [
     "conformance"
@@ -343,23 +343,6 @@
       ]
     }
   ],
-  "standing": {
-    "standing": "named",
-    "list": {
-      "format_version": "1",
-      "sha256": "0853edba209371c05410fd6514d1d913b17f6c2d71a18891bfb9b2512a5728e3"
-    },
-    "binary_commit": "unknown",
-    "promotions": [
-      {
-        "evidence_sha256": "53f6f4a0c54f1b589865f156f954b53c1f4b32a780fa52dee943d6a91feec5e4",
-        "tested_commit": "9821cda855403d3b5d895acf62e25bd39260f9a6",
-        "build": "TEST1",
-        "arch": "arm64"
-      }
-    ],
-    "cause": null
-  },
   "mode": "offline",
   "live": null,
   "listed": {
@@ -387,5 +370,38 @@
     "exclusions": null,
     "masks": null,
     "stdin": []
-  }
+  },
+  "rules": {
+    "approved": null,
+    "reason": "unknown_commit",
+    "commit": "unknown",
+    "judge": {
+      "version": "1.1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "conformance": {
+      "version": "2.0",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "steering": {
+      "version": "1.3",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "statements": [
+    "This grade ran without confinement. The subject and its computations ran with your privileges, in temporary homes set by environment only.",
+    "Network use was not checked, and a result may depend on the network.",
+    "Files outside the temporary homes and the compared places were not watched.",
+    "Nothing in your real home was compared.",
+    "Every command was asked for help. A command that ignores the request runs.",
+    "This record may hold anything the subject printed."
+  ],
+  "left_out": {
+    "count": 0,
+    "checks": [],
+    "passed": [],
+    "not_checked": []
+  },
+  "unstated": [],
+  "unstated_calls": []
 }

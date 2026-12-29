@@ -125,7 +125,8 @@ func steeringWalkCaseOff(t *testing.T, engine, binary, source string, off steeri
 		return first
 	}
 	for index, value := range list(c["steps"]) {
-		expected := object(object(value)["expect"])
+		expected := clone(t, object(object(value)["expect"]))
+		substituteResultRules(object(expected["report"]), resultRules(t, engine))
 		actual := jsonSteps[index]
 		actual["scorecard"] = textSteps[index]["scorecard"]
 		if steeringCallOverflow(c) {

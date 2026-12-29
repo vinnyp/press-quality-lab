@@ -68,7 +68,7 @@ func TestSteeringReleaseRefusalsThroughGrade(t *testing.T) {
 				}
 			}
 			refusal, ok := report["refusal"].(map[string]any)
-			if code != 2 || len(out) != 0 || !ok || refusal["rule"] != row.rule || refusal["cause"] != "mode_usage" || report["live"] != nil || report["standing"] != "not_determined" {
+			if code != 2 || len(out) != 0 || !ok || refusal["rule"] != row.rule || refusal["cause"] != "mode_usage" || report["live"] != nil || report["standing"] != map[bool]any{true: nil, false: "not_determined"}[row.name == "offline_steering"] {
 				t.Fatalf("refusal: exit=%d out=%s diag=%s", code, out, diag)
 			}
 			if bytes.Contains(out, []byte(`"nonce"`)) || bytes.Contains(diag, []byte(`"nonce"`)) {

@@ -188,9 +188,11 @@ func TestStandingUnreadAndBuildMismatch(t *testing.T) {
 	}
 }
 
-func TestRejectedStandingEscaped(t *testing.T) {
-	// QE18/QE22: rejected non-JSON output escapes and masks host data too.
+func TestOfflineRejectedHasNoStanding(t *testing.T) {
+	// QE18/QE23: offline rejection has no standing; reported host data stays masked.
 	o, d, _ := fixture(t)
+	var result Result
+	d.Result = &result
 	d.Masker = record.NewMasker(nil, []string{"synthetic_value"})
 	d.Host = func() (Host, error) { return HostFromSystem(mapObject("synthetic_value\x1b", "TEST", "arm64")), nil }
 	d.Judge = func([]byte) ([]byte, int) {
@@ -201,8 +203,12 @@ func TestRejectedStandingEscaped(t *testing.T) {
 	if code, err := Run(o, d, io.Discard); code != 2 || err == nil {
 		t.Fatal(code, err)
 	}
-	if !strings.Contains(stderr.String(), `***************\u{001b}`) || strings.Contains(stderr.String(), "synthetic_value") || strings.Contains(stderr.String(), "\x1b") {
-		t.Fatal(stderr.String())
+	if stderr.Len() != 0 {
+		t.Fatal("offline standing printed", stderr.String())
+	}
+	report := string(strictjson.Write(record.MaskReport(result.Report(), d.Masker)))
+	if !strings.Contains(report, `***************\u001b`) || strings.Contains(report, "synthetic_value") || strings.Contains(report, "\x1b") {
+		t.Fatal("unsafe reported host", report)
 	}
 }
 

@@ -50,7 +50,7 @@ func TestU10Report(t *testing.T) {
 		if want == "" {
 			want = "not_determined"
 		}
-		if len(report) != 9 || report["report_version"] != "5" || report["mode"] != want || report["live"] != nil || report["refusal"] != nil {
+		if len(report) != map[bool]int{true: 10, false: 8}[mode == "live" || mode == "replay"] || report["report_version"] != "6" || report["mode"] != want || report["live"] != nil || report["refusal"] != nil {
 			t.Fatal(report)
 		}
 		r.Refusal = strictjson.Object{"rule": "QL27", "cause": "nonce_expired"}

@@ -13,6 +13,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
 func TestStandingSentenceContract(t *testing.T) {
@@ -131,20 +132,29 @@ func TestInvocationCauseActions(t *testing.T) {
 	}
 }
 
-func TestStandingNotesMaskedAndEscaped(t *testing.T) {
-	// QE18/QE22: standing notes pass through the ordinary masking and escaping path.
+func TestOfflineStatementsMaskedAndEscaped(t *testing.T) {
+	// QE18/QE27: statements pass through the ordinary masking and escaping path.
 	o, d, _ := fixture(t)
 	d.Masker = record.NewMasker(nil, []string{"synthetic_value"})
 	d.Host = func() (Host, error) { return HostFromSystem(mapObject("synthetic_value\x1b", "TEST", "arm64")), nil }
+	d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+		return statementHomeSource{refusingTestSource{}}, func() error { return nil }, nil
+	}
 	var out bytes.Buffer
 	if code, err := Run(o, d, &out); err != nil || code == 70 {
 		t.Fatal(code, err)
 	}
 	text := out.String()
-	if !strings.Contains(text, `This macOS release (***************\u{001b}, TEST, arm64) is not named: pql's named list holds no active promotion of it made for this version of the specification and its confinement.`) {
-		t.Fatal("standing note not masked and escaped", text)
+	if !strings.Contains(text, `Compared in your real home: ***************\u{001b}.`) {
+		t.Fatal("statement not masked and escaped", text)
 	}
 	if strings.Contains(text, "synthetic_value") || strings.Contains(text, "\x1b") {
-		t.Fatal("unsafe standing note", text)
+		t.Fatal("unsafe statement", text)
 	}
+}
+
+type statementHomeSource struct{ observe.Source }
+
+func (statementHomeSource) OfflineHomeChanges() ([]string, OfflineHomeFacts, error) {
+	return nil, OfflineHomeFacts{Compared: []string{"synthetic_value\x1b"}}, nil
 }

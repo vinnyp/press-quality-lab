@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "case.schema.json",
-  "title": "Conformance collection 1.5 case",
+  "title": "Conformance 2.0 case",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -46,6 +46,12 @@
         },
         {
           "$ref": "#/$defs/derivation_expect"
+        },
+        {
+          "$ref": "#/$defs/judge_expect_offline"
+        },
+        {
+          "$ref": "#/$defs/judge_expect_offline_ended"
         }
       ]
     },
@@ -1479,6 +1485,176 @@
         }
       },
       "description": "A live or replay judge-checked case's expect: as judge_expect, with machine_facts true, because the record carries the machine's own host facts (QT6, QL7)."
+    },
+    "judge_expect_offline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exit_code",
+        "judge_output",
+        "host",
+        "report",
+        "machine_facts",
+        "statements",
+        "left_out",
+        "unstated",
+        "unstated_calls",
+        "calls"
+      ],
+      "properties": {
+        "exit_code": {
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            64,
+            70
+          ]
+        },
+        "judge_output": {
+          "$ref": "judge-output.schema.json"
+        },
+        "host": {
+          "$ref": "record.schema.json#/properties/host"
+        },
+        "report": {
+          "$ref": "json-report.schema.json"
+        },
+        "machine_facts": {
+          "type": "boolean"
+        },
+        "causes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8192,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "check_id",
+              "cause"
+            ],
+            "properties": {
+              "check_id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "cause": {
+                "enum": [
+                  "remote_effect_unstated",
+                  "real_home_changed",
+                  "ordinary_run_failed",
+                  "rejection_is_success",
+                  "flag_check_not_held",
+                  "stream_cut",
+                  "change_not_detectable",
+                  "home_not_inspected",
+                  "read_back_missing",
+                  "read_back_unusable",
+                  "refusal_not_shown",
+                  "preview_not_shown",
+                  "flag_control_inconclusive",
+                  "confirmation_not_shown",
+                  "removal_not_shown",
+                  "rows_cut",
+                  "rows_unreadable",
+                  "zero_rows"
+                ]
+              }
+            }
+          }
+        },
+        "statements": {
+          "$ref": "record.schema.json#/properties/statements"
+        },
+        "left_out": {
+          "$ref": "record.schema.json#/properties/left_out"
+        },
+        "unstated": {
+          "$ref": "record.schema.json#/properties/unstated"
+        },
+        "unstated_calls": {
+          "$ref": "record.schema.json#/properties/unstated_calls"
+        },
+        "calls": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "behaviour.schema.json#/$defs/key"
+          }
+        }
+      }
+    },
+    "judge_expect_offline_ended": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exit_code",
+        "judge_output",
+        "host",
+        "report",
+        "machine_facts",
+        "judge_exit_code",
+        "statements",
+        "left_out",
+        "unstated",
+        "unstated_calls",
+        "calls"
+      ],
+      "properties": {
+        "exit_code": {
+          "const": 70
+        },
+        "judge_output": {
+          "$ref": "judge-output.schema.json"
+        },
+        "host": {
+          "$ref": "record.schema.json#/properties/host"
+        },
+        "report": {
+          "$ref": "json-report.schema.json"
+        },
+        "machine_facts": {
+          "const": true
+        },
+        "judge_exit_code": {
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            64,
+            70
+          ]
+        },
+        "statements": {
+          "$ref": "record.schema.json#/properties/statements"
+        },
+        "left_out": {
+          "$ref": "record.schema.json#/properties/left_out"
+        },
+        "unstated": {
+          "$ref": "record.schema.json#/properties/unstated"
+        },
+        "unstated_calls": {
+          "$ref": "record.schema.json#/properties/unstated_calls"
+        },
+        "calls": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "behaviour.schema.json#/$defs/key"
+          }
+        }
+      },
+      "description": "A judge-checked case whose run a relay's end ended early (QL36): exit_code is the engine's 70, and judge_exit_code is the exit of `pql judge` on input.json, which the case runner compares (QT6)."
     }
   },
   "if": {
@@ -1497,6 +1673,12 @@
           },
           {
             "$ref": "#/$defs/judge_expect_ended"
+          },
+          {
+            "$ref": "#/$defs/judge_expect_offline"
+          },
+          {
+            "$ref": "#/$defs/judge_expect_offline_ended"
           }
         ]
       }
@@ -1547,6 +1729,19 @@
           },
           "live_expect": {
             "type": "null"
+          },
+          "expect": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/judge_expect_offline"
+              },
+              {
+                "$ref": "#/$defs/judge_expect_offline_ended"
+              },
+              {
+                "$ref": "#/$defs/derivation_expect"
+              }
+            ]
           }
         }
       },

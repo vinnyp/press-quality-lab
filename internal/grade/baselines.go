@@ -354,3 +354,11 @@ func foreignBaseline(doc strictjson.Object, current ruleset.Result) (string, err
 	}
 	return "", nil
 }
+
+// foreignBaselineNote is the scorecard's line for an anchor that did not use one (QR22).
+func foreignBaselineNote(reason string) string {
+	if reason == "baseline_confined" {
+		return "The baseline found for this anchor was not used: it was made under confinement."
+	}
+	return "The baseline found for this anchor was not used: it was made under rules this build does not accept."
+}

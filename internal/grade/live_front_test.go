@@ -247,7 +247,7 @@ func TestLiveFrontDeclarations(t *testing.T) {
 			code, err = Run(o, d, io.Discard)
 			assertFailure(t, code, err, 2, row.rule, row.cause)
 			if row.name == "key" {
-				want := strictjson.Object{"report_version": "5", "listed": nil, "mode": "live", "live": nil, "refusal": strictjson.Object{"rule": "QL11", "cause": "key_missing"}, "host": "not_determined", "standing": "not_determined", "baseline_standing": nil, "withdrawn": strictjson.Array{}}
+				want := strictjson.Object{"report_version": "6", "listed": nil, "mode": "live", "live": nil, "refusal": strictjson.Object{"rule": "QL11", "cause": "key_missing"}, "host": "not_determined", "standing": "not_determined", "baseline_standing": nil, "rules": result.Rules.Document(), "offline": nil}
 				if !reflect.DeepEqual(result.Report(), want) {
 					t.Fatalf("report=%v; want %v", result.Report(), want)
 				}
@@ -368,8 +368,8 @@ func TestLiveFrontMissingApprovalState(t *testing.T) {
 	}
 	code, err := Run(o, d, io.Discard)
 	assertFailure(t, code, err, 2, "QL27", "approval_missing")
-	want := strictjson.Object{"report_version": "5", "listed": nil, "mode": "live", "refusal": strictjson.Object{"rule": "QL27", "cause": "approval_missing"},
-		"host": strictjson.Object{"os_version": "synthetic", "os_build": "build", "arch": "arch"}, "standing": "none", "baseline_standing": nil, "withdrawn": strictjson.Array{}}
+	want := strictjson.Object{"report_version": "6", "listed": nil, "mode": "live", "refusal": strictjson.Object{"rule": "QL27", "cause": "approval_missing"},
+		"host": strictjson.Object{"os_version": "synthetic", "os_build": "build", "arch": "arch"}, "standing": "none", "baseline_standing": nil, "rules": r.Rules.Document(), "offline": nil}
 	want["listed"] = strictjson.Object{"probes": nil, "refusals": nil, "hints": nil, "masks": nil, "stdin": nil,
 		"rows":       strictjson.Object{"read": strictjson.Number("1"), "unproven": strictjson.Array{strictjson.Object{"words": strictjson.Array{}}}, "none": strictjson.Array{}, "may_be_empty": strictjson.Array{}, "locations": strictjson.Array{}, "unused": strictjson.Array{}},
 		"exclusions": strictjson.Object{"declared": strictjson.Number("0"), "ran": strictjson.Number("0"), "entries": strictjson.Array{}, "gaps": strictjson.Array{}, "destructive_tools": strictjson.Array{}}}
@@ -568,7 +568,7 @@ func TestSteeringRejectedReport(t *testing.T) {
 			if refusal, exists := report["refusal"]; !exists || refusal != nil {
 				t.Fatalf("refusal must be present and null: %v", report)
 			}
-			if report["host"] != "not_determined" || report["standing"] != "not_determined" {
+			if report["host"] != "not_determined" || mode != plan.OfflineMode && report["standing"] != "not_determined" {
 				t.Fatalf("rejection must precede host facts: %v", report)
 			}
 		})

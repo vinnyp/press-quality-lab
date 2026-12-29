@@ -65,8 +65,7 @@ func TestPR14TextRun(t *testing.T) {
 			t.Fatal("missing", line, got)
 		}
 	}
-	lines := strings.Split(got, "\n")
-	if lines[3] != "exits 70: cleanup failed; directory left behind: "+maskedPath {
+	if index := strings.Index(got, "exits 70: cleanup failed; directory left behind: "+maskedPath); index < strings.Index(got, "This record may hold anything the subject printed.") || index > strings.Index(got, `scope: ["conformance"]`) {
 		t.Fatal("fault order", got)
 	}
 }

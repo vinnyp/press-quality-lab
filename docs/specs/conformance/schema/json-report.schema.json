@@ -1,24 +1,23 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "json-report.schema.json",
-  "title": "Conformance collection 1.5 report",
+  "title": "Conformance 2.0 report",
   "description": "The last line of standard error under --json (QE23).",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "report_version",
     "host",
-    "standing",
-    "baseline_standing",
-    "withdrawn",
     "mode",
     "live",
     "refusal",
-    "listed"
+    "listed",
+    "rules",
+    "offline"
   ],
   "properties": {
     "report_version": {
-      "const": "5"
+      "const": "6"
     },
     "host": {
       "oneOf": [
@@ -31,38 +30,16 @@
       ]
     },
     "standing": {
-      "oneOf": [
-        {
-          "const": "not_determined"
-        },
-        {
-          "$ref": "record.schema.json#/properties/standing"
-        }
+      "enum": [
+        "not_determined",
+        "none"
       ]
     },
     "baseline_standing": {
-      "oneOf": [
-        {
-          "enum": [
-            "named",
-            "flagged",
-            "no_entries",
-            "made_under_1_0",
-            "none"
-          ]
-        },
-        {
-          "type": "null"
-        }
+      "enum": [
+        "none",
+        null
       ]
-    },
-    "withdrawn": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "type": "string",
-        "pattern": "^[0-9a-f]{64}$"
-      }
     },
     "mode": {
       "enum": [
@@ -145,7 +122,9 @@
                 "agent_policy_managed",
                 "agent_unavailable",
                 "model_unpriced",
-                "agent_script_unreadable"
+                "agent_script_unreadable",
+                "baseline_confined",
+                "baseline_other_rules"
               ]
             }
           }
@@ -168,6 +147,492 @@
           "$ref": "record.schema.json#/$defs/listed"
         }
       ]
+    },
+    "rules": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "approved": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^rules-[0-9]+$"
+            },
+            "reason": {
+              "enum": [
+                "unknown_commit",
+                "no_match",
+                null
+              ]
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^(unknown|[0-9a-f]{40})$"
+            },
+            "judge": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "version",
+                "digest"
+              ]
+            },
+            "conformance": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "version",
+                "digest"
+              ]
+            },
+            "steering": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "version": {
+                  "type": "string"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "version",
+                "digest"
+              ]
+            }
+          },
+          "required": [
+            "approved",
+            "reason",
+            "commit",
+            "judge",
+            "conformance",
+            "steering"
+          ]
+        }
+      ]
+    },
+    "offline": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "statements": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "left_out": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "dimension": {
+                            "type": "string"
+                          },
+                          "runbook": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "step": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "commands": {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "dimension",
+                          "runbook",
+                          "step",
+                          "commands"
+                        ]
+                      }
+                    },
+                    "passed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "not_checked": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "checks",
+                    "passed",
+                    "not_checked"
+                  ]
+                }
+              ]
+            },
+            "unstated": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "command": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "source": {
+                    "enum": [
+                      "declared",
+                      "help"
+                    ]
+                  }
+                },
+                "required": [
+                  "command",
+                  "source"
+                ]
+              }
+            },
+            "unstated_calls": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "command": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "matched": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "help": {
+                    "enum": [
+                      "read",
+                      "not_read",
+                      "not_asked"
+                    ]
+                  }
+                },
+                "required": [
+                  "command",
+                  "matched",
+                  "help"
+                ]
+              }
+            },
+            "compared": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "foreign_baseline": {
+              "enum": [
+                null,
+                "baseline_confined",
+                "baseline_other_rules"
+              ]
+            }
+          },
+          "required": [
+            "statements",
+            "left_out",
+            "unstated",
+            "unstated_calls",
+            "compared",
+            "foreign_baseline"
+          ]
+        }
+      ]
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "live",
+              "replay"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "standing",
+          "baseline_standing"
+        ],
+        "properties": {
+          "offline": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "standing": {
+            "not": {}
+          },
+          "baseline_standing": {
+            "not": {}
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "offline"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "offline": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "statements": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "left_out": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "count": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "checks": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "dimension": {
+                              "type": "string"
+                            },
+                            "runbook": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "step": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "commands": {
+                              "type": "array",
+                              "items": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "dimension",
+                            "runbook",
+                            "step",
+                            "commands"
+                          ]
+                        }
+                      },
+                      "passed": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "not_checked": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "count",
+                      "checks",
+                      "passed",
+                      "not_checked"
+                    ]
+                  }
+                ]
+              },
+              "unstated": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "command": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "source": {
+                      "enum": [
+                        "declared",
+                        "help"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "command",
+                    "source"
+                  ]
+                }
+              },
+              "unstated_calls": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "command": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "matched": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "help": {
+                      "enum": [
+                        "read",
+                        "not_read",
+                        "not_asked"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "command",
+                    "matched",
+                    "help"
+                  ]
+                }
+              },
+              "compared": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "foreign_baseline": {
+                "enum": [
+                  null,
+                  "baseline_confined",
+                  "baseline_other_rules"
+                ]
+              }
+            },
+            "required": [
+              "statements",
+              "left_out",
+              "unstated",
+              "unstated_calls",
+              "compared",
+              "foreign_baseline"
+            ]
+          },
+          "live": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
 }

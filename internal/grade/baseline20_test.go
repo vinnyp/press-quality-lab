@@ -1,6 +1,7 @@
 package grade
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -97,6 +98,43 @@ func TestBaseline20Foreign(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// QR22, QE23: an anchor says in the scorecard and the report why it used no baseline.
+func TestBaseline20ForeignAnchorStated(t *testing.T) {
+	old := baselineFixture(t)
+	other := baseline20Fixture(t)
+	subjectObject(other["rules"])["conformance"] = strings.Repeat("0", 64)
+	for _, row := range []struct {
+		name, reason, line string
+		doc                strictjson.Object
+	}{
+		{"confined", "baseline_confined", "was not used: it was made under confinement.", old},
+		{"other_rules", "baseline_other_rules", "was not used: it was made under rules this build does not accept.", other},
+		{"own", "", "", baseline20Fixture(t)},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			o, d, _ := fixture(t)
+			o.Anchor, o.Baseline = true, filepath.Join(t.TempDir(), "baseline.json")
+			if err := os.WriteFile(o.Baseline, strictjson.Write(row.doc), 0600); err != nil {
+				t.Fatal(err)
+			}
+			var result Result
+			d.Result = &result
+			var card bytes.Buffer
+			code, err := Run(o, d, &card)
+			got := subjectObject(result.Report()["offline"])["foreign_baseline"]
+			if row.reason == "" {
+				if got != nil || strings.Contains(card.String(), "was not used") {
+					t.Fatal("own baseline reported foreign", code, err, got)
+				}
+				return
+			}
+			if got != row.reason || !strings.Contains(card.String(), row.line) {
+				t.Fatal("anchor does not say why", code, err, got, card.String())
+			}
+		})
 	}
 }
 

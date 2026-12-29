@@ -1,6 +1,6 @@
 {
-  "record_version": "1.5",
-  "spec_version": "1.5",
+  "record_version": "2.0",
+  "spec_version": "2.0",
   "request": "grade",
   "scope": [
     "conformance",
@@ -620,16 +620,6 @@
       "env_names": []
     }
   ],
-  "standing": {
-    "standing": "flagged",
-    "list": {
-      "format_version": "1",
-      "sha256": "0853edba209371c05410fd6514d1d913b17f6c2d71a18891bfb9b2512a5728e3"
-    },
-    "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
-    "promotions": [],
-    "cause": null
-  },
   "mode": "offline",
   "live": null,
   "listed": {
@@ -780,5 +770,44 @@
         "short_part": true
       }
     ]
-  }
+  },
+  "rules": {
+    "approved": null,
+    "reason": "unknown_commit",
+    "commit": "unknown",
+    "judge": {
+      "version": "1.1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "conformance": {
+      "version": "2.0",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "steering": {
+      "version": "1.3",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "statements": [
+    "This grade ran without confinement. The subject and its computations ran with your privileges, in temporary homes set by environment only.",
+    "Network use was not checked, and a result may depend on the network.",
+    "Files outside the temporary homes and the compared places were not watched.",
+    "Nothing in your real home was compared.",
+    "Every command was asked for help. A command that ignores the request runs.",
+    "This record may hold anything the subject printed."
+  ],
+  "left_out": {
+    "count": 0,
+    "checks": [],
+    "passed": [
+      "availability",
+      "execution",
+      "bounding",
+      "discoverability",
+      "side-effect-integrity"
+    ],
+    "not_checked": []
+  },
+  "unstated": [],
+  "unstated_calls": []
 }

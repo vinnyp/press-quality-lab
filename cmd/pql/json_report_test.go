@@ -63,13 +63,15 @@ func TestRejectedJSONReport(t *testing.T) {
 			if report["mode"] != wantMode {
 				t.Fatal("mode", report)
 			}
-			withdrawn, ok := report["withdrawn"].([]any)
-			if !ok {
-				t.Fatal("withdrawn is not an array", report)
-			}
-			if len(report) != 9 || report["report_version"] != "5" || report["host"] != "not_determined" || report["standing"] != "not_determined" || report["baseline_standing"] != nil || len(withdrawn) != 0 {
+			if len(report) != 8 || report["report_version"] != "6" || report["host"] != "not_determined" {
 				t.Fatal(report)
 			}
+			for _, key := range []string{"standing", "baseline_standing", "withdrawn"} {
+				if _, present := report[key]; present {
+					t.Fatal("obsolete member", key, report)
+				}
+			}
+
 			if out.Len() != 0 {
 				t.Fatal(out.String())
 			}
@@ -96,7 +98,7 @@ func diagnosticsBeforeReport(s string) string {
 type reportFailWriter struct{ bytes.Buffer }
 
 func (w *reportFailWriter) Write(p []byte) (int, error) {
-	if bytes.HasPrefix(p, []byte(`{"baseline_standing"`)) {
+	if bytes.Contains(p, []byte(`"report_version"`)) {
 		return 0, errors.New("injected report failure")
 	}
 	return w.Buffer.Write(p)
@@ -111,7 +113,7 @@ func TestReportWriteFailure(t *testing.T) {
 
 // QE23: this test checks the clause's behavior.
 func TestDiagnosticsBeforeReport(t *testing.T) {
-	good := `{"baseline_standing":null,"host":"not_determined","report_version":"5","listed":null,"mode":"not_determined","live":null,"refusal":null,"standing":"not_determined","withdrawn":[]}` + "\n"
+	good := `{"host":"not_determined","report_version":"6","listed":null,"mode":"not_determined","live":null,"offline":null,"rules":null,"refusal":null}` + "\n"
 	if got := diagnosticsBeforeReport("diagnostic\n" + good); got != "diagnostic\n" {
 		t.Fatal(got)
 	}

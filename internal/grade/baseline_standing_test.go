@@ -1,8 +1,6 @@
 package grade
 
 import (
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
-
 	"bytes"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"io"
@@ -100,8 +98,7 @@ func TestStoredRecordStanding(t *testing.T) {
 	if !bytes.Equal(bytes.TrimSpace(strictjson.Write(doc["host"])), []byte(`{"arch":null,"os_build":null,"os_version":null}`)) {
 		t.Fatal("nullable host facts lost")
 	}
-	want := []byte(`{"binary_commit":"unknown","cause":"not_macos","list":{"format_version":"1","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"promotions":[],"standing":"flagged"}`)
-	if doc["record_version"] != kitpath.Version || doc["spec_version"] != kitpath.Version || !bytes.Equal(bytes.TrimSpace(strictjson.Write(doc["standing"])), want) {
+	if doc["record_version"] != "2.0" || doc["spec_version"] != "2.0" || doc["standing"] != nil {
 		t.Fatalf("record %s", strictjson.Write(doc))
 	}
 }

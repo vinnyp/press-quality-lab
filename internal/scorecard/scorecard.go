@@ -81,6 +81,23 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		rowNote = "; rows unproven: " + text(len(arr(rows["unproven"]))) + " of " + text(rows["read"])
 	}
 	p.line("pql " + text(doc["request"]) + ": " + text(word) + " (exit " + exit + ")" + label(verdict) + rowNote)
+	if left := obj(doc["left_out"]); left != nil && text(left["count"]) != "0" {
+		dimensions := func(v any) string {
+			names := []string{}
+			for _, name := range arr(v) {
+				names = append(names, text(name))
+			}
+			if len(names) == 0 {
+				return "none"
+			}
+			return strings.Join(names, ", ")
+		}
+		checks := " checks"
+		if text(left["count"]) == "1" {
+			checks = " check"
+		}
+		p.line("Not checked, because a command is declared remote: " + text(left["count"]) + checks + ". Passed: " + dimensions(left["passed"]) + ". Not checked: " + dimensions(left["not_checked"]) + ".")
+	}
 	for _, statement := range arr(doc["statements"]) {
 		p.line(text(statement))
 	}
@@ -94,6 +111,20 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		p.line(line)
 		for _, spec := range []struct{ key, label string }{{"judge", "Judge"}, {"conformance", "Conformance"}, {"steering", "Steering"}} {
 			p.line(spec.label + " rules digest: " + text(obj(rules[spec.key])["digest"]))
+		}
+	}
+	if doc["mode"] == "offline" {
+		for _, value := range arr(obj(doc["left_out"])["checks"]) {
+			check := obj(value)
+			p.line("left out check: " + text(check["id"]) + " dimension=" + text(check["dimension"]) + " runbook=" + text(check["runbook"]) + " step=" + text(check["step"]) + " commands=" + text(check["commands"]))
+		}
+		for _, value := range arr(doc["unstated"]) {
+			command := obj(value)
+			p.line("unstated command: " + text(command["command"]) + " source=" + text(command["source"]))
+		}
+		for _, value := range arr(doc["unstated_calls"]) {
+			call := obj(value)
+			p.line("unstated call: " + text(call["command"]) + " matched=" + text(call["matched"]) + " help=" + text(call["help"]))
 		}
 	}
 	if doc["mode"] == "live" || doc["mode"] == "replay" {

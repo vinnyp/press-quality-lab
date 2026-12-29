@@ -228,7 +228,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var postJudgeFaults []string
 	var baselineInUse bool
 	var notes []string
-	var result = Result{Mode: "offline", Offline: strictjson.Object{"statements": strictjson.Array{}}}
+	var result = Result{Mode: "offline", Offline: emptyOffline()}
 	if o.Mode.IsLive() {
 		result.Mode = gradeMode(o.Mode)
 		result.Offline = nil
@@ -567,6 +567,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if inputErr != nil {
 		return 70, inputErr
 	}
+	if !o.Mode.IsLive() {
+		result.Offline["unstated"] = offlineUnstated(s, nil, d.Masker)
+	}
 	var bindings []store.Binding
 	var steeringSampling any
 	if o.Mode.IsLive() {
@@ -692,6 +695,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if foreign != "" && o.Anchor {
 			chosen, retired, accepted = nil, strictjson.Array{}, strictjson.Array{}
 			result.ForeignBaseline = foreign
+			notes = append(notes, foreignBaselineNote(foreign))
 		}
 	}
 	fixed := in.Input
@@ -922,7 +926,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			for i, v := range statements {
 				statements[i] = d.Masker.Mask(v.(string))
 			}
-			result.Offline = strictjson.Object{"statements": statements}
+			result.Offline = emptyOffline()
+			result.Offline["statements"] = statements
+			compared := strictjson.Array{}
+			for _, path := range offlineHomeFacts.Compared {
+				compared = append(compared, d.Masker.Mask(path))
+			}
+			result.Offline["compared"] = compared
 		}
 		input, names, err := record.Build(record.Input{Mode: o.Mode, Plan: p, Results: results, Request: request, Scope: scopes, SubjectFacts: facts, Markers: markers, Scripted: o.Scripted, Masker: d.Masker})
 		if err != nil {
@@ -973,6 +983,12 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			result.RecordingDigest = &digest
 		}
 		liveJudgeCounts(planned.Plan, output, result.Live, checks)
+		if !o.Mode.IsLive() {
+			fillOffline(result.Offline, s, checks, output, d.Masker)
+			if result.ForeignBaseline != "" {
+				result.Offline["foreign_baseline"] = result.ForeignBaseline
+			}
+		}
 		rejected := output["outcome"] == "rejected"
 		code = judgedCode
 		if rejected || collectionFault {

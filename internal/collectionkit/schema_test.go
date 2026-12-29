@@ -896,33 +896,89 @@ func testSchemaEnums(t *testing.T, schemaKit string) {
 				}
 			}
 		}
+		// Version 2.0 has no offline standing, so these places are gone.
+		for _, key := range []string{
+			"record.schema.json/properties/standing/oneOf/0/properties/promotions/items/properties/arch",
+			"record.schema.json/properties/standing/oneOf/0/properties/standing",
+			"json-report.schema.json/properties/standing/oneOf/0",
+			"record.schema.json/properties/standing/oneOf/0/properties/cause/oneOf/0",
+			"json-report.schema.json/properties/baseline_standing/oneOf/0",
+			"record.schema.json/properties/standing/oneOf/0/properties/binary_commit/oneOf/1",
+			"record.schema.json/properties/standing/oneOf/1",
+			"record.schema.json/properties/standing/oneOf/0/oneOf/1/properties/standing",
+			"record.schema.json/properties/standing/oneOf/0/properties/list/properties/format_version",
+			"record.schema.json/properties/standing/oneOf/0/oneOf/0/properties/standing",
+		} {
+			delete(policies, key)
+		}
 		for key, value := range map[string]string{
-			"subject-file.schema.json/properties/subject_file_version":                      `["1.0","1.1","1.2","1.3","1.4","1.5"]`,
-			"subject-file.schema.json/allOf/0/if/properties/subject_file_version":           `["1.2","1.3","1.4","1.5"]`,
-			"subject-file.schema.json/allOf/1/if/properties/subject_file_version":           `["1.3","1.4","1.5"]`,
-			"subject-file.schema.json/allOf/2/if/properties/subject_file_version":           `["1.4","1.5"]`,
-			"subject-file.schema.json/else/if/properties/subject_file_version":              `["1.0"]`,
-			"subject-file.schema.json/allOf/3/if/properties/subject_file_version":           `["1.5"]`,
-			"subject-file.schema.json/$defs/command/properties/takes_arguments":             `[true]`,
-			"baseline.schema.json/properties/baseline_version":                              `["1.2","1.3","1.4","1.5","2.0"]`,
-			"baseline.schema.json/properties/spec_version":                                  `["1.2","1.3","1.4","1.5","2.0"]`,
-			"baseline.schema.json/allOf/2/if/properties/baseline_version":                   `["2.0"]`,
-			"baseline.schema.json/allOf/2/if/properties/lane":                               `["offline"]`,
-			"baseline.schema.json/allOf/3/oneOf/0/properties/baseline_version":              `["1.2"]`,
-			"baseline.schema.json/allOf/3/oneOf/0/properties/spec_version":                  `["1.2"]`,
-			"baseline.schema.json/allOf/3/oneOf/1/properties/baseline_version":              `["1.3"]`,
-			"baseline.schema.json/allOf/3/oneOf/1/properties/spec_version":                  `["1.3"]`,
-			"baseline.schema.json/allOf/3/oneOf/2/properties/baseline_version":              `["1.4"]`,
-			"baseline.schema.json/allOf/3/oneOf/2/properties/spec_version":                  `["1.4"]`,
-			"baseline.schema.json/allOf/3/oneOf/3/properties/baseline_version":              `["1.5"]`,
-			"baseline.schema.json/allOf/3/oneOf/3/properties/spec_version":                  `["1.5"]`,
-			"baseline.schema.json/allOf/3/oneOf/4/properties/baseline_version":              `["2.0"]`,
-			"baseline.schema.json/allOf/3/oneOf/4/properties/spec_version":                  `["2.0"]`,
-			"recording-set.schema.json/$defs/facts/properties/spec_version":                 `["1.2","1.3","1.4","1.5","2.0"]`,
-			"recording-set.schema.json/oneOf/0/properties/spec_version":                     `["1.2","1.3","1.4","1.5","2.0"]`,
-			"recording-set.schema.json/$defs/facts/if/properties/spec_version":              `["1.5","2.0"]`,
-			"recording-set.schema.json/oneOf/0/if/properties/spec_version":                  `["1.5","2.0"]`,
-			"subject-file.schema.json/properties/commands/items/properties/takes_arguments": `[true]`,
+			"subject-file.schema.json/properties/subject_file_version":                                                `["1.0","1.1","1.2","1.3","1.4","1.5"]`,
+			"subject-file.schema.json/allOf/0/if/properties/subject_file_version":                                     `["1.2","1.3","1.4","1.5"]`,
+			"subject-file.schema.json/allOf/1/if/properties/subject_file_version":                                     `["1.3","1.4","1.5"]`,
+			"subject-file.schema.json/allOf/2/if/properties/subject_file_version":                                     `["1.4","1.5"]`,
+			"subject-file.schema.json/else/if/properties/subject_file_version":                                        `["1.0"]`,
+			"subject-file.schema.json/allOf/3/if/properties/subject_file_version":                                     `["1.5"]`,
+			"subject-file.schema.json/$defs/command/properties/takes_arguments":                                       `[true]`,
+			"case.schema.json/$defs/judge_expect_offline/properties/causes/items/properties/cause":                    `["remote_effect_unstated","real_home_changed","ordinary_run_failed","rejection_is_success","flag_check_not_held","stream_cut","change_not_detectable","home_not_inspected","read_back_missing","read_back_unusable","refusal_not_shown","preview_not_shown","flag_control_inconclusive","confirmation_not_shown","removal_not_shown","rows_cut","rows_unreadable","zero_rows"]`,
+			"case.schema.json/$defs/judge_expect_offline/properties/exit_code":                                        `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/$defs/judge_expect_offline_ended/properties/exit_code":                                  `[70]`,
+			"case.schema.json/$defs/judge_expect_offline_ended/properties/judge_exit_code":                            `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/$defs/judge_expect_offline_ended/properties/machine_facts":                              `[true]`,
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/0/properties/causes/items/properties/cause":        `["remote_effect_unstated","real_home_changed","ordinary_run_failed","rejection_is_success","flag_check_not_held","stream_cut","change_not_detectable","home_not_inspected","read_back_missing","read_back_unusable","refusal_not_shown","preview_not_shown","flag_control_inconclusive","confirmation_not_shown","removal_not_shown","rows_cut","rows_unreadable","zero_rows"]`,
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/0/properties/exit_code":                            `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/1/properties/exit_code":                            `[70]`,
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/1/properties/judge_exit_code":                      `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/1/properties/machine_facts":                        `[true]`,
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/2/properties/exit_code":                            `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/properties/expect/oneOf/3/properties/causes/items/properties/cause":                     `["remote_effect_unstated","real_home_changed","ordinary_run_failed","rejection_is_success","flag_check_not_held","stream_cut","change_not_detectable","home_not_inspected","read_back_missing","read_back_unusable","refusal_not_shown","preview_not_shown","flag_control_inconclusive","confirmation_not_shown","removal_not_shown","rows_cut","rows_unreadable","zero_rows"]`,
+			"case.schema.json/properties/expect/oneOf/3/properties/exit_code":                                         `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/properties/expect/oneOf/4/properties/exit_code":                                         `[70]`,
+			"case.schema.json/properties/expect/oneOf/4/properties/judge_exit_code":                                   `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/properties/expect/oneOf/4/properties/machine_facts":                                     `[true]`,
+			"case.schema.json/then/properties/expect/oneOf/2/properties/causes/items/properties/cause":                `["remote_effect_unstated","real_home_changed","ordinary_run_failed","rejection_is_success","flag_check_not_held","stream_cut","change_not_detectable","home_not_inspected","read_back_missing","read_back_unusable","refusal_not_shown","preview_not_shown","flag_control_inconclusive","confirmation_not_shown","removal_not_shown","rows_cut","rows_unreadable","zero_rows"]`,
+			"case.schema.json/then/properties/expect/oneOf/2/properties/exit_code":                                    `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/then/properties/expect/oneOf/3/properties/exit_code":                                    `[70]`,
+			"case.schema.json/then/properties/expect/oneOf/3/properties/judge_exit_code":                              `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/then/properties/expect/oneOf/3/properties/machine_facts":                                `[true]`,
+			"json-report.schema.json/allOf/0/if/properties/mode":                                                      `["live","replay"]`,
+			"json-report.schema.json/allOf/1/if/properties/mode":                                                      `["offline"]`,
+			"json-report.schema.json/allOf/1/then/properties/offline/properties/foreign_baseline":                     `[null,"baseline_confined","baseline_other_rules"]`,
+			"json-report.schema.json/allOf/1/then/properties/offline/properties/unstated/items/properties/source":     `["declared","help"]`,
+			"json-report.schema.json/allOf/1/then/properties/offline/properties/unstated_calls/items/properties/help": `["read","not_read","not_asked"]`,
+			"json-report.schema.json/properties/baseline_standing":                                                    `["none",null]`,
+			"json-report.schema.json/properties/offline/oneOf/1/properties/foreign_baseline":                          `[null,"baseline_confined","baseline_other_rules"]`,
+			"json-report.schema.json/properties/offline/oneOf/1/properties/unstated/items/properties/source":          `["declared","help"]`,
+			"json-report.schema.json/properties/offline/oneOf/1/properties/unstated_calls/items/properties/help":      `["read","not_read","not_asked"]`,
+			"json-report.schema.json/properties/refusal/oneOf/1/properties/cause":                                     `["unknown_mode","mode_usage","live_declarations_missing","key_missing","credential_form_mismatch","baseline_set_gone","baseline_other_set","recording_unreadable","recording_location","identity_check","approval_declined","approval_missing","approval_mismatch","nonce_unknown","nonce_expired","nonce_consumed","copy_changed","real_home_unreadable","relay_unusable","relay_bind","steering_declarations_missing","subject_locked","steering_cap_missing","agent_policy_managed","agent_unavailable","model_unpriced","agent_script_unreadable","baseline_confined","baseline_other_rules"]`,
+			"json-report.schema.json/properties/report_version":                                                       `["6"]`,
+			"json-report.schema.json/properties/rules/oneOf/1/properties/reason":                                      `["unknown_commit","no_match",null]`,
+			"json-report.schema.json/properties/standing":                                                             `["not_determined","none"]`,
+			"record.schema.json/allOf/2/if/properties/mode":                                                           `["offline"]`,
+			"record.schema.json/properties/record_version":                                                            `["2.0"]`,
+			"record.schema.json/properties/rules/properties/reason":                                                   `["unknown_commit","no_match",null]`,
+			"record.schema.json/properties/spec_version":                                                              `["2.0"]`,
+			"record.schema.json/properties/standing":                                                                  `["none"]`,
+			"record.schema.json/properties/unstated/items/properties/source":                                          `["declared","help"]`,
+			"record.schema.json/properties/unstated_calls/items/properties/help":                                      `["read","not_read","not_asked"]`,
+			"baseline.schema.json/properties/baseline_version":                                                        `["1.2","1.3","1.4","1.5","2.0"]`,
+			"baseline.schema.json/properties/spec_version":                                                            `["1.2","1.3","1.4","1.5","2.0"]`,
+			"baseline.schema.json/allOf/2/if/properties/baseline_version":                                             `["2.0"]`,
+			"baseline.schema.json/allOf/2/if/properties/lane":                                                         `["offline"]`,
+			"baseline.schema.json/allOf/3/oneOf/0/properties/baseline_version":                                        `["1.2"]`,
+			"baseline.schema.json/allOf/3/oneOf/0/properties/spec_version":                                            `["1.2"]`,
+			"baseline.schema.json/allOf/3/oneOf/1/properties/baseline_version":                                        `["1.3"]`,
+			"baseline.schema.json/allOf/3/oneOf/1/properties/spec_version":                                            `["1.3"]`,
+			"baseline.schema.json/allOf/3/oneOf/2/properties/baseline_version":                                        `["1.4"]`,
+			"baseline.schema.json/allOf/3/oneOf/2/properties/spec_version":                                            `["1.4"]`,
+			"baseline.schema.json/allOf/3/oneOf/3/properties/baseline_version":                                        `["1.5"]`,
+			"baseline.schema.json/allOf/3/oneOf/3/properties/spec_version":                                            `["1.5"]`,
+			"baseline.schema.json/allOf/3/oneOf/4/properties/baseline_version":                                        `["2.0"]`,
+			"baseline.schema.json/allOf/3/oneOf/4/properties/spec_version":                                            `["2.0"]`,
+			"recording-set.schema.json/$defs/facts/properties/spec_version":                                           `["1.2","1.3","1.4","1.5","2.0"]`,
+			"recording-set.schema.json/oneOf/0/properties/spec_version":                                               `["1.2","1.3","1.4","1.5","2.0"]`,
+			"recording-set.schema.json/$defs/facts/if/properties/spec_version":                                        `["1.5","2.0"]`,
+			"recording-set.schema.json/oneOf/0/if/properties/spec_version":                                            `["1.5","2.0"]`,
+			"subject-file.schema.json/properties/commands/items/properties/takes_arguments":                           `[true]`,
 		} {
 			policies[key] = policy{owned: value}
 		}
@@ -950,14 +1006,16 @@ func testSchemaEnums(t *testing.T, schemaKit string) {
 				ok = true
 			}
 			if !ok {
-				t.Errorf("unmapped enum site %s", key)
+				data, _ := json.Marshal(values)
+				t.Errorf("unmapped enum site %s: %s", key, data)
 				continue
 			}
 			if rule.owned != "" {
 				var expected []any
 				decode(t, []byte(rule.owned), &expected)
 				if !reflect.DeepEqual(values, expected) {
-					t.Errorf("%s kit-owned values differ: %v", key, values)
+					data, _ := json.Marshal(values)
+					t.Errorf("%s kit-owned values differ: %s", key, data)
 				}
 				continue
 			}
