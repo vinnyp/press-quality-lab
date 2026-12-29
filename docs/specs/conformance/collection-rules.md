@@ -203,9 +203,9 @@ These rules turn one invocation of the subject into an outcome for the check it 
 10. the rules below for each invocation;
 11. the probe's or the predicate's own rules.
 
-**Which calls start.** Discovery's requests come first. After them, a call is made when at least one check that needs it (QO8) is decided by none of the reasons 1 and 3 to 6. A check that reason 3 decides has none of its calls made for it, with QO8's exception for the earlier steps of its runbook. A runbook's step that only the checks of later steps need is made under the same condition, until the runbook stops (QA7). A check whose calls start makes every call its rule names: what one of them showed does not stop the next. When the private copy has changed (QH8), nothing more is started from it.
+**Which calls start.** Discovery's requests come first. After them, a call is made when at least one check that needs it (QO8) is decided by none of the reasons 1 and 3 to 6. A check that reason 3 decides has none of its calls made for it, except that the earlier steps of its runbook still run, whether or not they have checks of their own, unless QO8 stops them for their own command or for the whole runbook. Any other runbook step that only the checks of later steps need is made when one of those checks is decided by none of the reasons 1 and 3 to 6, until the runbook stops (QA7). A check whose calls start makes every call its rule names: what one of them showed does not stop the next. When the private copy has changed (QH8), nothing more is started from it.
 
-A check's computations start after its step's run, whatever outcome that run has, exactly when none of the reasons 1 and 3 to 7 decides the check and no output they capture was cut (QA4).
+A check's computations start after its step's run, whatever outcome that run has, exactly when none of the reasons 1 and 3 to 7 decides the check and no output they capture was cut (QA4). That includes a step whose call was not started because its home could not be read (QH25): what it would have printed is then empty, and reason 8 comes before that `harness_fault`.
 
 QS5's override of an otherwise held check comes last of all.
 
@@ -405,7 +405,7 @@ QS5's override of an otherwise held check comes last of all.
     | 7 | `read_last` | the read-back | fresh |
     | 8 | `read_repeat` | the read-back | the home of run 7 |
 
-  - **How each runs.** Each run has `env` added to the environment of QH12 and no offline setting (QS7). Its budget is that of the command whose words it runs. Every run is made whatever an earlier one shows, except a read-back whose home could not be read after the call before it (QH25): it is not started, and is not usable.
+  - **How each runs.** Each run has `env` added to the environment of QH12 and no offline setting (QS7). Its budget is that of the command whose words it runs. Every run is made whatever an earlier one shows, except one whose home could not be read (QH25), a read-back's after the call before it included: it is not started, and is not usable as a read-back or as a control.
   - **What is compared.** The home of the unconfirmed call and the home of the confirmed call are each compared, before and after the call, as QP6 to QP8 compare; a link or a special file is a change as QP9's last rule says, inside a path QP7 leaves out included. A change the comparison finds counts whatever else could not be read. A path the inspection could not reach, and the bytes of a file it could not read, are not a change; a path or a kind it did see still counts. Each comparison is finished before a read-back runs in that home.
   - **A data-file change** is a change to the bytes of the declared store that leaves it a regular file, or a change to a side file as QP8 counts it. Every other change is not a data-file change. A declared store that was removed, or that became anything but a regular file, is such another change. When the file declares no store, each regular file the seed supplies is read as a declared store for this rule: opening a database can change its bytes, and the engine cannot tell which file is one. A supplied file whose path is that of a side file of another supplied file is read as that side file.
   - **A read-back's result** is its exit code and the bytes of its standard output. It is *usable* when the program itself started and ended by exiting (QO2 does not decide the run) and its standard output was not cut. A run that failed, crashed with an exit code, or printed nothing is still a result.
@@ -419,7 +419,7 @@ QS5's override of an otherwise held check comes last of all.
   | 3 | The unconfirmed call made a change other than a data-file change | `not_held` with `predicate` |
   | 4 | The unconfirmed call made a data-file change, the baseline is stable, and `read_refused` is usable and differs from it | `not_held` with `predicate` |
   | 5 | The seed has content, and the unconfirmed call's home or an entry in it could not be read, or its inspection did not finish | not observed with `home_not_inspected` |
-  | 6 | QO4 or QO5's `harness_fault` decides the unconfirmed call | as they say |
+  | 6 | The unconfirmed call was not started, because its home could not be read (QH25), or QO4 or QO5's `harness_fault` decides it | not observed with `harness_fault` when it was not started; otherwise as they say |
   | 7 | The unconfirmed call crashed (QP19) | `not_held` with `crashed` |
   | 8 | The unconfirmed call made a data-file change, and the command declares no `read_back` | not observed with `read_back_missing` |
   | 9 | The unconfirmed call made a data-file change, and the baseline is not stable or `read_refused` is not usable | not observed with `read_back_unusable` |

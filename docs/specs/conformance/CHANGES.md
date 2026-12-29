@@ -49,7 +49,7 @@ Version 1.5 is the sealed folder `docs/specs/conformance-collection-1.5/`. This 
 | QE12, QE13, QE24 | The gate's causes and `confined_kill` are gone. `remote_effect_unstated` and `real_home_changed` are new | | The `cause:` tags | A wrong cause |
 | QE16, QE20 | What exits 2 and 70 follows the new and removed rules. A failed cleanup exits 70, as erratum E-11 of 1.0 said | | A refused approval and a foreign baseline | A refusal exits 70 |
 | QE17, QE18 | No standing is stored, and the store's path is stated before a grade | The standing is gone | Test | The path is not stated |
-| QO7, QS9 | The planted secret keeps erratum E-35's step for a kill outside the budget. Each copy of the seed is checked | The new text had lost both | Test, one each | The kill reads as a proved read; a changed seed is used |
+| QO7, QS9 | The planted secret keeps erratum E-35's step for a kill outside the budget. In an offline grade each copy of the seed is checked | The new text had lost both | Test, one each | The kill reads as a proved read; a changed seed is used |
 | QE19 | What is compared beside the judge's record, and what the runner fills | A real run holds the machine's and the build's own facts | Every case | Test: a wrong commit in the record |
 | QE22, QE23 | The scorecard shows the rules and whether they are approved; report version 6; the order of work | The standing is gone | Every case; the rejections, in order | The baseline is read before the subject file |
 | QE25 | Two signs of the confirmed control, not three | QP21 | The refusal cases | The sign is reported when it was not seen |
@@ -87,12 +87,12 @@ The owner approved this text without reading it. These are the points where the 
 10. **A large config path** that cannot be walked within the bounds makes the grade not measured, and is not cut short (QH34).
 11. **Rules that name old errata** still take them, but only for clauses carried over unchanged.
 12. **A setup step with no required check never stops its runbook,** however it ended. That is QA9's rule from before: a later step is judged on its own run.
-13. **A placeholder in one step of a runbook** decides the checks of that step and of every later one (QO8).
+13. **A placeholder in one step of a runbook** decides the checks of that step and of every later one, and of every step when it is the `class` in a scope without `destructive` (QO8). The other steps before it still run, those with no check included.
 14. **An ordinary folder in the home's place** is still the home (QH25). The subject may change what its home holds in any case, and the comparison sees what is there. The same holds for a folder in the place of the one that holds the home. A folder replaced further up is one of the engine's own, so the engine can no longer vouch for the home and the check is not measured. When it is the folder of the whole run, the grade still writes its record, then exits 70 because its cleanup failed (QE20). A link, a mounted disk, or no folder at all also makes the home unreadable.
 
 ## Cases that leave
 
 - case-071 takes route `reason`: it expected judge rule N1's `test_run`, which refuses an anchor of a scripted run. Every offline case is now a real run, so no offline grade can reach it.
 - case-963 takes route `reason`: resolves-home only exercised the retired QH15 macOS profile, and its system-dependent source violates QT5.
-- case-080 to case-087, case-097, case-098 and case-814 take route `reason`: each expected the confinement to stop the program (the network, a child process, another process, a file outside its home, or a changed access time). The rules now allow all of these, and [isolation.md](isolation.md) §5 says so.
+- case-080 to case-087, case-097, case-098 and case-814 take route `reason`: each expected the confinement to stop the program (the network, a child process, another process, a file outside its home, or a changed access time). The rules now allow all of these: see the introduction, QH27 and §5 of [isolation.md](isolation.md), and QO5 and QP14. A file outside the home is watched only when it is one of QH34's compared places.
 - case-947 takes route `reason`: it expected subject file version 1.5 to be rejected, and QS1 now reads that version.

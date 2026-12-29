@@ -310,7 +310,7 @@
   | 5 | the judge refused the anchor |
   | 6 | a plan-only run stated its plan and ran nothing (QL26) |
   | 64 | a malformed command line: an unknown command or flag, or a missing argument |
-  | 70 | an engine fault, a recovered panic included: a pre-check rejection the engine caused, a record the judge rejected, a store it cannot write, a judge it cannot run, a list of approved sets it cannot parse (QR20), running as root (QH3), a call the second guard refuses (QO8), a seed a computation changed (QA4), a live refusal of QL59's table with that code, or a live or replay grade that ended early (QL28, QL36), a steering stop that ends the run early included (QL28) |
+  | 70 | an engine fault, a recovered panic included: a run whose own cleanup failed (QE20), a pre-check rejection the engine caused, a record the judge rejected, a store it cannot write, a judge it cannot run, a list of approved sets it cannot parse (QR20), running as root (QH3), a call the second guard refuses (QO8), a seed a computation changed (QA4), a live refusal of QL59's table with that code, or a live or replay grade that ended early (QL28, QL36), a steering stop that ends the run early included (QL28) |
 
   A steering stop ends the run with exit 70, as a grade that ended early, carrying only the consequences QL64 allows, or with the judge's own code, when steering 1.3's stop table runs the judge. Every exit code of a steering stop is one this table holds, with its meaning.
 
@@ -341,7 +341,8 @@
 - **QE20. Cleanup.**
   - **When.** Throwaway homes, scratch directories and private copies are removed on every exit.
   - **Where they live.** Each is created under one engine-owned directory per run. That directory holds a file naming the engine's process id and that process's start time.
-  - **When it fails.** A run whose own cleanup leaves anything behind exits 70, whatever the judge's result. Cleanup comes after the record and any baseline are stored: they stay, and the record's `exit_code` is the judge's. It comes before the scorecard and the report, so the report is still the last line of standard error (QE23).
+  - **When it fails.** A run whose own cleanup leaves anything behind exits 70, whatever the judge's result. Cleanup comes after the record and any baseline are stored: they stay, and the record's `exit_code` does not change. It comes before the scorecard and the report, so the report is still the last line of standard error (QE23).
+  - **A moved or replaced run directory.** Before cleanup removes anything, it checks that the run's own directory is the one the engine made: the same device and inode, reached without following a link. When that path is missing or names anything else, cleanup removes nothing there, names the path on standard error, and has failed.
   - **After a killed run.** At start, the engine removes every such directory whose process no longer exists, or whose process id now belongs to a process with a different start time. A run that was itself killed is therefore cleaned up by the next.
   - **Another file system.** Cleanup never enters a directory on another file system than the one it was given to remove, such as a disk the subject mounted in its home, and changes and deletes nothing there. It removes what it can beside it, and leaves the directory. That cleanup has failed, and the engine names the path on standard error. A directory that an earlier run left for this reason is named again, and does not stop a later run.
 - **QE21. An anchor is not a green.** The scorecard and the documentation never present exit code 0 from an anchor as a green run.
