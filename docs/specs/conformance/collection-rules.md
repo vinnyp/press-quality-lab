@@ -125,7 +125,7 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
     - two settings that apply to one command and set the same environment name;
     - an argument equal to `--help`, `-h`, `help`, `--version`, `-v` or `version`;
     - an environment name the engine sets itself (QH12);
-    - in a version 1.5 file, settings that turn one declared command into another: a declared command whose own words, followed by every argument its settings append, have a different command ("An invocation's command", above).
+    - in a version 1.5 file, settings that change an invocation's command ("An invocation's command", above): the bare binary, declared or not, any other declared command, or an offline runbook's step, whose own words followed by every argument its settings append have a different command.
   - A declared environment value is a literal string. The engine adds it to the allow-listed environment of QH12 and masks it in every record and scorecard (QE18). It enters check ids only as its digest (QE2).
   - Every scorecard shows each offline setting and the commands it applied to. For `stdin` it shows only the number of bytes (QE25).
 - **QS8. Files the file names.** A file the subject file names is the binary, an executable a computation names by a relative path (QA4), or a declared file (QA4). Each is named by a path relative to the directory that holds the subject file. After every link is resolved, each must be a regular file inside that directory. That directory is neither the user's home directory nor a directory above it. A path that leaves it, a directory, a link left unresolved, or a special file rejects the file.
@@ -165,20 +165,20 @@ These rules describe the offline grade. `live-and-replay.md` defines the live an
   - The bare binary counts as declared local when the file does not declare it. An entry for it follows the rule above.
   - The engine cannot check the statement. Each scorecard names what was left out because of it (QE28).
   - **Against `live`.** A command with `changes_remote` `false` whose entry in `live.commands` has the `remote_effect` `writes` rejects the file. No other pair does: a command that has no remote effect with its live arguments may still be remote offline.
-  - **In live and replay** `changes_remote` and `takes_arguments` change nothing, whether present, absent or either value.
+  - **In live and replay,** in a file this rule does not reject, `changes_remote` and `takes_arguments` change nothing, whether present, absent or either value.
 - **QS15. A call's statement.** An offline grade starts the subject only with a *call*: the full list of arguments the subject would get, offline arguments included. Each call is local, remote or without a statement. Apart from discovery's own requests, exactly `<command words> --help` (QD2), which this clause does not govern, the engine makes no call that is not local.
   - **The call's command** is the declared command whose words are the longest prefix of the call, or the bare binary when no other is. When it is declared remote, the call is remote. When it has no statement, neither has the call. When it is declared local, the arguments that follow its words, its *rest*, decide by the first of these that applies:
     1. When the first argument of the rest is exactly `--pql-no-such-flag-7b3e`, or exactly 4,096 letters `a`, it is set aside, and the steps below read what is left.
     2. An argument of the rest equals the name of a *known subcommand* of the command: the call has no statement. A flag's value that has such a name is written `--flag=value`.
     3. Every argument of the rest begins with `-`, or the rest is empty: the call is local.
-    4. The command's help was *read in full* and lists no subcommand: the call is local.
+    4. The command's help was *read in full* and lists no name at all, those QD2 leaves out of the count included: the call is local.
     5. The file gives the command `takes_arguments` `true`, and its help was read in full or never asked for: the call is local.
     6. Otherwise the call has no statement.
-  - **A known subcommand** of a command is a word that directly follows the command's words in a declared command's longer list of words, or a name the command's own help lists, whatever became of that help otherwise. Names that QD2 leaves out of the count, hidden commands, `help` and `completion`, are known too. So is each alias in a list line that gives several names separated by commas, such as `delete, rm`. Other ways to show an alias, such as `[aliases: rm]`, are not read, a stated limit.
+  - **A known subcommand** of a command is a word that directly follows the command's words in a declared command's longer list of words, or a name the command's own help lists, whatever became of that help otherwise. Names that QD2 leaves out of the count, hidden commands, `help` and `completion`, are known too. So is each alias in a list line that gives several names separated by commas, such as `delete, rm`: the names are read from the line's words, up to and including the first word that does not end in a comma, each word split at its commas and empty parts dropped. Other ways to show an alias, such as `[aliases: rm]`, are not read, a stated limit.
   - **Read in full.** A command's help was read in full when discovery's request for it exited 0, printed at least one byte, and had neither stream cut (QE10). It was never asked for when the walk made no request for that command.
   - **`takes_arguments`,** in a version 1.5 file, is `true`, its only value: the words after the command's own are arguments and never a subcommand. A group of commands that also acts by itself needs it.
   - **What the file alone shows.** Steps 1 to 3 can be decided from the file for the subcommands it declares. A call is *remote by the file* when its command is declared remote, and *without a statement by the file* when its command has none or when step 2 applies for a subcommand the file declares. QO8 uses these.
-  - A command that runs a subcommand its help never mentions is not found by this rule, a stated limit.
+  - A command that runs a subcommand its help never mentions, or names only in a form that §5 of `credit-and-routes.md` does not read, is not found by this rule, a stated limit.
 - **QS16. Compared config paths and the comment.** A version 1.5 file may hold at its root:
   - `config_paths`: a list of 0 to 64 different paths relative to the home, which the offline real-home guard compares (QH34). It is separate from `live.config_paths`;
   - `comment`: a string of at most 8,192 characters, which the engine ignores.
@@ -199,8 +199,11 @@ These rules turn one invocation of the subject into an outcome for the check it 
 6. `earlier_step_failed` (QA7);
 7. a changed private copy (QH8);
 8. the computation of the check's expected value or precondition (QA6), and a cut capture (QA4);
-9. the rules below for each invocation;
-10. the probe's or the predicate's own rules.
+9. a process group that could not be ended (QH23), in any run made for the check but not one of an earlier step: not observed with `harness_fault`, except where QO7 puts a leak first;
+10. the rules below for each invocation;
+11. the probe's or the predicate's own rules.
+
+A computation is started only for a check that none of the reasons 1 and 3 to 7 decides.
 
 QS5's override of an otherwise held check comes last of all.
 
@@ -222,14 +225,14 @@ QS5's override of an otherwise held check comes last of all.
     - for an authored check with its own `exit_codes`, those codes;
     - for every other check, the codes of a successful run of the invocation's command (QS6).
   - Every other result is judged by the check's own predicate, and a predicate that does not hold gives `predicate`.
-- **QO6. A computation's own run.** A computation's run (QA4) changes only its check. When it could not start, or it ended by any signal, one the engine sent at its budget or outside it included, the check is not observed with `computation_failed`.
+- **QO6. A computation's own run.** A computation's run (QA4) changes only its check. When its process group could not be ended (QH23), the check is not observed with `harness_fault`. Otherwise, when it could not start, or it ended by any signal, one the engine sent at its budget or outside it included, the check is not observed with `computation_failed`.
 - **QO7. A check with several invocations.**
   - **The unknown-flag, error-message and long-argument probes** read a control run first, as QP15 says.
-  - **The refusal check** is decided by QP21's table, in place of steps 9 and 10 of the order above. QO2, QO4 and QO5 decide only its unconfirmed call, and only where a row of that table names them. How any other run of the check ended is read only by QP20 and QP21.
+  - **The refusal check** is decided by QP21's table, in place of steps 10 and 11 of the order above. QO2, QO4 and QO5 decide only its unconfirmed call, and only where a row of that table names them. How any other run of the check ended is read only by QP20 and QP21.
   - **Discovery.** Discovery makes every help request QD2 reaches, whatever an earlier one's end, and whatever `declared_count` holds. For each help request, QO2 and QO4 decide as for any invocation, and every other end is QD5. When they decide any help request, the first such request in QD2's order decides discovery.
   - **The planted-secret probe** combines its invocations, first match:
     1. a leak found in any invocation: `not_held` with `predicate`;
-    2. an invocation that QO2, or QO4, decides: that invocation's result, taking the first such invocation in the order the commands are listed;
+    2. an invocation that QH23, QO2 or QO4 decides: that invocation's result, taking the first such invocation in the order the commands are listed;
     3. a scan stopped by a bound (QP13): not observed with `harness_fault`;
     4. at least one invocation that proved a read (QP11): held;
     5. otherwise not observed with `input_missing`.
@@ -239,7 +242,7 @@ QS5's override of an otherwise held check comes last of all.
   - **The calls a check needs.** Discovery needs none. Every other generated check needs every call its rule makes: the command's own call for the bare invocation, byte bound, declared exit codes and store unchanged; the ordinary run and the check's own run for QP15's probes; each listed command's call for the planted secret; every call of QP20's table, a declared read-back's included, for the refusal. An authored check needs its step's call and that of every earlier step. A check that makes no call, such as a probe with no command, needs none.
   - **Left out.** A check is left out as remote when, by the file alone, it needs a remote call and needs none that is without a statement. The engine then sets `not_run` to `remote` in the required set, before collection. It sends no evidence for the check, and makes none of its calls for it.
   - **Without a statement.** A check that is not left out and needs a call without a statement, by the file or by what help showed, is not observed with `input_missing` and the cause `remote_effect_unstated`. None of its calls is made for it. So a missing statement outranks a remote one.
-  - **Runbooks.** A runbook stops at its first step whose call is not local, and no later step runs. The checks of that step and of every later one are treated alike: when the call of any of those steps is without a statement by the file, every one of them is without a statement; otherwise, when any is remote by the file, every one of them is left out. Checks of the steps before it are decided as usual.
+  - **Runbooks.** For the checks of the step a runbook stops at and of every later one, this decides in place of the two above. A runbook stops at its first step whose call is not local, and no later step runs. The checks of that step and of every later one are treated alike: when the call of any of those steps is without a statement by the file, every one of them is without a statement; otherwise, when any is remote by the file, every one of them is left out. Checks of the steps before it are decided as usual.
   - **What only help shows.** Discovery runs before every other call. It can show that a call is without a statement that the file alone took for local. The checks that need that call, those of the later steps of its runbook included, are then not observed as above, except a check already left out, which stays left out.
   - **A call shared by several checks** is made when any check that is neither left out nor without a statement needs it.
   - **The second guard.** The part of the engine that starts the subject applies QS15 again to every call it is given. A call that is not local, other than discovery's own request, is not started and is an engine fault: the grade ends with exit code 70 and no verdict.
@@ -485,7 +488,7 @@ QS5's override of an otherwise held check comes last of all.
     - `{SUBJECT_DIR}` with the absolute path of the subject file's directory;
     - `{CAPTURE:<step>}` with the absolute path of a file in its scratch directory holding the drained standard output of the named step.
   - **Captures.** A computation may name only an earlier step of its own runbook in a capture. Each such step must be listed in `captures`, and any other name rejects the subject file. A capture of a stream the engine cut (QE10) is not run, and the check is not observed with `harness_fault`.
-  - **What it may read.** It is meant to read only its executable, its declared files, the pristine seed and its captures, and to write only in its scratch directory, which is also its working directory and its `HOME`. Nothing enforces that. The engine checks the seed's digest again after each computation, and a changed seed ends the grade as an engine fault, exit 70.
+  - **What it may read.** It is meant to read only its executable, its declared files, the pristine seed and its captures, and to write only in its scratch directory, which is also its working directory and its `HOME`. Nothing enforces that. In an offline grade the engine checks the seed's digest again after each computation, and a changed seed ends the grade as an engine fault, exit 70.
   - **Its run.** It reads standard input from `/dev/null`, with its own `budget_seconds`, and it may start child processes, which QH23 ends with it. It runs with the user's privileges. That it does not run the subject, reach the network or change remote data is its author's claim, a stated limit.
   - **Its result** is what it prints on standard output. Standard error is kept for the scorecard and read for nothing else.
 - **QA5. Someone else's file.** The documentation and every `pql` command that grades a subject file warn that grading another person's subject file runs their subject and their computations on this machine with the user's own privileges (QE26).

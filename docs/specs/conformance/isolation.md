@@ -33,7 +33,7 @@
 
 ## 2. Ending a program
 
-- **QH23. Ending a group.** When an invocation's or a computation's process ends, or its budget does, the engine at once sends `SIGKILL` to its whole process group, with no grace period. It waits until no process of the group is left before it compares a home, scans one, or starts another run. A group that is still there after 5 seconds makes the checks of that invocation, or the computation's check, not observed with `harness_fault`.
+- **QH23. Ending a group.** When an invocation's or a computation's process ends, or its budget does, the engine at once sends `SIGKILL` to its whole process group, with no grace period. It waits until no process of the group is left before it compares a home, scans one, or starts another run. A group that is still there after 5 seconds makes the checks of that invocation, or the computation's check, not observed with `harness_fault`. A process that has ended and that nothing has collected still counts as left. §2 of `collection-rules.md` says where this stands among the other reasons.
   - A process that left the group before then, by starting a session or a group of its own, is not ended. It can act later, on that home or anywhere else, a stated limit.
 - **QH24. The known-fast control.** Before the subject's first run, the engine starts a copy of its own binary five times, in a mode that exits 0 at once, with QH12's environment. The control kept within its bound when the slowest of the five ended within 2 seconds. QO4 reads its result.
 
@@ -46,11 +46,13 @@
 
 ## 4. The user's real home
 
-- **QH34. The offline real-home guard.** Before the first subject process starts, and after the last one has ended but before the judge is called, the engine reads the metadata of these paths, without following links:
+- **QH34. The offline real-home guard.** Before the first subject process starts, and again after the last subject process and the last computation have ended but before the judge is called, the engine reads the metadata of these paths:
   - the declared store, its `-wal` file and its `-journal` file, when the file's `store` is a path;
-  - every entry under each path that the root `config_paths` lists (QS16).
+  - each path that the root `config_paths` lists (QS16), and, when it is a directory, every entry beneath it at any depth.
 
   It resolves each against two homes: the `HOME` of `pql`'s own environment, and the home the account database names for the engine's user. For each path it records the file type, inode, size, modification time and change time, or that the path is absent. It never reads a file's contents. These are the *compared places*.
+  - Links among a listed path's parent directories are followed. A link at the path itself, or beneath it, is recorded as a link and not followed, so a change to what it points to is not seen, a stated limit.
+  - A directory that cannot be listed is metadata that cannot be read. So is a walk of one listed path that would pass 100,000 entries or 30 seconds, and so is a home that cannot be resolved, because `HOME` is not set or the account has no entry.
   - Absent before and after is unchanged. Any other difference is a change.
   - A change, or metadata that exists but cannot be read before or after, makes every check of the grade that was not left out (QO8) not observed with `precondition_unmet` and the cause `real_home_changed`, a check that found a leak included. The next action names the path relative to its home, and never the home.
   - A change says only that something on the machine changed the path while the grade ran. It is not a finding about the subject.

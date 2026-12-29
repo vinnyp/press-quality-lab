@@ -166,7 +166,7 @@
 - **QE4. Baselines and missing ids.**
   - **What a baseline holds.** It stores each check's preimage beside its entry.
   - **Which baseline a grade uses.** The baseline the user names; in a live or replay grade, QL4 says what each pairing of lanes gives. Without one, in the grade's own lane (QL4), it uses the baseline with the latest `created_at` stored for the subject file's canonical path, and among baselines with the same `created_at`, the one whose file's SHA-256 is greatest. When that one, or the one the user names, is a foreign offline baseline, QR22 decides; no other baseline is tried in its place.
-  - **Missing ids.** When the baseline holds ids the new required set lacks, the engine lists each one. It names the cause from the stored preimage: the command, step or runbook that is gone, or the preimage keys whose values changed. It writes the list as a JSON array of the missing ids, sorted. That file is the form `pql anchor` accepts as its retired list. The engine retires none by itself.
+  - **Missing ids.** When the baseline holds ids that the new required set lacks, or holds as left out (QO8), the engine lists each one. It names the cause: for one left out, the command that is declared remote; for the others, from the stored preimage, the command, step or runbook that is gone, or the preimage keys whose values changed. It writes the list as a JSON array of the missing ids, sorted. That file is the form `pql anchor` accepts as its retired list. The engine retires none by itself.
 
 ## 3. Before collection
 
@@ -204,7 +204,7 @@
   | `surface` | in an offline grade, `true` for a surface check, as below. For every other check of any mode the field is omitted |
 
   **A surface check** is a conformance check of an offline grade with at least one call whose result it judges, each of them a *surface call*. A call that only a control makes, or an earlier step, is not one whose result it judges. A surface call is one of these:
-  - a request for help: one that holds the argument `--help`, one whose last argument is `-h`, or one whose first argument is `help`;
+  - a request for help. Offline arguments are not looked at: it is a call whose own words hold `--help`, end in `-h` or begin with `help`;
   - a call whose command (QS15) is the bare binary, when the file does not declare it.
 
   Discovery is therefore always a surface check, and the bare-invocation probe is one when the file does not declare the bare binary. The mark is fixed from the subject file. It changes nothing but whether a run with checks left out can pass (judge V2).
@@ -292,7 +292,7 @@
   - for a subject file older than version 1.3, those of `ordinary_run_failed`, `rejection_is_success` and `stream_cut` also say to move the file to version 1.5, which allows the opt-out;
   - the refusal check has no opt-out, so for it `stream_cut` says to make the error shorter or to write an authored check.
 
-- **QE13. Two reasons this version never reports.** They are `network_attempted` and `network_unverifiable`. Network use decides no check.
+- **QE13. Reasons about the network.** No grade reports `network_attempted`. No offline grade reports `network_unverifiable`, since network use decides no offline check; QL40 gives its causes in live and replay.
 
 ## 6. Exit codes
 
@@ -405,8 +405,8 @@
   No statement names a home. A run refused before anything started holds none, and its list is empty.
 - **QE28. What was not checked, and why.** An offline scorecard, record and report also hold:
   - **the checks left out** (QO8), as `left_out`: their number, `count`, taken from the judge's output; each one's id, dimension, runbook and step, and the words of each command declared remote that it needs or that stopped its runbook, in file order; the dimensions the judge reports GREEN or XPASS, `passed`; and those it reports NOT-CHECKED, `not_checked`. The two lists of dimensions are in the order of the judge's output;
-  - **the commands without a statement,** as `unstated`: each one's words, and where it was found, `declared` or `help`, declared ones first in file order, then the others in the order discovery found them;
-  - **the calls without a statement** by QS15's step 2 or 6, as `unstated_calls`: each one's command, the word that decided it for step 2 or `null` for step 6, and whether the command's help was `read`, `not_read` or `not_asked`, in the order of the checks' ids and without repeats.
+  - **the commands without a statement,** as `unstated`: each one that is declared, or that discovery found and counted (QD2), with its words and where it was found, `declared` or `help`, declared ones first in file order, then the others in the order discovery found them;
+  - **the calls without a statement** by QS15's step 2 or 6, as `unstated_calls`: each such call that a check without a statement (QO8) needs, with its command, the first word that step 2 matched or `null` for step 6, and whether the command's help was `read`, `not_read` or `not_asked`. They are in the order of the checks' ids and, within a check, in the order the calls would be made, and an entry equal to an earlier one is left out.
 
   When `count` is not 0, the scorecard's verdict line is followed at once by the line `Not checked, because a command is declared remote: <count> checks. Passed: <passed>. Not checked: <not_checked>.`, with `none` for an empty list, `1 check` for a count of 1, and the names joined by `, `. A signal that ended a call and made a check red (QO5) is named beside the check.
 - **QE22. The rules, on screen.** Every scorecard, in every mode, holds one of these lines, which fills each `<...>` from QR20:
@@ -416,7 +416,7 @@
 
   It is followed by the three digests, one line for each. A live or replay scorecard also shows QL7's sentences. The scorecard of a grade or anchor that did not use a foreign baseline says so (QR22).
 - **QE23. The report.** With `--json`, standard output stays the judge's output alone. The last line of standard error is the report: one JSON object, as `schema/json-report.schema.json` defines it, with `report_version` `6` in every mode (QL60). Earlier lines of standard error remain free text.
-  - **Every mode.** It holds the host facts, `host` (QR1); `rules`, with `approved` (the set's name or `null`), `reason` (`unknown_commit`, `no_match` or `null`), `commit`, and each specification's version and digest; `mode`; `refusal`; and `listed` (QE25).
+  - **Every mode.** It holds the host facts, `host` (QR1); `rules`, with `approved` (the set's name or `null`), `reason` (`unknown_commit`, `no_match` or `null`), `commit`, and each specification's version and digest, or `null` in a run that its list of approved sets ended (QR20); `mode`; `refusal`; and `listed` (QE25).
   - **Offline.** It holds `offline`, an object with the members of QE27 and QE28, `compared` (the paths of QE27's fourth sentence, as a list), and `foreign_baseline`, the reason QR22 gives when an anchor did not use one, or `null`. It is `null` in a live or replay run. In a run refused before anything started, its lists are empty, except that `unstated` holds what the file shows when the subject file was accepted, and `left_out` is `null`. The report has no member `standing` or `baseline_standing` offline.
   - **Live and replay.** `standing` and `baseline_standing` are as QL60 says.
   - **A rejected run.** Every run whose arguments before any `--` include the word `--json` and no argument beginning `--json=` writes the report, whatever its exit, an exit 64 included. `--json` takes no value: an argument beginning `--json=` before any `--` is a malformed command line, exit 64, and the run writes no report. Without `--json`, a rejected run writes the rejection's message on standard error.
@@ -427,10 +427,11 @@
     4. it validates the subject file by every rule that rejects it (QS1, then QS3 to QS16, then QP7, QP10, QA4 and QA9, naming the first that fails, and QS2 only when none of these is broken);
     5. it reads the baseline, retired and accepted files it was given and the stored baseline (QE4);
     6. offline, it refuses a foreign baseline (QR22);
-    7. it reads the host facts (QR1);
-    8. it runs the pre-check (QE5);
-    9. offline, it lists, warns and asks (QE26);
-    10. offline, it reads the compared places (QH34), then runs the controls of QH24 and QH26, then discovery, then every other call.
+    7. it fixes the required set (QE3);
+    8. it reads the host facts (QR1);
+    9. it runs the pre-check (QE5);
+    10. offline, it lists, warns and asks (QE26);
+    11. offline, it reads the compared places (QH34), then runs the controls of QH24 and QH26, then discovery, then every other call.
 
     A live or replay run adds the steps of QL59's table at the places it shows, and skips the steps marked offline. A rejection before the host facts are read reports them as `not_determined`.
   - **Flags of earlier versions.** `--named-list`, `--verifier`, `--host` and `--behaviour` are unknown flags to a released build, exit 64.

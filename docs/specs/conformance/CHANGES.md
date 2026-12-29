@@ -6,6 +6,8 @@ Version 1.5 is the sealed folder `docs/specs/conformance-collection-1.5/`. This 
 
 **How to read the tables.** "Cases" names what shows the rule. A case is named by what it shows until its folder exists; the pull request that adds the case puts its number here. "Test" means an engine test, for a rule no case can express. "Seeded mistake" is the fault that a named case or test must catch.
 
+**The schemas are not finished.** Until the engine writes the new formats, `schema/` holds 1.5's for the baseline, the case, the report, the record, the recording set, the stated plan and the judge's input and output. The changes that make the engine write each new format change its schema too. No set of these rules may be approved before that.
+
 ## New rules
 
 | Rule | What it says | Why | Cases | Seeded mistake |
@@ -28,6 +30,7 @@ Version 1.5 is the sealed folder `docs/specs/conformance-collection-1.5/`. This 
 |---|---|---|---|---|
 | QS1, QS5, QS6, QS7 | Subject-file version 1.5, with `live` optional; no new member may be a placeholder; settings that turn one declared command into another reject the file | The new declarations | A 1.5 file with no `live`; the rejected settings; each new member in an older file | The settings are accepted |
 | QS2 to QS13, QP7, QP10, QA4, QA9 | Wording only: "version 1.3 or later", and what the confinement did is dropped | | 1.5's | 1.5's |
+| QP1, QP15, QA1, QA7, QE5, QE20 | A left-out check is placed like any other; what a control reads no longer names the confinement; the pre-check starts nothing | They follow QO8 and the removed rules | 1.5's | 1.5's |
 | §2's order, QO2, QO4 to QO7 | No confinement step. The order starts with left out, the real home, a placeholder, then a missing statement. A computation ended by any signal is `computation_failed` | | The `order:` tags | A missing statement decides before a placeholder |
 | QO5 | A `SIGKILL` the engine did not send is a crash | Nothing else sends one by design; live already reads it so | A form that kills itself | It is not observed |
 | QD3 | A listed command with no statement keeps discovery from holding | A file cannot be green while the engine does not know what a command does | A delete with no statement in a scope that never needs it | Only commands that a check needs count |
@@ -73,7 +76,10 @@ The owner approved this text without reading it. These are the points where the 
 2. **One missing statement among a stopped runbook's steps** makes every one of its remaining checks not observed, those of a remote step included.
 3. **A planted secret that lists one remote command** is left out whole. The author can take that command off the list.
 4. **A refusal whose seed has no content is never held.** Before, a kill could hold it, with a note that the remote effect was not seen.
-5. **Surface calls are read widely.** An authored `--help`, `-h` or `help` call, and any call of an undeclared bare binary such as `--version`, cannot by itself carry a run that left checks out (QE7).
+5. **Surface calls are read widely.** An authored `--help`, `-h` or `help` call, and any call of an undeclared bare binary, cannot by itself carry a run that left checks out (QE7).
 6. **The engine's own checks come before the question.** The pre-check runs first, so nobody approves a run that is then rejected. The controls run after it.
 7. **Host facts are read on macOS only.** They decide nothing.
-8. **Rules that name old errata** still take them, but only for clauses carried over unchanged.
+8. **A group that cannot be ended** makes its check not observed even when the program had already failed it, except for a leak already found (QH23).
+9. **Help that lists only `help` or a hidden command** still counts as listing names, so a call with other words needs `takes_arguments` (QS15).
+10. **A large config path** that cannot be walked within the bounds makes the grade not measured, and is not cut short (QH34).
+11. **Rules that name old errata** still take them, but only for clauses carried over unchanged.
