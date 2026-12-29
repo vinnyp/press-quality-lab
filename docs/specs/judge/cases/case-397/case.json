@@ -3,17 +3,16 @@
   "rules": [
     "P3",
     "D7",
-    "V2",
-    "V4"
+    "V2"
   ],
-  "side": "green",
+  "side": "not_measured",
   "expect": {
     "outcome": "verdict",
-    "exit_code": 0,
+    "exit_code": 4,
     "verdict": {
-      "token": "PASSED",
-      "sub_label": null,
-      "plain": "green"
+      "token": "PROVISIONAL",
+      "sub_label": "gaps",
+      "plain": "not_measured"
     },
     "counts": {
       "xfail": 0,

@@ -165,11 +165,11 @@ Over the group's in-scope dimensions. First match.
 Over every in-scope dimension, and the comparison (§11) where a baseline applies. First match.
 
 - **V1. FAILED:** any dimension is RED, or the comparison is Regressed.
-- **V2. PROVISIONAL, `gaps`:** any dimension is HARNESS or UNCOVERED; or no dimension is GREEN, XPASS or XFAIL; or the comparison is Not-measured; or any in-scope check is Not run and no in-scope dimension that is GREEN or XPASS has a check that is Held, crediting, and is not a surface check.
+- **V2. PROVISIONAL, `gaps`:** any dimension is HARNESS or UNCOVERED; or no dimension is GREEN, XPASS or XFAIL; or the comparison is Not-measured; or any in-scope check is Not run and no in-scope dimension that is GREEN or XPASS has a plain check that is Held, crediting, and is not a surface check.
 - **V3. PROVISIONAL, `known-defects`:** any dimension is XFAIL.
 - **V4. PASSED.**
 
-A NOT-CHECKED dimension does not by itself keep a run from PASSED. V2's last clause is what stops a run from passing on requests for help alone when the checks that would have used the program were left out. It reads no dimension that is XFAIL: a run whose only other result is a known defect is then `gaps`, not `known-defects`.
+A NOT-CHECKED dimension does not by itself keep a run from PASSED. V2's last clause is what stops a run from passing on requests for help alone when the checks that would have used the program were left out. A prompt or comparison check does not satisfy it: a green `steering` says nothing about the commands that were not run. It reads no dimension that is XFAIL: a run whose only other result is a known defect is then `gaps`, not `known-defects`.
 
 Every run that is not rejected reports its verdict (the own verdict, for an anchor request), the scope, the rulebook version, the counts of XFAIL and XPASS dimensions, the stale markers, and, whichever rule decided the dimension or the run, every Unobserved check, every Not run check, every HARNESS, UNCOVERED, NOT-CHECKED and XFAIL dimension, and for a grade every Missing or Not compared baseline entry. The output holds all of these in its lists of checks, dimensions and entries.
 
@@ -386,7 +386,7 @@ These need the plan amended, or the rule changed back.
 5. `discoverability` with no check. **D8 UNCOVERED**; the run is V2, exit 4.
 6. Scope `conformance`; every in-scope dimension GREEN or N/A. **V4 PASSED**, exit 0.
 7. Scope `conformance`; one dimension XFAIL, one HARNESS, none RED. **V2**, exit 4; the XFAIL dimension is listed.
-8. A run in which no in-scope dimension is GREEN, XPASS or XFAIL and none is HARNESS, UNCOVERED or RED would have every dimension N/A. No scope allows that, since most dimensions have no deciding fact; V2's middle clause guards it all the same.
+8. A run in which no in-scope dimension is GREEN, XPASS or XFAIL and none is HARNESS, UNCOVERED or RED has every dimension NOT-CHECKED or N/A. V2's middle clause and its last one both make it `gaps`, exit 4. Every dimension N/A is still out of reach, since most dimensions have no deciding fact.
 9. A prompt with 40 scored trials, 37 held: `L` is `0.801358`. **P3.** With 36 held: **P5.**
 10. A prompt with a declared count of 40 and 38 scored trials. **P1**, two to run.
 11. Scope `steering+compare`; arm A 8 of 16 on its one prompt, arm B 16 of 16. The prompt check is judged on arm B: **P3**, `steering` GREEN. The comparison: `d` is 0.5, the interval is 0.207 to 0.720, **improved**.
@@ -480,7 +480,7 @@ Six independent judges were built from the sealed draft and reviewed. The review
 | A crediting check that is Held on a dimension that is N/A, in a run with a check left out | It does not satisfy V2's last clause, which asks for a dimension that is GREEN or XPASS | V2 |
 | A check left out that is out of scope | Out of scope; V2 does not count it | §5, V2 |
 | An in-scope baseline entry whose check is now left out and also routed to a dimension out of scope | A grade classes it Not compared; an anchor must name it as retired | E2, N5 |
-| A run in which checks were left out, whose only green dimension that rests on more than surface checks is `steering` | V2's last clause is met: the trials did use the subject | V2 |
+| A run in which checks were left out, whose only green dimensions are `steering`, `tool-description-efficacy` and ones that rest on surface checks | `gaps`; only a plain check satisfies V2's last clause | V2 |
 | A marker whose record has a check left out on that dimension, where another record's check is Held, crediting | The marker is dormant. The dimension is GREEN unless a tested marker names it | D6, §6 |
 | The same marker, where another check of its record is `not_held` | Failed, expected | C5 |
 | A retired check that is left out and is in no baseline | Accepted | X11 |
