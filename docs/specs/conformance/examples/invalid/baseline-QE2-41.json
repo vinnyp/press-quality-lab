@@ -180,54 +180,6 @@
         "exit_codes": null
       }
     },
-    "e3b7a2c517f0720ce53485e4926680459baa15bb1f451248e9da643d93b2c0a1": {
-      "scheme": "pql-check-id-1",
-      "runbook": null,
-      "step": null,
-      "index": null,
-      "earlier": [],
-      "predicate": null,
-      "path": null,
-      "env": {},
-      "seed": "d450f3278f1a38baa7d5306dc2a5fd3de089508bdd1f4b22e1d8d5355b5fc2ee",
-      "store": "data.json",
-      "bookkeeping": [
-        ".local/state/widgets"
-      ],
-      "expected": null,
-      "probe": "refusal",
-      "dimension": "discoverability",
-      "words": [
-        "purge"
-      ],
-      "offline_args": [],
-      "budget_seconds": 30,
-      "parameters": {
-        "args": [
-          "--all"
-        ],
-        "confirm": {
-          "args": [
-            "--confirm"
-          ],
-          "position": "after_words"
-        },
-        "text": "Confirm deletion of these synthetic rows.",
-        "env": {
-          "WIDGETS_AUTH": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        },
-        "read_back": {
-          "words": [
-            "list"
-          ],
-          "args": [
-            "--all"
-          ],
-          "budget_seconds": 30,
-          "exit_codes": null
-        }
-      }
-    },
     "09bed2043f25910a0fc217dcb51186fab5739444221958d17b6ed91ae322f257": {
       "scheme": "pql-check-id-1",
       "runbook": null,
@@ -325,6 +277,54 @@
             "pointer": "/items"
           },
           "may_be_empty": false
+        }
+      }
+    },
+    "e3b7a2c517f0720ce53485e4926680459baa15bb1f451248e9da643d93b2c0a1": {
+      "scheme": "pql-check-id-1",
+      "runbook": null,
+      "step": null,
+      "index": null,
+      "earlier": [],
+      "predicate": null,
+      "path": null,
+      "env": {},
+      "seed": "d450f3278f1a38baa7d5306dc2a5fd3de089508bdd1f4b22e1d8d5355b5fc2ee",
+      "store": "data.json",
+      "bookkeeping": [
+        ".local/state/widgets"
+      ],
+      "expected": null,
+      "probe": "refusal",
+      "dimension": "discoverability",
+      "words": [
+        "purge"
+      ],
+      "offline_args": [],
+      "budget_seconds": 30,
+      "parameters": {
+        "args": [
+          "--all"
+        ],
+        "confirm": {
+          "args": [
+            "--confirm"
+          ],
+          "position": "after_words"
+        },
+        "text": "Confirm deletion of these synthetic rows.",
+        "env": {
+          "WIDGETS_AUTH": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "read_back": {
+          "words": [
+            "list"
+          ],
+          "args": [
+            "--all"
+          ],
+          "budget_seconds": 30,
+          "exit_codes": null
         }
       }
     }

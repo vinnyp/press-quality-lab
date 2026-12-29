@@ -275,8 +275,8 @@ class KitTests(unittest.TestCase):
         examples = KIT / 'examples'
         kinds = {'plan-steering': lambda v: {'plan': {'steering': v}},
                  'record-steering': lambda v: {'record_steering': v},
-                 'report-steering': lambda v: {'report': dict(report_version='5', host='not_determined',
-                     standing='not_determined', baseline_standing=None, withdrawn=[],
+                 'report-steering': lambda v: {'report': dict(report_version='6', host='not_determined',
+                     standing='not_determined', baseline_standing=None, rules=None, offline=None,
                      mode='live', live=None, refusal=None, listed=None, steering=v)}}
         for kind in ('launch-record', 'process-record', 'prompt-sent', 'observation-record',
                      'pool-sequence', 'frozen-list', 'deletion-tombstone'):
@@ -296,13 +296,33 @@ class KitTests(unittest.TestCase):
         self.assertEqual(expect_problems(KIT, kinds['pool-sequence'](value)),
                          ['pool-sequence: semantic: pool_next'])
 
+    def test_current_full_report_keeps_oracle_decisions(self):
+        report = dict(report_version='5', withdrawn=[], mode='live', steering=None)
+        original = dict(exit_code=2, report=report, judge_output=None, store={'kept': True})
+        with mock.patch.object(common.oracle, 'expect_step', return_value=original):
+            actual = common.case_expect_step('tables', 'step')
+        self.assertEqual(actual['exit_code'], original['exit_code'])
+        self.assertEqual(actual['judge_output'], original['judge_output'])
+        self.assertIs(actual['store'], original['store'])
+        self.assertEqual(actual['report'], dict(report_version='6', mode='live', steering=None,
+            offline=None, rules={'approved': None, 'reason': 'unknown_commit', 'commit': 'unknown',
+                'judge': {'version': '1.1', 'digest': '0' * 64},
+                'conformance': {'version': '2.0', 'digest': '0' * 64},
+                'steering': {'version': '1.3', 'digest': '0' * 64}}))
+        self.assertEqual(report, dict(report_version='5', withdrawn=[], mode='live', steering=None))
+        partial = dict(report={'steering': None}, exit_code=2)
+        with mock.patch.object(common.oracle, 'expect_step', return_value=partial):
+            self.assertIs(common.case_expect_step('tables', 'step'), partial)
+        with mock.patch.object(common.oracle, 'expect_step', return_value={'report': None}):
+            self.assertEqual(common.case_expect_step('tables', 'step'), {'report': None})
+
     def test_report_member_validation(self):
         from common import expect_problems
         self.assertEqual(expect_problems(KIT, {'report': {'steering': None, 'refusal': None}}), [])
         self.assertEqual(expect_problems(KIT, {'report': {'unknown': None}}),
                          ['json-report: schema: undefined member: unknown'])
-        report = dict(report_version='5', host='not_determined', standing='not_determined',
-                      baseline_standing=None, withdrawn=[], mode='live', live=None,
+        report = dict(report_version='6', host='not_determined', standing='not_determined',
+                      baseline_standing=None, rules=None, offline=None, mode='live', live=None,
                       refusal=None, listed=None, steering=None)
         self.assertEqual(expect_problems(KIT, {'report':report}), [])
         report['refusal'] = {'rule':'LS2', 'cause':'subject_schema'}
@@ -312,7 +332,7 @@ class KitTests(unittest.TestCase):
             "json-report: schema: {'rule': 'LS2', 'cause': 'subject_schema'} is not valid under any of the given schemas"])
         report['refusal'] = None
         report['report_version'] = 'invalid'
-        self.assertEqual(expect_problems(KIT, {'report':report}), ["json-report: schema: '5' was expected"])
+        self.assertEqual(expect_problems(KIT, {'report':report}), ["json-report: schema: '6' was expected"])
 
     def test_final_green_twin(self):
         def case(name, verdict, twin):

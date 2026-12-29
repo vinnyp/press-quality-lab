@@ -13,7 +13,12 @@ def upgrade(document):
             result.pop('standings', None)
             result['rules'] = {'judge': 'a' * 64, 'conformance': 'b' * 64, 'approved': None}
     elif isinstance(result, dict) and result.get('part') == 'facts':
-        result['spec_version'], result['recording_version'] = '2.0', '2'
+        # Preserve an intentionally unsupported specification in a negative
+        # witness; upgrading it would erase the rejection being demonstrated.
+        if result.get('spec_version') != '1.1':
+            result['spec_version'] = '2.0'
+        if document.get('spec_version') != '1.5':
+            result['recording_version'] = '2'
     return result
 
 
@@ -27,13 +32,23 @@ def check(root=Path('.')):
             for path in sorted((base / category).rglob('*.json')):
                 if current == 'conformance' and category == 'cases':
                     case_path = base / 'cases' / path.relative_to(base / 'cases').parts[0] / 'case.json'
-                    if json.loads((original / case_path.relative_to(base)).read_text()).get('input', {}).get('mode') == 'offline':
+                    predecessor = original / case_path.relative_to(base)
+                    if not predecessor.exists():
+                        if json.loads(case_path.read_text()).get('input', {}).get('mode') != 'offline':
+                            raise ValueError(f'{case_path}: new case has no sealed predecessor')
+                        continue
+                    if json.loads(predecessor.read_text()).get('input', {}).get('mode') == 'offline':
                         continue
                 relative = path.relative_to(base)
-                additions = {'baseline-20-offline.json': 'baseline-01.json', 'baseline-20-replay.json': 'baseline-93.json'}
+                additions = {'baseline-20-offline.json': 'baseline-01.json', 'baseline-20-replay.json': 'baseline-93.json', 'recording-set-200.json': 'recording-set-01.json'}
                 if path.name in additions:
                     relative = relative.with_name(additions[path.name])
                 before_path = original / relative
+                if not before_path.exists():
+                    added = json.loads(path.read_text())
+                    if 'baseline_version' in added or added.get('part') == 'facts':
+                        raise ValueError(f'{path}: new artifact has no sealed predecessor')
+                    continue
                 before = json.loads(before_path.read_text())
                 if not isinstance(before, dict) or not ('baseline_version' in before or before.get('part') == 'facts'):
                     continue

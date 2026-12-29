@@ -326,7 +326,7 @@ def test_expect_controls(case, expected):
 
 
 def case_expects(root, case, judge):
-    from common import oracle
+    from common import oracle, case_expect_step
     tables = oracle.read_texts(root)
     directory = root / 'cases' / case['id']
     store, outputs = {}, []
@@ -359,7 +359,7 @@ def case_expects(root, case, judge):
             capture = oracle.load_capture(root, driver['capture'], driver.get('edits', []))
             launch_facts = [dict(capture=capture)]
             live['claude_code'] = dict(path='/synthetic/claude', digest='0' * 64, version=capture['version'])
-        result = oracle.expect_step(tables, step, subject, script, listing, store=store,
+        result = case_expect_step(tables, step, subject, script, listing, store=store,
             seed=case['seed'] if n == 0 or {'store':'seed'} in step['edits'] else None,
             fixture=fixture, judge=judge, launch_facts=launch_facts, assets=assets, **live)
         outputs.append(result)

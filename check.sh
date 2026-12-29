@@ -93,6 +93,7 @@ check_sealed_kit docs/specs/judge-1.0
 
 check_current_judge_controls() {
 step current-judge-controls "test current judge check controls"
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_fixture_judge.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_current_judge.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-judge-switch.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_judge_switch.py
@@ -219,6 +220,9 @@ PYCODE
  fi
 )
 step collection-schemas "validate $family schemas and examples"
+if [[ "$family" == conformance ]]; then
+ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B scripts/check-invalid-examples.py
+fi
 if [[ "$COLLECTION_DRAFT" == 1 ]]; then
  (
  cd "$ROOT/$kit_path"
@@ -266,6 +270,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py docs/specs/confor
 
 check_collection_draft() {
 step collection-draft 'check active conformance draft'
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B scripts/check-invalid-examples.py
 if [[ "${kit_drafts[0]}" == 1 ]]; then
  (
  cd "$ROOT/${kit_paths[0]}"
@@ -304,6 +309,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
 
 check_recording_tests() {
 step recording-tests 'test synthetic recording generator and checker'
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B scripts/test_invalid_examples.py
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B scripts/test_conformance_common.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_offline_case_match.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_inventory.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_current_collection_schemas.py

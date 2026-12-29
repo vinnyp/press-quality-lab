@@ -686,9 +686,7 @@
           },
           "seed_has_content": true,
           "store_bytes_changed": false,
-          "confirmed_killed": false,
           "read_back_differed": true,
-          "remote_effect_not_seen": false,
           "confirmed_removed_file": false,
           "changed_paths": []
         }

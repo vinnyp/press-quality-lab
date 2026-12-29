@@ -1108,11 +1108,16 @@ def plan_derivation(examples):
     return failures
 
 
+def forbidden_members(constraints):
+    """Find properties that reject every value, in either JSON Schema spelling."""
+    return {key for schema, _ in constraints if isinstance(schema, dict)
+            for key, rule in schema.get("properties", {}).items()
+            if rule is False or isinstance(rule, dict) and rule.get("not") == {}}
+
+
 def draft(root, offline_root=None):
     """Validate the unsealed schemas and exercise every example location locally."""
     import copy
-    if offline_root is None and (root.parent / "conformance-collection-1.5").is_dir():
-        offline_root = root.parent / "conformance-collection-1.5"
     from collections import Counter
     from referencing import Registry, Resource
 
@@ -1662,10 +1667,7 @@ def draft(root, offline_root=None):
             return any(checker.is_type(candidate, kind) and any(checker.is_type(v, kind) for v in values) for kind in kinds)
         return True
 
-    reached = {
-        # QE23's json-report-03 exercises non-null cause through the external record reference.
-        ("schema/record.schema.json", "/$defs/standing/properties/cause/oneOf/0"),
-    }
+    reached = set()
     # C24 and C10: negation and scope membership constrain the value they inspect.
     def cover(value, node, name, pointer=""):
         reached.add((name, pointer))
@@ -1715,6 +1717,34 @@ def draft(root, offline_root=None):
                 elif "items" in node:
                     cover(child, node["items"], name, pointer + "/items")
 
+    # The retained historical standing definition has no current-record use.
+    # Validate its two shapes directly, rather than inventing a current record
+    # that claims a certified standing the rules no longer permit.
+    retained_checks = {"record.schema.json": [], "case.schema.json": []}
+    standing_schema = resolve_site("schema/record.schema.json", "/$defs/standing")
+    for standing, commit, promotions in (
+        ("flagged", "unknown", []),
+        ("named", "a" * 40, [{"evidence_sha256": "b" * 64,
+          "tested_commit": "c" * 40, "build": "TEST1", "arch": "arm64"}]),
+    ):
+        witness = {"standing": standing, "list": {"format_version": "1", "sha256": "d" * 64},
+                   "binary_commit": commit, "promotions": promotions,
+                   "cause": "not_run" if standing == "flagged" else None}
+        retained_checks["record.schema.json"].append((
+            witness, standing_schema, schemas["schema/record.schema.json"][1],
+            "historical-standing-" + standing, "/$defs/standing"))
+
+    # The generic expectation definition is retained beside the mode-specific
+    # definitions. Exercise its optional cause through that definition itself.
+    if not any((root / "examples").iterdir()):
+        raise Error("no examples")
+    generic_expect = load(read(root / "examples/case-200.json"))["expect"]
+    generic_expect["causes"] = [{"check_id": "a" * 64, "cause": "ordinary_run_failed"}]
+    generic_schema = resolve_site("schema/case.schema.json", "/$defs/judge_expect")
+    retained_checks["case.schema.json"].append((
+        generic_expect, generic_schema, schemas["schema/case.schema.json"][1],
+        "generic-expect-causes", "/$defs/judge_expect"))
+
     open_object_ids = {id(resolve_site(name, pointer)) for name, pointer in open_objects}
     # C29: exercise each lock and agent seam in every existing live input shape.
     for kind in ("live", "live_plan_only", "live_unset"):
@@ -1762,7 +1792,7 @@ def draft(root, offline_root=None):
          "/$defs/live_expect/properties/causes/items/properties/cause/enum"),
         # QE24, QT6: offline expectations use the generated rules' closed causes.
         ("collection-contract.md", "QE24", "schema/case.schema.json",
-         "/$defs/judge_expect/properties/causes/items/properties/cause/enum"),
+         "/$defs/judge_expect_offline/properties/causes/items/properties/cause/enum"),
     )
     cause_failures = []
     for filename, clause, name, pointer in cause_tables:
@@ -1829,24 +1859,25 @@ def draft(root, offline_root=None):
         value = load(read(path))
         if name == "subject-file.schema.json":
             failures.extend(path.name + ": " + problem for problem in live_command_errors(value))
-        checks = [(value, schema, uri, path.name)]
+        checks = [(value, schema, uri, path.name, "")]
+        checks.extend(retained_checks.pop(name, []))
         if path.name == "subject-file.json":
             # QS16's nonempty config path uses a literal schema witness, since
             # no copied 1.5 example could carry a version 1.5 declaration.
             configured = copy.deepcopy(value)
             configured["subject_file_version"] = "1.5"
             configured["config_paths"] = [".config/synthetic"]
-            checks.append((configured, schema, uri, "QS16-config-path"))
+            checks.append((configured, schema, uri, "QS16-config-path", ""))
         if path.name.startswith("record-"):
             judge_schema, judge_uri = schemas["schema/judge-input.schema.json"]
-            checks.append((value["judge_input"], judge_schema, judge_uri, path.name + "/judge_input"))
-        for document, schema, uri, label in checks:
+            checks.append((value["judge_input"], judge_schema, judge_uri, path.name + "/judge_input", ""))
+        for document, schema, uri, label, coverage_pointer in checks:
             resolver = registry.resolver(uri)
             check = validator(schema, resolver)
             check.validate(document)
             if label.endswith("/judge_input"):
                 continue
-            cover(document, schema, "schema/" + name)
+            cover(document, schema, "schema/" + name, coverage_pointer)
             for location, original, constraints, raw_constraints in locations(document, [(schema, resolver)]):
                 proposals = []
                 wrong = next((v for v in (None, False, 0, 0.5, "wrong", [], {})
@@ -1875,8 +1906,7 @@ def draft(root, offline_root=None):
                         else:
                             failures.append(f"missing additionalProperties: {label} {location}")
                     # C5, C10, C15: absent steering members are forbidden outside their scope.
-                    forbidden = {key for s, _ in constraints if isinstance(s, dict)
-                                 for key, rule in s.get("properties", {}).items() if rule is False}
+                    forbidden = forbidden_members(constraints)
                     for key in sorted(forbidden - original.keys()):
                         proposals.append(("forbidden_member", dict(original, **{key: {}})))
                     required = sorted({k for s, _ in constraints if isinstance(s, dict) for k in s.get("required", [])})
@@ -1903,7 +1933,7 @@ def draft(root, offline_root=None):
                     if not check.is_valid(mutant):
                         counts[kind]["rejected"] += 1
                         if kind == "forbidden_member":
-                            cover(mutant, schema, "schema/" + name)
+                            cover(mutant, schema, "schema/" + name, coverage_pointer)
                     else:
                         failures.append(f"accepted {kind} mutant: {label} {location}")
     failures.extend(plan_derivation(root / "examples"))

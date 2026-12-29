@@ -37,6 +37,13 @@ def check(root=Path('.')):
                             ('steering', 'steering-collection-1.2')]:
         for path in sorted((root / 'docs/specs' / current / 'cases').glob('*/case.json')):
             original = root / 'docs/specs' / sealed / 'cases' / path.parent.name / path.name
+            # New offline cases have no sealed expectation to preserve. Their
+            # schema and outcomes are checked by the active kit's case runner.
+            if not original.exists():
+                added = json.loads(path.read_text())
+                if current == 'conformance' and added.get('input', {}).get('mode') == 'offline':
+                    continue
+                raise ValueError(f'{path}: new case has no sealed predecessor')
             before = json.loads(original.read_text())
             after = json.loads(path.read_text())
             if current == 'conformance' and before.get('input', {}).get('mode') == 'offline':

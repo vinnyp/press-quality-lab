@@ -963,7 +963,7 @@ unchanged.
 
 ## Offline 2.0 additions
 
-Expectations were derived before execution. Each folder holds `DERIVATION.md`, including one line per check that is not plainly held. The new cases reuse existing recorded calls except for the hidden-name form and the added not-executable refusal calls, recorded twice with `scripts/record-offline.py`.
+Expectations were derived before execution. `docs/agent-reviews/2026-12-29-offline-2-cases.md` holds each derivation, including one line per check that is not plainly held. The new cases reuse existing recorded calls except for the hidden-name form and the added not-executable refusal calls, recorded twice with `scripts/record-offline.py`.
 
 | Case | Point | Rules |
 |---|---|---|

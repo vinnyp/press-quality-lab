@@ -8,7 +8,6 @@
   "mode": "offline",
   "live": null,
   "refusal": null,
-  "steering": [],
   "listed": {
     "probes": {
       "safe_commands": 0,
@@ -59,5 +58,6 @@
     "unstated_calls": [],
     "compared": [],
     "foreign_baseline": null
-  }
+  },
+  "steering": []
 }

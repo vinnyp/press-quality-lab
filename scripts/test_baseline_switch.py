@@ -13,6 +13,11 @@ SPEC.loader.exec_module(SWITCH)
 
 
 class FormatSwitchControls(unittest.TestCase):
+    def test_unsupported_facts_version_stays_invalid(self):
+        before = {'part': 'facts', 'spec_version': '1.1', 'recording_version': '1'}
+        self.assertEqual(SWITCH.upgrade(before),
+                         {'part': 'facts', 'spec_version': '1.1', 'recording_version': '2'})
+
     def test_preservation(self):
         repository = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory(prefix='pql-format-switch-') as temporary:
@@ -35,7 +40,14 @@ class FormatSwitchControls(unittest.TestCase):
             for folder in ('conformance', 'conformance-collection-1.5'):
                 (root / 'docs/specs' / folder / 'cases/case-001/case.json').write_text(
                     json.dumps({'input': {'mode': 'live'}}))
+            added = root / 'docs/specs/conformance/cases/case-999/case.json'
+            added.parent.mkdir(parents=True)
+            added.write_text(json.dumps({'input': {'mode': 'offline'}}))
             self.assertEqual(SWITCH.check(root), 2)
+            added.write_text(json.dumps({'input': {'mode': 'live'}}))
+            with self.assertRaisesRegex(ValueError, 'no sealed predecessor'):
+                SWITCH.check(root)
+            added.write_text(json.dumps({'input': {'mode': 'offline'}}))
             for category in ('examples', 'cases/case-001'):
                 current = root / 'docs/specs/conformance' / category / 'baseline.json'
                 good = json.loads(current.read_text())

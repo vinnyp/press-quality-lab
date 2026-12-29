@@ -1,6 +1,6 @@
 {
   "part": "facts",
-  "recording_version": "1",
+  "recording_version": "2",
   "spec_version": "1.1",
   "origin": "http://127.0.0.1:1",
   "base_path": "/v1",

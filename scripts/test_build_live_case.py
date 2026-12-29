@@ -1023,9 +1023,9 @@ class BuilderTests(unittest.TestCase):
         (kit / 'CASES.md').write_text('## Not expressible as a case\n- `cause:relay_fault`: engine test `TestU19ReadRefusal`\n- `order:QL42.1>QL42.2`: engine test `TestU19ReadRefusal`\n## Other\n')
         specs = self.root / 'specs'
         builder.write(specs / 'one.json', {'plan_item': list(coverage.PLAN_ITEMS)})
-        self.assertEqual(coverage.uncovered(kit, specs), {'covers': [], 'rules': [], 'refusals': [], 'terms': [], 'plan_items': [], 'exemptions': []})
+        self.assertEqual(coverage.uncovered(kit, specs), {'covers': [], 'rules': [], 'refusals': [], 'terms': [], 'plan_items': [], 'exemptions': [], 'offline_fields': []})
         (kit / 'CASES.md').write_text('## Other\n- `cause:relay_fault`: engine test `TestU19ReadRefusal`\n')
-        self.assertEqual(coverage.uncovered(kit, specs), {'covers': ['cause:relay_fault', 'order:QL42.1>QL42.2'], 'rules': [], 'refusals': [], 'terms': [], 'plan_items': [], 'exemptions': []})
+        self.assertEqual(coverage.uncovered(kit, specs), {'covers': ['cause:relay_fault', 'order:QL42.1>QL42.2'], 'rules': [], 'refusals': [], 'terms': [], 'plan_items': [], 'exemptions': [], 'offline_fields': []})
 
     def test_coverage_branches(self):
         kit = self.root / 'kit'
@@ -1035,17 +1035,17 @@ class BuilderTests(unittest.TestCase):
         builder.write(kit / 'cases/case-001/case.json', {'covers': ['family:bare:null', 'cause:remote_failed'], 'rules': ['QL1', 'QL2']})
         specs = self.root / 'specs'
         builder.write(specs / 'one.json', {'plan_item': list(coverage.PLAN_ITEMS)})
-        self.assertEqual(coverage.uncovered(kit, specs), {'covers': [], 'rules': [], 'refusals': [], 'terms': [], 'plan_items': [], 'exemptions': []})
+        self.assertEqual(coverage.uncovered(kit, specs), {'covers': [], 'rules': [], 'refusals': [], 'terms': [], 'plan_items': [], 'exemptions': [], 'offline_fields': []})
         case_path = kit / 'cases/case-001/case.json'
-        for field, value, expected in [('covers', ['family:bare:null'], {'covers': ['cause:remote_failed'], 'rules': [], 'refusals': [], 'terms': [], 'plan_items': [], 'exemptions': []}),
-                                        ('rules', ['QL1'], {'covers': [], 'rules': ['QL2'], 'refusals': [], 'terms': [], 'plan_items': [], 'exemptions': []})]:
+        for field, value, expected in [('covers', ['family:bare:null'], {'covers': ['cause:remote_failed'], 'rules': [], 'refusals': [], 'terms': [], 'plan_items': [], 'exemptions': [], 'offline_fields': []}),
+                                        ('rules', ['QL1'], {'covers': [], 'rules': ['QL2'], 'refusals': [], 'terms': [], 'plan_items': [], 'exemptions': [], 'offline_fields': []})]:
             case = {'covers': ['family:bare:null', 'cause:remote_failed'], 'rules': ['QL1', 'QL2']}
             case[field] = value
             builder.write(case_path, case)
             self.assertEqual(coverage.uncovered(kit, specs), expected)
         builder.write(case_path, {'covers': ['family:bare:null', 'cause:remote_failed'], 'rules': ['QL1', 'QL2']})
         builder.write(specs / 'one.json', {'plan_item': list(coverage.PLAN_ITEMS[1:])})
-        self.assertEqual(coverage.uncovered(kit, specs), {'covers': [], 'rules': [], 'refusals': [], 'terms': [], 'plan_items': [coverage.PLAN_ITEMS[0]], 'exemptions': []})
+        self.assertEqual(coverage.uncovered(kit, specs), {'covers': [], 'rules': [], 'refusals': [], 'terms': [], 'plan_items': [coverage.PLAN_ITEMS[0]], 'exemptions': [], 'offline_fields': []})
 
 
     def built(self, *names):

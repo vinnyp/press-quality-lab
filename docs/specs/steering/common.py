@@ -396,7 +396,7 @@ def draft(root):
 def expect_validators(root):
     schemas = {p.name.removesuffix('.schema.json'): json.loads(p.read_text())
                for p in (root / 'schema').glob('*.schema.json')}
-    collection = root.parent / 'conformance-collection-1.5/schema'
+    collection = root.parent / 'conformance/schema'
     resources = [json.loads(p.read_text()) for p in collection.glob('*.schema.json')]
     registry = Registry().with_resources((s['$id'], Resource.from_contents(s))
         for s in resources + list(schemas.values()))
@@ -463,7 +463,7 @@ def case_json(value):
 
 @lru_cache(maxsize=1)
 def collection_common():
-    path = Path(__file__).resolve().parent.parent / 'conformance-collection-1.5/common.py'
+    path = Path(__file__).resolve().parent.parent / 'conformance/common.py'
     spec = importlib.util.spec_from_file_location('steering_collection_common', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -668,3 +668,23 @@ def test_case_layout(root):
 
 # LS8-LS45: expose the independent text-derived steering oracle to kit callers.
 import oracle
+
+
+def case_expect_step(*args, **kwargs):
+    """Format the steering oracle's full reports under the current collection contract.
+
+    Partial steering reports keep their selected fields. Build-dependent facts
+    use the same synthetic placeholders the corpus runner fills independently.
+    """
+    result = oracle.expect_step(*args, **kwargs)
+    report = result.get('report')
+    if report is None or 'report_version' not in report:
+        return result
+    report = dict(report)
+    report.pop('withdrawn', None)
+    report.update(report_version='6', offline=None, rules={
+        'approved': None, 'reason': 'unknown_commit', 'commit': 'unknown',
+        'judge': {'version': '1.1', 'digest': '0' * 64},
+        'conformance': {'version': '2.0', 'digest': '0' * 64},
+        'steering': {'version': '1.3', 'digest': '0' * 64}})
+    return dict(result, report=report)

@@ -271,7 +271,7 @@
       "outcome": "verdict",
       "own_verdict": null,
       "rejected_by": null,
-      "rulebook_version": "1.0",
+      "rulebook_version": "1.1",
       "scope": [
         "conformance"
       ],
@@ -283,22 +283,6 @@
         "token": "PROVISIONAL"
       }
     },
-    "host": {
-      "os_version": "A-test.1",
-      "os_build": "TEST1",
-      "arch": "arm64"
-    },
-    "standing": {
-      "standing": "flagged",
-      "list": {
-        "format_version": "1",
-        "sha256": "0853edba209371c05410fd6514d1d913b17f6c2d71a18891bfb9b2512a5728e3"
-      },
-      "binary_commit": "89b46ff877963f8636b54275536de8129578a87e",
-      "promotions": [],
-      "cause": null
-    },
-    "baseline_standing": null,
     "report": {
       "report_version": "6",
       "host": {
@@ -353,15 +337,83 @@
         }
       },
       "offline": {
-        "statements": [],
-        "left_out": null,
+        "statements": [
+          "This grade ran without confinement. The subject and its computations ran with your privileges, in temporary homes set by environment only.",
+          "Network use was not checked, and a result may depend on the network.",
+          "Files outside the temporary homes and the compared places were not watched.",
+          "Nothing in your real home was compared.",
+          "Every command was asked for help. A command that ignores the request runs.",
+          "This record may hold anything the subject printed."
+        ],
+        "left_out": {
+          "count": 0,
+          "checks": [],
+          "passed": [
+            "availability",
+            "execution",
+            "bounding",
+            "discoverability",
+            "side-effect-integrity"
+          ],
+          "not_checked": []
+        },
         "unstated": [],
         "unstated_calls": [],
         "compared": [],
         "foreign_baseline": null
       }
     },
-    "machine_facts": false
+    "statements": [
+      "This grade ran without confinement. The subject and its computations ran with your privileges, in temporary homes set by environment only.",
+      "Network use was not checked, and a result may depend on the network.",
+      "Files outside the temporary homes and the compared places were not watched.",
+      "Nothing in your real home was compared.",
+      "Every command was asked for help. A command that ignores the request runs.",
+      "This record may hold anything the subject printed."
+    ],
+    "unstated": [],
+    "unstated_calls": [],
+    "left_out": {
+      "count": 0,
+      "checks": [],
+      "passed": [
+        "availability",
+        "execution",
+        "bounding",
+        "discoverability",
+        "side-effect-integrity"
+      ],
+      "not_checked": []
+    },
+    "calls": [
+      {
+        "words": null,
+        "offline_args": [],
+        "env": [],
+        "runbook": "widgets",
+        "step": "list",
+        "computation": [
+          "/usr/bin/true",
+          "{SEED}/data.json"
+        ],
+        "home": "scratch"
+      },
+      {
+        "words": [
+          "list"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [
+          "WIDGETS_OFFLINE"
+        ],
+        "runbook": null,
+        "step": null,
+        "computation": null,
+        "home": "seed"
+      }
+    ]
   },
   "twin": null,
   "input": {
@@ -379,8 +431,6 @@
         "detail": null
       }
     ],
-    "verifier": "real",
-    "host": null,
     "mode": "offline",
     "live": null
   },

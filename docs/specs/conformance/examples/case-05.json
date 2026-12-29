@@ -12,37 +12,6 @@
     "scope": [
       "conformance"
     ],
-    "verifier": "scripted",
-    "host": {
-      "system": {
-        "kind": "macos",
-        "os_version": null,
-        "os_build": null,
-        "arch": null,
-        "binary_commit": "unknown"
-      },
-      "variants": {
-        "subject": {
-          "applied": true,
-          "sandbox_exec_exit": null
-        },
-        "computation": {
-          "applied": true,
-          "sandbox_exec_exit": null
-        }
-      },
-      "confinement": {
-        "applied": true,
-        "sandbox_exec_exit": null
-      },
-      "self_test": "passed",
-      "known_fast": "within",
-      "read_calibration": "moved",
-      "store_control": "detected",
-      "read_control": "killed",
-      "private_copy": "unchanged",
-      "kill_attribution": []
-    },
     "baseline": null,
     "fixtures": [],
     "mode": "offline",
@@ -945,11 +914,6 @@
       "earlier_pools": [],
       "anchor": null
     },
-    "host": {
-      "os_version": null,
-      "os_build": "TEST1",
-      "arch": "arm64"
-    },
     "report": {
       "report_version": "6",
       "host": {
@@ -1042,7 +1006,6 @@
         "foreign_baseline": null
       }
     },
-    "machine_facts": false,
     "statements": [
       "This grade ran without confinement. The subject and its computations ran with your privileges, in temporary homes set by environment only.",
       "Network use was not checked, and a result may depend on the network.",

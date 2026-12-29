@@ -147,10 +147,10 @@
       "offline_args": [],
       "budget_seconds": 30,
       "parameters": {
-        "length": 4096,
         "exit_codes": [
           0
-        ]
+        ],
+        "length": 4096
       }
     },
     "f88b042f4b3bca53637f4fc50933f4deb5b2eba386fcc99dcd7ce5567b1ae907": {

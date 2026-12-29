@@ -84,7 +84,14 @@ class JudgeSwitchControls(unittest.TestCase):
                     path.write_text(json.dumps({'input': {'mode': mode}, 'expect': {'exit_code': 0}}))
             offline = root / 'docs/specs/conformance/cases/case-001/case.json'
             offline.write_text(json.dumps({'input': {'mode': 'offline'}, 'expect': {'exit_code': 4}}))
+            added = root / 'docs/specs/conformance/cases/case-999/case.json'
+            added.parent.mkdir(parents=True)
+            added.write_text(json.dumps({'input': {'mode': 'offline'}}))
             self.assertEqual(SWITCH.check(root), 1)
+            added.write_text(json.dumps({'input': {'mode': 'live'}}))
+            with self.assertRaisesRegex(ValueError, 'no sealed predecessor'):
+                SWITCH.check(root)
+            added.write_text(json.dumps({'input': {'mode': 'offline'}}))
             live = root / 'docs/specs/conformance/cases/case-002/case.json'
             live.write_text(json.dumps({'input': {'mode': 'live'}, 'expect': {'exit_code': 4}}))
             with self.assertRaisesRegex(ValueError, 'changed beyond'):

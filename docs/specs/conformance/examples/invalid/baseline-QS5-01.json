@@ -98,41 +98,6 @@
     ]
   },
   "preimages": {
-    "bbc56ff596aba4d4218d4aa6af3fd77e49a01a75e8911089d3ebb9c9cad42705": {
-      "scheme": "pql-check-id-1",
-      "runbook": null,
-      "step": null,
-      "index": null,
-      "earlier": [],
-      "predicate": null,
-      "path": null,
-      "env": {},
-      "seed": {
-        "placeholder": "Supply this value so the check can be measured."
-      },
-      "store": {
-        "placeholder": "Supply this value so the check can be measured."
-      },
-      "bookkeeping": [
-        ".local/state/widgets"
-      ],
-      "expected": null,
-      "probe": "discovery",
-      "dimension": "discoverability",
-      "words": null,
-      "offline_args": [],
-      "budget_seconds": {
-        "placeholder": "Supply the value required to measure this check."
-      },
-      "parameters": {
-        "declared_count": 1,
-        "commands": [
-          [
-            "list"
-          ]
-        ]
-      }
-    },
     "70dcccfaa638ded0ef8c3d80c3e5ca4eb14925664f396091c3535dbb7a5525df": {
       "scheme": "pql-check-id-1",
       "runbook": null,
@@ -388,17 +353,52 @@
       "parameters": {
         "exit_codes": null
       }
+    },
+    "bbc56ff596aba4d4218d4aa6af3fd77e49a01a75e8911089d3ebb9c9cad42705": {
+      "scheme": "pql-check-id-1",
+      "runbook": null,
+      "step": null,
+      "index": null,
+      "earlier": [],
+      "predicate": null,
+      "path": null,
+      "env": {},
+      "seed": {
+        "placeholder": "Supply this value so the check can be measured."
+      },
+      "store": {
+        "placeholder": "Supply this value so the check can be measured."
+      },
+      "bookkeeping": [
+        ".local/state/widgets"
+      ],
+      "expected": null,
+      "probe": "discovery",
+      "dimension": "discoverability",
+      "words": null,
+      "offline_args": [],
+      "budget_seconds": {
+        "placeholder": "Supply the value required to measure this check."
+      },
+      "parameters": {
+        "declared_count": 1,
+        "commands": [
+          [
+            "list"
+          ]
+        ]
+      }
     }
   },
   "standings": {
-    "bbc56ff596aba4d4218d4aa6af3fd77e49a01a75e8911089d3ebb9c9cad42705": "made_under_1_0",
     "70dcccfaa638ded0ef8c3d80c3e5ca4eb14925664f396091c3535dbb7a5525df": "made_under_1_0",
     "1c10fe92a0948295cc8b4a22d29094389bc4474d1425b5d0868c5de31d2e5438": "made_under_1_0",
     "b53ba5089e205263593ba33568ed744b60f75159f122a6c71629fd8ddce5e736": "made_under_1_0",
     "46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7": "made_under_1_0",
     "06b4f3e0189e4312c17c09e7f115c96e2ee86c377eaebfcbe96e7f8fac8bdcb0": "made_under_1_0",
     "158dbab9a47311d52c3bdd2812b4eccc38c351d19c1b68c4000ff30c7a14db55": "made_under_1_0",
-    "d8c39a87c144ff5f0b6073e723892a81c1ce133d2a9660a70b1fe53bf6bf3f66": "made_under_1_0"
+    "d8c39a87c144ff5f0b6073e723892a81c1ce133d2a9660a70b1fe53bf6bf3f66": "made_under_1_0",
+    "bbc56ff596aba4d4218d4aa6af3fd77e49a01a75e8911089d3ebb9c9cad42705": "made_under_1_0"
   },
   "lane": "offline",
   "live_preimages": {}

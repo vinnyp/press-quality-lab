@@ -248,48 +248,6 @@
         "bound": 65536
       }
     },
-    "1f2a49754ab71364260fc78f68060366ef8a239ee443e687d29700eb266e8846": {
-      "scheme": "pql-check-id-1",
-      "runbook": null,
-      "step": null,
-      "index": null,
-      "earlier": [],
-      "predicate": null,
-      "path": null,
-      "seed": "d450f3278f1a38baa7d5306dc2a5fd3de089508bdd1f4b22e1d8d5355b5fc2ee",
-      "store": "data.json",
-      "bookkeeping": [
-        ".local/state/widgets"
-      ],
-      "expected": null,
-      "probe": "planted_secret",
-      "dimension": "pii-secret-hygiene",
-      "words": null,
-      "offline_args": [],
-      "env": {},
-      "budget_seconds": null,
-      "parameters": {
-        "path": ".config/widgets/token",
-        "kind": "seeded_state",
-        "text_sha256": "11bdf71a9d8c85d6aca52d6513c23b4765858dae71e7bf67363acf8012c93332",
-        "commands": [
-          {
-            "words": [
-              "list"
-            ],
-            "offline_args": [
-              "--offline"
-            ],
-            "env": {
-              "WIDGETS_OFFLINE": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
-            },
-            "budget_seconds": {
-              "placeholder": "Supply the value required to measure this check."
-            }
-          }
-        ]
-      }
-    },
     "158dbab9a47311d52c3bdd2812b4eccc38c351d19c1b68c4000ff30c7a14db55": {
       "scheme": "pql-check-id-1",
       "probe": null,
@@ -388,6 +346,48 @@
       "parameters": {
         "exit_codes": null
       }
+    },
+    "1f2a49754ab71364260fc78f68060366ef8a239ee443e687d29700eb266e8846": {
+      "scheme": "pql-check-id-1",
+      "runbook": null,
+      "step": null,
+      "index": null,
+      "earlier": [],
+      "predicate": null,
+      "path": null,
+      "seed": "d450f3278f1a38baa7d5306dc2a5fd3de089508bdd1f4b22e1d8d5355b5fc2ee",
+      "store": "data.json",
+      "bookkeeping": [
+        ".local/state/widgets"
+      ],
+      "expected": null,
+      "probe": "planted_secret",
+      "dimension": "pii-secret-hygiene",
+      "words": null,
+      "offline_args": [],
+      "env": {},
+      "budget_seconds": null,
+      "parameters": {
+        "path": ".config/widgets/token",
+        "kind": "seeded_state",
+        "text_sha256": "11bdf71a9d8c85d6aca52d6513c23b4765858dae71e7bf67363acf8012c93332",
+        "commands": [
+          {
+            "words": [
+              "list"
+            ],
+            "offline_args": [
+              "--offline"
+            ],
+            "env": {
+              "WIDGETS_OFFLINE": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+            },
+            "budget_seconds": {
+              "placeholder": "Supply the value required to measure this check."
+            }
+          }
+        ]
+      }
     }
   },
   "standings": {
@@ -396,9 +396,9 @@
     "1c10fe92a0948295cc8b4a22d29094389bc4474d1425b5d0868c5de31d2e5438": "made_under_1_0",
     "b53ba5089e205263593ba33568ed744b60f75159f122a6c71629fd8ddce5e736": "made_under_1_0",
     "46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7": "made_under_1_0",
-    "1f2a49754ab71364260fc78f68060366ef8a239ee443e687d29700eb266e8846": "made_under_1_0",
     "158dbab9a47311d52c3bdd2812b4eccc38c351d19c1b68c4000ff30c7a14db55": "made_under_1_0",
-    "d8c39a87c144ff5f0b6073e723892a81c1ce133d2a9660a70b1fe53bf6bf3f66": "made_under_1_0"
+    "d8c39a87c144ff5f0b6073e723892a81c1ce133d2a9660a70b1fe53bf6bf3f66": "made_under_1_0",
+    "1f2a49754ab71364260fc78f68060366ef8a239ee443e687d29700eb266e8846": "made_under_1_0"
   },
   "lane": "offline",
   "live_preimages": {}

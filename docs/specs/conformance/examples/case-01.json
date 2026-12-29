@@ -283,11 +283,6 @@
         "token": "PROVISIONAL"
       }
     },
-    "host": {
-      "os_version": "A-test.1",
-      "os_build": "TEST1",
-      "arch": "arm64"
-    },
     "report": {
       "report_version": "6",
       "host": {
@@ -368,7 +363,6 @@
         "foreign_baseline": null
       }
     },
-    "machine_facts": false,
     "statements": [
       "This grade ran without confinement. The subject and its computations ran with your privileges, in temporary homes set by environment only.",
       "Network use was not checked, and a result may depend on the network.",
@@ -431,8 +425,6 @@
     "form": "byte-bound",
     "baseline": null,
     "fixtures": [],
-    "verifier": "real",
-    "host": null,
     "mode": "offline",
     "live": null
   },
