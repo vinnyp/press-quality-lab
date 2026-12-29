@@ -55,10 +55,8 @@ func TestRealCasesComparisonControls(t *testing.T) {
 	for _, field := range []string{"statements", "left_out", "unstated", "unstated_calls"} {
 		record[field] = c.Expect[field]
 	}
-	record["next_actions"] = []any{}
-	for _, v := range realCaseArray(c.Expect["causes"]) {
-		record["next_actions"] = append(realCaseArray(record["next_actions"]), v)
-	}
+	record["next_actions"], record["offline_settings"], record["bookkeeping_excluded"] = realCaseEnvelope(t, c, kit, declaration)
+	record["listed"] = report["listed"]
 	anchor := realCaseObject(realCaseObject(c.Expect["judge_output"])["anchor"])
 	wantedPreimages := map[string]any{}
 	for _, v := range realCaseArray(realCaseObject(anchor["baseline"])["entries"]) {
@@ -71,7 +69,7 @@ func TestRealCasesComparisonControls(t *testing.T) {
 		base = filepath.Join(l.Home, "Library/Application Support")
 	}
 	recordPath, baselinePath := filepath.Join(base, "pql/record.json"), filepath.Join(base, "pql/baseline.json")
-	for _, member := range []string{"positive", "record", "report", "exit_code", "baseline", "causes", "calls", "statements", "judge_input", "judge_output"} {
+	for _, member := range []string{"positive", "free_text", "record", "report", "exit_code", "baseline", "causes", "calls", "statements", "judge_input", "judge_output", "listed", "next_actions", "offline_settings", "bookkeeping_excluded", "stderr_tail", "stderr_blank", "supplied_baseline"} {
 		t.Run(member, func(t *testing.T) {
 			r := realCaseObject(realCaseNormalize(record))
 			b := realCaseObject(realCaseNormalize(baseline))
@@ -79,7 +77,27 @@ func TestRealCasesComparisonControls(t *testing.T) {
 			calls := realCaseArray(c.Expect["calls"])
 			code := 0
 			output := realCaseJSON(c.Expect["judge_output"])
+			layout := l
+			diagnostic := realCaseJSON(rp)
 			switch member {
+			case "free_text":
+				diagnostic = "earlier free text\n{}\n" + diagnostic
+			case "supplied_baseline":
+				layout.Baseline = filepath.Join(t.TempDir(), "supplied.json")
+				realCaseWrite(t, layout.Baseline, []byte("changed"), 0600)
+				layout.BaselineDigest = fmt.Sprintf("%x", sha256.Sum256([]byte("original")))
+			case "listed":
+				realCaseObject(realCaseObject(r["listed"])["probes"])["safe_commands"] = json.Number("999")
+			case "next_actions":
+				realCaseObject(realCaseArray(r["next_actions"])[0])["action"] = "Wrong next action."
+			case "offline_settings":
+				realCaseObject(realCaseArray(r["offline_settings"])[0])["args"] = []any{"--wrong"}
+			case "bookkeeping_excluded":
+				r["bookkeeping_excluded"] = []any{"wrong/path"}
+			case "stderr_tail":
+				diagnostic += " {}"
+			case "stderr_blank":
+				diagnostic += "\n\n"
 			case "record":
 				r["request"] = "wrong"
 			case "report":
@@ -99,10 +117,13 @@ func TestRealCasesComparisonControls(t *testing.T) {
 			case "judge_output":
 				output = "null"
 			}
+			if member != "stderr_tail" && member != "stderr_blank" && member != "free_text" {
+				diagnostic = realCaseJSON(rp)
+			}
 			realCaseWrite(t, recordPath, []byte(realCaseJSON(r)), 0600)
 			realCaseWrite(t, baselinePath, []byte(realCaseJSON(b)), 0600)
-			problems := realCaseCompare(t, c, kit, l, host, rules, code, output, realCaseJSON(rp), calls)
-			if member == "positive" {
+			problems := realCaseCompare(t, c, kit, layout, host, rules, code, output, diagnostic, calls)
+			if member == "positive" || member == "free_text" {
 				if len(problems) > 0 {
 					t.Fatal(problems)
 				}
@@ -111,7 +132,7 @@ func TestRealCasesComparisonControls(t *testing.T) {
 			if len(problems) == 0 {
 				t.Fatalf("%s mutant survived realCaseCompare", member)
 			}
-			expectedMember := map[string]string{"record": "record/request", "report": "report", "exit_code": "exit_code", "baseline": "baseline/lane", "causes": "causes", "calls": "expect.calls", "statements": "record/statements", "judge_input": "record/judge_input", "judge_output": "judge_output"}[member]
+			expectedMember := map[string]string{"record": "record/request", "report": "report", "exit_code": "exit_code", "baseline": "baseline/lane", "causes": "causes", "calls": "expect.calls", "statements": "record/statements", "judge_input": "record/judge_input", "judge_output": "judge_output", "listed": "record/listed", "next_actions": "record/next_actions", "offline_settings": "record/offline_settings", "bookkeeping_excluded": "record/bookkeeping_excluded", "stderr_tail": "QE23", "stderr_blank": "report", "supplied_baseline": "supplied baseline"}[member]
 			if !strings.Contains(strings.Join(problems, "\n"), expectedMember) {
 				t.Fatalf("diagnostic lacks changed member %s: %v", expectedMember, problems)
 			}

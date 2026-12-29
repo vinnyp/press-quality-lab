@@ -537,7 +537,7 @@ func realCaseFacts(t *testing.T, root, binary string) (map[string]any, map[strin
 }
 func realCaseBuild(t *testing.T, root, out, tags, pkg string) {
 	t.Helper()
-	cmd, cancel := realCaseCommand("go", "build", "-tags", tags, "-o", out, pkg)
+	cmd, cancel := realCaseCommand("go", "build", "-trimpath", "-tags", tags, "-o", out, pkg)
 	defer cancel()
 	cmd.Dir = root
 	cmd.Env = realCaseEnvironment(map[string]string{"GOFLAGS": "-mod=readonly -buildvcs=true", "GOOS": runtime.GOOS, "GOARCH": runtime.GOARCH})
@@ -596,7 +596,7 @@ func realCaseForm(t *testing.T, root, form, binary string, recording map[string]
 	}
 }
 
-type realCaseLayout struct{ Root, Subject, Home, Config, Temp, Baseline string }
+type realCaseLayout struct{ Root, Subject, Home, Config, Temp, Baseline, BaselineDigest string }
 
 func realCaseAssemble(t *testing.T, kit, assets string, c realCaseDocument, binary string) realCaseLayout {
 	t.Helper()
@@ -664,6 +664,7 @@ func realCaseAssemble(t *testing.T, kit, assets string, c realCaseDocument, bina
 		}
 		l.Baseline = filepath.Join(root, "baseline.json")
 		realCaseWrite(t, l.Baseline, data, 0600)
+		l.BaselineDigest = fmt.Sprintf("%x", sha256.Sum256(data))
 	}
 	return l
 }
@@ -838,10 +839,13 @@ func realCaseCompare(t *testing.T, c realCaseDocument, kit string, l realCaseLay
 	t.Helper()
 	id := c.ID
 	problems := realCaseDiff(id, "exit_code", c.Expect["exit_code"], json.Number(strconv.Itoa(code)))
+	if l.Baseline != "" {
+		problems = append(problems, realCaseDiff(id, "supplied baseline (QE17)", l.BaselineDigest, realCaseFileDigest(t, l.Baseline))...)
+	}
 	if len(calls) > 0 {
 		problems = append(problems, realCaseCalls(id, realCaseArray(c.Expect["calls"]), calls[0])...)
 	}
-	lines := strings.Split(strings.TrimSpace(diag), "\n")
+	lines := strings.Split(strings.TrimSuffix(diag, "\n"), "\n")
 	var report any
 	if len(lines) == 0 {
 		problems = append(problems, id+" report missing")
@@ -850,6 +854,11 @@ func realCaseCompare(t *testing.T, c realCaseDocument, kit string, l realCaseLay
 		d.UseNumber()
 		if err := d.Decode(&report); err != nil {
 			problems = append(problems, fmt.Sprintf("%s report unreadable: %v; diagnostics %s", id, err, diag))
+		} else {
+			var tail any
+			if err := d.Decode(&tail); err != io.EOF {
+				problems = append(problems, id+" QE23 report line has trailing data")
+			}
 		}
 	}
 	expectedReport := realCaseObject(realCaseNormalize(c.Expect["report"]))
@@ -884,6 +893,11 @@ func realCaseCompare(t *testing.T, c realCaseDocument, kit string, l realCaseLay
 	subjectPath := filepath.Join(l.Subject, c.Input.Subject)
 	if err := realCaseRead(subjectPath, &declaration); err != nil {
 		t.Fatal(err)
+	}
+	problems = append(problems, realCaseDiff(id, "record/listed (QE25)", expectedReport["listed"], record["listed"])...)
+	wantActions, wantSettings, wantBookkeeping := realCaseEnvelope(t, c, kit, declaration)
+	for field, want := range map[string]any{"next_actions": wantActions, "offline_settings": wantSettings, "bookkeeping_excluded": wantBookkeeping} {
+		problems = append(problems, realCaseDiff(id, "record/"+field+" (QE12/QE24/QS7/QP7)", want, record[field])...)
 	}
 	canonical, err := filepath.EvalSymlinks(subjectPath)
 	if err != nil {
@@ -1183,12 +1197,12 @@ func TestRealCases(t *testing.T) {
 		seconds += r.Released + r.Noted
 		budget += 2 * r.Budget
 	}
-	scale := 293.0 / float64(max(1, evaluated))
+	scale := float64(len(ids)) / float64(max(1, evaluated))
 	part, parts := 1, 1
 	if rawPart := os.Getenv("PQL_REAL_CASE_PART"); rawPart != "" {
 		_, _ = fmt.Sscanf(rawPart, "%d/%d", &part, &parts)
 	}
-	summary := map[string]any{"part": part, "parts": parts, "evaluated_ids": evaluatedIDs, "wall_seconds": time.Since(start).Seconds(), "build_seconds": buildSeconds, "offline_directories": len(ids), "selected_ids": selected, "evaluated": evaluated, "processors": runtime.NumCPU(), "cases": rows, "projection_293": map[string]any{"valid": evaluated == len(rows) && evaluated > 0, "method": "sample mix; summed case seconds divided by processors, plus fixed build time; budget wait estimated from noted calls in both passes", "growing_work_seconds": max(0, seconds-budget) * scale, "budget_wait_seconds": budget * scale, "ideal_parallel_wall_seconds": buildSeconds + seconds*scale/float64(runtime.NumCPU()), "serial_wall_seconds": buildSeconds + seconds*scale}}
+	summary := map[string]any{"part": part, "parts": parts, "evaluated_ids": evaluatedIDs, "wall_seconds": time.Since(start).Seconds(), "build_seconds": buildSeconds, "offline_directories": len(ids), "selected_ids": selected, "evaluated": evaluated, "processors": runtime.NumCPU(), "cases": rows, "projection": map[string]any{"valid": evaluated == len(rows) && evaluated > 0, "method": "sample mix; summed case seconds divided by processors, plus fixed build time; budget wait estimated from noted calls in both passes", "growing_work_seconds": max(0, seconds-budget) * scale, "budget_wait_seconds": budget * scale, "ideal_parallel_wall_seconds": buildSeconds + seconds*scale/float64(runtime.NumCPU()), "serial_wall_seconds": buildSeconds + seconds*scale}}
 	raw := []byte(realCaseJSON(summary))
 	if path := os.Getenv("PQL_REAL_CASE_SUMMARY"); path != "" {
 		realCaseWrite(t, path, append(raw, '\n'), 0600)
