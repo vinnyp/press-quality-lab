@@ -27,7 +27,7 @@ func TestClaudeTrialLayout(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if filepath.Dir(trial.Path()) != w.Path() || !strings.HasPrefix(filepath.Base(trial.Path()), "pql-child-") || trial.Path() == first {
+		if filepath.Dir(trial.Path()) != w.Path() || !strings.HasPrefix(filepath.Base(trial.Path()), "pql-") || len(filepath.Base(trial.Path())) != 14 || trial.Path() == first {
 			t.Fatalf("unexpected trial path %q", trial.Path())
 		}
 		if first == "" {

@@ -80,7 +80,7 @@ func (s *replacedGradeSource) Invoke(k observe.Key, spec observe.Spec, in observ
 	}
 	if s.replace && !s.swapped && (k["step"] == "first" || k["kind"] == "tool_call" && liveObject(k["start"])["runbook"] == "livebook" && k["position"] == strictjson.Number("1")) {
 		target := spec.HomePath
-		if s.replacement == "parent" {
+		if s.replacement == "parent" || s.replacement == "parent-directory" {
 			target = filepath.Dir(target)
 		}
 		if strings.HasPrefix(s.replacement, "workspace") {
@@ -91,6 +91,8 @@ func (s *replacedGradeSource) Invoke(k observe.Key, spec observe.Spec, in observ
 		}
 		if s.replacement == "workspace-directory" {
 			err = os.Mkdir(target, 0700)
+		} else if strings.HasSuffix(s.replacement, "-directory") {
+			err = os.MkdirAll(spec.HomePath, 0700)
 		} else {
 			err = os.Symlink(s.victim, target)
 		}
@@ -113,7 +115,7 @@ func wholeGradeReusedHome(t *testing.T, transport string) {
 		if transport == "mcp" && mode == plan.OfflineMode {
 			continue
 		}
-		for _, replacement := range []string{"home", "parent", "workspace", "workspace-directory"} {
+		for _, replacement := range []string{"home", "parent", "workspace", "workspace-directory", "home-directory", "parent-directory"} {
 			t.Run(string(mode)+"/"+replacement, func(t *testing.T) {
 				var baseline map[string]strictjson.Object
 				for _, replace := range []bool{false, true} {
@@ -223,6 +225,10 @@ func wholeGradeReusedHome(t *testing.T, transport string) {
 					if e != nil || code == 70 || code == 2 {
 						t.Fatalf("grade: %d %v", code, e)
 					}
+					remaining, cleanupErr := os.ReadDir(filepath.Join(dir, "runs"))
+					if cleanupErr != nil || len(remaining) != 0 {
+						t.Fatalf("run cleanup left %v: %v", remaining, cleanupErr)
+					}
 					evidence := map[string]strictjson.Object{}
 					for _, v := range liveArray(liveObject(saved.JudgeInput)["evidence"]) {
 						row := liveObject(v)
@@ -233,6 +239,9 @@ func wholeGradeReusedHome(t *testing.T, transport string) {
 						continue
 					}
 					wantUnavailable := 1
+					if replacement == "home-directory" || replacement == "parent-directory" {
+						wantUnavailable = 0
+					}
 					if strings.HasPrefix(replacement, "workspace") {
 						wantUnavailable = 2
 					}

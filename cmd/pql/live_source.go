@@ -293,7 +293,7 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 		return s, close, err
 	}
 	if o.RecordTo != "" {
-		s.writer, err = recording.CreateStarted(w.Path(), s.gradeID, o.RecordTo, strings.HasPrefix(s.config.Origin, "http:"), liveSyntheticEligible(p.Subject, p.LiveBindings), recording.Config{SetLimit: o.RecordingLimit, ApprovedTarget: p.RecordTo})
+		s.writer, err = recording.CreateStarted(w.Path(), s.gradeID, o.RecordTo, strings.HasPrefix(s.config.Origin, "http:"), liveSyntheticEligible(p.Subject, p.LiveBindings), recording.Config{SetLimit: o.RecordingLimit, ApprovedTarget: p.RecordTo, Workspace: w})
 		if err != nil {
 			s.gradeID = ""
 			// A location race is a refusal, not a relay end. Stop the relay

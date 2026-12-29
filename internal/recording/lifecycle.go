@@ -553,7 +553,7 @@ func shellWord(s string) string {
 }
 
 // RememberDigest keeps digest selection usable even after the directory is gone.
-func RememberDigest(run, directory, digest string) (err error) {
+func RememberDigest(run, directory, digest string, workspace ...*throwaway.Workspace) (err error) {
 	if !hexID(digest, 64) {
 		return ErrUnusable
 	}
@@ -561,7 +561,12 @@ func RememberDigest(run, directory, digest string) (err error) {
 	if err != nil {
 		return err
 	}
-	root, err := os.OpenRoot(run)
+	var root *os.Root
+	if len(workspace) > 0 && workspace[0] != nil {
+		root, err = workspace[0].OpenHome(run)
+	} else {
+		root, err = os.OpenRoot(run)
+	}
 	if err != nil {
 		return err
 	}

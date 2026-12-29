@@ -95,17 +95,22 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 			return result, nil
 		}
 	}
-	home, e := filepath.EvalSymlinks(inv.Settings.Home)
+	workspace, e := s.Workspace.ResolveHome(s.Workspace.Path())
 	if e != nil {
 		return result, e
 	}
-	workspace, e := filepath.EvalSymlinks(s.Workspace.Path())
-	if e != nil {
-		return result, e
+	// A computation supplies a descriptor-resolved home; other callers retain
+	// the workspace's original spelling. Map either back into the pinned root.
+	relative, e := filepath.Rel(s.Workspace.Path(), inv.Settings.Home)
+	if e != nil || !filepath.IsLocal(relative) || relative == "." {
+		relative, e = filepath.Rel(workspace, inv.Settings.Home)
 	}
-	relative, e := filepath.Rel(workspace, home)
 	if e != nil || !filepath.IsLocal(relative) || relative == "." {
 		return result, fmt.Errorf("home must be inside workspace")
+	}
+	home, e := s.Workspace.ResolveHome(filepath.Join(s.Workspace.Path(), relative))
+	if e != nil {
+		return result, e
 	}
 	if inv.Directory == "" {
 		inv.Directory = home

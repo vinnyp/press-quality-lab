@@ -18,9 +18,15 @@ func (w *Workspace) Child() (_ *Workspace, err error) {
 		return nil, errors.Join(ErrWorkspaceUnavailable, err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	name := "pql-child-" + rand.Text()
-	if err := root.Mkdir(name, 0700); err != nil {
-		return nil, err
+	var name string
+	for {
+		name = "pql-" + rand.Text()[:10]
+		if err := root.Mkdir(name, 0700); errors.Is(err, os.ErrExist) {
+			continue
+		} else if err != nil {
+			return nil, err
+		}
+		break
 	}
 	child, err := openHomeRoot(root, name)
 	if err != nil {

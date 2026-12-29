@@ -301,8 +301,9 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
 	"cmd/pql/real_cases_test.go":                            "e50e4f496015665f4361a727144f9e8d43e14a21a12a7756cd7b35536b6988fc",
+	"cmd/pql/home_case_computation_test.go":                 "feb0bd99d2b199f5df3d3980aef4867ccb260ba12367567e5c2561db31c4a5e1",
 	"cmd/pql/u15_integration_test.go":                       "8825d87e4ade3cbeb080294aa67f8f227e269adc029e07e73b362bda56c88484",
-	"cmd/pql/used_home_grade_test.go":                       "dbd429a9f8d2269b0c1bac728c48c82e6df4f4aa19c196dbb5129d3e892dde21",
+	"cmd/pql/used_home_grade_test.go":                       "02a8d0293a7bacb15385f9cca6fa86d567848f922fd378204481c31d90df19c7",
 	"cmd/pql/used_home_test.go":                             "4208aec2e2b5f1359e524e9aa914d10caac05e3fa79546a5ec0c3aeb7ccd26d4",
 	"internal/throwaway/safety_mount_worker_darwin_test.go": "d5b2de2fd5b6050f3f86a24974222b37d9db482ec996fba911b28bca6927c099",
 	"cmd/pql/safety_approval_worker_test.go":                "22924dc2e52ed3dcf4afdf85d6b7294dae6a9ba39969ae3bb0d573f7ad811452",

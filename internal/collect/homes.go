@@ -350,7 +350,7 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 			if decide.CommonCheck(s.checks[spec.CheckID]).Preimage["probe"] == "store_unchanged" && run.Details.Home.ControlDetected == nil {
 				run.Details.Home.ControlDetected, err = s.storeControl(s.checks[spec.CheckID])
 				if err != nil {
-					return observe.Run{}, err
+					return s.preparationFailure(key, spec, err)
 				}
 				s.invocationRuns[cacheKey] = run
 			}
@@ -430,7 +430,7 @@ func (s *homeSource) removeHome(home string) error {
 	}
 	// A replaced collection workspace is cleaned by the run's outer owner.
 	// Never reopen a child's parent through the replacement's pathname.
-	root, err := s.workspace.OpenHome(s.workspace.Path())
+	root, err := w.OpenHome(w.Path())
 	if err != nil {
 		delete(s.homes, home)
 		return nil
