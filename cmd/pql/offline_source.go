@@ -225,16 +225,19 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 	}
 	// A reused home can have disappeared or become a link since the preceding
 	// invocation. That is unavailable evidence, not an engine failure.
-	homeRoot, homeErr := s.workspace.OpenHome(spec.HomePath)
-	if homeErr != nil {
+	_, homeErr := s.workspace.ResolveHome(spec.HomePath)
+	if errors.Is(homeErr, throwaway.ErrWorkspaceUnavailable) {
 		return unreadableHomeRun(spec), nil
 	}
-	if err := homeRoot.Close(); err != nil {
-		return run, err
+	if homeErr != nil {
+		return run, homeErr
 	}
 	raw, err := s.process.Observe(call)
 	if err != nil {
 		return run, err
+	}
+	if raw.HomeUnavailable {
+		return unreadableHomeRun(spec), nil
 	}
 	if raw.CopyChanged {
 		return observe.Run{CopyChanged: true}, nil

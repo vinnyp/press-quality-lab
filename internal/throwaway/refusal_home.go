@@ -39,8 +39,12 @@ func CompareRefusalHomes(before, after HomeSnapshot) ([]HomeDelta, bool) {
 		}
 	}
 	for _, e := range before.Entries {
-		if _, exists := current[e.Path]; !exists && !before.Incomplete && !after.Incomplete && removalVisible(e.Path) {
-			changes = append(changes, HomeDelta{e.Path, e.Kind, "removed", ""})
+		if _, exists := current[e.Path]; !exists && !before.Incomplete && !after.Incomplete {
+			if removalVisible(e.Path) {
+				changes = append(changes, HomeDelta{e.Path, e.Kind, "removed", ""})
+			} else {
+				unreadable = true
+			}
 		}
 	}
 	sort.Slice(changes, func(i, j int) bool { return changes[i].Path < changes[j].Path })

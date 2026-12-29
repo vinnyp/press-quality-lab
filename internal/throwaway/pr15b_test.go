@@ -26,7 +26,8 @@ func TestCompareHomeNonRegularEntries(t *testing.T) {
 		{"LinkReplacedBySpecial", "link", "special", []HomeDelta{{Path: "entry", Kind: "special", Change: "modified"}}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			var before, after HomeSnapshot
+			before := HomeSnapshot{ListedDirectories: []string{""}}
+			after := HomeSnapshot{ListedDirectories: []string{""}}
 			if row.before != "" {
 				before.Entries = []HomeEntry{{Path: "entry", Kind: row.before, Size: 1}}
 			}

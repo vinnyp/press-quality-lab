@@ -361,33 +361,51 @@ func compareHomes(before, after HomeSnapshot, offline bool) (changes []HomeDelta
 	removalVisible := homeRemovalReader(after)
 	unfinished := before.Incomplete || after.Incomplete || !offline && (before.WalkFailed || after.WalkFailed)
 	for _, e := range before.Entries {
-		if !seen[e.Path] && !unfinished && (!offline || removalVisible(e.Path)) {
-			changes = append(changes, HomeDelta{e.Path, e.Kind, "removed", ""})
+		if !seen[e.Path] && !unfinished {
+			if !offline || removalVisible(e.Path) {
+				changes = append(changes, HomeDelta{e.Path, e.Kind, "removed", ""})
+			} else {
+				unreadable = true
+			}
 		}
 	}
 	sort.Slice(changes, func(i, j int) bool { return changes[i].Path < changes[j].Path })
 	return changes, unreadable
 }
 
-// homeRemovalReader rejects apparent removals hidden behind unreadable parents (QH25).
+// homeRemovalReader requires positive name-list evidence for every removal.
 func homeRemovalReader(snapshot HomeSnapshot) func(string) bool {
-	blocked := map[string]bool{}
-	for _, entry := range snapshot.Entries {
-		if entry.Unreadable && entry.Kind == "directory" {
-			blocked[entry.Path] = true
-		}
+	listed := map[string]bool{}
+	present := map[string]bool{}
+	entries := map[string]HomeEntry{}
+	for _, directory := range snapshot.ListedDirectories {
+		listed[directory] = true
 	}
-	return func(name string) bool {
-		if snapshot.Unreadable && len(snapshot.Entries) == 0 {
+	for _, name := range snapshot.MissingMetadata {
+		present[name] = true
+	}
+	for _, entry := range snapshot.Entries {
+		present[entry.Path] = true
+		entries[entry.Path] = entry
+	}
+	var removed func(string) bool
+	removed = func(name string) bool {
+		if present[name] {
 			return false
 		}
-		for parent := path.Dir(name); parent != "."; parent = path.Dir(parent) {
-			if blocked[parent] {
-				return false
-			}
+		parent := path.Dir(name)
+		if parent == "." {
+			return listed[""]
 		}
-		return true
+		if listed[parent] {
+			return true
+		}
+		if entry, ok := entries[parent]; ok {
+			return entry.Kind != "directory"
+		}
+		return removed(parent)
 	}
+	return removed
 }
 
 // CopySeed creates a fresh home and copies only regular-file bytes and directories.
@@ -411,7 +429,7 @@ func CopySeed(seed, home string, workspace *Workspace) (err error) {
 		switch e.Kind {
 		case "directory":
 			if err = dst.Mkdir(e.Path, 0700); err != nil {
-				return err
+				return homeAccessError(err)
 			}
 		case "file":
 			in, openErr := openSeedFile(src, e.Path)
@@ -420,11 +438,11 @@ func CopySeed(seed, home string, workspace *Workspace) (err error) {
 			}
 			out, openErr := dst.OpenFile(e.Path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 			if openErr != nil {
-				return errors.Join(openErr, in.Close())
+				return errors.Join(homeAccessError(openErr), in.Close())
 			}
 			_, copyErr := io.Copy(out, in)
 			if err = errors.Join(copyErr, in.Close(), out.Close()); err != nil {
-				return err
+				return homeAccessError(err)
 			}
 		default:
 			return fmt.Errorf("seed entry %q is not regular", e.Path)
@@ -435,6 +453,7 @@ func CopySeed(seed, home string, workspace *Workspace) (err error) {
 
 // PlantCanary replaces a unique token in a fresh home and backdates access time.
 func PlantCanary(home, name, token string, workspace *Workspace) (canary string, err error) {
+	defer func() { err = homeAccessError(err) }()
 	root, err := openTemporaryHome(home, workspace)
 	if err != nil {
 		return "", err

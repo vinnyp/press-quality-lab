@@ -15,6 +15,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 )
 
@@ -66,8 +67,11 @@ func (s *liveCommandSource) invokeComputation(key observe.Key, spec observe.Spec
 		}
 	}
 	home, err := s.process.Workspace.ResolveHome(spec.HomePath)
-	if err != nil {
+	if errors.Is(err, throwaway.ErrWorkspaceUnavailable) {
 		return unreadableHomeRun(spec), nil
+	}
+	if err != nil {
+		return run, err
 	}
 	var input *os.File
 	if len(spec.ExchangeReads) > 0 {

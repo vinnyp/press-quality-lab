@@ -25,6 +25,7 @@ type NamedFile struct {
 
 // WriteHomeFiles writes only within a home through a rooted handle.
 func WriteHomeFiles(home string, files []NamedFile, workspace *Workspace) (err error) {
+	defer func() { err = homeAccessError(err) }()
 	root, err := openTemporaryHome(home, workspace)
 	if err != nil {
 		return err
@@ -51,6 +52,7 @@ func WriteHomeFiles(home string, files []NamedFile, workspace *Workspace) (err e
 
 // EmptyHome creates the home and its private temporary directory.
 func EmptyHome(home string, workspace *Workspace) (err error) {
+	defer func() { err = homeAccessError(err) }()
 	root, err := makeHomeRoot(home, workspace)
 	if err != nil {
 		return err
@@ -69,6 +71,7 @@ func EmptyHome(home string, workspace *Workspace) (err error) {
 // PlantGivenCanary replaces exactly one token and returns the written digest.
 // It deliberately does not backdate: the before-snapshot must precede that.
 func PlantGivenCanary(home, name, token, canary string, workspace *Workspace) (digest string, err error) {
+	defer func() { err = homeAccessError(err) }()
 	root, err := openTemporaryHome(home, workspace)
 	if err != nil {
 		return "", err
@@ -109,6 +112,7 @@ func PlantGivenCanary(home, name, token, canary string, workspace *Workspace) (d
 
 // BackdatePlanted changes metadata only, after the before-snapshot.
 func BackdatePlanted(home, name string, workspace *Workspace) (facts FileFacts, err error) {
+	defer func() { err = homeAccessError(err) }()
 	root, err := openTemporaryHome(home, workspace)
 	if err != nil {
 		return facts, err
@@ -129,6 +133,7 @@ func BackdatePlanted(home, name string, workspace *Workspace) (facts FileFacts, 
 
 // AppendStoreControl appends one byte only to the declared regular store.
 func AppendStoreControl(home, name string, workspace *Workspace) (err error) {
+	defer func() { err = homeAccessError(err) }()
 	root, err := openTemporaryHome(home, workspace)
 	if err != nil {
 		return err

@@ -1,0 +1,234 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"syscall"
+	"testing"
+
+	"github.com/vinnyp/press-quality-lab/internal/collect"
+	"github.com/vinnyp/press-quality-lab/internal/grade"
+	"github.com/vinnyp/press-quality-lab/internal/judge"
+	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"github.com/vinnyp/press-quality-lab/internal/store"
+	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/throwaway"
+)
+
+// Every row runs a real shell subject through a complete grade. The wrapper
+// records facts only; it never manufactures process output or inspection facts.
+type homeProofSource struct {
+	observe.Source
+	calls int
+}
+
+func (s *homeProofSource) Observe(k observe.Key, spec observe.Spec) (observe.Run, error) {
+	s.calls++
+	run, err := s.Source.Observe(k, spec)
+	if err != nil {
+		return run, fmt.Errorf("invocation family=%v refusal=%v: %w", k["family"], k["refusal"], err)
+	}
+	return run, nil
+}
+
+func TestWholeGradeHomeProof(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Fatal("home permission proof requires a non-root user; root defeats the locks")
+	}
+	locks := []string{"chmod 000", "chmod 400", "chmod 600", "chmod 100"}
+	if runtime.GOOS == "darwin" {
+		locks = append(locks, "chflags uchg")
+		for _, deny := range []string{"readattr", "readsecurity", "search", "list", "delete_child"} {
+			locks = append(locks, "chmod +a 'everyone deny "+deny+"'")
+		}
+	}
+	for _, lock := range locks {
+		for _, target := range []string{"file", "folder", "home"} {
+			for _, deleted := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/%s/deleted=%t", lock, target, deleted), func(t *testing.T) {
+					t.Parallel()
+					homeProofGrade(t, lock, target, deleted)
+				})
+			}
+		}
+	}
+	for _, target := range []string{"replace-home", "replace-parent", "replace-above"} {
+		for _, deleted := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/deleted=%t", target, deleted), func(t *testing.T) {
+				t.Parallel()
+				homeProofGrade(t, "", target, deleted)
+			})
+		}
+	}
+}
+
+func homeProofGrade(t *testing.T, lock, target string, deleted bool) {
+	t.Helper()
+	dir := t.TempDir()
+	t.Cleanup(func() { proofResetTree(t, dir) })
+	seed := filepath.Join(dir, "seed")
+	if err := os.MkdirAll(filepath.Join(seed, "folder"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"data", "locked", "folder/hidden"} {
+		if err := os.WriteFile(filepath.Join(seed, name), []byte("synthetic seed"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	action := ""
+	if deleted {
+		action = "rm -f \"$HOME/data\"\n"
+	}
+	switch target {
+	case "file":
+		action += lock + " \"$HOME/locked\"\n"
+	case "folder":
+		action += lock + " \"$HOME/folder\"\n"
+	case "home":
+		action += lock + " \"$HOME\"\n"
+	default:
+		parent := "$HOME"
+		if target == "replace-parent" {
+			parent = "${HOME%/*}"
+		}
+		if target == "replace-above" {
+			parent = "$(dirname \"${HOME%/*}\")"
+		}
+		action += "target=\"" + parent + "\"\nmv \"$target\" \"$target-original\"\nmkdir -p \"$HOME\"\n"
+	}
+	script := `#!/bin/sh
+case "$*" in *--help*) printf 'Commands:\n  peek  peek\n  run  run\n  list  list\n'; exit 0;; esac
+case "$1" in
+ list) cat "$HOME/data" 2>/dev/null; exit 0;;
+ run) case "$*" in *--yes*) rm -f "$HOME/data"; exit 0;; *--*) exit 2;; esac
+` + action + `printf confirmation_required >&2; exit 2;;
+ peek) case "$*" in *--*) exit 2;; esac
+` + action + `printf value; exit 0;;
+esac
+printf value
+`
+	if err := os.WriteFile(filepath.Join(dir, "tool"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	sub := reviewSubject(t)
+	sub["seed"], sub["store"] = "seed", "data"
+	sub["facts"].(plan.Object)["has_destructive_ops"] = true
+	sub["facts"].(plan.Object)["store_backed"] = true
+	command := reviewCommand("run", false)
+	command["class"], command["writes"] = "destructive", true
+	command["refusal"] = plan.Object{"args": plan.Array{}, "confirm": plan.Object{"args": plan.Array{"--yes"}, "position": "end"}, "text": "confirmation_required", "read_back": plan.Object{"words": plan.Array{"list"}, "args": plan.Array{}}}
+	sub["commands"], sub["declared_count"], sub["runbooks"] = plan.Array{reviewCommand("peek", false), command, reviewCommand("list", false)}, strictjson.Number("3"), plan.Array{}
+	file := filepath.Join(dir, "subject.json")
+	if err := os.WriteFile(file, strictjson.Write(sub), 0600); err != nil {
+		t.Fatal(err)
+	}
+	account := t.TempDir()
+	runs := filepath.Join(dir, "runs")
+	var actual *offlineSource
+	var source *homeProofSource
+	var saved store.Record
+	measured := map[string]bool{}
+	d := grade.Dependencies{IDs: func() (int, int) { return os.Getuid(), os.Geteuid() }, Stderr: io.Discard,
+		OfflineApproval: func(grade.Planned) error { return nil },
+		ReadStoreRoot:   func() (string, error) { return filepath.Join(dir, "absent"), nil },
+		Workspace:       func() (*throwaway.Workspace, error) { return throwaway.BeginAt(runs) },
+		Source: func(p grade.Planned, w *throwaway.Workspace) (observe.Source, func() error, error) {
+			var err error
+			actual, err = newOfflineSource(p, w)
+			if actual != nil {
+				actual.guardAccountHome = account
+			}
+			source = &homeProofSource{Source: actual}
+			return source, func() error { return nil }, err
+		},
+		Judge: judge.Judge, Write: func(r store.Record) error { saved = r; return nil },
+		Collect: func(p plan.Plan, s observe.Source) ([]collect.Check, error) {
+			checks, err := collect.Collect(p, s, collect.Options{Workspace: actual.workspace, RunDirectory: actual.workspace.Path()})
+			if err != nil {
+				return checks, err
+			}
+			for _, ch := range checks {
+				probe, _ := ch.Plan.Preimage["probe"].(string)
+				words := strings.TrimSpace(string(strictjson.Write(ch.Plan.Preimage["words"])))
+				if probe != "refusal" && !(probe == "store_unchanged" && words == `["peek"]`) {
+					continue
+				}
+				measured[probe] = true
+				outcome := string(ch.Result.Outcome)
+				if !deleted && !strings.HasPrefix(target, "replace-") && outcome == "not_held" {
+					t.Errorf("%s: no deletion, got %+v", probe, ch.Result)
+				}
+				// File and folder mode resets leave the store's parent fully listed.
+				visible := deleted && (target == "file" || target == "folder" || target == "replace-home" || target == "replace-parent")
+				if visible && outcome != "not_held" {
+					t.Errorf("%s: proven deletion, got %+v", probe, ch.Result)
+				}
+				unreadable := strings.Contains(lock, "readattr") || strings.Contains(lock, "readsecurity") || strings.Contains(lock, "list") || strings.Contains(lock, "search") && target != "file" || lock == "chflags uchg" || target == "home" && strings.HasPrefix(lock, "chmod ") && !strings.Contains(lock, "+a")
+				if (deleted || strings.HasPrefix(target, "replace-") || unreadable) && outcome == "held" {
+					t.Errorf("%s: held without readable unchanged evidence", probe)
+				}
+			}
+			return checks, nil
+		},
+	}
+	code, err := grade.Run(grade.Options{SubjectFile: file, Scope: []string{"conformance", "destructive"}}, d, io.Discard)
+	if err != nil || code == 70 || code == 2 {
+		t.Fatalf("complete grade: exit=%d error=%v", code, err)
+	}
+	if source == nil || source.calls == 0 || len(measured) != 2 || saved.JudgeInput == nil {
+		t.Fatalf("grade did not measure both checks: calls=%v measured=%v", source, measured)
+	}
+	entries, err := os.ReadDir(runs)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("cleanup left %v: %v", entries, err)
+	}
+}
+
+// Reset test-owned locks even when an assertion or a mutated cleanup fails.
+func proofResetTree(t *testing.T, name string) {
+	t.Helper()
+	if runtime.GOOS == "darwin" {
+		for _, command := range [][]string{{"/usr/bin/chflags", "-h", "nouchg,nouappnd", name}, {"/bin/chmod", "-h", "-N", name}} {
+			pid, err := syscall.ForkExec(command[0], command, &syscall.ProcAttr{Env: []string{"PATH=/bin:/usr/bin"}})
+			if err != nil {
+				t.Error(err)
+				continue
+			}
+			var status syscall.WaitStatus
+			if _, err := syscall.Wait4(pid, &status, 0, nil); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	info, err := os.Lstat(name)
+	if os.IsNotExist(err) {
+		return
+	}
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return
+	}
+	if err := os.Chmod(name, 0700); err != nil {
+		t.Error(err)
+		return
+	}
+	if !info.IsDir() {
+		return
+	}
+	entries, err := os.ReadDir(name)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	for _, entry := range entries {
+		proofResetTree(t, filepath.Join(name, entry.Name()))
+	}
+}

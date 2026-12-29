@@ -15,7 +15,7 @@ var ErrWorkspaceUnavailable = errors.New("workspace unavailable")
 func (w *Workspace) Child() (_ *Workspace, err error) {
 	root, err := w.openRoot()
 	if err != nil {
-		return nil, errors.Join(ErrWorkspaceUnavailable, err)
+		return nil, homeAccessError(err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	var name string
@@ -24,7 +24,7 @@ func (w *Workspace) Child() (_ *Workspace, err error) {
 		if err := root.Mkdir(name, 0700); errors.Is(err, os.ErrExist) {
 			continue
 		} else if err != nil {
-			return nil, err
+			return nil, homeAccessError(err)
 		}
 		break
 	}
@@ -51,7 +51,7 @@ func (w *Workspace) temporaryDirectory() (string, error) {
 func (w *Workspace) temporaryFile() (_ *os.File, err error) {
 	root, err := w.openRoot()
 	if err != nil {
-		return nil, errors.Join(ErrWorkspaceUnavailable, err)
+		return nil, homeAccessError(err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	name := "pql-file-" + rand.Text()

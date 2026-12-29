@@ -54,6 +54,7 @@ type Result struct {
 	ExitCode                   int
 	Signal                     syscall.Signal
 	CouldNotStart, CopyChanged bool
+	HomeUnavailable            bool
 	Timing                     Timing
 	EngineKilled               bool
 	StdoutCut, StderrCut       bool
@@ -109,6 +110,10 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 		return result, fmt.Errorf("home must be inside workspace")
 	}
 	home, e := s.Workspace.ResolveHome(filepath.Join(s.Workspace.Path(), relative))
+	if errors.Is(e, throwaway.ErrWorkspaceUnavailable) {
+		result.HomeUnavailable = true
+		return result, nil
+	}
 	if e != nil {
 		return result, e
 	}

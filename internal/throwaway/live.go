@@ -39,6 +39,7 @@ func (w *Workspace) LiveHome(seed string) (_ string, err error) {
 
 // PrepareLiveHome creates missing XDG directories and a new empty temporary directory.
 func PrepareLiveHome(home string, workspace *Workspace) (err error) {
+	defer func() { err = homeAccessError(err) }()
 	root, err := makeHomeRoot(home, workspace)
 	if err != nil {
 		return err

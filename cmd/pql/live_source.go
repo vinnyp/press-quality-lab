@@ -691,11 +691,11 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 		}
 	}
 	if s.process.Workspace != nil && spec.HomePath != "" {
-		root, e := s.process.Workspace.OpenHome(spec.HomePath)
-		if e != nil {
+		_, e := s.process.Workspace.ResolveHome(spec.HomePath)
+		if errors.Is(e, throwaway.ErrWorkspaceUnavailable) {
 			return unreadableHomeRun(spec), nil
 		}
-		if e = root.Close(); e != nil {
+		if e != nil {
 			return observe.Run{}, e
 		}
 	}
