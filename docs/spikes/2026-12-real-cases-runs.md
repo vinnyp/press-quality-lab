@@ -2,12 +2,12 @@
 
 Unit U13 of `docs/plans/2026-12-28-1441-refactor-simplify-grading-and-specs-plan.md` makes the real offline cases part of the required check `cases`. They must first meet the pass rule of unit U3 on the pull request that adds them (#104). `docs/spikes/2026-12-real-run-trial.md` met that rule for the calls the cases make. It compared evidence and measured no grade, so the rule is applied again here to whole grades.
 
-**Result so far:** the second attempt is under way, with 20 of 30 runs done and all of them clean. The first attempt ended at its first run, on a test outside these jobs. This file is completed when the count is.
+**Result:** passed at the second attempt, on 2026-12-30. All 30 runs of that attempt were clean. The first attempt ended at its first run, on a test outside these jobs.
 
 | Rule | Limit | Seen |
 |---|---|---|
-| Clean runs in a row | 30 | 20 |
-| Time of the longest `real-cases-part` job | 18 minutes or less in each run | 2.1 to 2.4 minutes, median 2.2 |
+| Clean runs in a row | 30 | 30 |
+| Time of the longest `real-cases-part` job | 18 minutes or less in each run | 2.0 to 2.6 minutes, median 2.2 |
 | Median whole CI run | 24.6 minutes or less | 20.8 minutes over 10 runs, from 18.2 to 29.3 |
 | Whole runs over 25 minutes | a `real-cases` job is not the last to finish | 2 runs, number 5 (26.9 min) and number 9 (29.3 min). In both, `cases-part (kits-2)` was the slowest job and `cases` finished last |
 
@@ -44,7 +44,7 @@ The failure was outside the jobs being counted. It still ended the attempt, beca
 
 ## Attempt 2
 
-All of them so far are attempts of one CI run, on commit `551f8d19`. The last 10 need a new CI run, because GitHub allows about 50 attempts of one run and these have used them. In each run, 310 cases were on disk and 310 were evaluated, once each. No test was skipped and none failed. "Alone" means that only these jobs were run again, one part after another.
+Runs 1 to 20 are attempts of one CI run, on commit `551f8d19`. Runs 21 to 30 are on commit `5fe8df71`, which adds only this file: GitHub allows about 50 attempts of one run, and the first 20 had used them. In each run, 310 cases were on disk and 310 were evaluated, once each. No test was skipped and none failed. "Alone" means that only these jobs were run again, one part after another.
 
 | Run | Parts | Longest part | Whole run | Last job to finish | Slowest job |
 |---|---|---|---|---|---|
@@ -68,6 +68,18 @@ All of them so far are attempts of one CI run, on commit `551f8d19`. The last 10
 | 18 | [1](https://github.com/vinnyp/press-quality-lab/actions/runs/52674923403/job/163152382514), [2](https://github.com/vinnyp/press-quality-lab/actions/runs/52674923403/job/163154235995), [3](https://github.com/vinnyp/press-quality-lab/actions/runs/52674923403/job/163155691999), [4](https://github.com/vinnyp/press-quality-lab/actions/runs/52674923403/job/163157159697) | 2.2 min | alone |  |  |
 | 19 | [1](https://github.com/vinnyp/press-quality-lab/actions/runs/52674923403/job/163158640706), [2](https://github.com/vinnyp/press-quality-lab/actions/runs/52674923403/job/163160102301), [3](https://github.com/vinnyp/press-quality-lab/actions/runs/52674923403/job/163161601128), [4](https://github.com/vinnyp/press-quality-lab/actions/runs/52674923403/job/163163054297) | 2.3 min | alone |  |  |
 | 20 | [1](https://github.com/vinnyp/press-quality-lab/actions/runs/52674923403/job/163164954450), [2](https://github.com/vinnyp/press-quality-lab/actions/runs/52674923403/job/163166837097), [3](https://github.com/vinnyp/press-quality-lab/actions/runs/52674923403/job/163168700086), [4](https://github.com/vinnyp/press-quality-lab/actions/runs/52674923403/job/163170177636) | 2.4 min | alone |  |  |
+| 21 | [1](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163186847640), [2](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163187962754), [3](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163189872852), [4](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163191372060) | 2.2 min | alone |  |  |
+| 22 | [1](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163192892206), [2](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163194387414), [3](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163195869076), [4](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163197345373) | 2.3 min | alone |  |  |
+| 23 | [1](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163199238246), [2](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163200702687), [3](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163202190563), [4](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163203651734) | 2.0 min | alone |  |  |
+| 24 | [1](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163205133176), [2](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163206590607), [3](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163208477859), [4](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163209943917) | 2.2 min | alone |  |  |
+| 25 | [1](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163211394712), [2](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163212847448), [3](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163214296881), [4](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163216142027) | 2.3 min | alone |  |  |
+| 26 | [1](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163217640574), [2](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163219550413), [3](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163221478620), [4](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163222968915) | 2.5 min | alone |  |  |
+| 27 | [1](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163224455194), [2](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163225912252), [3](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163227361833), [4](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163228829287) | 2.0 min | alone |  |  |
+| 28 | [1](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163230267864), [2](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163231700663), [3](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163233520158), [4](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163234964230) | 2.3 min | alone |  |  |
+| 29 | [1](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163236427319), [2](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163238246841), [3](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163240086526), [4](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163241535599) | 2.6 min | alone |  |  |
+| 30 | [1](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163242994979), [2](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163244413528), [3](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163245839984), [4](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/job/163247645591) | 2.2 min | alone |  |  |
+
+Run [52723599399, attempt 1](https://github.com/vinnyp/press-quality-lab/actions/runs/52723599399/attempts/1) comes between runs 20 and 21. It is the whole CI run that the last 10 are re-runs of. Every job in it succeeded, in 20.9 minutes, and it is not counted among the 30.
 
 ## What this does and does not show
 
