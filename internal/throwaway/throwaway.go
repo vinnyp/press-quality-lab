@@ -68,7 +68,7 @@ func (w *Workspace) Path() string { return w.path }
 func (w *Workspace) Remove() (err error) {
 	w.lifetime.Lock()
 	defer w.lifetime.Unlock()
-	if w.removed {
+	if w.removed || w.identity == nil {
 		if _, e := os.Lstat(w.path); errors.Is(e, os.ErrNotExist) {
 			return nil
 		}
@@ -117,6 +117,7 @@ func (w *Workspace) closeIdentities() error {
 		err = errors.Join(err, w.identityDirectory.Close())
 		w.identityDirectory = nil
 	}
+	w.identity = nil
 	return err
 }
 

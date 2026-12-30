@@ -13,6 +13,11 @@ func chmodHomeEntry(root *os.Root, name string, mode os.FileMode) (err error) {
 }
 
 func chmodHomeEntryWith(root *os.Root, name string, mode os.FileMode, beforeChange func()) (err error) {
+	return chmodHomeEntryExpectedWith(root, name, mode, nil, beforeChange)
+}
+
+// An expected identity must match the pinned inode before its mode is changed.
+func chmodHomeEntryExpectedWith(root *os.Root, name string, mode os.FileMode, expected os.FileInfo, beforeChange func()) (err error) {
 	if err := checkHomeDevice(root, name, nil); err != nil {
 		return err
 	}
@@ -28,7 +33,7 @@ func chmodHomeEntryWith(root *os.Root, name string, mode os.FileMode, beforeChan
 	if err != nil {
 		return err
 	}
-	if info.Mode()&os.ModeSymlink != 0 {
+	if info.Mode()&os.ModeSymlink != 0 || expected != nil && !os.SameFile(expected, info) {
 		return errHomeUnreadable
 	}
 	if beforeChange != nil {

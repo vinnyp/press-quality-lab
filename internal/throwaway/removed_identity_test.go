@@ -54,8 +54,38 @@ func TestKeptWorkspaceStaysHeld(t *testing.T) {
 		if err != nil || !os.SameFile(held, w.identity) {
 			t.Fatal("the kept directory is no longer held:", err)
 		}
-		if child.identityDirectory != nil {
-			t.Fatal("the removed child is still held")
+		if child.identityDirectory != nil || child.identity != nil {
+			t.Fatal("the removed child retained its descriptor or identity")
+		}
+		if err := child.Remove(); err != nil {
+			t.Fatal("missing child removal:", err)
+		}
+
+	}
+}
+
+func TestParentRemovalClearsDescendantIdentities(t *testing.T) {
+	w, err := Create(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := w.Child()
+	if err != nil {
+		t.Fatal(err)
+	}
+	grandchild, err := child.Child()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Remove(); err != nil {
+		t.Fatal(err)
+	}
+	for _, descendant := range []*Workspace{child, grandchild} {
+		if descendant.identity != nil || descendant.identityDirectory != nil {
+			t.Fatal("descendant retained its descriptor or identity")
+		}
+		if err := descendant.Remove(); err != nil {
+			t.Fatal("missing descendant removal:", err)
 		}
 	}
 }

@@ -13,6 +13,8 @@ import (
 type budget struct {
 	device              deviceReader
 	beforeDirectoryOpen func(int, string)
+	beforeCleanupOpen   func(int, string)
+	beforeCleanupChange func(int, string)
 	remaining           int
 	deadline            time.Time
 	now                 func() time.Time
@@ -39,7 +41,7 @@ func removeWalkEntry(parent *os.Root, name string, b *budget, expected ...os.Fil
 		return errHomeUnreadable
 	}
 	if info.IsDir() {
-		if err = restoreMode(parent, name); err != nil {
+		if err = restoreCleanupMode(parent, name, info, b); err != nil {
 			return err
 		}
 		if b.beforeDirectoryOpen != nil {
@@ -111,7 +113,19 @@ func prepareRunCleanup(parent *os.Root, name string, expected os.FileInfo, b *bu
 	if expected == nil || !info.IsDir() || !os.SameFile(expected, info) {
 		return errHomeUnreadable
 	}
-	return nil
+	return restoreCleanupMode(parent, name, info, b)
+}
+
+// The lookup precedes the seam; the helper pins and compares before chmod.
+func restoreCleanupMode(parent *os.Root, name string, expected os.FileInfo, b *budget) error {
+	if b.beforeCleanupOpen != nil {
+		b.beforeCleanupOpen(0, name)
+	}
+	return chmodHomeEntryExpectedWith(parent, name, 0700, expected, func() {
+		if b.beforeCleanupChange != nil {
+			b.beforeCleanupChange(0, name)
+		}
+	})
 }
 
 func clearOwnedCleanupDirectory(dir *os.File) error { return dir.Chmod(0700) }
