@@ -72,7 +72,9 @@ A file is rejected when a command has `"changes_remote": false` and its `live` e
 
 The made-up flag and the very long argument that `pql` adds are set aside first. Help was *read in full* when the help request exited 0, printed something and was not cut.
 
-So declare `takes_arguments` on a command that has subcommands and also takes its own arguments. Its only value is `true`. A tool that runs a subcommand that its help never names is not caught.
+So declare `takes_arguments` on a command that has subcommands and also takes its own arguments. Its only value is `true`. A subcommand is not caught when the help never names it, or names it in a form `pql` does not read. That call then counts as local under rule 3, and **it runs**.
+
+`pql` reads subcommands only from the indented lines under one of these headings, written exactly so at the start of a line: `Available Commands:`, `Additional Commands:`, any heading that ends in ` Commands:`, `COMMANDS:`, `Commands:` or `SUBCOMMANDS:`. Python's `argparse` lists them under `positional arguments:`, which `pql` does not read. For such a tool, declare every subcommand as its own command with its own `changes_remote`, or set `"changes_remote": true` on the command that holds them.
 
 ### A worked example
 
