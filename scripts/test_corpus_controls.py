@@ -494,7 +494,7 @@ class SplitExportTests(unittest.TestCase):
                 self.assertEqual(exporter.main(), 0)
             mapping = json.loads((root / 'map.json').read_text())
             self.assertEqual({entry['id'] for entry in mapping['cases'].values()}, expected)
-            self.assertEqual(len(list((root / 'out/cases').iterdir())), 281)
+            self.assertEqual(len(list((root / 'out/cases').iterdir())), 309)
             self.assertTrue((root / 'out/spec/isolation.md').is_file())
             self.assertFalse((root / 'out/spec/confinement.md').exists())
             output = io.StringIO()
