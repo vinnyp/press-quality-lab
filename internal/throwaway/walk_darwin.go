@@ -152,15 +152,21 @@ func prepareCheckedCleanupAt(parent int, name string, st unix.Stat_t, b *budget)
 	return unix.Fchmodat(parent, name, 0700, unix.AT_SYMLINK_NOFOLLOW)
 }
 
-func removeWalkEntry(parent *os.Root, name string, b *budget) (err error) {
+func removeWalkEntry(parent *os.Root, name string, b *budget, expected ...os.FileInfo) (err error) {
 	dir, err := parent.OpenFile(".", os.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW, 0)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, dir.Close()) }()
-	return removeAt(int(dir.Fd()), name, b)
+	if len(expected) > 0 && expected[0] != nil {
+		actual, e := parent.Lstat(name)
+		if e != nil || !os.SameFile(expected[0], actual) {
+			return errors.Join(errHomeUnreadable, e)
+		}
+	}
+	return removeAt(int(dir.Fd()), name, b, expected...)
 }
-func removeAt(parent int, name string, b *budget) (err error) {
+func removeAt(parent int, name string, b *budget, expected ...os.FileInfo) (err error) {
 	if err := b.check(true); err != nil {
 		return err
 	}
@@ -181,14 +187,30 @@ func removeAt(parent int, name string, b *budget) (err error) {
 			return e
 		}
 	}
-	if err := prepareCleanupAt(parent, name, b); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
+	st, statErr := cleanupStatAt(parent, name, b)
+	if errors.Is(statErr, os.ErrNotExist) {
+		return nil
+	}
+	if statErr != nil {
+		return statErr
+	}
+	if len(expected) > 0 && expected[0] != nil {
+		original, ok := expected[0].Sys().(*syscall.Stat_t)
+		if !ok || uint64(original.Dev) != uint64(st.Dev) || original.Ino != st.Ino {
+			return errHomeUnreadable
 		}
+	}
+	var parentStat unix.Stat_t
+	if err := unix.Fstat(parent, &parentStat); err != nil {
 		return err
 	}
-	var st unix.Stat_t
-	if err := unix.Fstatat(parent, name, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+	if !sameDevice(uint64(st.Dev), uint64(parentStat.Dev)) {
+		return errOtherDevice
+	}
+	if st.Mode&unix.S_IFMT != unix.S_IFDIR && st.Nlink > 1 {
+		return unix.Unlinkat(parent, name, 0)
+	}
+	if err := prepareCheckedCleanupAt(parent, name, st, b); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
@@ -211,6 +233,9 @@ func removeAt(parent int, name string, b *budget) (err error) {
 		statErr := errors.Join(unix.Fstat(parent, &parentStat), unix.Fstat(fd, &childStat))
 		if statErr != nil || !sameDevice(uint64(parentStat.Dev), uint64(childStat.Dev)) {
 			return errors.Join(errOtherDevice, statErr, dir.Close())
+		}
+		if childStat.Dev != st.Dev || childStat.Ino != st.Ino {
+			return errors.Join(errHomeUnreadable, dir.Close())
 		}
 		childErr := removeChildrenAt(dir, b)
 		if err := errors.Join(childErr, dir.Close()); err != nil {

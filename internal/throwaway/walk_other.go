@@ -11,13 +11,14 @@ import (
 )
 
 type budget struct {
-	device    deviceReader
-	remaining int
-	deadline  time.Time
-	now       func() time.Time
+	device              deviceReader
+	beforeDirectoryOpen func(int, string)
+	remaining           int
+	deadline            time.Time
+	now                 func() time.Time
 }
 
-func removeWalkEntry(parent *os.Root, name string, b *budget) (err error) {
+func removeWalkEntry(parent *os.Root, name string, b *budget, expected ...os.FileInfo) (err error) {
 	if err = b.check(true); err != nil {
 		return err
 	}
@@ -34,9 +35,15 @@ func removeWalkEntry(parent *os.Root, name string, b *budget) (err error) {
 	if err != nil {
 		return err
 	}
+	if len(expected) > 0 && expected[0] != nil && !os.SameFile(expected[0], info) {
+		return errHomeUnreadable
+	}
 	if info.IsDir() {
 		if err = restoreMode(parent, name); err != nil {
 			return err
+		}
+		if b.beforeDirectoryOpen != nil {
+			b.beforeDirectoryOpen(0, name)
 		}
 		root, openErr := openHomeRoot(parent, name)
 		if errors.Is(openErr, os.ErrNotExist) {
@@ -44,6 +51,15 @@ func removeWalkEntry(parent *os.Root, name string, b *budget) (err error) {
 		}
 		if openErr != nil {
 			return openErr
+		}
+		f, statErr := root.Open(".")
+		if statErr != nil {
+			return errors.Join(statErr, root.Close())
+		}
+		actual, statErr := f.Stat()
+		statErr = errors.Join(statErr, f.Close())
+		if statErr != nil || !os.SameFile(info, actual) {
+			return errors.Join(errHomeUnreadable, statErr, root.Close())
 		}
 		err = removeChildren(root, b)
 		err = errors.Join(err, root.Close())

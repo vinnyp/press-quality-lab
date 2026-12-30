@@ -808,6 +808,9 @@ func (c *Client) launch() (err error) {
 	if err != nil || !filepath.IsLocal(relative) || relative == "." {
 		return fmt.Errorf("MCP directory must be inside workspace")
 	}
+	if err := o.Workspace.PrepareStart(); err != nil {
+		return err
+	}
 	env := append([]string{}, o.Environment...)
 	childClosed := false
 	inR, inW, err := os.Pipe()

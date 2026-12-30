@@ -64,7 +64,11 @@ func removeEntry(parent *os.Root, name string, b *budget, expected ...os.FileInf
 		}
 		return failures
 	}
-	err = removeWalkEntry(parent, name, b)
+	info, statErr := dir.Stat()
+	if statErr != nil {
+		return statErr
+	}
+	err = removeWalkEntry(parent, name, b, info)
 	if err != nil && len(data) > 0 {
 		fd, restoreErr := openAt(int(dir.Fd()), ".process-pending", syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0600)
 		if errors.Is(restoreErr, os.ErrExist) {
