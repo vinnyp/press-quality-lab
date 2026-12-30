@@ -486,7 +486,7 @@ class SplitExportTests(unittest.TestCase):
         offline = current
         expected = {json.loads(p.read_text())['id'] for p in (offline / 'cases').glob('*/case.json')
                     if json.loads(p.read_text())['input'].get('mode') == 'offline'}
-        self.assertEqual(len(expected), 281)
+        self.assertEqual(len(expected), 309)
         with tempfile.TemporaryDirectory(prefix='pql-split-export-') as temporary:
             root = Path(temporary)
             arguments = ['collection-export.py', '--kit', str(current), '--cases', str(current / 'cases')]
