@@ -11,8 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 // Cross-check the linux/amd64 linker's ordered init tasks on any host. The Linux
@@ -23,7 +21,7 @@ func TestLinuxInitialisationTasks(t *testing.T) {
 	t.Setenv("GOOS", "linux")
 	t.Setenv("GOARCH", "amd64")
 	t.Setenv("CGO_ENABLED", "0")
-	suitebuild.Build(t, "cmd/pql", "", path)
+	CachedPackageBuild(t, "cmd/pql", "", path)
 	f, err := elf.Open(path)
 	if err != nil {
 		t.Fatal(err)

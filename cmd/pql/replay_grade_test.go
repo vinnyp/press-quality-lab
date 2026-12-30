@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -255,6 +254,6 @@ func TestReplayPlaceholderBinaryNotRefused(t *testing.T) {
 func replayGradeBinary(t *testing.T) string {
 	t.Helper()
 	path := frontBinary(t, "scripted", false)
-	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(filepath.Dir(path), "pql-relay"))
+	CachedPackageBuild(t, "cmd/pql-relay", "scripted", filepath.Join(filepath.Dir(path), "pql-relay"))
 	return path
 }

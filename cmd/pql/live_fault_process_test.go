@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/decide"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/livecapture"
@@ -594,7 +593,7 @@ func liveFaultFixture(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = suitebuild.CompileTest(root, "cmd/pql", "scripted", binary, nil); err != nil {
+	if err = CachedCompileTest(root, "cmd/pql", "scripted", binary, nil); err != nil {
 		t.Fatal(err)
 	}
 

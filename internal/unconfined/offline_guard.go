@@ -20,7 +20,12 @@ type OfflineGuard struct {
 // snapshot. An empty account override resolves the engine user's account.
 func NewOfflineGuard(store string, configs []string, account string) *OfflineGuard {
 	if account == "" {
-		account, _ = userHome()
+		var err error
+		account, err = userHome()
+		if err != nil {
+			// An unresolved home is unreadable, so the guard cannot confirm it.
+			account = ""
+		}
 	}
 	return offlineGuardAt([]string{os.Getenv("HOME"), account}, store, configs)
 }

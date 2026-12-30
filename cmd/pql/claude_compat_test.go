@@ -29,7 +29,6 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/agent"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/gateway"
 	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
@@ -1351,7 +1350,7 @@ func TestClaudeOffline(t *testing.T) {
 	helper := buildPQL(t)
 	subject := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	native := filepath.Join(t.TempDir(), "standin")
-	suitebuild.Build(t, "cmd/pql/testdata/claudecompat", "", native)
+	CachedPackageBuild(t, "cmd/pql/testdata/claudecompat", "", native)
 	executableBytes, err := os.ReadFile(native)
 	if err != nil {
 		t.Fatal(err)

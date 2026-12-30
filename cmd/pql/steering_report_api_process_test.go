@@ -4,6 +4,7 @@ package main_test
 
 import (
 	"context"
+	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"net/http"
 	"net/http/httptest"
@@ -15,7 +16,6 @@ import (
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 func TestSteeringArrivingReports(t *testing.T) {
@@ -26,10 +26,10 @@ func TestSteeringArrivingReports(t *testing.T) {
 	}
 	dir := t.TempDir()
 	binary := filepath.Join(dir, "engine.test")
-	if err := suitebuild.CompileTest(root, "cmd/pql", "scripted", binary, nil); err != nil {
+	if err := pql.CachedCompileTest(root, "cmd/pql", "scripted", binary, nil); err != nil {
 		t.Fatal(err)
 	}
-	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
+	pql.CachedPackageBuild(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
 	subject := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	for _, scenario := range []string{"before", "exchange_after", "refusal_after", "relay_between"} {
 		t.Run(scenario, func(t *testing.T) {

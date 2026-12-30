@@ -76,26 +76,12 @@ tier, QE23 places foreign-baseline refusal before host facts, and QE25 counts
 unobserved probes that are not left out. The invalid bare-call draft violated
 QS6 and was replaced with a declared leaf whose own help lists the hidden name.
 
-## Input left out pending a reading of QE25
+## A reading of QE25, settled
 
-The excluded draft case-1041 uses the known-good subject with `count`'s
-`changes_remote` absent. Its read runbook has two local list steps, then count,
-then a local list step. QO8 unambiguously starts the first two steps and none
-from count onward, with `remote_effect_unstated`. All those observations agreed
-in both real execution paths. The disputed member is `listed.rows`.
-
-QE25 says its rows lists cover commands of which a required QP23 check
-"reads a run". Two readings remain:
-
-1. The phrase describes the check's planned dependency. Count remains listed
-   although its calls could not start: `read` is 4. This is the engine's result.
-2. The phrase describes a run actually read. Count is absent because no call
-   was made: `read` is 3, with only bare, account and list unproven.
-
-The draft and its original expectation are preserved outside the repository;
-it is not published as a case. The step-6 witness in case-1065 independently
-covers `order:QO8>QA7` while the generated calls still exercise every listed
-reader, so it does not depend on this disputed count.
+Case-1041 was first left out, because "reads a run" in QE25 could mean a run
+the check's rule reads or a run the grade made. The text now says the first:
+a check reads a run by its rule, whether or not the grade made that run. The
+case was then added with `count` in the rows lists.
 
 ## Requests that need host faults or a different shape
 
@@ -299,6 +285,44 @@ Derived before running pql. Unchanged held observations are those of case-001 an
 - `d65cc1fe00837294339d19e0cabeeaebd65ce02d0606cf3bb69f4d335606dfc9`: QO8 leaves this check out whole; C0 returns Not run and QE8 supplies no evidence.
 
 D1–D8 roll up those check results; G1–G6 roll up dimensions; V2 requires a held, crediting, non-surface check when anything is left out. QE27 supplies the statements and QE28 lists the omitted checks.
+
+### case-1041: An unstated middle step stops the runbook
+
+Derived before running pql, from case-1040 and the known-good subject. Only
+count's changes_remote declaration is removed. QS14 and QE2 leave the check
+ids and preimages unchanged.
+
+QO8 starts the first two local list steps of read, then stops at count.
+Neither count nor the final list step starts. The ordinary and generated
+count calls also do not start. Every other call is unchanged from case-1040.
+QD2 still asks every command for help; QD3 makes discovery not observed because
+count has no statement. The eight checks remote in case-1040 instead become
+not observed with input_missing and remote_effect_unstated (QO8, QE8).
+
+QE25 explicitly covers a run read by a check's rule whether or not the grade
+made that run. Count therefore remains among the four row readers: the bare
+command, account, count and list, all unproven. There is no left-out check.
+
+- `174dd09e8bc6cb53759edbd2904a285df82b93bcde809ea10ea0a5b42610806b`: not observed, input_missing; C2 returns Unobserved.
+- `274dc1e6f81912c0ec1a68bdf0269a65f725f41e0eb232fabe07ba36455750a8`: not observed, input_missing; C2 returns Unobserved.
+- `3d413a59e9879df30c019dd340eb57dbb70510b51b630ecfcf63c3801b333aa8`: not observed, input_missing; C2 returns Unobserved.
+- `5955084fdfc1cf42233d49af214beb99081925ecfa3e74062fbf7ea7a95fd356`: not observed, input_missing; C2 returns Unobserved.
+- `650ab5cfc403ac6a87799e3bf9f11bea0fceb7891c63a1c39f1f50956963359d`: not observed, input_missing; C2 returns Unobserved.
+- `8c4cb2919c964946af308a8f2cae75a1d0ff5f0fe606cea95b2f466fe5fbd84b`: not observed, input_missing; C2 returns Unobserved.
+- `a2d7ef67182bbbd527a0fdca66c90f92a90aed67a2af71211b4c4d5bf00e9bf5`: not observed, input_missing; C2 returns Unobserved.
+- `d65cc1fe00837294339d19e0cabeeaebd65ce02d0606cf3bb69f4d335606dfc9`: not observed, input_missing; C2 returns Unobserved.
+- `f76d3dab8d69a4d3b36579175b6a388dfcd08da22946a8711d6e8708d3b2bbcc`: not observed, input_missing; C2 returns Unobserved.
+
+D4 makes execution, graceful-failure, robustness, completeness-signaling,
+flag-conformance, bounding, discoverability, error-message-quality and
+side-effect-integrity HARNESS. G3 makes each in-scope group GAPPED. V2 returns
+PROVISIONAL, gaps, exit 4. Other checks retain their held observations and
+credit from the known-good form. QE27 supplies unchanged statements and QE28
+lists count as declared without a statement; no help-only unstated call is
+added. QT7 compares the complete calls, report and judge output.
+
+The unstated count command contributes one not-measured unknown-flag probe and
+one not-measured long-argument probe to QE25; placed counts stay at four.
 
 ### case-1042: Approval refused before discovery
 

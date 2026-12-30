@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -37,9 +36,9 @@ func frontBinary(t *testing.T, tags string, relay bool) string {
 	t.Setenv("CGO_ENABLED", "0")
 	dir := t.TempDir()
 	p := filepath.Join(dir, "pql")
-	suitebuild.Build(t, "cmd/pql", tags, p)
+	CachedPackageBuild(t, "cmd/pql", tags, p)
 	if relay {
-		suitebuild.Build(t, "cmd/pql-relay", tags, filepath.Join(dir, "pql-relay"))
+		CachedPackageBuild(t, "cmd/pql-relay", tags, filepath.Join(dir, "pql-relay"))
 	}
 	return p
 }

@@ -16,7 +16,7 @@ import (
 func buildPQL(t *testing.T) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "pql")
-	suitebuild.Build(t, "cmd/pql", "", binary)
+	CachedPackageBuild(t, "cmd/pql", "", binary)
 	return binary
 }
 func TestHiddenProtocol(t *testing.T) {
@@ -78,5 +78,39 @@ func TestBuilderEnvironment(t *testing.T) {
 	}
 	if len(flags) != 1 || flags[0] != "GOFLAGS=-mod=readonly" {
 		t.Fatalf("builder inherited GOFLAGS: %q", flags)
+	}
+
+	// An unset Go cache must keep its original location when fixture HOME changes.
+	t.Setenv("GOMODCACHE", "")
+	t.Setenv("GOCACHE", "")
+	beforeMod := suitebuild.Env(t, "GOMODCACHE")
+	beforeBuild := suitebuild.Env(t, "GOCACHE")
+	preserveBuildCaches(t)
+	originalHome := os.Getenv("HOME")
+	t.Setenv("HOME", t.TempDir())
+	if os.Getenv("GOMODCACHE") != beforeMod || os.Getenv("GOCACHE") != beforeBuild {
+		t.Fatal("Go caches were not exported before fixture HOME changed")
+	}
+	// Keep Go's own telemetry out of the short-lived fixture home.
+	t.Setenv("HOME", originalHome)
+
+	// A caller may damage its own fixture without damaging a later cached build.
+	first := buildPQL(t)
+	second := filepath.Join(t.TempDir(), "nested", "pql")
+	CachedPackageBuild(t, "cmd/pql", "", second)
+	if first == second {
+		t.Fatal("test builds share their mutable output path")
+	}
+	if err := os.WriteFile(first, []byte("damaged fixture"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	output, err := exec.Command(second, "--help").CombinedOutput()
+	if err != nil || !strings.Contains(string(output), "Usage:") {
+		t.Fatalf("private cached executable: %v %s", err, output)
+	}
+	third := buildPQL(t)
+	output, err = exec.Command(third, "--help").CombinedOutput()
+	if err != nil || !strings.Contains(string(output), "Usage:") {
+		t.Fatalf("cached build was changed by a caller: %v %s", err, output)
 	}
 }

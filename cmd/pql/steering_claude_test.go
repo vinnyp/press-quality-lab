@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/agent"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -179,8 +178,8 @@ func (f claudeLaunchFixture) cleaned(t *testing.T) {
 func TestSteeringClaudeLaunch(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	controls := []string{launchInitialize, launchStatus, launchUsage}
 	t.Run("CopiedExecutable", func(t *testing.T) {
 		f := newClaudeLaunchFixture(t, binary, helper, "serve", controls)
@@ -370,9 +369,9 @@ const claudeResultLine = `{"type":"result","subtype":"success","is_error":false,
 func TestSteeringClaudeSend(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper, streamBinary := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper"), filepath.Join(dir, "stream")
-	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", streamBinary)
+	CachedPackageBuild(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", streamBinary)
 	for _, row := range []struct {
 		name, mode, stream, end string
 		custom                  bool
@@ -510,8 +509,8 @@ func TestSteeringClaudeSend(t *testing.T) {
 func TestSteeringClaudeSendConcurrentStop(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	for _, cancelled := range []bool{false, true} {
 		name := "Stop"
 		if cancelled {
@@ -572,8 +571,8 @@ func TestSteeringClaudeSendConcurrentStop(t *testing.T) {
 func TestSteeringClaudePromptFailure(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
 	if _, err := f.launch(t); err != nil {
 		t.Fatal(err)
@@ -592,8 +591,8 @@ func TestSteeringClaudePromptFailure(t *testing.T) {
 func TestSteeringClaudeTimeoutBufferedResult(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
 	f.agent.timeout = time.Second
 	scan := f.agent.scan
@@ -651,7 +650,7 @@ func (a trialClaude) Launch(ctx context.Context, o agent.LaunchOptions) (agent.S
 func TestSteeringClaudeArrivalDrain(t *testing.T) {
 	dir := t.TempDir()
 	binary := filepath.Join(dir, "stream")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
 	for _, mode := range []string{"call", "call_split"} {
 		for _, stopping := range []bool{false, true} {
 			name := mode + "_forward"
@@ -703,8 +702,8 @@ func TestSteeringClaudeArrivalDrain(t *testing.T) {
 func TestSteeringClaudeOversizedObservation(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
 	stream := `{"type":"system","padding":"` + strings.Repeat("x", 67108864) + `"}` + "\n"
 	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(stream), 0600)
@@ -736,7 +735,7 @@ func TestSteeringClaudeOversizedObservation(t *testing.T) {
 func TestSteeringClaudeLateCredential(t *testing.T) {
 	dir := t.TempDir()
 	binary := filepath.Join(dir, "stream")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
 	f := newClaudeLaunchFixture(t, binary, binary, "serve", []string{launchInitialize, launchStatus, launchUsage})
 	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(claudeResultLine), 0600)
 	writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), []byte(`{"stream_end":"term"}`), 0600)
@@ -764,8 +763,8 @@ func TestSteeringClaudeLateCredential(t *testing.T) {
 func TestSteeringClaudeEndDuringStop(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
 	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(claudeResultLine), 0600)
 	ready, release := make(chan struct{}), make(chan struct{})
@@ -827,8 +826,8 @@ func TestSteeringClaudeEndDuringStop(t *testing.T) {
 func TestSteeringClaudeTimeoutTermOutput(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "stream"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	for _, row := range []struct{ name, stream string }{
 		{"Result", claudeResultLine},
 		{"Synthetic", `{"type":"assistant","message":{"id":"m","model":"<synthetic>","content":[]}}` + "\n"},
@@ -860,8 +859,8 @@ func TestSteeringClaudeTimeoutTermOutput(t *testing.T) {
 func TestSteeringClaudeInterruptObservations(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "stream"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	for _, fixed := range []bool{false, true} {
 		name := "DuringTrial"
 		if fixed {
@@ -920,8 +919,8 @@ func TestSteeringClaudeInterruptObservations(t *testing.T) {
 func TestSteeringClaudeStandaloneStopBound(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "stream"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
 	writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), []byte(`{"stream_end":"ignore"}`), 0600)
 	if _, err := f.launch(t); err != nil {
@@ -943,8 +942,8 @@ func TestSteeringClaudeStandaloneStopBound(t *testing.T) {
 func TestSteeringClaudePartialWithoutEnd(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "stream"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
 	stream := "{}\n" + strings.Repeat("x", 67108865)
 	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(stream), 0600)
@@ -976,7 +975,7 @@ func TestSteeringClaudePartialWithoutEnd(t *testing.T) {
 
 func TestSteeringClaudeInterruptRows(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "stream")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
 	f := newClaudeLaunchFixture(t, binary, binary, "serve", nil)
 	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(`{"type":"assistant","message":{"id":"m","model":"synthetic-model","content":[]}}`+"\n"), 0600)
 	writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), []byte(`{"trial":true,"stream_end":"ignore"}`), 0600)
@@ -1007,9 +1006,9 @@ func TestSteeringClaudeInterruptRows(t *testing.T) {
 
 func TestSteeringClaudeOmittedCredentialAfterFixedEnd(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "stream")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
 	helper := filepath.Join(t.TempDir(), "helper")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage}, 60*time.Second)
 	writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), []byte(`{"stream_end":"exit"}`), 0600)
 	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte("{}\n"+strings.Repeat("x", (64<<20)+2)+"synthetic-claude-credential\n"), 0600)
@@ -1053,7 +1052,7 @@ func TestSteeringClaudeOmittedCredentialAfterFixedEnd(t *testing.T) {
 func TestSteeringClaudeSplitFrameTeardown(t *testing.T) {
 	dir := t.TempDir()
 	binary := filepath.Join(dir, "stream")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
 	assistant := `{"type":"assistant","message":{"id":"m","model":"<synthetic>","content":[{"type":"text","text":"x"}]}}` + "\n"
 	for _, row := range []struct {
 		name, mode, stream, end string

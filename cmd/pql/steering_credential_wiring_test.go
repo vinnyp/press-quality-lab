@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
 )
@@ -17,7 +16,7 @@ import (
 func TestSteeringClaudeCredentialWiring(t *testing.T) {
 	dir := t.TempDir()
 	binary := filepath.Join(dir, "stream")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
 	for _, name := range []string{"SplitStderr", "OmittedBeforeResult", "CredentialAfterResult", "Unterminated"} {
 		t.Run(name, func(t *testing.T) {
 			o := loggedTrialOptions(t)

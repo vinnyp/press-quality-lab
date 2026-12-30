@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
@@ -15,8 +14,8 @@ import (
 func TestSteeringProcessRecord(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "fake-claude"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "internal/corpusrunner/testdata/fake-claude", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	for _, name := range []string{"Started", "IsolationFailure", "BeforeStart", "WriteFailure"} {
 		t.Run(name, func(t *testing.T) {
 			controls := []string{launchInitialize, launchStatus, launchUsage}

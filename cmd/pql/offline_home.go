@@ -20,7 +20,10 @@ func (s *offlineSource) startHomeGuard() {
 		return
 	}
 	file := s.resolver.Planned.Subject
-	store, _ := file["store"].(string)
+	store := ""
+	if value, ok := file["store"].(string); ok {
+		store = value
+	}
 	configs := []string{}
 	if store != "" {
 		s.homeFacts.Compared = append(s.homeFacts.Compared, store)
@@ -35,9 +38,11 @@ func (s *offlineSource) startHomeGuard() {
 	}
 	s.homeFacts.NothingCompared = len(s.homeFacts.Compared) == 0
 	if _, exists := file["config_paths"]; !exists {
-		live, _ := file["live"].(strictjson.Object)
-		paths, _ := live["config_paths"].(strictjson.Array)
-		s.homeFacts.LiveConfigPathsUnused = len(paths) > 0
+		if live, ok := file["live"].(strictjson.Object); ok {
+			if paths, ok := live["config_paths"].(strictjson.Array); ok {
+				s.homeFacts.LiveConfigPathsUnused = len(paths) > 0
+			}
+		}
 	}
 	s.homeGuard = unconfined.NewOfflineGuard(store, configs, s.guardAccountHome)
 }

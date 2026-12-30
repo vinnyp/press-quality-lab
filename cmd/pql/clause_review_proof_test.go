@@ -47,8 +47,8 @@ printf value`
 				reviewWrite(t, filepath.Join(dir, "seed", "data"), "seeded data", 0600)
 				sub := reviewSubject(t)
 				sub["seed"], sub["store"] = "seed", "data"
-				sub["facts"].(plan.Object)["has_destructive_ops"] = true
-				sub["facts"].(plan.Object)["store_backed"] = true
+				requireFixtureType[plan.Object](t, sub["facts"])["has_destructive_ops"] = true
+				requireFixtureType[plan.Object](t, sub["facts"])["store_backed"] = true
 				command := reviewCommand("run", false)
 				command["class"], command["writes"] = "destructive", true
 				command["refusal"] = plan.Object{"args": plan.Array{}, "confirm": plan.Object{"args": plan.Array{"--yes"}, "position": "end"}, "text": "confirmation_required"}
@@ -123,7 +123,7 @@ printf value`, "")
 			sub := reviewSubject(t)
 			a, b := reviewStep("first", reviewCheck()), reviewStep("last", reviewCheck())
 			a["words"], b["words"] = plan.Array{"first", "--step"}, plan.Array{"last", "--step"}
-			b["checks"].(plan.Array)[0].(plan.Object)["expected"] = plan.Object{"computation": plan.Object{"argv": plan.Array{"compute"}, "budget_seconds": strictjson.Number("1"), "declared_files": plan.Array{}, "captures": plan.Array{}}}
+			requireFixtureType[plan.Object](t, requireFixtureType[plan.Array](t, b["checks"])[0])["expected"] = plan.Object{"computation": plan.Object{"argv": plan.Array{"compute"}, "budget_seconds": strictjson.Number("1"), "declared_files": plan.Array{}, "captures": plan.Array{}}}
 			sub["commands"], sub["declared_count"], sub["runbooks"] = plan.Array{reviewCommand("first", false), reviewCommand("last", false)}, strictjson.Number("2"), plan.Array{plan.Object{"name": "book", "steps": plan.Array{a, b}}}
 			seen := 0
 			code, _, err := reviewOffline(t, s, sub, t.TempDir(), t.TempDir(), func(checks []collect.Check) {

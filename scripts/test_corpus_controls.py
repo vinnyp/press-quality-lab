@@ -486,7 +486,7 @@ class SplitExportTests(unittest.TestCase):
         offline = current
         expected = {json.loads(p.read_text())['id'] for p in (offline / 'cases').glob('*/case.json')
                     if json.loads(p.read_text())['input'].get('mode') == 'offline'}
-        self.assertEqual(len(expected), 309)
+        self.assertEqual(len(expected), 310)
         with tempfile.TemporaryDirectory(prefix='pql-split-export-') as temporary:
             root = Path(temporary)
             arguments = ['collection-export.py', '--kit', str(current), '--cases', str(current / 'cases')]
@@ -494,7 +494,7 @@ class SplitExportTests(unittest.TestCase):
                 self.assertEqual(exporter.main(), 0)
             mapping = json.loads((root / 'map.json').read_text())
             self.assertEqual({entry['id'] for entry in mapping['cases'].values()}, expected)
-            self.assertEqual(len(list((root / 'out/cases').iterdir())), 309)
+            self.assertEqual(len(list((root / 'out/cases').iterdir())), 310)
             self.assertTrue((root / 'out/spec/isolation.md').is_file())
             self.assertFalse((root / 'out/spec/confinement.md').exists())
             output = io.StringIO()

@@ -10,7 +10,6 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 )
@@ -36,7 +35,7 @@ func offlineSafetySource(t *testing.T, binary, mode string) (*offlineSource, obs
 
 func TestOfflineSafety(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "subject")
-	suitebuild.Build(t, "testdata/offline-subject", "form_offline_safety", binary)
+	CachedPackageBuild(t, "testdata/offline-subject", "form_offline_safety", binary)
 	for _, mode := range []string{"clean", "descriptor", "terminal", "copy", "link", "budget"} {
 		t.Run(mode, func(t *testing.T) {
 			s, key, spec := offlineSafetySource(t, binary, mode)
@@ -115,7 +114,7 @@ func TestOfflineSafety(t *testing.T) {
 // supplied synthetic real home. Its clean twin leaves that same place alone.
 func TestOfflineSafetyRealHome(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "subject")
-	suitebuild.Build(t, "testdata/offline-subject", "form_offline_safety", binary)
+	CachedPackageBuild(t, "testdata/offline-subject", "form_offline_safety", binary)
 	for _, mode := range []string{"clean", "realhome"} {
 		t.Run(mode, func(t *testing.T) {
 			home, account := t.TempDir(), t.TempDir()

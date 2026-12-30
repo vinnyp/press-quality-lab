@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
@@ -24,9 +23,9 @@ func TestReleasedOfflineGradeAndAnchor(t *testing.T) {
 	}
 	dir := t.TempDir()
 	binary := filepath.Join(dir, "pql")
-	suitebuild.Build(t, "cmd/pql", "", binary)
+	CachedPackageBuild(t, "cmd/pql", "", binary)
 	tool := filepath.Join(dir, "widgets")
-	suitebuild.Build(t, "testdata/offline-subject", "form_known_good,form_u12_start_log", tool)
+	CachedPackageBuild(t, "testdata/offline-subject", "form_known_good,form_u12_start_log", tool)
 	for _, request := range []string{"grade", "anchor"} {
 		t.Run(request, func(t *testing.T) {
 			root := t.TempDir()

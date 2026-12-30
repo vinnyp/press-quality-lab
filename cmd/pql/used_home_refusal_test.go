@@ -70,8 +70,8 @@ func TestWholeGradeRefusalReplacedReadBackHome(t *testing.T) {
 				}
 				sub := reviewSubject(t)
 				sub["seed"], sub["store"] = "seed", "data"
-				sub["facts"].(plan.Object)["has_destructive_ops"] = true
-				sub["facts"].(plan.Object)["store_backed"] = true
+				homeTestValue[plan.Object](t, sub["facts"])["has_destructive_ops"] = true
+				homeTestValue[plan.Object](t, sub["facts"])["store_backed"] = true
 				command := reviewCommand("run", false)
 				command["class"], command["writes"] = "destructive", true
 				command["refusal"] = plan.Object{"args": plan.Array{}, "confirm": plan.Object{"args": plan.Array{"--yes"}, "position": "end"}, "text": "confirmation_required", "read_back": plan.Object{"words": plan.Array{"list"}, "args": plan.Array{}}}

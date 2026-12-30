@@ -140,7 +140,7 @@ func TestGradeReplacedHomeUnreadable(t *testing.T) {
 			}
 			sub["seed"] = "seed"
 			sub["store"] = "store"
-			sub["facts"].(plan.Object)["store_backed"] = true
+			homeTestValue[plan.Object](t, sub["facts"])["store_backed"] = true
 			sub["commands"] = plan.Array{reviewCommand("records", false)}
 			sub["declared_count"] = strictjson.Number("1")
 			sub["runbooks"] = plan.Array{plan.Object{"name": "book", "steps": plan.Array{reviewStep("records", reviewCheck())}}}
@@ -149,8 +149,8 @@ func TestGradeReplacedHomeUnreadable(t *testing.T) {
 				t.Fatalf("grade: %d %v", code, err)
 			}
 			found := false
-			for _, v := range saved.JudgeInput.(strictjson.Object)["evidence"].(strictjson.Array) {
-				e := v.(strictjson.Object)
+			for _, v := range homeTestValue[strictjson.Array](t, homeTestValue[strictjson.Object](t, saved.JudgeInput)["evidence"]) {
+				e := homeTestValue[strictjson.Object](t, v)
 				if e["outcome"] == "not_observed" && e["reason"] == "harness_fault" {
 					found = true
 				}

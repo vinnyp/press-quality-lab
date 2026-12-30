@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"path/filepath"
@@ -13,7 +14,6 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
@@ -49,7 +49,7 @@ func liveClaudeSteeringGrade(t *testing.T, mode string, bundle bool) {
 			t.Fatal(err)
 		}
 	}
-	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", installed)
+	pql.CachedPackageBuild(t, "internal/corpusrunner/testdata/fake-claude", "", installed)
 	capture := filepath.Join(contents, "capture")
 	// Synthetic control evidence uses the protocol's shapes and the fixture's eight tools.
 	names := []string{"destroy_item", "echo_error", "echo_result", "exit_mid_call", "hang", "synthetic_000006", "synthetic_000007", "write_item"}

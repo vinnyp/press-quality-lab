@@ -26,6 +26,4 @@ type HomeSnapshot struct {
 	ListedDirectories, MissingMetadata []string
 	Entries                            []HomeEntry
 	Unreadable, Incomplete             bool
-	// WalkFailed preserves the historical live/replay treatment of walk errors.
-	WalkFailed bool
 }

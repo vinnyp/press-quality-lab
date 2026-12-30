@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -20,7 +21,6 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/recording"
@@ -357,8 +357,8 @@ func walkingBinary(t *testing.T) string {
 	t.Setenv("CGO_ENABLED", "0")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "pql")
-	suitebuild.Build(t, "cmd/pql", "scripted", path)
-	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
+	pql.CachedPackageBuild(t, "cmd/pql", "scripted", path)
+	pql.CachedPackageBuild(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
 	return path
 }
 func walkingProcess(t *testing.T, path string, args ...string) (int, []byte, []byte) {

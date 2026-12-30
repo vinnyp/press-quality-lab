@@ -43,7 +43,7 @@ func TestDarwinSourceReleaseBoundary(t *testing.T) {
 				t.Setenv("GOOS", "darwin")
 				t.Setenv("GOARCH", arch)
 				t.Setenv("CGO_ENABLED", "0")
-				suitebuild.Build(t, "cmd/pql", tags, path)
+				CachedPackageBuild(t, "cmd/pql", tags, path)
 				inspectSourceRelease(t, path)
 			})
 		}

@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
@@ -21,7 +20,7 @@ func TestClaudeVersionPreflight(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(directory, "claude")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-version", "", path)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-version", "", path)
 	t.Setenv("PQL_TEST_CLAUDE", "synthetic_subscription")
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "synthetic_subscription")
 	t.Setenv("ANTHROPIC_API_KEY", "synthetic_api_key")

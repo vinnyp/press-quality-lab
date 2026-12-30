@@ -17,7 +17,6 @@ import (
 	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
@@ -37,7 +36,7 @@ func TestSteeringReleaseRefusalsThroughGrade(t *testing.T) {
 	}
 	t.Setenv("CGO_ENABLED", "0")
 	binary := filepath.Join(t.TempDir(), "pql")
-	suitebuild.Build(t, "cmd/pql", "", binary)
+	pql.CachedPackageBuild(t, "cmd/pql", "", binary)
 	// Parsing controls and the full grade pipeline are covered by
 	// TestReleasedSteeringFlags and TestReleaseKnownGoodLiveReplay respectively.
 	for _, row := range []struct {
@@ -110,7 +109,7 @@ func newReleasedSteering(t *testing.T) releasedSteering {
 	subjectBinary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	dir := t.TempDir()
 	installed := filepath.Join(dir, "claude", "bin", "claude")
-	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", installed)
+	pql.CachedPackageBuild(t, "internal/corpusrunner/testdata/fake-claude", "", installed)
 
 	cfg, err := fakeapi.Load("../../testdata/fake-api/default.json")
 	if err != nil {

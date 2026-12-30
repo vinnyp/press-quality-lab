@@ -972,6 +972,7 @@ Expectations were derived before execution. `docs/agent-reviews/2026-12-29-offli
 | case-1038 | Planted-secret check left out whole | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
 | case-1039 | A declared writer has no remote-effect statement | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
 | case-1040 | A remote middle step stops the runbook | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
+| case-1041 | An unstated middle step stops the runbook; rows retain count | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7, QE25, QD3 |
 | case-1042 | Approval refused before discovery | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7, QE26 |
 | case-1043 | Every action left out; discovery alone cannot carry a pass | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |
 | case-1044 | Remote destructive command in destructive scope | QS14, QS15, QO8, QE7, QE8, QE19, QE27, QE28, QT5, QT6, QT7 |

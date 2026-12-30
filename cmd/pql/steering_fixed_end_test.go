@@ -9,15 +9,14 @@ import (
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/agent"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
 )
 
 func TestSteeringClaudeFixedOutput(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "stream"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	assistant := `{"type":"assistant","message":{"id":"first","model":"synthetic-model","content":[]}}` + "\n"
 	later := `{"type":"assistant","message":{"id":"later","model":"later-model","content":[{"type":"tool_use","id":"later","name":"mcp__service__read","input":{}}]}}` + "\n"
 	for _, row := range []struct {

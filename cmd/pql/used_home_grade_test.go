@@ -131,7 +131,7 @@ func wholeGradeReusedHome(t *testing.T, transport string) {
 					}
 					sf["binary"], sf["seed"], sf["store"], sf["secret"], sf["bookkeeping"] = "subject", nil, nil, nil, plan.Array{}
 					sf["subject_file_version"] = "1.5"
-					sf["facts"].(plan.Object)["store_backed"] = false
+					homeTestValue[plan.Object](t, sf["facts"])["store_backed"] = false
 					sf["commands"], sf["declared_count"] = plan.Array{reviewCommand("first", false), reviewCommand("last", false)}, strictjson.Number("2")
 					sf["runbooks"] = plan.Array{plan.Object{"name": "book", "steps": plan.Array{reviewStep("first", reviewCheck()), reviewStep("last", reviewCheck())}}}
 					sf["runbooks"] = append(liveArray(sf["runbooks"]), plan.Object{"name": "offline-fresh", "steps": plan.Array{reviewStep("last", reviewCheck())}})

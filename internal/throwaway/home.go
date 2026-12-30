@@ -256,7 +256,6 @@ func snapshotHomeKnown(home string, hooks homeHooks, knownName, knownDigest stri
 	root, err := hooks.root(home)
 	if err != nil {
 		out.Unreadable = true
-		out.WalkFailed = true
 		return out, nil
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
@@ -266,7 +265,6 @@ func snapshotHomeKnown(home string, hooks homeHooks, knownName, knownDigest stri
 	if err != nil {
 		out.Unreadable = true
 		out.Incomplete = homeBound(err)
-		out.WalkFailed = true
 		err = nil
 	}
 	deadline := hooks.now().Add(MaxWalkDuration)

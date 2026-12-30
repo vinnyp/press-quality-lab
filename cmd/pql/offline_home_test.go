@@ -33,7 +33,7 @@ func TestOfflineSourceRealHomeChanges(t *testing.T) {
 					s.guardAccountHome = account
 					s.resolver.Planned.Subject["store"] = "store"
 					if remote {
-						s.resolver.Planned.Subject["commands"] = append(s.resolver.Planned.Subject["commands"].(plan.Array), plan.Object{"words": plan.Array{"remote"}, "changes_remote": true})
+						s.resolver.Planned.Subject["commands"] = append(homeTestValue[plan.Array](t, s.resolver.Planned.Subject["commands"]), plan.Object{"words": plan.Array{"remote"}, "changes_remote": true})
 					}
 					s.resolver.Planned.Subject["live"] = plan.Object{"config_paths": plan.Array{"unused"}}
 					if computation {
@@ -168,12 +168,12 @@ func TestOfflineHomeGuardGrade(t *testing.T) {
 	if err != nil || code == 70 {
 		t.Fatalf("grade %d: %v", code, err)
 	}
-	ev, _ := saved.JudgeInput.(strictjson.Object)["evidence"].(strictjson.Array)
+	ev := homeTestValue[strictjson.Array](t, homeTestValue[strictjson.Object](t, saved.JudgeInput)["evidence"])
 	if len(ev) == 0 {
 		t.Fatal("no judged evidence")
 	}
 	for _, v := range ev {
-		e := v.(strictjson.Object)
+		e := homeTestValue[strictjson.Object](t, v)
 		if e["outcome"] != "not_observed" || e["reason"] != "precondition_unmet" {
 			t.Fatalf("guard not applied to evidence: %s", strictjson.Write(e))
 		}
@@ -183,8 +183,8 @@ func TestOfflineHomeGuardGrade(t *testing.T) {
 	}
 	foundCheckAction := false
 	for _, v := range saved.NextActions {
-		a := v.(strictjson.Object)
-		text, _ := a["action"].(string)
+		a := homeTestValue[strictjson.Object](t, v)
+		text := homeTestValue[string](t, a["action"])
 		if a["check_id"] != nil {
 			foundCheckAction = true
 		}

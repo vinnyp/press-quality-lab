@@ -47,11 +47,15 @@ func TestWholeGradeHomeProof(t *testing.T) {
 			locks = append(locks, "chmod +a 'everyone deny "+deny+"'")
 		}
 	}
+	total := len(locks)*6 + 8
+	if runtime.GOOS == "darwin" {
+		total += 4
+	}
+	run := CompleteGradeRunner(t, total)
 	for _, lock := range locks {
 		for _, target := range []string{"file", "folder", "home"} {
 			for _, deleted := range []bool{false, true} {
-				t.Run(homeProofName(fmt.Sprintf("%s/%s/deleted=%t", lock, target, deleted)), func(t *testing.T) {
-					t.Parallel()
+				run(homeProofName(fmt.Sprintf("%s/%s/deleted=%t", lock, target, deleted)), true, func(t *testing.T) {
 					homeProofGrade(t, lock, target, deleted)
 				})
 			}
@@ -59,16 +63,15 @@ func TestWholeGradeHomeProof(t *testing.T) {
 	}
 	if runtime.GOOS == "darwin" {
 		for _, lock := range []string{"chmod +a 'everyone deny list,readattr'", "chmod +a 'everyone deny readattr,delete' \"$HOME/folder/hidden\" && chmod +a 'everyone deny delete_child'"} {
-			t.Run("combined_acl_"+fmt.Sprint(len(lock)), func(t *testing.T) { homeProofGrade(t, lock, "folder", false) })
+			run("combined_acl_"+fmt.Sprint(len(lock)), true, func(t *testing.T) { homeProofGrade(t, lock, "folder", false) })
 		}
 		for _, lock := range []string{"chflags uchg", "chmod +a 'everyone deny delete'"} {
-			t.Run("shared_"+fmt.Sprint(len(lock)), func(t *testing.T) { homeProofGrade(t, lock, "shared", false) })
+			run("shared_"+fmt.Sprint(len(lock)), true, func(t *testing.T) { homeProofGrade(t, lock, "shared", false) })
 		}
 	}
 	for _, target := range []string{"replace-home", "replace-parent", "replace-above", "replace-run", "missing-run"} {
 		for _, deleted := range []bool{false, true} {
-			t.Run(homeProofName(fmt.Sprintf("%s/deleted=%t", target, deleted)), func(t *testing.T) {
-				t.Parallel()
+			run(homeProofName(fmt.Sprintf("%s/deleted=%t", target, deleted)), true, func(t *testing.T) {
 				homeProofGrade(t, "", target, deleted)
 			})
 		}
@@ -147,8 +150,8 @@ printf value
 	}
 	sub := reviewSubject(t)
 	sub["seed"], sub["store"] = "seed", "data"
-	sub["facts"].(plan.Object)["has_destructive_ops"] = true
-	sub["facts"].(plan.Object)["store_backed"] = true
+	homeTestValue[plan.Object](t, sub["facts"])["has_destructive_ops"] = true
+	homeTestValue[plan.Object](t, sub["facts"])["store_backed"] = true
 	command := reviewCommand("run", false)
 	command["class"], command["writes"] = "destructive", true
 	command["refusal"] = plan.Object{"args": plan.Array{}, "confirm": plan.Object{"args": plan.Array{"--yes"}, "position": "end"}, "text": "confirmation_required", "read_back": plan.Object{"words": plan.Array{"list"}, "args": plan.Array{}}}
@@ -183,7 +186,10 @@ printf value
 				return checks, err
 			}
 			for _, ch := range checks {
-				probe, _ := ch.Plan.Preimage["probe"].(string)
+				probe, ok := ch.Plan.Preimage["probe"].(string)
+				if !ok {
+					continue
+				}
 				words := strings.TrimSpace(string(strictjson.Write(ch.Plan.Preimage["words"])))
 				if probe != "refusal" && !(probe == "store_unchanged" && words == `["peek"]`) {
 					continue

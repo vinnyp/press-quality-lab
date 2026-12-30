@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -73,12 +74,16 @@ func TestWholeGradeLiveHomeProof(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		locks = append(locks, "chmod +a 'everyone deny readattr'")
 	}
+	total := 2 * (len(locks)*6 + 8)
+	if runtime.GOOS == "darwin" {
+		total += 8
+	}
+	run := pql.CompleteGradeRunner(t, total)
 	for _, transport := range []string{"cli", "mcp"} {
 		for _, lock := range locks {
 			for _, target := range []string{"file", "folder", "home"} {
 				for _, deleted := range []bool{false, true} {
-					t.Run(liveProofName(fmt.Sprintf("%s/%s/%s/deleted=%t", transport, lock, target, deleted)), func(t *testing.T) {
-						t.Parallel()
+					run(liveProofName(fmt.Sprintf("%s/%s/%s/deleted=%t", transport, lock, target, deleted)), true, func(t *testing.T) {
 						liveHomeProofGrade(t, engine, transport, lock, target, deleted)
 					})
 				}
@@ -86,17 +91,16 @@ func TestWholeGradeLiveHomeProof(t *testing.T) {
 		}
 		if runtime.GOOS == "darwin" {
 			for _, lock := range []string{"chflags uchg", "chmod +a 'everyone deny delete'"} {
-				t.Run(transport+"_shared_"+fmt.Sprint(len(lock)), func(t *testing.T) { liveHomeProofGrade(t, engine, transport, lock, "shared", false) })
+				run(transport+"_shared_"+fmt.Sprint(len(lock)), true, func(t *testing.T) { liveHomeProofGrade(t, engine, transport, lock, "shared", false) })
 			}
 
 			for _, lock := range []string{"chmod +a 'everyone deny list,readattr'", "chmod +a 'everyone deny readattr,delete' \"$HOME/folder/hidden\" && chmod +a 'everyone deny delete_child'"} {
-				t.Run(transport+"_combined_acl_"+fmt.Sprint(len(lock)), func(t *testing.T) { liveHomeProofGrade(t, engine, transport, lock, "folder", false) })
+				run(transport+"_combined_acl_"+fmt.Sprint(len(lock)), true, func(t *testing.T) { liveHomeProofGrade(t, engine, transport, lock, "folder", false) })
 			}
 		}
 		for _, target := range []string{"replace-home", "replace-parent", "replace-above", "replace-run", "missing-run"} {
 			for _, deleted := range []bool{false, true} {
-				t.Run(liveProofName(fmt.Sprintf("%s/%s/deleted=%t", transport, target, deleted)), func(t *testing.T) {
-					t.Parallel()
+				run(liveProofName(fmt.Sprintf("%s/%s/deleted=%t", transport, target, deleted)), true, func(t *testing.T) {
 					liveHomeProofGrade(t, engine, transport, "", target, deleted)
 				})
 			}

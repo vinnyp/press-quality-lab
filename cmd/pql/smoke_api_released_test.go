@@ -20,7 +20,6 @@ import (
 
 	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
@@ -143,7 +142,7 @@ func readSmokeLog(t *testing.T, path string) []smokeLine {
 func smokeBuild(t *testing.T, pkg, out string) string {
 	t.Helper()
 	t.Setenv("CGO_ENABLED", "0")
-	suitebuild.Build(t, pkg, "", out)
+	pql.CachedPackageBuild(t, pkg, "", out)
 	return out
 }
 
