@@ -24,6 +24,11 @@ var ErrTimeLimit = errors.New("throwaway time limit reached")
 // Workspace is a private directory. Its path remains available after failure
 // so the exit funnel can report it and a subsequent sweep can retry removal.
 type Workspace struct {
+	// identityDirectory prevents reuse of the recorded inode until cleanup ends.
+	identityDirectory *os.File
+	// lifetime serializes registration and removal across the whole tree.
+	lifetime        *sync.Mutex
+	children        map[*Workspace]struct{}
 	publication     *os.Root
 	engineDirectory *os.File
 	parent          *Workspace
@@ -51,31 +56,66 @@ func Create(parent string) (*Workspace, error) {
 	}
 	identity, identityErr := f.Stat()
 	device, statErr := fileDevice(f)
-	if err := errors.Join(identityErr, statErr, f.Close()); err != nil {
-		return nil, errors.Join(err, os.Remove(path))
+	if err := errors.Join(identityErr, statErr); err != nil {
+		return nil, errors.Join(err, f.Close(), os.Remove(path))
 	}
-	return &Workspace{path: path, device: device, identity: identity}, nil
+	return &Workspace{path: path, device: device, identity: identity, identityDirectory: f, lifetime: &sync.Mutex{}}, nil
 }
 func (w *Workspace) Path() string { return w.path }
 
 // Remove returns any incomplete cleanup as an error (QE20, errata E-11).
 // The caller must turn that error into exit 70, even after a verdict exists.
 func (w *Workspace) Remove() (err error) {
+	w.lifetime.Lock()
+	defer w.lifetime.Unlock()
 	if w.removed {
 		if _, e := os.Lstat(w.path); errors.Is(e, os.ErrNotExist) {
 			return nil
 		}
-	}
-	if w.engineDirectory != nil {
-		defer func() { err = errors.Join(err, w.engineDirectory.Close()); w.engineDirectory = nil }()
 	}
 	err = w.remove(&budget{remaining: MaxWalkEntries, deadline: time.Now().Add(MaxWalkDuration), now: time.Now})
 	if w.publication != nil {
 		err = errors.Join(err, w.publication.Close())
 		w.publication = nil
 	}
+	if w.engineDirectory != nil {
+		err = errors.Join(err, w.engineDirectory.Close())
+		w.engineDirectory = nil
+	}
 	if err == nil {
 		w.removed = true
+		if _, e := os.Lstat(w.path); errors.Is(e, os.ErrNotExist) {
+			// The number may be reused from here on, so nothing may match it again.
+			w.identity = nil
+			err = errors.Join(err, w.closeIdentities())
+		} else {
+			// A kept started-sets list leaves the directory, so its number stays held.
+			err = errors.Join(err, w.closeChildren())
+		}
+		if w.parent != nil {
+			delete(w.parent.children, w)
+		}
+	}
+	return err
+}
+
+// closeChildren runs with the tree's lifetime lock held.
+func (w *Workspace) closeChildren() error {
+	var err error
+	for child := range w.children {
+		err = errors.Join(err, child.closeIdentities())
+	}
+	w.children = nil
+	return err
+}
+
+// closeIdentities runs with the tree's lifetime lock held. Descendants whose
+// callers retained only a path still release their descriptors at parent cleanup.
+func (w *Workspace) closeIdentities() error {
+	err := w.closeChildren()
+	if w.identityDirectory != nil {
+		err = errors.Join(err, w.identityDirectory.Close())
+		w.identityDirectory = nil
 	}
 	return err
 }

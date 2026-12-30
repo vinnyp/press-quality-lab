@@ -18,7 +18,13 @@ func OpenChild(root *os.Root, name string, flags int) (file *os.File, err error)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = errors.Join(err, parent.Close()) }()
+	defer func() {
+		err = errors.Join(err, parent.Close())
+		if err != nil && file != nil {
+			err = errors.Join(err, file.Close())
+			file = nil
+		}
+	}()
 	fd, err := openAt(int(parent.Fd()), name, flags|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, err

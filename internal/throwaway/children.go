@@ -12,12 +12,21 @@ import (
 var ErrWorkspaceUnavailable = errors.New("workspace unavailable")
 
 // Child creates a randomly named child through the identity-checked workspace.
-func (w *Workspace) Child() (_ *Workspace, err error) {
+func (w *Workspace) Child() (result *Workspace, err error) {
+	w.lifetime.Lock()
+	defer w.lifetime.Unlock()
 	root, err := w.openRoot()
 	if err != nil {
 		return nil, homeAccessError(err)
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
+	defer func() {
+		err = errors.Join(err, root.Close())
+		if err != nil && result != nil {
+			err = errors.Join(err, result.closeIdentities())
+			delete(w.children, result)
+			result = nil
+		}
+	}()
 	var name string
 	for {
 		name = "pql-" + rand.Text()[:10]
@@ -28,16 +37,20 @@ func (w *Workspace) Child() (_ *Workspace, err error) {
 		}
 		break
 	}
-	child, err := openHomeRoot(root, name)
+	child, err := openHomeChild(root, name, syscall.O_RDONLY|syscall.O_DIRECTORY)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { err = errors.Join(err, child.Close()) }()
-	identity, err := child.Stat(".")
+	identity, err := child.Stat()
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(err, child.Close())
 	}
-	return &Workspace{parent: w, path: filepath.Join(w.path, name), identity: identity, device: w.device}, nil
+	result = &Workspace{parent: w, path: filepath.Join(w.path, name), identity: identity, device: w.device, identityDirectory: child, lifetime: w.lifetime}
+	if w.children == nil {
+		w.children = make(map[*Workspace]struct{})
+	}
+	w.children[result] = struct{}{}
+	return result, nil
 }
 
 func (w *Workspace) temporaryDirectory() (string, error) {
