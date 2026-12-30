@@ -20,27 +20,29 @@ PENDING = ROOT / 'internal/corpusrunner/pending.txt'
 class CorpusShardTests(unittest.TestCase):
     def test_partition(self):
         whole = module.expected_cases(CASES, PENDING)
-        first, second, rest = [module.expected_cases(CASES, PENDING, shard)
-                               for shard in ('live-a', 'live-b', 'rest')]
-        self.assertTrue(first and second)
+        first, second, third, rest = [module.expected_cases(CASES, PENDING, shard)
+                                    for shard in ('live-a', 'live-b', 'live-c', 'rest')]
+        self.assertTrue(first and second and third)
         self.assertEqual(rest, set())
         steering = ROOT / Path(__file__).with_name("steering-kitpath.txt").read_text().strip()
         self.assertTrue(list((steering / "cases").glob("*/case.json")))
         self.assertEqual(first & second, set())
         self.assertEqual(first & rest, set())
         self.assertEqual(second & rest, set())
-        self.assertEqual(first | second | rest, whole)
-        live_count = len(first | second)
-        for shard in (first, second):
+        self.assertEqual(first | second | third | rest, whole)
+        self.assertFalse(third & (first | second | rest))
+        live_count = len(first | second | third)
+        for shard in (first, second, third):
             self.assertLessEqual(len(shard), live_count * 0.60)
 
     def test_run_patterns_agree_with_validator(self):
         text = (ROOT / 'check.sh').read_text()
         patterns = []
-        for part, shard in (('corpus-1', 'live-a'), ('corpus-2', 'live-b')):
+        for part, shard in (('corpus-1', 'live-a'), ('corpus-2', 'live-b'), ('corpus-4', 'live-c')):
             line, = [line for line in text.splitlines()
                      if line.strip().startswith(part + ')')]
             pattern = re.search(r"selection=\(-run '([^']+)'\)", line).group(1)
+            self.assertIn('shard=(--shard ' + shard + ')', line)
             parent, subtest = pattern.split('/')
             self.assertEqual(parent, '^TestLiveReplayCorpus$')
             patterns.append((re.compile(subtest),
@@ -62,6 +64,23 @@ class CorpusShardTests(unittest.TestCase):
                 self.assertEqual(matched and name in expected, name in selected, name)
             checked += 1
         self.assertGreater(checked, 0)
+
+    def test_each_shard_rejects_missing_and_extra_exports(self):
+        for shard in ('live-a', 'live-b', 'live-c'):
+            with self.subTest(shard=shard), tempfile.TemporaryDirectory(prefix='pql-export-parts-') as temporary:
+                copies = Path(temporary)
+                expected = module.expected_cases(CASES, PENDING, shard)
+                self.assertTrue(expected)
+                for name in expected:
+                    (copies / (name + '.record.json')).write_text('{}')
+                missing = copies / (sorted(expected)[0] + '.record.json')
+                missing.unlink()
+                with self.assertRaisesRegex(ValueError, 'export file set differs: missing='):
+                    module.validate(KIT, CASES, PENDING, copies, shard)
+                missing.write_text('{}')
+                (copies / 'extra.record.json').write_text('{}')
+                with self.assertRaisesRegex(ValueError, "extra=\\['extra.record.json'\\]"):
+                    module.validate(KIT, CASES, PENDING, copies, shard)
 
     def test_offline_cases_are_owned_by_real_runner(self):
         whole = module.expected_cases(CASES, PENDING)

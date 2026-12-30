@@ -12,7 +12,7 @@ trap 'status=$?; if (( status != 0 )); then echo "CHECK FAILED at step: $STEP (e
 step() { STEP="$1"; echo "==> [$STEP] $2"; }
 need() { command -v "$1" >/dev/null || fail "$1 not found on PATH"; }
 PART="${CHECK_PART:-all}"
-case "$PART" in all|corpus|kits|kits-1|kits-2|corpus-1|corpus-2|corpus-3) ;; *) echo "CHECK ERROR: unknown part '$PART'" >&2; exit 2 ;; esac
+case "$PART" in all|corpus|kits|kits-1|kits-2|kits-3|corpus-1|corpus-2|corpus-3|corpus-4) ;; *) echo "CHECK ERROR: unknown part '$PART'" >&2; exit 2 ;; esac
 LIST_STEPS=0
 if [[ "${1:-}" == --list-steps ]]; then LIST_STEPS=1; shift; fi
 run_step() {
@@ -21,11 +21,15 @@ run_step() {
    gate) [[ "$PART" == all && "${CHECK_SKIP_GATE:-0}" != 1 ]] || return 0 ;;
    build|collection-state|uv-deps) ;; # Shared prerequisites for kits and corpus.
    corpus-records) [[ "$PART" == all || "$PART" == corpus* ]] || return 0 ;;
-   kit|judge-cases|current-judge-controls|current-judge-kit|current-conformance-kit|current-steering-kit|collection-legacy-kit-*|collection-validation|approved-tests) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
+   collection-validation) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 || "$PART" == kits-3 ]] || return 0 ;;
+   kit|judge-cases|current-judge-controls|current-judge-kit|current-conformance-kit|current-steering-kit|collection-legacy-kit-*|approved-tests) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
    *) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-2 ]] || return 0 ;;
  esac
  if [[ "$LIST_STEPS" == 1 && "$name" == collection-validation ]]; then
-   printf '%s\n' collection-kit collection-schemas collection-controls cases
+   for family in conformance steering; do
+     if [[ "$PART" == kits-1 && "$family" == steering || "$PART" == kits-3 && "$family" != steering ]]; then continue; fi
+     printf '%s\n' "$family-kit" "$family-schemas" "$family-controls" "$family-cases"
+   done
    return 0
  fi
  if [[ "$LIST_STEPS" == 1 ]]; then printf '%s\n' "$name"; return 0; fi
@@ -177,6 +181,7 @@ COLLECTION_KIT="$CONFORMANCE_KIT"
 check_collection_validation() {
 for ((kit_index=0; kit_index<${#kit_families[@]}; kit_index++)); do
 family="${kit_families[$kit_index]}"
+if [[ "$PART" == kits-1 && "$family" == steering || "$PART" == kits-3 && "$family" != steering ]]; then continue; fi
 kit_path="${kit_paths[$kit_index]}"
 COLLECTION_KIT="${kit_roots[$kit_index]}"
 COLLECTION_DRAFT="${kit_drafts[$kit_index]}"
@@ -265,7 +270,9 @@ else
 fi
 done
 COLLECTION_KIT="$CONFORMANCE_KIT"
+if [[ "$PART" != kits-3 ]]; then
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py docs/specs/conformance-collection-1.1
+fi
 }
 
 check_collection_draft() {
@@ -420,7 +427,8 @@ done
  shard=()
  case "$PART" in
   corpus-1) selection=(-run '^TestLiveReplayCorpus$/^case_[0-9]*[024]$'); shard=(--shard live-a) ;;
-  corpus-2) selection=(-run '^TestLiveReplayCorpus$/^case_[0-9]*[1356789]$'); shard=(--shard live-b) ;;
+  corpus-2) selection=(-run '^TestLiveReplayCorpus$/^case_[0-9]*[135]$'); shard=(--shard live-b) ;;
+  corpus-4) selection=(-run '^TestLiveReplayCorpus$/^case_[0-9]*[6789]$'); shard=(--shard live-c) ;;
   corpus-3) selection=(-skip '^TestLiveReplayCorpus$'); shard=(--shard rest) ;;
  esac
  PQL_LIVE_CORPUS=1 PQL_CORPUS_COPIES="$corpus_copies/conformance" PQL_STEERING_CORPUS_COPIES="$corpus_copies/steering" GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -count=1 -tags scripted ./internal/corpusrunner -timeout=45m ${selection[@]+"${selection[@]}"}

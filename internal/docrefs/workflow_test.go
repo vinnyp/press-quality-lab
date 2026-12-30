@@ -353,7 +353,7 @@ func ciWorkflowProblems(text string) []string {
 				"        part: [lint, test, test-scripted, test-necessity_test, \"test-scripted,necessity_test\"]",
 			}
 			if job == "cases-part" {
-				matrix[2] = "        part: [kits-1, kits-2, corpus-1, corpus-2, corpus-3]"
+				matrix[2] = "        part: [kits-1, kits-2, kits-3, corpus-1, corpus-2, corpus-3, corpus-4]"
 			}
 			if job == "real-cases-part" {
 				matrix[2] = "        part: [1, 2, 3, 4]"
@@ -505,6 +505,8 @@ func TestCIWorkflowControls(t *testing.T) {
 		{"gate command", `GATE_PART="${{ matrix.part }}" ./gate.sh`, "true", "job run gate-part"},
 		{"cases_command", `CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh`, "true", "job run cases-part"},
 		{"cases_tags_absent", "          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-go@", "          fetch-depth: 1\n          persist-credentials: false\n      - uses: actions/setup-go@", "cases checkout tags"},
+		{"cases_matrix_kits3_absent", "kits-2, kits-3, corpus-1", "kits-2, corpus-1", "job strategy cases-part"},
+		{"cases_matrix_corpus4_absent", "corpus-3, corpus-4]", "corpus-3]", "job strategy cases-part"},
 		{"cases_matrix_part_absent", "part: [kits-1, kits-2,", "part: [kits-1,", "job strategy cases-part"},
 		{"matrix_part_absent", "part: [lint, test,", "part: [lint,", "job strategy gate-part"},
 		{"gate_fail_fast", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: false", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: true", "job strategy gate-part"},

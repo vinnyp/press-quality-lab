@@ -18,6 +18,39 @@ spec.loader.exec_module(checker)
 
 
 class GateControls(unittest.TestCase):
+    def test_validation_parts_cover_family_steps(self):
+        text = (SCRIPTS.parent / 'check.sh').read_text()
+        block = text.split('check_collection_validation() {', 1)[1].split('\n}\n', 1)[0]
+        setup = """set -euo pipefail
+ROOT=$1
+PART=$2
+kit_families=(conformance steering)
+kit_paths=(conformance steering)
+kit_roots=("$ROOT/conformance" "$ROOT/steering")
+kit_drafts=(0 0)
+CONFORMANCE_KIT="$ROOT/conformance"
+step() { printf '%s:%s\n' "$family" "$1"; }
+python3() { :; }
+shasum() { :; }
+uv() { :; }
+"""
+        with tempfile.TemporaryDirectory(prefix='pql-family-parts-') as temporary:
+            root = Path(temporary)
+            for family in ('conformance', 'steering'):
+                (root / family / 'cases').mkdir(parents=True)
+            def run(part, source=block):
+                result = subprocess.run(['bash', '-c', setup + source, 'parts', str(root), part], capture_output=True, text=True, check=False)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                return result.stdout.splitlines()
+            expected = [family + ':' + step for family in ('conformance', 'steering')
+                        for step in ('collection-kit', 'collection-schemas', 'collection-controls', 'cases')]
+            self.assertEqual(run('all'), expected)
+            self.assertEqual(run('kits'), expected)
+            self.assertEqual(run('kits-1') + run('kits-3'), expected)
+            # Knock out an actual validation step, rather than its list-only entry.
+            mutant = block.replace("step collection-controls ", ": ")
+            self.assertNotEqual(run('kits-1', mutant) + run('kits-3', mutant), expected)
+
     def test_current_judge_integrity(self):
         spec = importlib.util.spec_from_file_location('current_judge', SCRIPTS / 'check-current-judge.py')
         current = importlib.util.module_from_spec(spec)

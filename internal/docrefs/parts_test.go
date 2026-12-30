@@ -131,7 +131,7 @@ func TestCheckParts(t *testing.T) {
 		t.Fatalf("check parts: script %v, workflow %v", declared, workflowParts)
 	}
 	all := listedSteps(t, "check.sh", "CHECK_PART", "all", false)
-	want := strings.Fields("gate build uv-deps current-judge-controls kit judge-cases current-judge-kit collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-legacy-kit-conformance-collection-1.3 collection-legacy-kit-conformance-collection-1.4 collection-legacy-kit-conformance-collection-1.5 collection-legacy-kit-steering-collection-1.0 collection-legacy-kit-steering-collection-1.1 collection-legacy-kit-steering-collection-1.2 current-conformance-kit current-steering-kit collection-state collection-kit collection-schemas collection-controls cases collection-draft live-coverage promotion-tests approved-tests migration-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file engine-baselines corpus-schema-controls ratchet-audit-schema corpus-records export rule-growth")
+	want := strings.Fields("gate build uv-deps current-judge-controls kit judge-cases current-judge-kit collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-legacy-kit-conformance-collection-1.3 collection-legacy-kit-conformance-collection-1.4 collection-legacy-kit-conformance-collection-1.5 collection-legacy-kit-steering-collection-1.0 collection-legacy-kit-steering-collection-1.1 collection-legacy-kit-steering-collection-1.2 current-conformance-kit current-steering-kit collection-state conformance-kit conformance-schemas conformance-controls conformance-cases steering-kit steering-schemas steering-controls steering-cases collection-draft live-coverage promotion-tests approved-tests migration-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file engine-baselines corpus-schema-controls ratchet-audit-schema corpus-records export rule-growth")
 	if !reflect.DeepEqual(all, want) {
 		t.Fatalf("check inventory: got %v, want %v", all, want)
 	}
@@ -152,12 +152,12 @@ func TestCheckParts(t *testing.T) {
 	if !reflect.DeepEqual(all, union) {
 		t.Fatalf("check partition: got %v, want %v", union, all)
 	}
-	first := strings.Fields("build uv-deps current-judge-controls kit judge-cases current-judge-kit collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-legacy-kit-conformance-collection-1.3 collection-legacy-kit-conformance-collection-1.4 collection-legacy-kit-conformance-collection-1.5 collection-legacy-kit-steering-collection-1.0 collection-legacy-kit-steering-collection-1.1 collection-legacy-kit-steering-collection-1.2 current-conformance-kit current-steering-kit collection-state collection-kit collection-schemas collection-controls cases approved-tests")
+	first := strings.Fields("build uv-deps current-judge-controls kit judge-cases current-judge-kit collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-legacy-kit-conformance-collection-1.3 collection-legacy-kit-conformance-collection-1.4 collection-legacy-kit-conformance-collection-1.5 collection-legacy-kit-steering-collection-1.0 collection-legacy-kit-steering-collection-1.1 collection-legacy-kit-steering-collection-1.2 current-conformance-kit current-steering-kit collection-state conformance-kit conformance-schemas conformance-controls conformance-cases approved-tests")
 	second := strings.Fields("build uv-deps collection-state collection-draft live-coverage promotion-tests migration-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file engine-baselines corpus-schema-controls ratchet-audit-schema export rule-growth")
 	seen := map[string]int{}
-	for i, part := range []string{"kits-1", "kits-2"} {
+	for i, part := range []string{"kits-1", "kits-2", "kits-3"} {
 		steps := listedSteps(t, "check.sh", "CHECK_PART", part, true)
-		expected := [][]string{first, second}[i]
+		expected := [][]string{first, second, strings.Fields("build uv-deps collection-state steering-kit steering-schemas steering-controls steering-cases")}[i]
 		if !reflect.DeepEqual(steps, expected) {
 			t.Fatalf("%s: got %v, want %v", part, steps, expected)
 		}
@@ -173,7 +173,7 @@ func TestCheckParts(t *testing.T) {
 	for _, step := range kits {
 		count := 1
 		if step == "build" || step == "uv-deps" || step == "collection-state" {
-			count = 2
+			count = 3
 		}
 		if seen[step] != count {
 			t.Fatalf("kits step %s count %d, want %d", step, seen[step], count)
@@ -183,7 +183,7 @@ func TestCheckParts(t *testing.T) {
 	if len(seen) != 0 {
 		t.Fatalf("extra shard steps: %v", seen)
 	}
-	for _, part := range []string{"corpus-1", "corpus-2", "corpus-3"} {
+	for _, part := range []string{"corpus-1", "corpus-2", "corpus-3", "corpus-4"} {
 		if steps := listedSteps(t, "check.sh", "CHECK_PART", part, true); !reflect.DeepEqual(steps, corpus) {
 			t.Fatalf("%s: %v, want %v", part, steps, corpus)
 		}
@@ -295,7 +295,7 @@ func TestCheckSteeringRecordParts(t *testing.T) {
 	if condition == nil {
 		t.Fatal("steering records validation condition absent")
 	}
-	for _, part := range []string{"all", "corpus", "kits", "kits-1", "kits-2", "corpus-1", "corpus-2", "corpus-3"} {
+	for _, part := range []string{"all", "corpus", "kits", "kits-1", "kits-2", "kits-3", "corpus-1", "corpus-2", "corpus-3", "corpus-4"} {
 		t.Run(strings.ReplaceAll(part, "-", "_"), func(t *testing.T) {
 			cmd := exec.Command("bash", "-euc", "PART=$1; if "+condition[1]+"; then printf true; else printf false; fi", "condition", part)
 			out, err := cmd.CombinedOutput()
@@ -463,6 +463,7 @@ func TestCheckCurrentCaseModes(t *testing.T) {
 	}
 	script := `set -euo pipefail
  ROOT=$1
+ PART=all
  kit_families=(conformance)
  kit_paths=(.)
  kit_roots=("$ROOT")

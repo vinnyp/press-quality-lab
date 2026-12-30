@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [kits-1, kits-2, corpus-1, corpus-2, corpus-3]
+        part: [kits-1, kits-2, kits-3, corpus-1, corpus-2, corpus-3, corpus-4]
     runs-on: ubuntu-24.04
     steps:
       - name: Refuse a draft pull request
