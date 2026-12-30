@@ -717,14 +717,9 @@ func TestSteeringClaudeOversizedObservation(t *testing.T) {
 	if _, err := f.launch(t); err != nil {
 		t.Fatal(err)
 	}
-	// The 64 MiB line took more than 5 s on CI under -race (context deadline
-	// exceeded after 6.2 s), so under -race the timeout is 60 s. Without -race
-	// it stays 5 s.
-	timeout := 5 * time.Second
-	if raceEnabled {
-		timeout = 60 * time.Second
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	// The 64 MiB observation measured 3.28 s without -race and exceeded 6.2 s
+	// under -race on CI. Allow slow successful scans the same margin in both builds.
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	out, err := f.agent.Send(ctx, "synthetic")
 	if err != nil || out.End != "harness_stop" || observed.Load() != 67108865 || !slices.Contains(out.Evidence, "transcript_truncated") {

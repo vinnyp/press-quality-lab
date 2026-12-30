@@ -346,7 +346,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_live_grade_scripted_test.go":     "e71d8c722b7e01e371c3076d49742148f77b2a662301ed470dbc46d2ead737db",
 	"cmd/pql/claude_plan_test.go":                      "120c8e8a840334e3cc1c233d0c13e8f3eb1e251a1c64cefb6e8d8f9a3e82e605",
 	"cmd/pql/steering_stream_bound_test.go":            "0758dea2e94439649d7a29125e17963ac2cd7c8ce86e98b80d10753c0862a397",
-	"cmd/pql/steering_claude_test.go":                  "0d377af89efbd001fc0bac73bd155b28e335e4467c6044b273621389230e31e3",
+	"cmd/pql/steering_claude_test.go":                  "62e982eab39140d4a1c6064e0932e143293bbaa57941da0617cad00ac2e1d514",
 	"cmd/pql/steering_process_record_test.go":          "f4e3780f2b072e22b821ab86a2b37db96b7ee22a1b4da66a53e0bfd65340125a",
 	"internal/unconfined/claude_test.go":               "32fd4ee772e629e493718aa8aa9db57a5ac52460a470d9c8a7f10f8179168f5e",
 	"cmd/pql/detach_run_test.go":                       "812bd1486e8a32854200dce24bc243a073535dbad0498345fdc89991e9fe8824",
@@ -458,7 +458,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
 	"internal/throwaway/races_test.go":                 "0993871355230184ab18f3816a179412e97f5524a4bdee0899583e07d43a2fec",
 	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
-	"cmd/pql/claude_compat_test.go":                    "bc578090c5ee4fbb7ed5f02dc25c008167e1f046052fd21104fbbd5ebc4f29bc",
+	"cmd/pql/claude_compat_test.go":                    "3190d6951b120ddd2c09f337864547c9d5ffad3fc5c7ce5de3969f6c25da046a",
 	"internal/ruleset/ruleset_test.go":                 "80c63accd88a252f45c11558b59f1f14fff020e661ce4a7574d694f89260d878",
 
 	"internal/throwaway/directory_identity_darwin_test.go": "0be1cea2887b6aaed7ef95f372599152d92ae625c575d2221d0233c61e0c50e1",
