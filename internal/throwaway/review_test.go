@@ -27,11 +27,22 @@ func TestPublicationBoundDoesNotWedge(t *testing.T) {
 	if err := w.Publish(Process{PID: 41, StartTime: "owner"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.RecordGroup(Process{PID: 42, StartTime: strings.Repeat("x", 4096)}); err == nil {
-		t.Fatal("oversize publication accepted")
+	if err := w.RecordGroup(Process{PID: 42, StartTime: strings.Repeat("x", 4096)}); err != nil {
+		t.Fatal("failed publication ended recording", err)
+	}
+
+	data, err := os.ReadFile(filepath.Join(w.Path(), "process.json"))
+	if err != nil || string(data) != "{\"pid\":41,\"start_time\":\"owner\"}\n" {
+		t.Fatalf("oversize list reached disk: %q: %v", data, err)
 	}
 	if _, err := os.Lstat(filepath.Join(w.Path(), ".process-pending")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("pending remains: %v", err)
+	}
+	if len(w.groups) != 1 || w.groups[0].PID != 42 {
+		t.Fatal("failed publication lost the live group")
+	}
+	if err := w.ForgetGroup(42); err != nil {
+		t.Fatal(err)
 	}
 	if err := w.RecordGroup(Process{PID: 42, StartTime: "group"}); err != nil {
 		t.Fatal("failed record wedged publication", err)

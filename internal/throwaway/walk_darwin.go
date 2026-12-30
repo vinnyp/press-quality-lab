@@ -16,6 +16,8 @@ type budget struct {
 	device deviceReader
 	// beforeDirectoryOpen is a deterministic test seam, scoped to one walk.
 	beforeDirectoryOpen func(int, string)
+	beforeCleanupChange func(int, string)
+	beforeCleanupOpen   func(int, string)
 	remaining           int
 	deadline            time.Time
 	now                 func() time.Time
@@ -82,16 +84,72 @@ func prepareCleanupAt(fd int, name string, b *budget) error {
 	if !sameDevice(uint64(st.Dev), uint64(parentStat.Dev)) {
 		return errOtherDevice
 	}
+	return prepareCheckedCleanupAt(fd, name, st, b)
+}
+
+// Prefer a checked descriptor: a renamed replacement never receives metadata
+// changes. A denied open requires a fresh no-follow identity check immediately
+// before each name-based operation needed to unlock the entry.
+func prepareCheckedCleanupAt(parent int, name string, st unix.Stat_t, b *budget) (err error) {
+	if b.beforeCleanupOpen != nil {
+		b.beforeCleanupOpen(parent, name)
+	}
+	fd, openErr := -1, error(unix.EACCES)
+	// Leaves are never opened: they may be special files.
+	if st.Mode&unix.S_IFMT == unix.S_IFDIR {
+		fd, openErr = unix.Openat(parent, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	}
+	if openErr != nil && !errors.Is(openErr, os.ErrPermission) {
+		return openErr
+	}
+	if openErr == nil {
+		defer func() { err = errors.Join(err, unix.Close(fd)) }()
+		var actual unix.Stat_t
+		if err := unix.Fstat(fd, &actual); err != nil {
+			return err
+		}
+		if actual.Dev != st.Dev || actual.Ino != st.Ino || actual.Mode&unix.S_IFMT != st.Mode&unix.S_IFMT {
+			return errHomeUnreadable
+		}
+	}
+	if b.beforeCleanupChange != nil {
+		b.beforeCleanupChange(parent, name)
+	}
+	check := func() error {
+		actual, err := cleanupStatAt(parent, name, b)
+		if err != nil {
+			return err
+		}
+		if actual.Dev != st.Dev || actual.Ino != st.Ino || actual.Mode&unix.S_IFMT != st.Mode&unix.S_IFMT {
+			return errHomeUnreadable
+		}
+		return nil
+	}
+	set := func(attribute uint32, data unsafe.Pointer, size uintptr) error {
+		if openErr == nil {
+			return setCleanupAttribute(fd, attribute, data, size)
+		}
+		if err := check(); err != nil {
+			return err
+		}
+		return setattrAt(parent, name, attribute, data, size)
+	}
 	flags := st.Flags &^ uint32(unix.UF_IMMUTABLE|unix.UF_APPEND)
-	if err := setattrAt(fd, name, unix.ATTR_CMN_FLAGS, unsafe.Pointer(&flags), unsafe.Sizeof(flags)); err != nil {
+	if err := set(unix.ATTR_CMN_FLAGS, unsafe.Pointer(&flags), unsafe.Sizeof(flags)); err != nil {
 		return err
 	}
 	if err := clearCleanupSecurity(func(data unsafe.Pointer, size uintptr) error {
-		return setattrAt(fd, name, unix.ATTR_CMN_EXTENDED_SECURITY, data, size)
+		return set(unix.ATTR_CMN_EXTENDED_SECURITY, data, size)
 	}); err != nil {
 		return err
 	}
-	return unix.Fchmodat(fd, name, 0700, unix.AT_SYMLINK_NOFOLLOW)
+	if openErr == nil {
+		return unix.Fchmod(fd, 0700)
+	}
+	if err := check(); err != nil {
+		return err
+	}
+	return unix.Fchmodat(parent, name, 0700, unix.AT_SYMLINK_NOFOLLOW)
 }
 
 func removeWalkEntry(parent *os.Root, name string, b *budget) (err error) {

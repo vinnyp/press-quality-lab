@@ -117,6 +117,9 @@ func startRelayWithEnd(ctx context.Context, checked *CheckedRelay, config relayw
 	if changed || err != nil {
 		return nil, &RelayRefusal{"copy_changed", errors.Join(fmt.Errorf("relay copy changed"), err)}
 	}
+	if err := checked.workspace.PrepareStart(); err != nil {
+		return nil, err
+	}
 	inR, inW, err := os.Pipe()
 	if err != nil {
 		return nil, err

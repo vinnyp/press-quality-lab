@@ -33,6 +33,7 @@ type Workspace struct {
 	mu              sync.Mutex
 	owner           Process
 	groups          []Process
+	started         bool
 	closing         bool
 	removed         bool
 	PathCreated     func(string)
@@ -120,6 +121,9 @@ func (w *Workspace) remove(b *budget) (err error) {
 		return errOtherDevice
 	}
 	if err := prepareRunCleanup(parent, filepath.Base(w.path), w.identity, b); err != nil {
+		if w.parent != nil && errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
 		return err
 	}
 	return removeEntry(parent, filepath.Base(w.path), b, w.identity)

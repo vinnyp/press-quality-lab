@@ -420,6 +420,9 @@ func (a *steeringClaude) Launch(ctx context.Context, o agent.LaunchOptions) (rep
 	if err != nil {
 		return report, &steeringEngineFault{err}
 	}
+	if err := a.workspace.PrepareStart(); err != nil {
+		return report, &steeringEngineFault{err}
+	}
 	var credentialSeen, launchComplete, claudeSeen atomic.Bool
 	var replyMu sync.Mutex
 	var active bool

@@ -92,7 +92,7 @@ func prepareRunCleanup(parent *os.Root, name string, expected os.FileInfo, b *bu
 	if err != nil {
 		return err
 	}
-	if !info.IsDir() || !os.SameFile(expected, info) {
+	if expected == nil || !info.IsDir() || !os.SameFile(expected, info) {
 		return errHomeUnreadable
 	}
 	return nil

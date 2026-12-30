@@ -14,6 +14,9 @@ import (
 func removeEntry(parent *os.Root, name string, b *budget, expected ...os.FileInfo) (err error) {
 	root, openErr := openHomeRoot(parent, name)
 	if openErr != nil {
+		if len(expected) > 0 && expected[0] != nil {
+			return openErr
+		}
 		return removeWalkEntry(parent, name, b)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
@@ -49,7 +52,7 @@ func removeEntry(parent *os.Root, name string, b *budget, expected ...os.FileInf
 		}
 		var failures error
 		for _, entry := range entries {
-			if entry.Name() == "started-sets.json" || entry.Name() == "process.json" {
+			if entry.Name() == "started-sets.json" || entry.Name() == "process.json" && entry.Type().IsRegular() {
 				continue
 			}
 			if e = removeWalkEntry(root, entry.Name(), b); e != nil {

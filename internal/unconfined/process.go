@@ -128,6 +128,9 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	if err != nil {
 		return result, err
 	}
+	if err := s.Workspace.PrepareStart(); err != nil {
+		return result, err
+	}
 	input := inv.Input
 	if input == nil {
 		input, err = throwaway.NullInput()

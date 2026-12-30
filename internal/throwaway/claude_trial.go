@@ -95,5 +95,5 @@ func (t *ClaudeTrial) Remove() error {
 	if t.workspace != nil {
 		return t.workspace.Remove()
 	}
-	return (&Workspace{path: t.path}).Remove()
+	return errors.New("trial workspace identity required")
 }

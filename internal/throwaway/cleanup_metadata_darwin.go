@@ -136,9 +136,12 @@ func prepareRunCleanup(parent *os.Root, name string, expected os.FileInfo, b *bu
 	if err != nil {
 		return err
 	}
+	if expected == nil {
+		return errHomeUnreadable
+	}
 	original, ok := expected.Sys().(*syscall.Stat_t)
 	if !ok || st.Mode&unix.S_IFMT != unix.S_IFDIR || uint64(st.Dev) != uint64(original.Dev) || st.Ino != original.Ino {
 		return errHomeUnreadable
 	}
-	return prepareCleanupAt(int(f.Fd()), name, b)
+	return prepareCheckedCleanupAt(int(f.Fd()), name, st, b)
 }

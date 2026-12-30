@@ -115,7 +115,7 @@ func TestCleanupAccessRightsProduct(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if after.Mode() != before.Mode() || after.Sys().(*syscall.Stat_t).Flags != before.Sys().(*syscall.Stat_t).Flags || !bytes.Equal(acl, cleanupACLBytes(t, outside)) {
+				if after.Mode() != before.Mode() || statFlags(t, after) != statFlags(t, before) || !bytes.Equal(acl, cleanupACLBytes(t, outside)) {
 					t.Fatal("outside metadata changed")
 				}
 			})
@@ -206,7 +206,7 @@ func TestCleanupSharedLockedFilePreservesOutside(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if before.Mode() != after.Mode() || before.Sys().(*syscall.Stat_t).Flags != after.Sys().(*syscall.Stat_t).Flags || !bytes.Equal(acl, cleanupACLBytes(t, outside)) {
+			if before.Mode() != after.Mode() || statFlags(t, before) != statFlags(t, after) || !bytes.Equal(acl, cleanupACLBytes(t, outside)) {
 				t.Fatal("shared metadata changed")
 			}
 		})
@@ -284,9 +284,18 @@ func TestCleanupPreservesCallerParent(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if before.Mode() != after.Mode() || before.Sys().(*syscall.Stat_t).Flags != after.Sys().(*syscall.Stat_t).Flags || !bytes.Equal(acl, cleanupACLBytes(t, base)) {
+			if before.Mode() != after.Mode() || statFlags(t, before) != statFlags(t, after) || !bytes.Equal(acl, cleanupACLBytes(t, base)) {
 				t.Fatal("caller parent metadata changed")
 			}
 		})
 	}
+}
+
+func statFlags(t *testing.T, info os.FileInfo) uint32 {
+	t.Helper()
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		t.Fatalf("no stat facts for %s", info.Name())
+	}
+	return st.Flags
 }
