@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -47,9 +48,12 @@ func TestWholeGradeHomeProof(t *testing.T) {
 			locks = append(locks, "chmod +a 'everyone deny "+deny+"'")
 		}
 	}
-	total := len(locks)*6 + 8
+	// Linux: four mode locks x three targets x two deletion states, plus
+	// five replacement/missing-run targets x two states. Darwin adds six
+	// flag/ACL locks (36 rows), two combined ACL rows and two shared rows.
+	total := 34
 	if runtime.GOOS == "darwin" {
-		total += 4
+		total = 74
 	}
 	run := CompleteGradeRunner(t, total)
 	for _, lock := range locks {
@@ -145,7 +149,7 @@ case "$1" in
 esac
 printf value
 `
-	if err := os.WriteFile(filepath.Join(dir, "tool"), []byte(script), 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(dir, "tool"), []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
 	sub := reviewSubject(t)

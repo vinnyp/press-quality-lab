@@ -10,6 +10,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,7 +34,7 @@ func U18ReleaseSubject(t *testing.T, origin string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(filepath.Dir(path), "subject"), binary, 0700); err != nil {
+	if err = testexecfile.WriteFile(filepath.Join(filepath.Dir(path), "subject"), binary, 0700); err != nil {
 		t.Fatal(err)
 	}
 	s["binary"], s["seed"] = "subject", "seed"
@@ -138,7 +139,7 @@ func U18ReleaseBinary(t *testing.T, tags string) string {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(dir, name), data, 0700); err != nil {
+			if err := testexecfile.WriteFile(filepath.Join(dir, name), data, 0700); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -153,7 +154,7 @@ func U18ReleaseBinary(t *testing.T, tags string) string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, name), data, 0700); err != nil {
+		if err := testexecfile.WriteFile(filepath.Join(dir, name), data, 0700); err != nil {
 			t.Fatal(err)
 		}
 	}

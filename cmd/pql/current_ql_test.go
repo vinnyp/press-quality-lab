@@ -5,6 +5,7 @@ package main_test
 import (
 	"bytes"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -51,7 +52,7 @@ func currentQLFixture(t *testing.T) (string, string, strictjson.Object, string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(dir, "live-subject"), data, 0700); err != nil {
+	if err = testexecfile.WriteFile(filepath.Join(dir, "live-subject"), data, 0700); err != nil {
 		t.Fatal(err)
 	}
 	data, err = os.ReadFile("../../" + kitpath.Current + "/cases/case-182/subject.json")

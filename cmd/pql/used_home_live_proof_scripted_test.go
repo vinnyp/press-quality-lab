@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -39,7 +40,7 @@ func TestWholeGradeLiveHomeProof(t *testing.T) {
 			t.Fatal(err)
 		}
 		fixture := filepath.Join(filepath.Dir(w.Path()), "fixture")
-		if err := os.WriteFile(fixture, []byte("#!/bin/sh\nprintf forbidden\n"), 0700); err != nil {
+		if err := testexecfile.WriteFile(fixture, []byte("#!/bin/sh\nprintf forbidden\n"), 0700); err != nil {
 			t.Fatal(err)
 		}
 		copy, err := w.StageLive(fixture, true, filepath.Dir(fixture))
@@ -74,9 +75,12 @@ func TestWholeGradeLiveHomeProof(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		locks = append(locks, "chmod +a 'everyone deny readattr'")
 	}
-	total := 2 * (len(locks)*6 + 8)
+	// Linux: two transports x (six mode-lock rows + ten replacement or
+	// missing-run rows). Darwin adds, per transport, six readattr ACL rows,
+	// two shared rows and two combined ACL rows.
+	total := 32
 	if runtime.GOOS == "darwin" {
-		total += 8
+		total = 52
 	}
 	run := pql.CompleteGradeRunner(t, total)
 	for _, transport := range []string{"cli", "mcp"} {
@@ -194,7 +198,7 @@ if test "$1" = first; then
 ` + cliAction + `fi
 printf value
 `
-	if err := os.WriteFile(filepath.Join(dir, "tool"), []byte(script), 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(dir, "tool"), []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")

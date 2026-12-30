@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -84,7 +85,7 @@ func TestCreateNeverRuns(t *testing.T) {
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "ran")
 	binary := filepath.Join(dir, "subject")
-	if err := os.WriteFile(binary, []byte("#!/bin/sh\nprintf ran > '"+marker+"'\n"), 0700); err != nil {
+	if err := testexecfile.WriteFile(binary, []byte("#!/bin/sh\nprintf ran > '"+marker+"'\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	var out, diagnostic bytes.Buffer

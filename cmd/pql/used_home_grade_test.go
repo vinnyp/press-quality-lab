@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -161,7 +162,7 @@ func wholeGradeReusedHome(t *testing.T, transport string) {
 					if err := os.WriteFile(file, strictjson.Write(sf), 0600); err != nil {
 						t.Fatal(err)
 					}
-					if err := os.WriteFile(filepath.Join(dir, "subject"), []byte("#!/bin/sh\nprintf value\n"), 0700); err != nil {
+					if err := testexecfile.WriteFile(filepath.Join(dir, "subject"), []byte("#!/bin/sh\nprintf value\n"), 0700); err != nil {
 						t.Fatal(err)
 					}
 					victim := t.TempDir()

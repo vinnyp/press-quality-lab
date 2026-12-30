@@ -281,7 +281,10 @@ func removeChildrenAt(dir *os.File, b *budget) error {
 
 // The caller has pinned this directory inside the cleanup boundary.
 func clearOwnedCleanupDirectory(dir *os.File) error {
-	return clearCleanupSecurity(func(data unsafe.Pointer, size uintptr) error {
+	if err := clearCleanupSecurity(func(data unsafe.Pointer, size uintptr) error {
 		return setCleanupAttribute(int(dir.Fd()), unix.ATTR_CMN_EXTENDED_SECURITY, data, size)
-	})
+	}); err != nil {
+		return err
+	}
+	return dir.Chmod(0700)
 }

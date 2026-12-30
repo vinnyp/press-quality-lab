@@ -3,6 +3,7 @@ package mcp
 import (
 	"bufio"
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -59,7 +60,7 @@ func shellOptions(t *testing.T, script string) Options {
 	t.Helper()
 	o := options(t, "known_good")
 	path := filepath.Join(t.TempDir(), "server")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0700); err != nil {
+	if err := testexecfile.WriteFile(path, []byte("#!/bin/sh\n"+script), 0700); err != nil {
 		t.Fatal(err)
 	}
 	copy, err := o.Workspace.StageLive(path, true, filepath.Dir(path))

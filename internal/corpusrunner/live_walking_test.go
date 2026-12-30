@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -57,7 +58,7 @@ func liveWalkingCase(t *testing.T, form, caseID string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(dir, "live-subject"), b, 0700); err != nil {
+	if err = testexecfile.WriteFile(filepath.Join(dir, "live-subject"), b, 0700); err != nil {
 		t.Fatal(err)
 	}
 	read := func(name string) strictjson.Object {

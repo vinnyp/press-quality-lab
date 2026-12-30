@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"strings"
@@ -36,7 +37,7 @@ func TestU16aComputationRunner(t *testing.T) {
 		}
 	})
 	shell := filepath.Join(t.TempDir(), "synthetic-shell")
-	if err := os.WriteFile(shell, []byte("#!/bin/sh\nexec /bin/sh \"$@\"\n"), 0700); err != nil {
+	if err := testexecfile.WriteFile(shell, []byte("#!/bin/sh\nexec /bin/sh \"$@\"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	copy, err := w.StageLive(shell, true, filepath.Dir(shell))
@@ -116,7 +117,7 @@ func TestU16aComputationRunner(t *testing.T) {
 	// Use the same executable without the changed argument to test its guard.
 	key = observe.Key{"computation": plan.Array{shell, "-c", "printf true"}}
 	// A staged copy is checked again on use, never recreated from its source.
-	if err := os.WriteFile(copy.Path, []byte("changed"), 0700); err != nil {
+	if err := testexecfile.WriteFile(copy.Path, []byte("changed"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	run, err = s.Invoke(key, observe.Spec{HomePath: home, BudgetSeconds: 30}, observe.LiveInput{})

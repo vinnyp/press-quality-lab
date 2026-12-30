@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"os"
 	"os/exec"
@@ -43,7 +44,7 @@ func TestConfinedSourceProcessSentinels(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, value string, mode os.FileMode) {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(value), mode); err != nil {
+		if err := testexecfile.WriteFile(filepath.Join(dir, name), []byte(value), mode); err != nil {
 			t.Fatal(err)
 		}
 	}

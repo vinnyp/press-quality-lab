@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"io/fs"
 	"net"
@@ -1363,7 +1364,7 @@ func TestClaudeOffline(t *testing.T) {
 			t.Fatal(err)
 		}
 		executable := filepath.Join(macos, "claude")
-		if err := os.WriteFile(executable, executableBytes, 0700); err != nil {
+		if err := testexecfile.WriteFile(executable, executableBytes, 0700); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(root, "Standin.app", "Contents", "Info.plist"), []byte(syntheticInfoPlist), 0600); err != nil {
@@ -1415,7 +1416,7 @@ func TestClaudeOffline(t *testing.T) {
 				}
 				want = "instruction entry in working directory ancestry"
 			case "ChangedCopy":
-				in.BeforeLaunch = func(copy string) error { return os.WriteFile(copy, []byte("changed"), 0700) }
+				in.BeforeLaunch = func(copy string) error { return testexecfile.WriteFile(copy, []byte("changed"), 0700) }
 				want = "Claude copy changed"
 			case "EscapedCredential":
 				in.Credential = "synthetic<credential"

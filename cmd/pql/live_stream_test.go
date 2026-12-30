@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -26,7 +27,7 @@ import (
 func TestLiveDeclaredValuesReachCommandStreams(t *testing.T) {
 	dir := t.TempDir()
 	binary := filepath.Join(dir, "subject")
-	if err := os.WriteFile(binary, []byte("synthetic executable bytes"), 0700); err != nil {
+	if err := testexecfile.WriteFile(binary, []byte("synthetic executable bytes"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")
@@ -126,7 +127,7 @@ func TestLiveUnresolvedHomeRefusesBeforeConsumption(t *testing.T) {
 	if err := os.WriteFile(path, strictjson.Write(s), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "subject"), []byte("synthetic executable bytes"), 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(dir, "subject"), []byte("synthetic executable bytes"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	root := filepath.Join(dir, "store")

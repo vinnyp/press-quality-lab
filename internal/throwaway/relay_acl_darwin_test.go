@@ -3,6 +3,7 @@
 package throwaway
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"os/exec"
 	"os/user"
@@ -14,7 +15,7 @@ func TestRelayACL(t *testing.T) {
 		path := t.TempDir()
 		if !directory {
 			path += "/relay"
-			if err := os.WriteFile(path, []byte("synthetic"), 0700); err != nil {
+			if err := testexecfile.WriteFile(path, []byte("synthetic"), 0700); err != nil {
 				t.Fatal(err)
 			}
 		}

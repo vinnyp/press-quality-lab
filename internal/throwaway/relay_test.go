@@ -2,6 +2,7 @@ package throwaway
 
 import (
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -22,7 +23,7 @@ func TestRelayOwnership(t *testing.T) {
 func TestRelaySymlinkAfterLstat(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "pql-relay")
-	if err := os.WriteFile(path, []byte("synthetic"), 0700); err != nil {
+	if err := testexecfile.WriteFile(path, []byte("synthetic"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	directory, err := os.Open(dir)
@@ -67,7 +68,7 @@ func TestStageRelaySymlinkSwap(t *testing.T) {
 	engine := filepath.Join(dir, "pql")
 	relay := filepath.Join(dir, "pql-relay")
 	for _, path := range []string{engine, relay} {
-		if err := os.WriteFile(path, []byte("synthetic"), 0700); err != nil {
+		if err := testexecfile.WriteFile(path, []byte("synthetic"), 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -98,7 +99,7 @@ func TestStageRelaySymlinkSwap(t *testing.T) {
 
 func TestRelayDescriptorCloseOnExec(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "pql-relay"), []byte("synthetic"), 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(dir, "pql-relay"), []byte("synthetic"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	directory, err := os.Open(dir)

@@ -114,4 +114,4 @@ func prepareRunCleanup(parent *os.Root, name string, expected os.FileInfo, b *bu
 	return nil
 }
 
-func clearOwnedCleanupDirectory(dir *os.File) error { return nil }
+func clearOwnedCleanupDirectory(dir *os.File) error { return dir.Chmod(0700) }

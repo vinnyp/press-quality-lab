@@ -28,7 +28,7 @@ func TestInventory(t *testing.T) {
 				name := e.Name()
 				rule := sub == "" && strings.HasSuffix(name, ".md") && name != "CHANGES.md" && name != "CASES.md" || sub == "schema" && strings.HasSuffix(name, ".json")
 				if !rule {
-					excluded := sub == "" && (name == "CHANGES.md" || name == "CASES.md" || folder == "judge" && (name == "common.py" || name == "runner.py"))
+					excluded := sub == "" && (name == "CHANGES.md" || name == "CASES.md" || (folder == "judge" || folder == "conformance" || folder == "steering") && (name == "common.py" || name == "runner.py") || folder == "steering" && name == "oracle.py")
 					if !excluded {
 						t.Errorf("unclassified specification file: %s/%s", dir, name)
 					}

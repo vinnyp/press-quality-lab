@@ -1,6 +1,7 @@
 package collectionkit
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -56,7 +57,7 @@ func kitBuildSubject(t *testing.T, pkg, tag, destination string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(destination, read(t, build.path), info.Mode().Perm()); err != nil {
+	if err := testexecfile.WriteFile(destination, read(t, build.path), info.Mode().Perm()); err != nil {
 		t.Fatal(err)
 	}
 }

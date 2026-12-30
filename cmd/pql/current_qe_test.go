@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -194,7 +195,7 @@ func TestCurrentSnapshotBeforeControls(t *testing.T) {
 	}
 	control := filepath.Join(t.TempDir(), "control")
 	quote := func(v string) string { return "'" + strings.ReplaceAll(v, "'", "'\\''") + "'" }
-	if err := os.WriteFile(control, []byte("#!/bin/sh\nprintf changed-longer > "+quote(storePath)+"\n"), 0700); err != nil {
+	if err := testexecfile.WriteFile(control, []byte("#!/bin/sh\nprintf changed-longer > "+quote(storePath)+"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	staged, err := s.workspace.StageLive(control, true, filepath.Dir(control))

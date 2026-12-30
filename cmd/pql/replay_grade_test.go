@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,7 +94,7 @@ func TestReplayGradeSealedSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(filepath.Dir(subPath), "subject"), binaryBytes, 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(filepath.Dir(subPath), "subject"), binaryBytes, 0700); err != nil {
 		t.Fatal(err)
 	}
 	s["binary"] = "subject"

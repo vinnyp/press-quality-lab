@@ -4,6 +4,7 @@ package corpusrunner
 
 import (
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -31,7 +32,7 @@ func TestU16aMixedRunbook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "live-subject"), raw, 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(dir, "live-subject"), raw, 0700); err != nil {
 		t.Fatal(err)
 	}
 	read := func(path string) strictjson.Object {

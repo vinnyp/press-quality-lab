@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -691,7 +692,7 @@ func TestRejudgeControls(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			binary := filepath.Join(t.TempDir(), "judge")
 			script := fmt.Sprintf("#!/bin/sh\ncat >/dev/null\nprintf '%%s\\n' '%s'\nexit %d\n", row.output, row.exit)
-			if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
+			if err := testexecfile.WriteFile(binary, []byte(script), 0700); err != nil {
 				t.Fatal(err)
 			}
 			assertError(t, rejudge(binary, record), row.message)

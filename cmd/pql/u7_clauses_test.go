@@ -10,6 +10,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"os"
 	"path/filepath"
@@ -52,7 +53,7 @@ func TestU7CleanupReportLast(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "bin"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "bin/subject"), []byte("synthetic"), 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(dir, "bin/subject"), []byte("synthetic"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	file := filepath.Join(dir, "subject.json")

@@ -5,9 +5,9 @@ package main_test
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"strings"
@@ -97,12 +97,12 @@ func liveClaudeSteeringGrade(t *testing.T, mode string, bundle bool) {
 `))
 	} else {
 		// The single-file copy carries this marker line to the fake.
-		file, err := os.OpenFile(installed, os.O_WRONLY|os.O_APPEND, 0)
+		data, err := os.ReadFile(installed)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, writeErr := file.WriteString("\nPQL-FAKE-RESOURCES:" + resources + "\n")
-		if err = errors.Join(writeErr, file.Close()); err != nil {
+		data = append(data, []byte("\nPQL-FAKE-RESOURCES:"+resources+"\n")...)
+		if err = testexecfile.WriteFile(installed, data, 0700); err != nil {
 			t.Fatal(err)
 		}
 	}

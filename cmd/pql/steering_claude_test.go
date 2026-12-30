@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -71,12 +72,12 @@ func newClaudeLaunchFixture(t *testing.T, binary, helper, mode string, controls 
 	writeClaudeLaunchFile(t, installed, data, 0700)
 	// The fake finds its configuration from this marker line, which the
 	// single-file copy carries along.
-	file, err := os.OpenFile(installed, os.O_WRONLY|os.O_APPEND, 0)
+	data, err = os.ReadFile(installed)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, writeErr := file.WriteString("\nPQL-FAKE-RESOURCES:" + filepath.Join(base, "resources") + "\n")
-	if err = errors.Join(writeErr, file.Close()); err != nil {
+	data = append(data, []byte("\nPQL-FAKE-RESOURCES:"+filepath.Join(base, "resources")+"\n")...)
+	if err = testexecfile.WriteFile(installed, data, 0700); err != nil {
 		t.Fatal(err)
 	}
 	capture := filepath.Join(base, "capture")
@@ -115,7 +116,7 @@ func newClaudeLaunchFixture(t *testing.T, binary, helper, mode string, controls 
 
 func writeClaudeLaunchFile(t *testing.T, path string, data []byte, mode os.FileMode) {
 	t.Helper()
-	if err := os.WriteFile(path, data, mode); err != nil {
+	if err := testexecfile.WriteFile(path, data, mode); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -226,12 +227,12 @@ func TestSteeringClaudeLaunch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		file, err := os.OpenFile(f.agent.copy.Path, os.O_APPEND|os.O_WRONLY, 0)
+		data, err := os.ReadFile(f.agent.copy.Path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, writeErr := file.Write([]byte("\n"))
-		if err = errors.Join(writeErr, file.Close()); err != nil {
+		data = append(data, []byte("\n")...)
+		if err = testexecfile.WriteFile(f.agent.copy.Path, data, 0700); err != nil {
 			t.Fatal(err)
 		}
 		f.options.Launch++

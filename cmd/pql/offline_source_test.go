@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,7 +27,7 @@ func offlineTestSourceMode(t *testing.T, script, input string, mode os.FileMode)
 	t.Helper()
 	dir := t.TempDir()
 	tool := filepath.Join(dir, "tool")
-	if err := os.WriteFile(tool, []byte("#!/bin/sh\n"+script), mode); err != nil {
+	if err := testexecfile.WriteFile(tool, []byte("#!/bin/sh\n"+script), mode); err != nil {
 		t.Fatal(err)
 	}
 	parent := t.TempDir()
@@ -287,7 +288,7 @@ func TestOfflineSourceComputation(t *testing.T) {
 			if executable == "script" {
 				path := filepath.Join(t.TempDir(), "compute")
 				data := []byte("#!/bin/sh\n" + script)
-				if err := os.WriteFile(path, data, 0700); err != nil {
+				if err := testexecfile.WriteFile(path, data, 0700); err != nil {
 					t.Fatal(err)
 				}
 				p := s.resolver.Planned
@@ -336,7 +337,7 @@ func TestOfflineSourceChangedCopy(t *testing.T) {
 			var err error
 			switch change {
 			case "content":
-				err = os.WriteFile(c.Path, []byte("#!/bin/sh\nexit 7\n"), 0700)
+				err = testexecfile.WriteFile(c.Path, []byte("#!/bin/sh\nexit 7\n"), 0700)
 			case "mode":
 				err = os.Chmod(c.Path, 0500)
 			case "directory":
@@ -455,7 +456,7 @@ func TestOfflineSourceModeReset(t *testing.T) {
 func TestOfflineSourceControlsChangedBeforeFirstCall(t *testing.T) {
 	s, _, _ := offlineTestSource(t, "exit 0", "")
 	c := s.copies[s.resolver.Planned.Binary.Path]
-	if err := os.WriteFile(c.Path, []byte("changed"), 0700); err != nil {
+	if err := testexecfile.WriteFile(c.Path, []byte("changed"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.Controls()

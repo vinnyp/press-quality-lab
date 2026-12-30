@@ -119,13 +119,18 @@ func (w *Workspace) stageLiveFD(in *os.File, executable bool, dir string) (c Liv
 		return c, err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
+	// Keep concurrent forks from inheriting a writable executable descriptor.
+	syscall.ForkLock.RLock()
 	out, err := root.OpenFile("copy", os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {
+		syscall.ForkLock.RUnlock()
 		return c, err
 	}
 	h := sha256.New()
 	_, e := io.Copy(io.MultiWriter(out, h), in)
 	err = errors.Join(e, out.Close())
+	// Release before RecordPath: instrumentation may itself start a process.
+	syscall.ForkLock.RUnlock()
 	copy(c.Sum[:], h.Sum(nil))
 	w.RecordPath(c.Path)
 	return c, err

@@ -1,7 +1,7 @@
 package unconfined
 
 import (
-	"os"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"path/filepath"
 	"testing"
 	"time"
@@ -10,7 +10,7 @@ import (
 func TestRound3StartFailureBudget(t *testing.T) {
 	w := workspace(t)
 	source := filepath.Join(t.TempDir(), "not-executable-format")
-	if err := os.WriteFile(source, []byte("synthetic invalid executable\n"), 0700); err != nil {
+	if err := testexecfile.WriteFile(source, []byte("synthetic invalid executable\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	c, err := w.StageLive(source, true, filepath.Dir(source))

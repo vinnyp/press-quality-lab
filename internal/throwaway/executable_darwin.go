@@ -36,6 +36,9 @@ func CopyExecutable(run, source string) (string, error) {
 	if !info.Mode().IsRegular() {
 		return "", errors.Join(fmt.Errorf("executable is not regular"), in.Close())
 	}
+	// Keep concurrent forks from inheriting a writable executable descriptor.
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
 	out, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, info.Mode().Perm())
 	if err != nil {
 		return "", errors.Join(err, in.Close())

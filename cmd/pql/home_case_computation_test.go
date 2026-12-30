@@ -29,7 +29,13 @@ func TestLiveComputationTemporaryPathCase(t *testing.T) {
 		t.Skip("case-sensitive macOS volume: no alternate case spelling")
 	}
 	t.Setenv("TMPDIR", alias)
-	w, err := throwaway.Create(alias)
+	// Publish requires a directory as its immediate parent. Keep the alias in
+	// an ancestor: on Linux Lstat(alias) describes the symlink, not its target.
+	runs := filepath.Join(alias, "runs")
+	if err := os.Mkdir(runs, 0700); err != nil {
+		t.Fatal(err)
+	}
+	w, err := throwaway.Create(runs)
 	if err != nil {
 		t.Fatal(err)
 	}

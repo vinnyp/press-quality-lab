@@ -5,6 +5,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -24,7 +25,7 @@ func TestReplayPlaceholderProcess(t *testing.T) {
 		}
 	}
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "subject"), []byte(fmt.Sprintf("#!/bin/sh\nprintf control > %q\nprintf 'control\\n'\n", filepath.Join(dir, "witness"))), 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(dir, "subject"), []byte(fmt.Sprintf("#!/bin/sh\nprintf control > %q\nprintf 'control\\n'\n", filepath.Join(dir, "witness"))), 0700); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")

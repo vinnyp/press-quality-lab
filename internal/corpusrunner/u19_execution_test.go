@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -90,7 +91,7 @@ func u19Copy(t testing.TB, from, to string) {
 	if err := os.MkdirAll(filepath.Dir(to), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(to, raw, 0700); err != nil {
+	if err := testexecfile.WriteFile(to, raw, 0700); err != nil {
 		t.Fatal(err)
 	}
 }

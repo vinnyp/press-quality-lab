@@ -3,8 +3,8 @@ package mcp
 import (
 	"bufio"
 	"encoding/json"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
-	"os"
 	"path/filepath"
 	"reflect"
 	"sync"
@@ -158,7 +158,7 @@ func TestMidCallDeath(t *testing.T) {
 	o := options(t, "mcp_dies_on_invalid")
 	subject := o.Copy.Path
 	shellPath := filepath.Join(t.TempDir(), "synthetic-shell")
-	if err := os.WriteFile(shellPath, []byte("#!/bin/sh\nexec /bin/sh \"$@\"\n"), 0700); err != nil {
+	if err := testexecfile.WriteFile(shellPath, []byte("#!/bin/sh\nexec /bin/sh \"$@\"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	shell, err := o.Workspace.StageLive(shellPath, true, filepath.Dir(shellPath))

@@ -1,6 +1,7 @@
 package formtest
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -50,7 +51,7 @@ func sharedOffline(t *testing.T, form string) string {
 			t.Fatal(err)
 		}
 		path := filepath.Join(offlineBuildDir, form)
-		if err := os.WriteFile(path, read(t, binary), info.Mode().Perm()); err != nil {
+		if err := testexecfile.WriteFile(path, read(t, binary), info.Mode().Perm()); err != nil {
 			t.Fatal(err)
 		}
 		build.path = path

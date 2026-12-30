@@ -3,6 +3,7 @@
 package main_test
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -29,7 +30,7 @@ func TestSteeringGradeReplacedHome(t *testing.T) {
 		if replace {
 			quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'" }
 			script := "#!/bin/sh\nset -eu\ncd /\nmv \"$HOME\" \"$HOME-original\"\nln -s " + quote(victim) + " \"$HOME\"\nprintf 'swapped\\n' >> " + quote(mark) + "\nexec " + quote(binary) + " \"$@\"\n"
-			if err := os.WriteFile(filepath.Join(filepath.Dir(f.path), "bin", "subject"), []byte(script), 0700); err != nil {
+			if err := testexecfile.WriteFile(filepath.Join(filepath.Dir(f.path), "bin", "subject"), []byte(script), 0700); err != nil {
 				t.Fatal(err)
 			}
 		}

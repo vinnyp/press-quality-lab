@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -101,7 +102,7 @@ func TestBuilderEnvironment(t *testing.T) {
 	if first == second {
 		t.Fatal("test builds share their mutable output path")
 	}
-	if err := os.WriteFile(first, []byte("damaged fixture"), 0700); err != nil {
+	if err := testexecfile.WriteFile(first, []byte("damaged fixture"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	output, err := exec.Command(second, "--help").CombinedOutput()

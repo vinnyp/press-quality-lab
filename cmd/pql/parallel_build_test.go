@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -83,7 +84,7 @@ func cachedTestBuild(t testing.TB, pkg, tags, out string, env []string) {
 	if err := os.MkdirAll(filepath.Dir(out), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(out, data, 0700); err != nil {
+	if err := testexecfile.WriteFile(out, data, 0700); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -164,5 +165,5 @@ func CachedCompileTest(root, pkg, tags, out string, env []string) error {
 	if err := os.MkdirAll(filepath.Dir(out), 0700); err != nil {
 		return err
 	}
-	return os.WriteFile(out, data, 0700)
+	return testexecfile.WriteFile(out, data, 0700)
 }

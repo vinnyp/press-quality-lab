@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -95,7 +96,7 @@ func reviewCommand(name string, remote any) plan.Object {
 }
 func reviewWrite(t *testing.T, name, value string, mode os.FileMode) {
 	t.Helper()
-	if err := os.WriteFile(name, []byte(value), mode); err != nil {
+	if err := testexecfile.WriteFile(name, []byte(value), mode); err != nil {
 		t.Fatal(err)
 	}
 }

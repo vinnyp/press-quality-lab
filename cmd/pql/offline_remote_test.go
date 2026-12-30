@@ -7,6 +7,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/judge"
 	"github.com/vinnyp/press-quality-lab/internal/store"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
 	"os"
@@ -386,7 +387,7 @@ func TestOfflineComputationStartsApart(t *testing.T) {
 	computationLog := filepath.Join(t.TempDir(), "computation-starts")
 	script := []byte("#!/bin/sh\nprintf 'computation\\n' >> '" + computationLog + "'\nprintf '\"value\"'\n")
 	executable := filepath.Join(filepath.Dir(s.resolver.Subject.Executable), "compute")
-	if err := os.WriteFile(executable, script, 0700); err != nil {
+	if err := testexecfile.WriteFile(executable, script, 0700); err != nil {
 		t.Fatal(err)
 	}
 	step := requireFixtureType[plan.Object](t, requireFixtureType[plan.Array](t, requireFixtureType[plan.Object](t, requireFixtureType[plan.Array](t, sub["runbooks"])[0])["steps"])[0])

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,7 +16,7 @@ import (
 func TestGradeScopeRefusals(t *testing.T) {
 	// E-7, X1: CLI scope tokens reach the judge unchanged and refuse before serving.
 	directory := t.TempDir()
-	if err := os.WriteFile(filepath.Join(directory, "binary"), []byte("synthetic"), 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(directory, "binary"), []byte("synthetic"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	subject := `{"subject_file_version":"1.0","binary":"binary","facts":{"read_only":false,"has_destructive_ops":false,"store_backed":false,"has_cli":true,"bounding":"none"},"commands":[],"declared_count":0,"seed":null,"store":null,"offline":[],"bookkeeping":[],"secret":null,"runbooks":[],"markers":[],"prompts":{"version":"none"}}`

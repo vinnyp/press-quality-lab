@@ -3,6 +3,7 @@ package throwaway
 import (
 	"crypto/sha256"
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,7 +16,7 @@ func claudeWrite(t *testing.T, path, data string, mode os.FileMode) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(data), mode); err != nil {
+	if err := testexecfile.WriteFile(path, []byte(data), mode); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(path, mode); err != nil {

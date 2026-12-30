@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"net/http"
 	"os"
@@ -255,7 +256,7 @@ func smokeCopyFile(t *testing.T, from, to string, mode os.FileMode) {
 	if err = os.MkdirAll(filepath.Dir(to), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(to, data, mode); err != nil {
+	if err = testexecfile.WriteFile(to, data, mode); err != nil {
 		t.Fatal(err)
 	}
 }

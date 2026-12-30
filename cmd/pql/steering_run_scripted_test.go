@@ -10,6 +10,7 @@ import (
 	"fmt"
 	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -75,7 +76,7 @@ func newSteeringRunFixture(t *testing.T, engine, binary string, counts []int, er
 	if e = os.MkdirAll(filepath.Join(dir, "bin"), 0700); e != nil {
 		t.Fatal(e)
 	}
-	if e = os.WriteFile(filepath.Join(dir, "bin", "subject"), raw, 0700); e != nil {
+	if e = testexecfile.WriteFile(filepath.Join(dir, "bin", "subject"), raw, 0700); e != nil {
 		t.Fatal(e)
 	}
 	caseDir := "../../" + kitpath.Steering + "/cases/case-018"
