@@ -5,7 +5,8 @@ import (
 	"testing"
 )
 
-func checkJudgeVersion(t *testing.T, version string) {
+func TestJudgeSelectedVersion(t *testing.T) {
+	const version = "1.1"
 	t.Helper()
 	var out, diagnostic bytes.Buffer
 	if code := run([]string{"judge"}, bytes.NewBufferString("{}"), &out, &diagnostic); code != 2 || diagnostic.Len() != 0 {

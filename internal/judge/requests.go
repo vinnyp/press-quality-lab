@@ -24,7 +24,6 @@ type pool struct {
 	errors         int64
 }
 type request struct {
-	version  rulesVersion
 	input    object
 	checks   []object
 	byID     map[string]object

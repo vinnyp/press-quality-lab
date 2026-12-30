@@ -33,14 +33,4 @@ func TestServeRefusalCheck(t *testing.T) {
 	if source.homes[1] != source.homes[2] || source.homes[4] != source.homes[5] || source.homes[6] != source.homes[7] {
 		t.Fatal("read-back home lost")
 	}
-	source = &refusalSource{absent: "unconfirmed"}
-	_, err = Serve(p, source, ch, ch.Keys[0], Options{RunDirectory: t.TempDir()})
-	if err == nil {
-		t.Fatal("missing confinement accepted")
-	}
-	for _, key := range source.keys {
-		if refusalRole(key) == "confirmed" || refusalRole(key) == "read_confirmed" {
-			t.Fatal("confirmed call started after confinement failure")
-		}
-	}
 }

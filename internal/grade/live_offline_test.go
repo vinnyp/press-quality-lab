@@ -41,7 +41,7 @@ func TestOfflineSubjectVersionsAgree(t *testing.T) {
 			subjectObject(subjectArray(s["commands"])[0])["class"] = strictjson.Object{"placeholder": "Declare the command class."}
 			switch variant {
 			case "1.1-filled":
-				data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "cases/case-190/subject.json"))
+				data, err := os.ReadFile(filepath.Join("../..", kitpath.Current, "cases/case-190/subject.json"))
 				if err != nil {
 					t.Fatal(err)
 				}

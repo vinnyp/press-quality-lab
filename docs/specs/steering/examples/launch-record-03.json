@@ -1,0 +1,20 @@
+{
+  "launch": 1,
+  "subject_file": "/synthetic/subject.json",
+  "plan_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+  "prompt": "find-listing",
+  "check_id": "0000000000000000000000000000000000000000000000000000000000000000",
+  "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+  "declared_count": 40,
+  "model": "claude-sonnet-5-5",
+  "sampling": null,
+  "subject_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+  "index": 0,
+  "worst_case": "5.78",
+  "agent": "scripted",
+  "claude_code": null,
+  "status": "launch_failed",
+  "row": "launch_interrupted",
+  "stop": null,
+  "cost": null
+}

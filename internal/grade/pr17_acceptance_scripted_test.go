@@ -27,7 +27,7 @@ import (
 
 func acceptanceFixture(t *testing.T, name, form string) (Options, Dependencies, string) {
 	t.Helper()
-	const kit = "../../" + kitpath.Active
+	const kit = "../../" + kitpath.Certified
 	dir := filepath.Join(kit, "cases", name)
 	var c caseassembly.Case
 	if err := caseassembly.Read(filepath.Join(dir, "case.json"), &c); err != nil {
@@ -43,7 +43,7 @@ func acceptanceFixture(t *testing.T, name, form string) (Options, Dependencies, 
 	}
 	host := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
 	root := filepath.Join(t.TempDir(), "store")
-	deps := Dependencies{ReadStoreRoot: func() (string, error) { return root, nil }, StoreRoot: func() (string, error) { return root, nil }, IDs: func() (int, int) { return 1000, 1000 }, Now: func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+	deps := Dependencies{OfflineApproval: func(Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return root, nil }, StoreRoot: func() (string, error) { return root, nil }, IDs: func() (int, int) { return 1000, 1000 }, Now: func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 		s, e := scripted.Read(host, recording, &bytes.Buffer{})
 		return s, func() error { return nil }, e
 	}}
@@ -131,7 +131,7 @@ func TestPR17AE19(t *testing.T) {
 				}
 			})
 			if name == "KnownDefect" || name == "Accept" {
-				data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-133/baseline.json")
+				data, err := os.ReadFile("../../" + kitpath.Certified + "/cases/case-133/baseline.json")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -139,6 +139,7 @@ func TestPR17AE19(t *testing.T) {
 				if rule != "" {
 					t.Fatal(rule)
 				}
+				makeBaseline20(t, doc)
 				preimages := subjectObject(doc["preimages"])
 				original := subjectObject(preimages["1fb8e6965810606292e22338f844141fa8097198462963047741ed3c61e54001"])
 				pre := strictjson.Object{}
@@ -186,7 +187,7 @@ func TestPR17AE19(t *testing.T) {
 func TestPR17AE31(t *testing.T) {
 	// QE4, N7, B3: old rulebook entries are not compared and a green run can re-anchor them.
 	o, d, root := acceptanceFixture(t, "case-069", "known-good")
-	data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-133/baseline.json")
+	data, err := os.ReadFile("../../" + kitpath.Certified + "/cases/case-133/baseline.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,6 +195,7 @@ func TestPR17AE31(t *testing.T) {
 	if rule != "" {
 		t.Fatal(rule)
 	}
+	makeBaseline20(t, doc)
 	realBaselineTiers(doc)
 	subjectObject(doc["baseline"])["entries"] = subjectArray(subjectObject(doc["baseline"])["entries"])[:12]
 	control := filepath.Join(t.TempDir(), "baseline.json")
@@ -238,7 +240,7 @@ func TestPR17AE31(t *testing.T) {
 func TestPR17AE33Lifecycle(t *testing.T) {
 	// QE4, QE5, N5, N7: a grade's list never retires ids automatically; an explicit user list permits the anchor.
 	o, d, root := acceptanceFixture(t, "case-069", "known-good")
-	data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-133/baseline.json")
+	data, err := os.ReadFile("../../" + kitpath.Certified + "/cases/case-133/baseline.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,8 +248,9 @@ func TestPR17AE33Lifecycle(t *testing.T) {
 	if rule != "" {
 		t.Fatal(rule)
 	}
+	makeBaseline20(t, doc)
 	realBaselineTiers(doc)
-	extra := baselineFixture(t)
+	extra := baseline20Fixture(t)
 	baseline := subjectObject(doc["baseline"])
 	baseline["entries"] = append(subjectArray(baseline["entries"])[:9], subjectArray(subjectObject(extra["baseline"])["entries"])...)
 	for id, pre := range subjectObject(extra["preimages"]) {
@@ -366,7 +369,7 @@ func TestPR17AE16(t *testing.T) {
 	if len(required) != 21 || len(subjectArray(input["evidence"])) != 21 {
 		t.Fatal("fixture must measure exactly twenty-one checks", len(required), len(subjectArray(input["evidence"])))
 	}
-	doc := baselineFixture(t)
+	doc := baseline20Fixture(t)
 	extra := subjectArray(subjectObject(doc["baseline"])["entries"])
 	entries := strictjson.Array{}
 	for _, v := range required {
@@ -385,15 +388,8 @@ func TestPR17AE16(t *testing.T) {
 	}
 	doc["preimages"] = preimages
 	subjectObject(doc["baseline"])["entries"] = append(entries, extra...)
-	// Build a 1.4 baseline in the test: the published 1.0 example cannot
-	// represent the added probe preimages.
-	doc["baseline_version"], doc["spec_version"], doc["lane"] = "1.4", "1.4", "offline"
-	doc["live_preimages"] = strictjson.Object{}
-	standings := strictjson.Object{}
-	for _, value := range subjectArray(subjectObject(doc["baseline"])["entries"]) {
-		standings[stringValue(subjectObject(value)["check_id"])] = strictjson.Object{"standing": "flagged", "os_version": nil, "os_build": nil, "arch": nil, "promotions": strictjson.Array{}}
-	}
-	doc["standings"] = standings
+	// QE4: this comparison starts from a current offline baseline.
+	makeBaseline20(t, doc)
 	canonical, err := physicalSubjectPath(o.SubjectFile)
 	if err != nil {
 		t.Fatal(err)
@@ -468,7 +464,7 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 			baseSource := d.Source
 			var oldPath string
 			if stage == "Missing" || stage == "MissingAnchored" {
-				oldPath = storeFixture(t, root, canonical, baselineFixture(t))
+				oldPath = storeFixture(t, root, canonical, baseline20Fixture(t))
 				if stage == "MissingAnchored" {
 					o.Retired = filepath.Join(t.TempDir(), "retired.json")
 					if err := os.WriteFile(o.Retired, []byte(`["46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7","8d6d60f4ab78969c007363a17c0165fde56eba31845de5e6cbb2b7a01af39ee3","bacb79da173d79dd7b736a8f8716b1e7eb9a2cbfa25d1427bb7f9a701036348e"]`), 0600); err != nil {
@@ -513,7 +509,7 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 			var storedRecordPath string
 			d.Write = func(r store.Record) error {
 				wrote = true
-				if r.Document()["record_version"] != kitpath.Version {
+				if r.Document()["record_version"] != "2.0" {
 					t.Fatal("record version")
 				}
 				if stage == "Record" {
@@ -613,7 +609,7 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "Cleanup":
-				if result.Report()["baseline_standing"] != "flagged" {
+				if _, present := result.Report()["baseline_standing"]; present {
 					t.Fatal(result.Report())
 				}
 				exportAcceptanceBaseline(t, o, d)
@@ -631,7 +627,7 @@ func TestPR17AnchorFaultOutput(t *testing.T) {
 func TestPR17OutsideScopeList(t *testing.T) {
 	// QE4, N7: an out-of-scope baseline id is listed and its preimage is carried into the next anchor.
 	o, d, root := acceptanceFixture(t, "case-069", "known-good")
-	doc := baselineFixture(t)
+	doc := baseline20Fixture(t)
 	entry := subjectObject(subjectArray(subjectObject(doc["baseline"])["entries"])[0])
 	entry["dimension"] = "steering"
 	subjectObject(doc["baseline"])["entries"] = strictjson.Array{entry}
@@ -666,7 +662,7 @@ func TestPR17UserX11(t *testing.T) {
 	for _, name := range []string{"DuplicateNamed", "RequiredRetired"} {
 		t.Run(name, func(t *testing.T) {
 			o, d, root := acceptanceFixture(t, "case-069", "known-good")
-			doc := baselineFixture(t)
+			doc := baseline20Fixture(t)
 			if name == "DuplicateNamed" {
 				b := subjectObject(doc["baseline"])
 				entries := subjectArray(b["entries"])
@@ -677,7 +673,7 @@ func TestPR17UserX11(t *testing.T) {
 				}
 			} else {
 				o.Anchor = true
-				data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-133/baseline.json")
+				data, err := os.ReadFile("../../" + kitpath.Certified + "/cases/case-133/baseline.json")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -685,6 +681,7 @@ func TestPR17UserX11(t *testing.T) {
 				if rule != "" {
 					t.Fatal(rule)
 				}
+				makeBaseline20(t, doc)
 				canonical, err := physicalSubjectPath(o.SubjectFile)
 				if err != nil {
 					t.Fatal(err)
@@ -756,7 +753,7 @@ func TestPR17RejectedFinalList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	storeFixture(t, root, canonical, baselineFixture(t))
+	storeFixture(t, root, canonical, baseline20Fixture(t))
 	calls := 0
 	d.Judge = func(data []byte) ([]byte, int) {
 		calls++

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -532,7 +533,7 @@ func TestRelayClientReadyAndChangedRows(t *testing.T) {
 			cause := "relay_bind"
 			if scenario == "copy-changed" {
 				cause = "copy_changed"
-				if err := os.WriteFile(checked.copy.Path, []byte("changed"), 0700); err != nil {
+				if err := testexecfile.WriteFile(checked.copy.Path, []byte("changed"), 0700); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -624,7 +625,7 @@ func TestRelayPreflightRows(t *testing.T) {
 	dir := t.TempDir()
 	relay := relayBuild(t, dir, "scripted")
 	engine := filepath.Join(dir, "pql")
-	if err := os.WriteFile(engine, nil, 0700); err != nil {
+	if err := testexecfile.WriteFile(engine, nil, 0700); err != nil {
 		t.Fatal(err)
 	}
 	own, err := buildinfo.ReadFile(relay)
@@ -715,7 +716,7 @@ func TestRelayPreflightRows(t *testing.T) {
 	}
 	_, err = checkRelay(w, engine, different)
 	requireUnusable(t, err, "setting mismatch")
-	if err := os.WriteFile(good.copy.Path, []byte("changed"), 0700); err != nil {
+	if err := testexecfile.WriteFile(good.copy.Path, []byte("changed"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	if changed, err := good.Changed(); !changed || err != nil {

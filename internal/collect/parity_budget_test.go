@@ -39,9 +39,10 @@ func TestPlantedInvocationBudget(t *testing.T) {
 	fixture.Preimage["earlier"] = plan.Array{}
 	fixture.Preimage["expected"] = nil
 	fixture.Subject["runbooks"] = plan.Array{}
+	fixture.Subject["subject_file_version"] = "1.5"
 	fixture.Subject["commands"] = plan.Array{
-		plan.Object{"words": plan.Array{"account"}, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}},
-		plan.Object{"words": plan.Array{"count"}, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}},
+		plan.Object{"words": plan.Array{"account"}, "changes_remote": false, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}},
+		plan.Object{"words": plan.Array{"count"}, "changes_remote": false, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}},
 	}
 	for _, command := range []string{"account", "count"} {
 		fixture.Keys = append(fixture.Keys, plan.Object{"home": "planted", "words": plan.Array{command}, "runbook": nil, "step": nil, "computation": nil, "offline_args": plan.Array{}, "env": plan.Array{}})

@@ -19,7 +19,7 @@ func TestRefusalPartialInspection(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	before, err := SnapshotHome(home)
+	before, err := SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestRefusalPartialInspection(t *testing.T) {
 	h := defaultHomeHooks(openHomeFile)
 	original := h.chmod
 	h.chmod = func(root *os.Root, name string, mode os.FileMode) error {
-		if filepath.Base(root.Name()) == "blocked" {
+		if name == "blocked" {
 			return errors.New("unreadable directory")
 		}
 		return original(root, name, mode)
@@ -49,12 +49,14 @@ func TestRefusalPartialInspection(t *testing.T) {
 	for _, change := range changes {
 		names = append(names, change.Path)
 	}
-	if !unreadable || !after.Incomplete || !reflect.DeepEqual(names, []string{"data", "log", "removed"}) {
+	if !unreadable || after.Incomplete || !reflect.DeepEqual(names, []string{"data", "log", "removed"}) {
 		t.Fatalf("changes %+v unreadable %v snapshot %+v", changes, unreadable, after)
 	}
-	old, _ := CompareHomes(before, after)
-	if len(old) != 1 || old[0].Path != "data" {
-		t.Fatalf("store comparator changed: %+v", old)
+	// QH25: the complete earlier inspection proves creation even though the
+	// later inspection has an unreadable directory. The unrelated removal counts.
+	store, fault := CompareHomes(before, after)
+	if !fault || len(store) != 3 || store[0].Path != "data" || store[1].Path != "log" || store[1].Change != "created" {
+		t.Fatalf("store comparison: %+v fault %v", store, fault)
 	}
 }
 

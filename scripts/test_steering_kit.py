@@ -3,6 +3,9 @@ import copy
 import importlib.util
 import tempfile
 import json
+import shutil
+import runpy
+import subprocess
 from pathlib import Path
 import sys
 import unittest
@@ -18,6 +21,91 @@ class KitTests(unittest.TestCase):
     def setUp(self):
         self.texts = {n: (KIT / n).read_text() for n in runner.TEXTS}
         self.cases = [json.loads(p.read_text()) for p in (KIT / 'cases').glob('*/case.json')]
+
+    def test_current_case_inventory_unchanged(self):
+        legacy = KIT.parent / 'steering-collection-1.2' / 'cases'
+        current = KIT / 'cases'
+        normalize_expect = runpy.run_path(str(KIT.parents[2] / 'scripts/check-result-switch.py'))['normalize_expect']
+        def files(root):
+            result = {}
+            for path in root.rglob('*'):
+                if not path.is_file():
+                    continue
+                value = path.read_bytes()
+                if path.name == 'case.json':
+                    value = json.loads(value)
+                    if 'expect' in value:
+                        value['expect'] = normalize_expect(value['expect'])
+                    for step in value.get('steps', []):
+                        step['expect'] = normalize_expect(step['expect'])
+                result[path.relative_to(root).as_posix()] = value
+            return result
+        # U9/U11 permit result metadata changes only; inputs and other artifacts stay exact.
+        self.assertEqual(files(current), files(legacy))
+
+    def test_current_steering_integrity_step(self):
+        # The check must reject every file-set defect before a temporary digest
+        # can absorb it. Use the actual check.sh function and an isolated index.
+        text = (KIT.parents[2] / 'check.sh').read_text()
+        block = text.split('check_current_steering_kit() {', 1)[1].split('\n}', 1)[0]
+        directory = subprocess.check_output(['bash', '-c',
+            'set -eu; task_dir=$(mktemp -d "${TMPDIR:-/tmp}/pql-steering-integrity.XXXXXX"); '
+            'test -n "$task_dir"; printf "%s" "$task_dir"'], text=True)
+        root = Path(directory)
+        self.assertTrue(root.is_absolute())
+        try:
+            kit = root / 'docs/specs/steering'
+            kit.mkdir(parents=True)
+            (kit / 'CASES.md').write_text('Corpus: complete\n')
+            (kit / 'cases/control').mkdir(parents=True)
+            proof = kit / 'cases/control/case.json'
+            proof.write_text('{}\n')
+            (kit / 'cases/control/keep').write_text('synthetic\n')
+            (root / 'scripts').mkdir()
+            shutil.copyfile(KIT.parents[2] / 'scripts/check-current-judge.py',
+                            root / 'scripts/check-current-judge.py')
+            subprocess.run(['git', '-C', str(root), 'init', '-q'], check=True)
+            subprocess.run(['git', '-C', str(root), 'add', 'docs/specs/steering'], check=True)
+            command = 'step() { :; }; need() { command -v "$1" >/dev/null; }; ROOT=$1; ' + block
+            def run():
+                return subprocess.run(['bash', '-euc', command, 'integrity', str(root)],
+                    cwd=root, capture_output=True, text=True, check=False)
+            positive = run()
+            self.assertEqual(positive.returncode, 0, positive.stdout + positive.stderr)
+            for defect in ('extra', 'missing', 'changed', 'symlink', 'empty'):
+                with self.subTest(defect=defect):
+                    original = proof.read_bytes()
+                    extra = kit / 'cases/control/extra.json'
+                    empty = kit / 'cases/empty'
+                    try:
+                        if defect == 'extra':
+                            extra.write_text('{}')
+                        elif defect == 'missing':
+                            proof.unlink()
+                        elif defect == 'changed':
+                            proof.write_text('{"changed":true}')
+                        elif defect == 'symlink':
+                            proof.unlink()
+                            proof.symlink_to('../../CASES.md')
+                        else:
+                            empty.mkdir()
+                        negative = run()
+                        self.assertNotEqual(negative.returncode, 0, negative.stdout + negative.stderr)
+                        expected = {'extra':'untracked files', 'missing':'missing files',
+                                    'changed':'changed from index', 'symlink':'not regular',
+                                    'empty':'empty directory'}[defect]
+                        self.assertIn(expected, negative.stderr)
+                    finally:
+                        if proof.is_symlink():
+                            proof.unlink()
+                        proof.write_bytes(original)
+                        if extra.exists():
+                            extra.unlink()
+                        if empty.exists():
+                            empty.rmdir()
+            self.assertFalse((kit / 'KIT.sha256').exists())
+        finally:
+            shutil.rmtree(root)
 
     def test_engine_test_references(self):
         spec = importlib.util.spec_from_file_location('engine_tests', Path(__file__).with_name('steering_engine_tests.py'))
@@ -89,7 +177,7 @@ class KitTests(unittest.TestCase):
             self.assertEqual(check(command), ["cases/case-001/subject.json: QL12: live command is not declared: ['absent']"])
 
     def test_live_call_ranges(self):
-        spec = importlib.util.spec_from_file_location('call_ranges', Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip() / 'common.py')
+        spec = importlib.util.spec_from_file_location('call_ranges', Path(__file__).resolve().parents[1] / Path(__file__).with_name('current-kitpath.txt').read_text().strip() / 'common.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         subject = json.loads((KIT / 'cases/case-001/subject.json').read_text())
@@ -187,8 +275,8 @@ class KitTests(unittest.TestCase):
         examples = KIT / 'examples'
         kinds = {'plan-steering': lambda v: {'plan': {'steering': v}},
                  'record-steering': lambda v: {'record_steering': v},
-                 'report-steering': lambda v: {'report': dict(report_version='5', host='not_determined',
-                     standing='not_determined', baseline_standing=None, withdrawn=[],
+                 'report-steering': lambda v: {'report': dict(report_version='6', host='not_determined',
+                     standing='not_determined', baseline_standing=None, rules=None, offline=None,
                      mode='live', live=None, refusal=None, listed=None, steering=v)}}
         for kind in ('launch-record', 'process-record', 'prompt-sent', 'observation-record',
                      'pool-sequence', 'frozen-list', 'deletion-tombstone'):
@@ -208,13 +296,33 @@ class KitTests(unittest.TestCase):
         self.assertEqual(expect_problems(KIT, kinds['pool-sequence'](value)),
                          ['pool-sequence: semantic: pool_next'])
 
+    def test_current_full_report_keeps_oracle_decisions(self):
+        report = dict(report_version='5', withdrawn=[], mode='live', steering=None)
+        original = dict(exit_code=2, report=report, judge_output=None, store={'kept': True})
+        with mock.patch.object(common.oracle, 'expect_step', return_value=original):
+            actual = common.case_expect_step('tables', 'step')
+        self.assertEqual(actual['exit_code'], original['exit_code'])
+        self.assertEqual(actual['judge_output'], original['judge_output'])
+        self.assertIs(actual['store'], original['store'])
+        self.assertEqual(actual['report'], dict(report_version='6', mode='live', steering=None,
+            offline=None, rules={'approved': None, 'reason': 'unknown_commit', 'commit': 'unknown',
+                'judge': {'version': '1.1', 'digest': '0' * 64},
+                'conformance': {'version': '2.0', 'digest': '0' * 64},
+                'steering': {'version': '1.3', 'digest': '0' * 64}}))
+        self.assertEqual(report, dict(report_version='5', withdrawn=[], mode='live', steering=None))
+        partial = dict(report={'steering': None}, exit_code=2)
+        with mock.patch.object(common.oracle, 'expect_step', return_value=partial):
+            self.assertIs(common.case_expect_step('tables', 'step'), partial)
+        with mock.patch.object(common.oracle, 'expect_step', return_value={'report': None}):
+            self.assertEqual(common.case_expect_step('tables', 'step'), {'report': None})
+
     def test_report_member_validation(self):
         from common import expect_problems
         self.assertEqual(expect_problems(KIT, {'report': {'steering': None, 'refusal': None}}), [])
         self.assertEqual(expect_problems(KIT, {'report': {'unknown': None}}),
                          ['json-report: schema: undefined member: unknown'])
-        report = dict(report_version='5', host='not_determined', standing='not_determined',
-                      baseline_standing=None, withdrawn=[], mode='live', live=None,
+        report = dict(report_version='6', host='not_determined', standing='not_determined',
+                      baseline_standing=None, rules=None, offline=None, mode='live', live=None,
                       refusal=None, listed=None, steering=None)
         self.assertEqual(expect_problems(KIT, {'report':report}), [])
         report['refusal'] = {'rule':'LS2', 'cause':'subject_schema'}
@@ -224,7 +332,7 @@ class KitTests(unittest.TestCase):
             "json-report: schema: {'rule': 'LS2', 'cause': 'subject_schema'} is not valid under any of the given schemas"])
         report['refusal'] = None
         report['report_version'] = 'invalid'
-        self.assertEqual(expect_problems(KIT, {'report':report}), ["json-report: schema: '5' was expected"])
+        self.assertEqual(expect_problems(KIT, {'report':report}), ["json-report: schema: '6' was expected"])
 
     def test_final_green_twin(self):
         def case(name, verdict, twin):
@@ -526,7 +634,7 @@ class KitTests(unittest.TestCase):
 
     def test_clock_calendar_and_spelling(self):
         import jsonschema
-        for kit in (KIT, Path(__file__).resolve().parents[1] / Path(__file__).with_name('kitpath.txt').read_text().strip()):
+        for kit in (KIT, Path(__file__).resolve().parents[1] / Path(__file__).with_name('current-kitpath.txt').read_text().strip()):
             schema = json.loads((kit / 'schema/case.schema.json').read_text())
             nodes = ([schema['$defs']['seam']] if kit == KIT else
                      [schema['$defs'][kind]['properties']['seams']['items']

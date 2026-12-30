@@ -60,7 +60,7 @@ func TestCreateThenGrade(t *testing.T) {
 	// QD2, QO7: discovery still walks; no other invocation or home is served.
 	binary := filepath.Join(t.TempDir(), "pql")
 	suitebuild.Build(t, "cmd/pql", "scripted", binary)
-	legacy := kitpath.Resolve(".", kitpath.Active)
+	legacy := kitpath.Resolve(".", kitpath.Certified)
 	c, _, _, _ := fixtureAt(t, legacy, "case-004")
 	c.Input.Host["self_test"] = "passed"
 	layout := caseassembly.Assemble(t, legacy, filepath.Join(legacy, "cases", "case-004"), c)

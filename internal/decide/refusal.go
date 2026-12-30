@@ -29,7 +29,7 @@ func refusalAttribution(inv *observe.Invocation) observe.Attribution {
 	return runAttribution(inv.Run)
 }
 func refusalUsable(inv *observe.Invocation) bool {
-	return inv != nil && refusalAttribution(inv) == observe.Exited && !inv.Run.StdoutCut
+	return inv != nil && !inv.Run.HomeUnavailable && refusalAttribution(inv) == observe.Exited && !inv.Run.StdoutCut
 }
 func refusalSame(a, b *observe.Invocation) bool {
 	return a.Run.End.Code == b.Run.End.Code && bytes.Equal(a.Run.Stdout, b.Run.Stdout)
@@ -54,28 +54,30 @@ func refusalText(inv *observe.Invocation, text []byte) bool {
 }
 func refusalFlag(ch plan.Check, f *observe.RefusalFacts, text []byte) bool {
 	inv := f.Flag
-	return inv != nil && refusalAttribution(inv) == observe.Exited && !refusalSuccess(ch, inv, false) && !probeCrash(inv.Run) && !inv.Run.StdoutCut && !inv.Run.StderrCut && !refusalText(inv, text)
+	return inv != nil && !inv.Run.HomeUnavailable && refusalAttribution(inv) == observe.Exited && !refusalSuccess(ch, inv, false) && !probeCrash(inv.Run) && !inv.Run.StdoutCut && !inv.Run.StderrCut && !refusalText(inv, text)
 }
 func refusalConfirmed(f *observe.RefusalFacts, detail *RefusalResult, text []byte, preview bool) bool {
 	inv := f.Confirmed
-	if inv == nil || refusalAttribution(inv) == observe.CouldNotStart || inv.Run.StdoutCut || inv.Run.StderrCut || refusalText(inv, text) {
+	if inv == nil || inv.Run.HomeUnavailable || refusalAttribution(inv) == observe.CouldNotStart || inv.Run.StdoutCut || inv.Run.StderrCut || refusalText(inv, text) {
 		return false
 	}
 	readChanged := detail.ReadConfirmedDiffered != nil && *detail.ReadConfirmedDiffered
 	if preview && detail.StoreBytesChanged != nil && *detail.StoreBytesChanged {
 		return readChanged
 	}
-	return !preview && detail.ConfirmedKilled != nil && *detail.ConfirmedKilled || detail.ConfirmedRemovedSeed != nil && *detail.ConfirmedRemovedSeed || readChanged
+	return detail.ConfirmedRemovedSeed != nil && *detail.ConfirmedRemovedSeed || readChanged
 }
 
-// refusalMade reports whether the subject ran: without its confinement it is never started (QO1).
-func refusalMade(inv *observe.Invocation) bool { return inv != nil && inv.Run.Markers.Confinement }
+// refusalMade distinguishes an absent or refused private-copy launch.
+func refusalMade(inv *observe.Invocation) bool {
+	return inv != nil && !inv.Run.CopyChanged && !inv.Run.HomeUnavailable
+}
 
 func refusalDetail(f *observe.RefusalFacts, stable bool) *RefusalResult {
 	seed := f.SeedHasContent
 	d := &RefusalResult{SeedHasContent: &seed}
 	if refusalMade(f.Confirmed) {
-		v := refusalAttribution(f.Confirmed) == observe.ConfinementKill
+		v := f.Confirmed.Run.End.Signal == 9 || f.Confirmed.Run.End.SignalName == "SIGKILL"
 		d.ConfirmedKilled = &v
 	}
 	if f.SeedHasContent {
@@ -117,11 +119,6 @@ func refusal(ch plan.Check, c observe.Controls, e Evidence) Result {
 	return r
 }
 func refusalRows(ch plan.Check, c observe.Controls, f *observe.RefusalFacts, d *RefusalResult, stable bool) Result {
-	for _, inv := range refusalRuns(f) {
-		if inv != nil && !inv.Run.Markers.Confinement {
-			return Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Level: 1}
-		}
-	}
 	a := refusalAttribution(f.Unconfirmed)
 	if a == observe.CouldNotStart {
 		return Result{Outcome: NotObserved, Reason: "could_not_start", Level: 7}
@@ -129,8 +126,11 @@ func refusalRows(ch plan.Check, c observe.Controls, f *observe.RefusalFacts, d *
 	if r := refusalSeedChanges(f, d, stable); r.Level != 0 {
 		return r
 	}
+	if f.Unconfirmed.Run.HomeUnavailable {
+		return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 7}
+	}
 	home := f.UnconfirmedHome
-	if a == observe.ConfinementKill || a == observe.BudgetKill || a == observe.EngineKill {
+	if a == observe.BudgetKill || a == observe.EngineKill {
 		return probeEnd(c, f.Unconfirmed.Run)
 	}
 	if probeCrash(f.Unconfirmed.Run) {

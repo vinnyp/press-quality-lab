@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,8 @@ import (
 )
 
 func TestCreate(t *testing.T) {
+	// QE1
+
 	// QS5: output expectations are independently enumerated from allowed locations.
 	var out, diagnostic bytes.Buffer
 	if code := run([]string{"create", "bin/subject"}, bytes.NewReader(nil), &out, &diagnostic); code != 0 {
@@ -25,7 +28,7 @@ func TestCreate(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got["binary"] != "bin/subject" || got["subject_file_version"] != "1.4" {
+	if got["binary"] != "bin/subject" || got["subject_file_version"] != "1.5" {
 		t.Fatal(got)
 	}
 	for _, key := range []string{"declared_count", "seed", "store", "secret"} {
@@ -46,10 +49,10 @@ func TestCreate(t *testing.T) {
 			t.Fatalf("%s: %#v", key, got[key])
 		}
 	}
-	if !reflect.DeepEqual(got["prompts"], map[string]any{"version": ""}) || len(got) != 14 {
+	if !reflect.DeepEqual(got["prompts"], map[string]any{"version": ""}) || len(got) != 15 {
 		t.Fatal(got)
 	}
-	// QL19: create writes a version 1.4 file with only placeholders and empty live declarations.
+	// QL19: create writes a version 1.5 file with only placeholders and empty live declarations.
 	live, ok := got["live"].(map[string]any)
 	if !ok || len(live) != 20 {
 		t.Fatalf("live declarations: %#v", got["live"])
@@ -82,7 +85,7 @@ func TestCreateNeverRuns(t *testing.T) {
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "ran")
 	binary := filepath.Join(dir, "subject")
-	if err := os.WriteFile(binary, []byte("#!/bin/sh\nprintf ran > '"+marker+"'\n"), 0700); err != nil {
+	if err := testexecfile.WriteFile(binary, []byte("#!/bin/sh\nprintf ran > '"+marker+"'\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	var out, diagnostic bytes.Buffer

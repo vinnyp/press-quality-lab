@@ -7,6 +7,7 @@ import (
 	"testing"
 )
 
+// QH13: portable offline process boundary.
 func TestStartSession(t *testing.T) {
 	out, err := os.CreateTemp(t.TempDir(), "session")
 	if err != nil {

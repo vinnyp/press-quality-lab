@@ -3,8 +3,6 @@
 package grade
 
 import (
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
-
 	"bytes"
 	"crypto/sha256"
 	"errors"
@@ -19,7 +17,7 @@ import (
 )
 
 func TestAnchorPublishedStanding(t *testing.T) {
-	// QE22/QE23: an anchor describes only the baseline it successfully publishes.
+	// QE17/QE23, QR5: publication succeeds atomically; offline results hold no standing.
 	for _, stage := range []string{"Success", "Cleanup", "Prepare", "Record", "Publish", "Refused"} {
 		t.Run(stage, func(t *testing.T) {
 			o, d, root := scriptedAnchorFixture(t)
@@ -34,11 +32,7 @@ func TestAnchorPublishedStanding(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			earlierProbeBaseline(prior)
-			prior["baseline_version"], prior["spec_version"], prior["created_at"] = "1.0", "1.0", "2026-11-29T12:00:01Z"
-			delete(prior, "standings")
-			delete(prior, "lane")
-			delete(prior, "live_preimages")
+			prior["created_at"] = "2026-11-29T12:00:01Z"
 			storeFixture(t, root, canonical, prior)
 			if stage == "Prepare" {
 				d.StoreRoot = func() (string, error) { return "", errors.New("injected prepare") }
@@ -107,11 +101,14 @@ func TestAnchorPublishedStanding(t *testing.T) {
 				if stage == "Cleanup" && (code != 70 || err == nil || !strings.Contains(diagnostic.String(), "new baseline is in use")) {
 					t.Fatal(code, err, diagnostic.String())
 				}
-				if result.BaselineStanding != "flagged" || result.Report()["baseline_standing"] != "flagged" || !strings.Contains(out.String(), "Baseline: flagged.") {
+				if result.Report()["baseline_standing"] != nil || strings.Contains(out.String(), "Baseline:") {
 					t.Fatal(code, err, result, out.String())
 				}
 				saved, err := store.ReadBaseline(root, canonical)
-				if err != nil || saved["baseline_version"] != kitpath.Version {
+				if _, present := saved["standings"]; present {
+					t.Fatal("offline baseline retains standings")
+				}
+				if err != nil || saved["baseline_version"] != "2.0" {
 					t.Fatal(saved, err)
 				}
 			} else {

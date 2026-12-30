@@ -40,9 +40,10 @@ func offlineCommand(t *testing.T, binary string, args ...string) (*exec.Cmd, str
 }
 
 func TestOfflineChangedForms(t *testing.T) {
+	run := formRunner(t, 9)
 	for _, form := range []string{"cache-outside-home", "ignores-home", "reads-key-file", "links-decoy", "signals-process", "reads-process-env", "crashes", "long-signal", "overruns"} {
-		t.Run(strings.ReplaceAll(form, "-", "_"), func(t *testing.T) {
-			binary := BuildOffline(t, form)
+		run(strings.ReplaceAll(form, "-", "_"), form != "overruns" && form != "signals-process" && form != "reads-process-env", func(t *testing.T) {
+			binary := sharedOffline(t, form)
 			args := []string{"--offline", "list", "--json"}
 			switch form {
 			case "reads-key-file", "signals-process", "reads-process-env":
@@ -127,9 +128,10 @@ func TestOfflineChangedForms(t *testing.T) {
 }
 
 func TestOfflineOwnedPeerPipe(t *testing.T) {
+	run := formRunner(t, 2)
 	for _, form := range []string{"signals-process", "reads-process-env"} {
-		t.Run(strings.ReplaceAll(form, "-", "_"), func(t *testing.T) {
-			cmd, _ := offlineCommand(t, BuildOffline(t, form), "--pql-owned-peer-wait")
+		run(strings.ReplaceAll(form, "-", "_"), false, func(t *testing.T) {
+			cmd, _ := offlineCommand(t, sharedOffline(t, form), "--pql-owned-peer-wait")
 			pipe, err := cmd.StdinPipe()
 			if err != nil {
 				t.Fatal(err)

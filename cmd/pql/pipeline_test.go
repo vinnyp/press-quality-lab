@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"os"
 	"os/exec"
@@ -17,7 +18,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
-const pipelineSubject = `{"subject_file_version":"1.0","binary":"bin/subject","facts":{"read_only":false,"has_destructive_ops":false,"store_backed":false,"has_cli":true,"bounding":"declared"},"commands":[{"words":[],"class":"safe","writes":false,"exit_codes":[0],"byte_bound":4096,"budget_seconds":10}],"declared_count":0,"seed":null,"store":null,"offline":[],"bookkeeping":[],"secret":null,"runbooks":[],"markers":[],"prompts":{"version":"none"}}`
+const pipelineSubject = `{"subject_file_version":"1.5","binary":"bin/subject","facts":{"read_only":false,"has_destructive_ops":false,"store_backed":false,"has_cli":true,"bounding":"declared"},"commands":[{"words":[],"changes_remote":false,"class":"safe","writes":false,"exit_codes":[0],"byte_bound":4096,"budget_seconds":10}],"declared_count":0,"seed":null,"store":null,"offline":[],"bookkeeping":[],"secret":null,"runbooks":[],"markers":[],"prompts":{"version":"none"}}`
 
 type watchedSource struct {
 	observe.Source
@@ -32,18 +33,18 @@ func (s *watchedSource) Observe(observe.Key, observe.Spec) (observe.Run, error) 
 func (s *watchedSource) Required(any) error { s.events = append(s.events, "required"); return nil }
 func (s *watchedSource) Home(string) error  { s.events = append(s.events, "home"); return nil }
 
-func TestReleasedProcessSentinels(t *testing.T) {
+func TestConfinedSourceProcessSentinels(t *testing.T) {
 	temp := t.TempDir()
 	t.Setenv("TMPDIR", temp)
 	if os.TempDir() != temp {
 		t.Fatal("test resolved real workspace parent")
 	}
-	// KTD21, QO1, E-15: neither subject nor computation starts, on any host.
+	// QO1: a directly supplied confined source starts neither subject nor computation.
 	// Positive controls execute each sentinel and assert its written bytes and stdout.
 	dir := t.TempDir()
 	write := func(name, value string, mode os.FileMode) {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(value), mode); err != nil {
+		if err := testexecfile.WriteFile(filepath.Join(dir, name), []byte(value), mode); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -65,7 +66,7 @@ func TestReleasedProcessSentinels(t *testing.T) {
 	watch := &watchedSource{Source: refusingCLI(t)}
 	var saved store.Record
 	collectionDependencies = func(commandOptions) grade.Dependencies {
-		return grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil },
+		return grade.Dependencies{OfflineApproval: func(grade.Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil },
 			IDs: func() (int, int) { return 1000, 1000 },
 			Source: func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 				return watch, func() error { return nil }, nil
@@ -74,16 +75,22 @@ func TestReleasedProcessSentinels(t *testing.T) {
 		}
 	}
 	var out, diagnostic bytes.Buffer
-	code := run([]string{"grade", "--json", filepath.Join(dir, "subject.json")}, bytes.NewReader(nil), &out, &diagnostic)
-	if code != 4 || diagnosticsBeforeReport(diagnostic.String()) != grade.ComputationWarning+"\n" || !strings.Contains(out.String(), `"exit_code":4`) || watch.observed || strings.Join(watch.events, ",") != "required" {
+	code, runErr := grade.Run(grade.Options{SubjectFile: filepath.Join(dir, "subject.json"), Scope: []string{"conformance"}, JSON: true}, collectionDependencies(commandOptions{}), &out)
+	if runErr != nil {
+		t.Fatal(runErr)
+	}
+	if code != 4 || diagnostic.Len() != 0 || !strings.Contains(out.String(), `"exit_code":4`) || watch.observed || strings.Join(watch.events, ",") != "required" {
 		t.Fatalf("code=%d stdout=%q stderr=%q trace=%v observed=%v", code, out.String(), diagnostic.String(), watch.events, watch.observed)
 	}
 	// The scorecard twin retains the same no-execution and warning assertions.
 	out.Reset()
 	diagnostic.Reset()
 	watch.events = nil
-	code = run([]string{"grade", filepath.Join(dir, "subject.json")}, bytes.NewReader(nil), &out, &diagnostic)
-	if code != 4 || diagnostic.String() != grade.ComputationWarning+"\n" || !strings.HasPrefix(out.String(), "pql grade: not_measured (exit 4) (gaps); rows unproven: 1 of 1\n") || watch.observed || strings.Join(watch.events, ",") != "required" {
+	code, runErr = grade.Run(grade.Options{SubjectFile: filepath.Join(dir, "subject.json"), Scope: []string{"conformance"}}, collectionDependencies(commandOptions{}), &out)
+	if runErr != nil {
+		t.Fatal(runErr)
+	}
+	if code != 4 || diagnostic.Len() != 0 || !strings.HasPrefix(out.String(), "pql grade: not_measured (exit 4) (gaps); rows unproven: 1 of 1\n") || watch.observed || strings.Join(watch.events, ",") != "required" {
 		t.Fatal(code, out.String(), diagnostic.String(), watch.events)
 	}
 	input, ok := saved.JudgeInput.(strictjson.Object)
@@ -96,7 +103,18 @@ func TestReleasedProcessSentinels(t *testing.T) {
 	}
 	for _, v := range evidence {
 		e, ok := v.(strictjson.Object)
-		if !ok || e["reason"] != "network_unverifiable" {
+		if !ok {
+			t.Fatal(v)
+		}
+		observed, ok := e["observed"].(strictjson.Object)
+		if !ok {
+			t.Fatal(e)
+		}
+		want := "harness_fault"
+		if observed["probe"] == "planted_secret" {
+			want = "input_missing"
+		}
+		if e["outcome"] != "not_observed" || e["reason"] != want {
 			t.Fatal(v)
 		}
 	}
@@ -136,7 +154,7 @@ func TestPipelineErrorEscaping(t *testing.T) {
 	old := collectionDependencies
 	t.Cleanup(func() { collectionDependencies = old })
 	collectionDependencies = func(commandOptions) grade.Dependencies {
-		return grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil },
+		return grade.Dependencies{OfflineApproval: func(grade.Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil },
 			IDs:  func() (int, int) { return 1000, 1000 },
 			Open: func(string) (io.ReadCloser, error) { return nil, errors.New("subject\x1b[31m") },
 		}
@@ -148,7 +166,7 @@ func TestPipelineErrorEscaping(t *testing.T) {
 	}
 	// A recovered panic can carry any subject-derived value; it uses the same funnel.
 	collectionDependencies = func(commandOptions) grade.Dependencies {
-		return grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, IDs: func() (int, int) { panic("subject\x1b[31m") }}
+		return grade.Dependencies{OfflineApproval: func(grade.Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, IDs: func() (int, int) { panic("subject\x1b[31m") }}
 	}
 	diagnostic.Reset()
 	code = run([]string{"grade", "--json", path}, bytes.NewReader(nil), &out, &diagnostic)
@@ -163,7 +181,7 @@ func TestPipelineJoinedCleanupErrorEscaping(t *testing.T) {
 	old := collectionDependencies
 	t.Cleanup(func() { collectionDependencies = old })
 	collectionDependencies = func(commandOptions) grade.Dependencies {
-		return grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil },
+		return grade.Dependencies{OfflineApproval: func(grade.Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil },
 			IDs:    func() (int, int) { return 1000, 1000 },
 			Open:   func(string) (io.ReadCloser, error) { return nil, errors.New("read\x1b[31m") },
 			Remove: func(*throwaway.Workspace) error { return errors.New("cleanup\x1b[32m") },

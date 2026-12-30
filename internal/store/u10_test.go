@@ -221,7 +221,7 @@ func TestU10Sweep(t *testing.T) {
 }
 func u10Baseline(t *testing.T, lane string) object {
 	t.Helper()
-	raw, e := os.ReadFile("../../" + kitpath.Active + "/examples/baseline-01.json")
+	raw, e := os.ReadFile("../../" + kitpath.Current + "/examples/baseline-01.json")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -399,11 +399,11 @@ func TestU10RecordEnvelope(t *testing.T) {
 		standing := object{"standing": "flagged"}
 		r := Record{Mode: mode, Live: live, Standing: standing}
 		doc := r.Document()
-		if doc["record_version"] != "1.5" || doc["spec_version"] != "1.5" || doc["mode"] != mode || !(mode == "offline" && doc["live"] == nil || mode != "offline" && strictjson.EqualJSON(doc["live"], live)) {
+		if doc["record_version"] != "2.0" || doc["spec_version"] != "2.0" || doc["mode"] != mode || !(mode == "offline" && doc["live"] == nil || mode != "offline" && strictjson.EqualJSON(doc["live"], live)) {
 			t.Fatal(doc)
 		}
 		if mode == "offline" {
-			if !strictjson.EqualJSON(doc["standing"], standing) {
+			if doc["standing"] != nil {
 				t.Fatal(doc)
 			}
 		} else if doc["standing"] != "none" {
@@ -416,7 +416,7 @@ func TestU10LiveEntryRemoval(t *testing.T) {
 	// QL25: mixed recording provenance in one live baseline is filtered per entry.
 	for _, byGrade := range []bool{false, true} {
 		s := u10Store(t)
-		raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+		raw, e := os.ReadFile("../../" + kitpath.Current + "/cases/case-468/baseline.json")
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -704,7 +704,7 @@ func TestU10AdditionalLaneFaults(t *testing.T) {
 			}
 			switch fault {
 			case "offlineLivePreimages":
-				raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+				raw, e := os.ReadFile("../../" + kitpath.Current + "/cases/case-468/baseline.json")
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -750,7 +750,7 @@ func TestU10EmptyLiveRemoval(t *testing.T) {
 	// QL25: removing all entries deletes the file instead of publishing an
 	// empty document that can hide an older intact baseline.
 	s := u10Store(t)
-	raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+	raw, e := os.ReadFile("../../" + kitpath.Current + "/cases/case-468/baseline.json")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -785,7 +785,7 @@ func TestU10RemovalPublishFailure(t *testing.T) {
 	for _, fault := range []string{"prepare", "publish"} {
 		t.Run(fault, func(t *testing.T) {
 			s := u10Store(t)
-			raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+			raw, e := os.ReadFile("../../" + kitpath.Current + "/cases/case-468/baseline.json")
 			if e != nil {
 				t.Fatal(e)
 			}

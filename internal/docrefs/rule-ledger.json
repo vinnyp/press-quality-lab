@@ -93,43 +93,6 @@
         "function": "TestComputationWarning"
       }
     ],
-    "QE3": [
-      {
-        "kind": "test",
-        "file": "internal/plan/corpus_test.go",
-        "function": "TestCorpus"
-      },
-      {
-        "kind": "test",
-        "file": "internal/plan/u39_test.go",
-        "function": "TestNoCommandPreimages"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/pr18_scope_scripted_test.go",
-        "function": "TestPR18AnchorScope"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/runner_test.go",
-        "function": "TestPR18AnchorScopeRunner"
-      },
-      {
-        "kind": "test",
-        "file": "internal/plan/live_exclusions_test.go",
-        "function": "TestLiveExcludedCommand"
-      },
-      {
-        "kind": "test",
-        "file": "internal/plan/live_exclusions_test.go",
-        "function": "TestLiveExcludedToolAndGap"
-      },
-      {
-        "kind": "test",
-        "file": "internal/plan/live_exclusions_test.go",
-        "function": "TestLiveExclusionRoutes"
-      }
-    ],
     "QA3": [
       {
         "kind": "test",
@@ -162,11 +125,6 @@
         "kind": "test",
         "file": "internal/collect/discovery_test.go",
         "function": "TestDiscoveryOutcomeOrder"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/prediction_scripted_test.go",
-        "function": "TestPredictedCheckEndings"
       }
     ],
     "QO2": [
@@ -174,11 +132,6 @@
         "kind": "test",
         "file": "internal/decide/u44_test.go",
         "function": "TestCouldNotStartCodes"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/prediction_scripted_test.go",
-        "function": "TestPredictedCheckEndings"
       }
     ],
     "QO4": [
@@ -186,11 +139,6 @@
         "kind": "test",
         "file": "internal/decide/u44_test.go",
         "function": "TestBudgetControl"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/prediction_scripted_test.go",
-        "function": "TestPredictedCheckEndings"
       }
     ],
     "QP1": [
@@ -275,18 +223,6 @@
         "function": "TestPR10ProbePredicates"
       }
     ],
-    "QP11": [
-      {
-        "kind": "test",
-        "file": "internal/decide/pr10_b2_test.go",
-        "function": "TestPlantedReadConditions"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/pr10_probes_test.go",
-        "function": "TestPR10PlantedAcceptedCode"
-      }
-    ],
     "QO7": [
       {
         "kind": "test",
@@ -368,22 +304,6 @@
         "function": "TestComputationTypes"
       }
     ],
-    "QO5": [
-      {
-        "kind": "test",
-        "file": "internal/decide/pr12_test.go",
-        "function": "TestExitExpected"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/probes_test.go",
-        "function": "TestProbeRows"
-      },
-      {
-        "kind": "case",
-        "case": "case-771"
-      }
-    ],
     "QO6": [
       {
         "kind": "test",
@@ -418,18 +338,6 @@
         "kind": "test",
         "file": "internal/plan/refusal_plan_test.go",
         "function": "TestRefusalPlan"
-      }
-    ],
-    "QE13": [
-      {
-        "kind": "test",
-        "file": "internal/record/pr13_test.go",
-        "function": "TestReasonPairing"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/pr13_test.go",
-        "function": "TestNextActionsSealed"
       }
     ],
     "QD1": [
@@ -515,13 +423,6 @@
         "function": "TestDisplayRows"
       }
     ],
-    "QD6": [
-      {
-        "kind": "test",
-        "file": "internal/scorecard/readme_test.go",
-        "function": "TestREADME"
-      }
-    ],
     "QE14": [
       {
         "kind": "test",
@@ -532,11 +433,6 @@
         "kind": "test",
         "file": "internal/corpusrunner/agreement_test.go",
         "function": "TestAgreementControls"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/runner_test.go",
-        "function": "TestCorpus"
       },
       {
         "kind": "test",
@@ -566,48 +462,6 @@
         "function": "TestDisplayRows"
       }
     ],
-    "QS5": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/create_test.go",
-        "function": "TestCreate"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/discovery_test.go",
-        "function": "TestDiscoveryOverrideAfterAllChecks"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scorecard/fixtures_test.go",
-        "function": "TestDisplayRows"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr14_test.go",
-        "function": "TestPR14PlaceholderLocations"
-      },
-      {
-        "kind": "test",
-        "file": "internal/subject/rules_test.go",
-        "function": "TestDeclarationClauses"
-      },
-      {
-        "kind": "test",
-        "file": "internal/subject/pr8_fix1_test.go",
-        "function": "TestPR8Declarations"
-      },
-      {
-        "kind": "test",
-        "file": "internal/subject/subject_test.go",
-        "function": "TestInvalidExamples"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr14_review_test.go",
-        "function": "TestPR14TextRun"
-      }
-    ],
     "QP9": [
       {
         "kind": "test",
@@ -633,43 +487,6 @@
         "kind": "macos_evidence",
         "file": "internal/confine/source_evidence_darwin_test.go",
         "function": "TestSourceStoreControl"
-      }
-    ],
-    "QH27": [
-      {
-        "kind": "test",
-        "file": "internal/collect/pr15_test.go",
-        "function": "TestPlantedPreparationOrder"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/pr15_test.go",
-        "function": "TestReadControlSequence"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/pr15_test.go",
-        "function": "TestServeTimeAssertion"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr15_test.go",
-        "function": "TestRoundAPlantedDirectories"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/source_evidence_darwin_test.go",
-        "function": "TestSourceRealRead"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/source_evidence_darwin_test.go",
-        "function": "TestSourceControlNeverReads"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/source_evidence_darwin_test.go",
-        "function": "TestSourceDirectoryRename"
       }
     ],
     "QH26": [
@@ -819,23 +636,6 @@
         "function": "TestMacOSSystemPrintfInPlace"
       }
     ],
-    "QH7": [
-      {
-        "kind": "test",
-        "file": "internal/observe/attribution_test.go",
-        "function": "TestExit71Attribution"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/u44_test.go",
-        "function": "TestExit71MarkerResults"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/u44_test.go",
-        "function": "TestCouldNotStartCodes"
-      }
-    ],
     "QA4": [
       {
         "kind": "test",
@@ -900,28 +700,11 @@
         "function": "TestMacOSProductionCleanup_QE18_QH1"
       }
     ],
-    "QH17": [
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_resolver_test.go",
-        "function": "TestPR16ParameterAssembly"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/pr16_evidence_darwin_test.go",
-        "function": "TestMacOSProductionBinaryRead_QH1"
-      }
-    ],
     "QA1": [
       {
         "kind": "test",
         "file": "internal/grade/pr16b_test.go",
         "function": "TestObservedRunNotStore"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
-        "function": "TestMacOSRealCorpus_QH2_QE9_QE19"
       }
     ],
     "QA6": [
@@ -973,41 +756,6 @@
         "function": "TestOverridesDoNotStopRunbook"
       }
     ],
-    "QE8": [
-      {
-        "kind": "test",
-        "file": "internal/record/record_test.go",
-        "function": "TestTargets"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/record_test.go",
-        "function": "TestEvidenceFieldsAndOrder"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr10_evidence_test.go",
-        "function": "TestPR10TargetSize"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/probes_test.go",
-        "function": "TestProbeTargets"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/refusal_test.go",
-        "function": "TestRefusalTarget"
-      },
-      {
-        "kind": "case",
-        "case": "case-767"
-      },
-      {
-        "kind": "case",
-        "case": "case-786"
-      }
-    ],
     "QE10": [
       {
         "kind": "test",
@@ -1033,225 +781,6 @@
         "kind": "test",
         "file": "internal/grade/listed_test.go",
         "function": "TestListedPublishedOffline"
-      }
-    ],
-    "QH4": [
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16b_test.go",
-        "function": "TestLauncherStart"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "cmd/pql/confinement_evidence_test.go",
-        "function": "TestMacOSCoreSession"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/registration_evidence_darwin_test.go",
-        "function": "TestStartEnvironment"
-      }
-    ],
-    "QH5": [
-      {
-        "kind": "test",
-        "file": "internal/observe/run_test.go",
-        "function": "TestMarkerProtocol"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/hidden_test.go",
-        "function": "TestNewMarker"
-      }
-    ],
-    "QH6": [
-      {
-        "kind": "test",
-        "file": "internal/decide/decide_test.go",
-        "function": "TestInvocationConfinement"
-      },
-      {
-        "kind": "test",
-        "file": "internal/observe/attribution_test.go",
-        "function": "TestExit71Attribution"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr15_test.go",
-        "function": "TestRoundAControlsFromProbe"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/necessity_evidence_darwin_test.go",
-        "function": "TestMacOSNecessityPrestart"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/pr16b_test.go",
-        "function": "TestMarkerlessSharedKey"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16b_test.go",
-        "function": "TestLauncherStart"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/pr16b_evidence_darwin_test.go",
-        "function": "TestSourceMarkerlessProbeSuite"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/registration_evidence_darwin_test.go",
-        "function": "TestStartEnvironment"
-      }
-    ],
-    "QH10": [
-      {
-        "kind": "test",
-        "file": "internal/confine/profile_test.go",
-        "function": "TestSealedProfile"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/controls_evidence_darwin_test.go",
-        "function": "TestMacOSSelfTestPrograms"
-      }
-    ],
-    "QH11": [
-      {
-        "kind": "test",
-        "file": "internal/confine/profile_test.go",
-        "function": "TestPathParameters"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/necessity_evidence_darwin_test.go",
-        "function": "TestMacOSNecessity"
-      }
-    ],
-    "QH12": [
-      {
-        "kind": "test",
-        "file": "internal/confine/environment_test.go",
-        "function": "TestInvocationEnvironment"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_resolver_test.go",
-        "function": "TestPR16ResolverComputation"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/ends_evidence_darwin_test.go",
-        "function": "TestMacOSEnvironmentDescriptorProbe"
-      },
-      {
-        "kind": "test",
-        "file": "internal/throwaway/pr16b_test.go",
-        "function": "TestEmptyHomePrivateTemp"
-      }
-    ],
-    "QH16": [
-      {
-        "kind": "test",
-        "file": "internal/confine/computation_profile_test.go",
-        "function": "TestComputationProfileRules"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/profile_test.go",
-        "function": "TestSealedProfile"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/computation_evidence_darwin_test.go",
-        "function": "TestMacOSComputationOperations"
-      }
-    ],
-    "QH18": [
-      {
-        "kind": "test",
-        "file": "internal/confine/computation_profile_test.go",
-        "function": "TestComputationProfileRules"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/profile_test.go",
-        "function": "TestSealedProfile"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/computation_evidence_darwin_test.go",
-        "function": "TestMacOSComputationGroupEnd"
-      }
-    ],
-    "QH19": [
-      {
-        "kind": "limit",
-        "section": "Not expressible as a case",
-        "route": "- QH19: a child that leaves its process group is beyond what the engine observes, so no recording can show it. `TestDrainEscapedWriters`."
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/computation_evidence_darwin_test.go",
-        "function": "TestMacOSComputationSurvivorIsolation"
-      }
-    ],
-    "QH20": [
-      {
-        "kind": "test",
-        "file": "internal/confine/computation_profile_test.go",
-        "function": "TestComputationProfileRules"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/profile_test.go",
-        "function": "TestSealedProfile"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/computation_evidence_darwin_test.go",
-        "function": "TestMacOSComputationOperations"
-      }
-    ],
-    "QH21": [
-      {
-        "kind": "test",
-        "file": "internal/observe/attribution_test.go",
-        "function": "TestAttributionRawTable"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/process_test.go",
-        "function": "TestExitDetail"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/registration_evidence_darwin_test.go",
-        "function": "TestRegistrationESRCH"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/registration_evidence_darwin_test.go",
-        "function": "TestKeventRetriesEINTR"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/registration_evidence_darwin_test.go",
-        "function": "TestGroupEndBeforeReap"
-      }
-    ],
-    "QH22": [
-      {
-        "kind": "test",
-        "file": "internal/observe/attribution_test.go",
-        "function": "TestAttributionRawTable"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/necessity_evidence_darwin_test.go",
-        "function": "TestMacOSNecessityPrestart"
       }
     ],
     "QH23": [
@@ -1371,13 +900,6 @@
         "function": "TestPR16ScanEdges"
       }
     ],
-    "QP14": [
-      {
-        "kind": "limit",
-        "section": "Not expressible as a case",
-        "route": "- QP14: each limit it states is something the engine cannot observe, so no recording can show it. `TestSourceEOFRead`."
-      }
-    ],
     "QS9": [
       {
         "kind": "test",
@@ -1398,80 +920,6 @@
         "kind": "test",
         "file": "internal/subject/pr8_fix1_test.go",
         "function": "TestPR8FileRules"
-      }
-    ],
-    "QE4": [
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_test.go",
-        "function": "TestPR17Choice"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_scripted_test.go",
-        "function": "TestPR17CaseCauses"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_scripted_test.go",
-        "function": "TestPR17Anchor"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
-        "function": "TestPR17AE16"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
-        "function": "TestPR17AE19"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
-        "function": "TestPR17AE31"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
-        "function": "TestPR17AE33Lifecycle"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
-        "function": "TestPR17ListAbsence"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
-        "function": "TestPR17OutsideScopeList"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_causes_test.go",
-        "function": "TestPR17SixCauses"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_causes_test.go",
-        "function": "TestPR17CarriedPreimage"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_readers_test.go",
-        "function": "TestPR17NamedReader"
-      }
-    ],
-    "QT2": [
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_test.go",
-        "function": "TestPR17ScriptedRefusal"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/runner_test.go",
-        "function": "TestPR18AnchorScopeRunner"
       }
     ],
     "QE5": [
@@ -1506,1750 +954,6 @@
         "kind": "test",
         "file": "internal/scorecard/readme_test.go",
         "function": "TestREADME"
-      }
-    ],
-    "QH28": [
-      {
-        "kind": "test",
-        "file": "internal/confine/source_decision_test.go",
-        "function": "TestSourceReadDecisionOracle"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/source_evidence_darwin_test.go",
-        "function": "TestSourceHarnessRead"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/pr16b_evidence_darwin_test.go",
-        "function": "TestSourceEOFRead"
-      }
-    ],
-    "QH33": [
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/census_evidence_darwin_test.go",
-        "function": "TestConfinementCensus"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_run_test.go",
-        "function": "TestCensusProfile"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_test.go",
-        "function": "TestCensusRawResult"
-      }
-    ],
-    "QH2": [
-      {
-        "kind": "test",
-        "file": "internal/confine/pr15_test.go",
-        "function": "TestRoundAControlsFromProbe"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_gate_test.go",
-        "function": "TestPR16Gate"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/proof_test.go",
-        "function": "TestControlsVariantComposition"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/proof_test.go",
-        "function": "TestProofBothVariantsBeforeChecks"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/proof_test.go",
-        "function": "TestProofUnnamedReleaseObserves"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
-        "function": "TestMacOSRealCorpus_QH2_QE9_QE19"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/decide_test.go",
-        "function": "TestGradeWide"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/pr13_test.go",
-        "function": "TestNextActionsSealed"
-      }
-    ],
-    "QR8": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/baseline_withdrawal_test.go",
-        "function": "TestBaselineWithdrawalOrder"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/report_scripted_test.go",
-        "function": "TestWithdrawalReportBeyond64"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/standing_test.go",
-        "function": "TestWithdrawalNote"
-      }
-    ],
-    "QT4": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/host_facts_scripted_test.go",
-        "function": "TestScriptedHostFileFacts"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/collect_test.go",
-        "function": "TestControlFault"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/standing_scripted_test.go",
-        "function": "TestScriptedStanding"
-      },
-      {
-        "kind": "test",
-        "file": "internal/observe/source_test.go",
-        "function": "TestControlProjection"
-      },
-      {
-        "kind": "test",
-        "file": "internal/observe/source_test.go",
-        "function": "TestIndependentControlProjection"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/host11_test.go",
-        "function": "TestHost11AllFields"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/host11_test.go",
-        "function": "TestHost11Shape"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/host11_test.go",
-        "function": "TestLegacyHostPartialShape"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/host11_test.go",
-        "function": "TestVariantExitBounds"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/pr10_controls_test.go",
-        "function": "TestProbeControlFacts"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/pr10_fix1_test.go",
-        "function": "TestFix1NullReadControl"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/pr16b_test.go",
-        "function": "TestOverrideRequiresConfinementKill"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/pr16b_test.go",
-        "function": "TestScriptedHostControls"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestAttributionSeam"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestCorpusProjection"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestHostOverrides"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestInputRefusals"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestInvalidExamples"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/retired_host_test.go",
-        "function": "TestLegacyHostRefused"
-      },
-      {
-        "kind": "case",
-        "case": "case-809"
-      },
-      {
-        "kind": "case",
-        "case": "case-810"
-      },
-      {
-        "kind": "case",
-        "case": "case-811"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/home_inspection_test.go",
-        "function": "TestHomeInspectionShape"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/home_inspection_test.go",
-        "function": "TestHomeInspectionOtherCheck"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/home_inspection_assert_test.go",
-        "function": "TestHomeInspectionDecision"
-      }
-    ],
-    "QT1": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/grade_released_test.go",
-        "function": "TestReleasedTestFlags"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/grade_scripted_test.go",
-        "function": "TestScriptedIncompleteFlags"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/grade_test.go",
-        "function": "TestGradeMalformed"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/named_list_test.go",
-        "function": "TestNamedListFlag"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/scripted_source_test.go",
-        "function": "TestScriptedFileInputs"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/scripted_source_test.go",
-        "function": "TestScriptedReadErrorsAndBound"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/runner_test.go",
-        "function": "TestCorpusWorkspaceEnvironment"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestInputRefusals"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestInvalidExamples"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestProvenance"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestSchemaBoundaries"
-      }
-    ],
-    "QE22": [
-      {
-        "kind": "test",
-        "file": "internal/grade/anchor_metadata_scripted_test.go",
-        "function": "TestAnchorPublishedStanding"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/baseline_standing_test.go",
-        "function": "TestBaselineWithdrawalResult"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/presentation_test.go",
-        "function": "TestStandingNotesMaskedAndEscaped"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/release_metadata_test.go",
-        "function": "TestRejectedStandingEscaped"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/release_metadata_test.go",
-        "function": "TestStandingUnreadAndBuildMismatch"
-      }
-    ],
-    "QH32": [
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/review_test.go",
-        "function": "TestCensusManifestPair"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/census_evidence_darwin_test.go",
-        "function": "TestConfinementCensus"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/census_evidence_darwin_test.go",
-        "function": "TestConfinementCensusUnknown"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_grade_test.go",
-        "function": "TestCensusGradeReferenceGuard"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_grade_test.go",
-        "function": "TestCensusNeverInGateProbeComposition"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_grade_test.go",
-        "function": "TestCensusNeverInGradeSources"
-      }
-    ],
-    "QT3": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/host_facts_scripted_test.go",
-        "function": "TestScriptedHostFileFacts"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/standing_corpus_scripted_test.go",
-        "function": "TestStandingCorpus"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/pr16b_test.go",
-        "function": "TestScriptedHostControls"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestCorpusProjection"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestMissingInvocation"
-      }
-    ],
-    "QR9": [
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/checks_test.go",
-        "function": "TestManifest"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/checks_test.go",
-        "function": "TestPreflight"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/events_test.go",
-        "function": "TestRunCounts"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/events_test.go",
-        "function": "TestRunEvents"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/events_test.go",
-        "function": "TestSingleRunSummary"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/manifest_test.go",
-        "function": "TestDirectoryPathWithoutSlash"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/manifest_test.go",
-        "function": "TestDuplicateBudgetName"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/manifest_test.go",
-        "function": "TestManifestDecimalBounds"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/manifest_test.go",
-        "function": "TestManifestPatterns"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/manifest_test.go",
-        "function": "TestManifestRequiredNames"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/manifest_test.go",
-        "function": "TestManifestRuns"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/manifest_test.go",
-        "function": "TestManifestRunsRequired"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/manifest_test.go",
-        "function": "TestPackageDirectory"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/manifest_test.go",
-        "function": "TestPublishedManifest"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/manifest_test.go",
-        "function": "TestRepeatedDirectorySpelling"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/manifest_test.go",
-        "function": "TestRolePackages"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/manifest_test.go",
-        "function": "TestSubtreeDirectory"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/provenance_test.go",
-        "function": "TestHelperRoleAttribution"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/provenance_test.go",
-        "function": "TestMainPackageTestSuffix"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/provenance_test.go",
-        "function": "TestReversedTagOrder"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/review_test.go",
-        "function": "TestCensusManifestPair"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/review_test.go",
-        "function": "TestRealTestJSONRoundTrip"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/review_test.go",
-        "function": "TestTimeoutRefusals"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestBuildTagOrder"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestDistinctTagSets"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestLogRunCountSchema"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestManifestRunCounts"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/budget_test.go",
-        "function": "TestBudgetScale"
-      },
-      {
-        "kind": "test",
-        "file": "internal/formtest/suitebuild/build_test.go",
-        "function": "TestSuiteScaleReleaseBoundary"
-      },
-      {
-        "kind": "test",
-        "file": "internal/importguard/suite_manifest_test.go",
-        "function": "TestManifestBudgetCallControls"
-      },
-      {
-        "kind": "test",
-        "file": "internal/importguard/suite_manifest_test.go",
-        "function": "TestManifestBudgetCalls"
-      },
-      {
-        "kind": "test",
-        "file": "internal/importguard/suitebuild_test.go",
-        "function": "TestManifestRoleTagSets"
-      }
-    ],
-    "QH31": [
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestCensusUnknownCatalogOrder"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestCensusUnknownEvidence"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_catalog_test.go",
-        "function": "TestCensusPass"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/census_evidence_darwin_test.go",
-        "function": "TestConfinementCensus"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/census_evidence_darwin_test.go",
-        "function": "TestConfinementCensusUnknown"
-      }
-    ],
-    "QE17": [
-      {
-        "kind": "test",
-        "file": "internal/grade/baseline_standing_test.go",
-        "function": "TestStoredRecordStanding"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr10_fix2_test.go",
-        "function": "TestFix2TerminalJSON"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
-        "function": "TestPR17AnchorFaultOutput"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
-        "function": "TestPR17InvalidAnchorBaseline"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_bound_test.go",
-        "function": "TestPR17BaselineBytes"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_readers_test.go",
-        "function": "TestPR17IgnoredStoreFiles"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_round1_test.go",
-        "function": "TestPR17ReadRootFault"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_scripted_test.go",
-        "function": "TestPR17Anchor"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_test.go",
-        "function": "TestPR17Calendar"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_test.go",
-        "function": "TestPR17StoreFiles"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_test.go",
-        "function": "TestPR17StoredFaults"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/regression_test.go",
-        "function": "TestStoredDigests"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/store/baselines_root_darwin_test.go",
-        "function": "TestApplicationSupportBaselineRoot"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/baselines_test.go",
-        "function": "TestPreparedBaselineCommit"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/baselines_test.go",
-        "function": "TestReadAbsentStore"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/pr17_failures_test.go",
-        "function": "TestPR17CrashBeforeLink"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/pr17_failures_test.go",
-        "function": "TestPR17PrivateLayout"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/pr17_failures_test.go",
-        "function": "TestPR17PublicationCollision"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/pr17_failures_test.go",
-        "function": "TestPR17PublicationFailures"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/pr17_failures_test.go",
-        "function": "TestPR17WriteFailures"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/pr17_open_test.go",
-        "function": "TestPR17OpenedBaseline"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/store_test.go",
-        "function": "TestApplicationSupportLocation"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/store_test.go",
-        "function": "TestCanonicalPath"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/store_test.go",
-        "function": "TestMandatoryRoot"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/store_test.go",
-        "function": "TestModesAndRejectedRecord"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/store_test.go",
-        "function": "TestNonNullDigests"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/store_test.go",
-        "function": "TestWriteAfterDecisionFailure"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/store_test.go",
-        "function": "TestWrongDirectoryMode"
-      }
-    ],
-    "QR3": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/standing_corpus_scripted_test.go",
-        "function": "TestStandingCorpus"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/standing_test.go",
-        "function": "TestStoredPromotionOrder"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/standing_test.go",
-        "function": "TestStoredStandingComparison"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/baseline_standing_test.go",
-        "function": "TestStoredRecordStanding"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/host_facts_test.go",
-        "function": "TestUnreadHostFacts"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/host_test.go",
-        "function": "TestUnameFields"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/release_metadata_test.go",
-        "function": "TestGateFactsSurviveCollectionError"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/standing_scripted_test.go",
-        "function": "TestScriptedStanding"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/cause_test.go",
-        "function": "TestGateCause"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/review_test.go",
-        "function": "TestCorpusIdentity"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/standing_test.go",
-        "function": "TestMatch"
-      }
-    ],
-    "QR1": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/pr16_test.go",
-        "function": "TestPR16RunUnarmed"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/host_facts_test.go",
-        "function": "TestHostCharacterBounds"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/host_facts_test.go",
-        "function": "TestLinuxHostFacts"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/host_facts_test.go",
-        "function": "TestReadHostPlatform"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/host_facts_test.go",
-        "function": "TestUnreadHostFacts"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/standing_scripted_test.go",
-        "function": "TestScriptedStanding"
-      },
-      {
-        "kind": "test",
-        "file": "internal/importguard/standing_test.go",
-        "function": "TestStandingDependencyBoundary"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/standing_test.go",
-        "function": "TestMatch"
-      }
-    ],
-    "QR6": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/commit_source_test.go",
-        "function": "TestNamedListFailureBeforeSubject"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/named_list_test.go",
-        "function": "TestNamedListFlag"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/embed_test.go",
-        "function": "TestReleasedList"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/embedded_released_test.go",
-        "function": "TestReleasedSelection"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/standing_test.go",
-        "function": "TestParse"
-      }
-    ],
-    "QO1": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/pipeline_test.go",
-        "function": "TestReleasedProcessSentinels"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/pr16_test.go",
-        "function": "TestPR16RunUnarmed"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/collect_test.go",
-        "function": "TestLoop"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/discovery_test.go",
-        "function": "TestDiscoveryOutcomeOrder"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/discovery_test.go",
-        "function": "TestDiscoveryWalkSuppression"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/discovery_test.go",
-        "function": "TestInvocationConfinementWalk"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/fix1_test.go",
-        "function": "TestCollectPlanAndDiscoveryFacts"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/fix1_test.go",
-        "function": "TestCollectUnconfinedHelpLeavesOtherInvocation"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/pr12_runbooks_test.go",
-        "function": "TestCaptureOwnRuns"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/pr12_runbooks_test.go",
-        "function": "TestSharedStepBeforeComputations"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/pr13_test.go",
-        "function": "TestDestructiveRunbooks"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/pr14_test.go",
-        "function": "TestPR14DiscoveryCarried"
-      },
-      {
-        "kind": "test",
-        "file": "internal/collect/u44_test.go",
-        "function": "TestInvocationServing"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/controls_mapping_test.go",
-        "function": "TestSelfTestFailedAllChecks"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/controls_test.go",
-        "function": "TestControlResultsMapping"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_gate_test.go",
-        "function": "TestPR16Gate"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_resolver_test.go",
-        "function": "TestPR16Architecture"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_resolver_test.go",
-        "function": "TestPR16SecondGuard"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/proof_test.go",
-        "function": "TestControlsVariantComposition"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/proof_test.go",
-        "function": "TestProofBothVariantsBeforeChecks"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/proof_test.go",
-        "function": "TestProofUnsupportedArchitecture"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/prediction_test.go",
-        "function": "TestPredictedEndingControls"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/runner_test.go",
-        "function": "TestCorpus"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/decide_test.go",
-        "function": "TestGradeWide"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/decide_test.go",
-        "function": "TestInvocationConfinement"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/decide_test.go",
-        "function": "TestPassingHost"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/fix1_test.go",
-        "function": "TestLevel7RejectsUnconfined"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/pr12_test.go",
-        "function": "TestComputationGuards"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/pr15_test.go",
-        "function": "TestChangedCopyPrecedence"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/u44_test.go",
-        "function": "TestExit71MarkerResults"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/grade_test.go",
-        "function": "TestReleasedNoObserve"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr9_fix1_scripted_test.go",
-        "function": "TestTraceOwnInvocationQO1"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/prediction_scripted_test.go",
-        "function": "TestPredictedCheckEndings"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/regression_test.go",
-        "function": "TestSourceRuleErrors"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/release_metadata_test.go",
-        "function": "TestConfinementInvocationSelection"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/release_metadata_test.go",
-        "function": "TestInvocationCauseRelevantRuns"
-      },
-      {
-        "kind": "test",
-        "file": "internal/observe/attribution_test.go",
-        "function": "TestExit71Attribution"
-      }
-    ],
-    "QH9": [
-      {
-        "kind": "test",
-        "file": "internal/confine/census_grade_test.go",
-        "function": "TestCensusNeverInGateProbeComposition"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_grade_test.go",
-        "function": "TestCensusNeverInGradeSources"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/computation_network_darwin_test.go",
-        "function": "TestComputationNetworkControls"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/controls_evidence_darwin_test.go",
-        "function": "TestMacOSSelfTestPrograms"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/controls_evidence_darwin_test.go",
-        "function": "TestMacOSSelfTestWrongOutput"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/controls_mapping_test.go",
-        "function": "TestSelfTestFailedAllChecks"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/controls_test.go",
-        "function": "TestControlFactsApply"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/controls_test.go",
-        "function": "TestControlResultsMapping"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/controls_test.go",
-        "function": "TestSelfTestResults"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/necessity_evidence_darwin_test.go",
-        "function": "TestMacOSNecessity"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/necessity_evidence_darwin_test.go",
-        "function": "TestMacOSSelfTestDecoyIntegrity"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_builder_test.go",
-        "function": "TestSelfTestFailureDiagnostics"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/pr16_evidence_darwin_test.go",
-        "function": "TestMacOSProductionSelfTestFailure_QH1"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_resolver_test.go",
-        "function": "TestPR16Architecture"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_resolver_test.go",
-        "function": "TestPR16SecondGuard"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/proof_test.go",
-        "function": "TestProofUnsupportedArchitecture"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/decide_test.go",
-        "function": "TestGradeWide"
-      }
-    ],
-    "QR15": [
-      {
-        "kind": "test",
-        "file": "internal/standing/embed_test.go",
-        "function": "TestCorpusCopy"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/review_test.go",
-        "function": "TestCorpusIdentity"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/standing_test.go",
-        "function": "TestMatch"
-      }
-    ],
-    "QR7": [
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestSuiteEvidence"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/standing_test.go",
-        "function": "TestParse"
-      }
-    ],
-    "QH29": [
-      {
-        "kind": "test",
-        "file": "internal/confine/census_catalog_test.go",
-        "function": "TestCensusCatalog"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_catalog_test.go",
-        "function": "TestCensusCatalogOperations"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/census_evidence_darwin_test.go",
-        "function": "TestConfinementCensus"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_run_test.go",
-        "function": "TestCensusInvocation"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_run_test.go",
-        "function": "TestCensusProbeParity"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_run_test.go",
-        "function": "TestCensusProfile"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_test.go",
-        "function": "TestCensusExactOutput"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_test.go",
-        "function": "TestCensusRawResult"
-      }
-    ],
-    "QE16": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/grade_test.go",
-        "function": "TestGradeCommandSurface"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/grade_test.go",
-        "function": "TestGradeMalformed"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/json_report_test.go",
-        "function": "TestReportWriteFailure"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/pipeline_test.go",
-        "function": "TestPipelineJoinedCleanupErrorEscaping"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/report_scripted_test.go",
-        "function": "TestReportCorpus"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/placeholders_test.go",
-        "function": "TestCreateThenGrade"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/cleanup_review_test.go",
-        "function": "TestFunnelRemovePanicAndPriorCause"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/grade_test.go",
-        "function": "TestCollectionInvariantExit"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/grade_test.go",
-        "function": "TestFunnel"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/grade_test.go",
-        "function": "TestJudgeAuthority"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/grade_test.go",
-        "function": "TestJudgePanic"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/grade_test.go",
-        "function": "TestReadFailurePropagation"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/grade_test.go",
-        "function": "TestStoreFailureOutput"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/grade_test.go",
-        "function": "TestSubjectReader"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr14_output_test.go",
-        "function": "TestPR14Funnel"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr16_test.go",
-        "function": "TestPR16MissingSourceHook"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
-        "function": "TestPR17AnchorFaultOutput"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_test.go",
-        "function": "TestPR17ExitCodes"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_test.go",
-        "function": "TestPR17JudgeInputs"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_test.go",
-        "function": "TestPR17ScriptedRefusal"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr8_fix1_test.go",
-        "function": "TestPR8AbsoluteReadFaultRun"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr8_fix1_test.go",
-        "function": "TestPR8HomeLookupFault"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr8_fix2_test.go",
-        "function": "TestPR8AbsentHome"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr8_fix3_test.go",
-        "function": "TestPR8HomeEdges"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/regression_test.go",
-        "function": "TestRequiredFailure"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/required_scripted_test.go",
-        "function": "TestScriptedRequiredFailure"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/signals_test.go",
-        "function": "TestCleanupSignalHelper"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/signals_test.go",
-        "function": "TestIgnoredAndSecondSignals"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestContradictoryRecording"
-      }
-    ],
-    "QR18": [
-      {
-        "kind": "test",
-        "file": "internal/standing/digests_test.go",
-        "function": "TestKitDigests"
-      }
-    ],
-    "QH30": [
-      {
-        "kind": "test",
-        "file": "internal/confine/census_run_test.go",
-        "function": "TestCensusProfile"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_test.go",
-        "function": "TestCensusClassification"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_test.go",
-        "function": "TestCensusClassificationNegativeUnknownGuard"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/census_test.go",
-        "function": "TestCensusExactOutput"
-      }
-    ],
-    "QR4": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/commit_source_test.go",
-        "function": "TestReleasedCommitThroughRun"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/review_test.go",
-        "function": "TestBinaryCommitRevision"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/standing_test.go",
-        "function": "TestBinaryCommit"
-      }
-    ],
-    "QE23": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/host_facts_scripted_test.go",
-        "function": "TestScriptedHostRejectionOrder"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/json_report_test.go",
-        "function": "TestDiagnosticsBeforeReport"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/json_report_test.go",
-        "function": "TestRejectedJSONReport"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/json_report_test.go",
-        "function": "TestReportWriteFailure"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/report_scripted_test.go",
-        "function": "TestReportCorpus"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/anchor_metadata_scripted_test.go",
-        "function": "TestAnchorPublishedStanding"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/release_metadata_test.go",
-        "function": "TestGateFactsSurviveCollectionError"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/release_metadata_test.go",
-        "function": "TestNoComparisonStanding"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/listed_test.go",
-        "function": "TestReportListedSnapshot"
-      }
-    ],
-    "QR10": [
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/checks_test.go",
-        "function": "TestEnvironment"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/checks_test.go",
-        "function": "TestGitEnvironment"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/checks_test.go",
-        "function": "TestPin"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/checks_test.go",
-        "function": "TestPreflight"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/checks_test.go",
-        "function": "TestTreeModesAndReplacement"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/provenance_test.go",
-        "function": "TestHelperRoleAttribution"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/provenance_test.go",
-        "function": "TestProvenanceFields"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/provenance_test.go",
-        "function": "TestReversedTagOrder"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/review_test.go",
-        "function": "TestHelperProvenanceIngestion"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/review_test.go",
-        "function": "TestRealTestJSONRoundTrip"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/review_test.go",
-        "function": "TestRunDependencyEnvironment"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestBuildTagOrder"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestProvenanceMismatchKeepsCounts"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestSuiteEvidence"
-      },
-      {
-        "kind": "test",
-        "file": "internal/formtest/suitebuild/build_test.go",
-        "function": "TestBuildPackageBoundary"
-      },
-      {
-        "kind": "test",
-        "file": "internal/formtest/suitebuild/build_test.go",
-        "function": "TestBuildProvenance"
-      },
-      {
-        "kind": "test",
-        "file": "internal/formtest/suitebuild/build_test.go",
-        "function": "TestSuiteGoFlags"
-      },
-      {
-        "kind": "test",
-        "file": "internal/formtest/suitebuild/build_test.go",
-        "function": "TestSuiteTrackedPackage"
-      },
-      {
-        "kind": "test",
-        "file": "internal/importguard/suite_manifest_test.go",
-        "function": "TestSuiteProvenanceReadBoundary"
-      },
-      {
-        "kind": "test",
-        "file": "internal/importguard/suitebuild_test.go",
-        "function": "TestSuiteBuildBoundary"
-      },
-      {
-        "kind": "test",
-        "file": "internal/importguard/suitebuild_test.go",
-        "function": "TestSuiteBuildBoundaryControls"
-      }
-    ],
-    "QE19": [
-      {
-        "kind": "macos_evidence",
-        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
-        "function": "TestMacOSRealCorpus_QH2_QE9_QE19"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/runner_test.go",
-        "function": "TestCorpus"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/standing_test.go",
-        "function": "TestBaselineStandingComparison"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/standing_test.go",
-        "function": "TestMachineBaselineSubstitution"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/standing_test.go",
-        "function": "TestMachineFactsSubstitution"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/standing_test.go",
-        "function": "TestStoredPromotionOrder"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/standing_test.go",
-        "function": "TestStoredStandingComparison"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr14_output_test.go",
-        "function": "TestPR14TwoModes"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/prediction_scripted_test.go",
-        "function": "TestPredictedCheckEndings"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/pr14_test.go",
-        "function": "TestPR14BoundJudgeAuthority"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/record_test.go",
-        "function": "TestCase004"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/offline_causes_test.go",
-        "function": "TestOfflineCauseComparison"
-      }
-    ],
-    "QR11": [
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/checks_test.go",
-        "function": "TestCommandNoEvidenceWithoutInputs"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/review_test.go",
-        "function": "TestMissingCensus"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/review_test.go",
-        "function": "TestUnknownCannotPromote"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestCensusCaptureUsesID"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestCensusUnknownCatalogOrder"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestCensusUnknownEvidence"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestEvidenceRefusals"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestExistingEvidenceDirectory"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestLogRunCountSchema"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestProvenanceMismatchKeepsCounts"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql-suite/run_test.go",
-        "function": "TestSuiteEvidence"
-      }
-    ],
-    "QR12": [
-      {
-        "kind": "script",
-        "file": "scripts/test_check_promotion.py",
-        "function": "test_fixtures"
-      },
-      {
-        "kind": "script",
-        "file": "scripts/test_check_promotion.py",
-        "function": "test_guard_removals"
-      },
-      {
-        "kind": "script",
-        "file": "scripts/test_check_promotion.py",
-        "function": "test_requirements_size_gate"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/promotion_validator_test.go",
-        "function": "TestPromotionValidatorAcceptedLists"
-      }
-    ],
-    "QR13": [
-      {
-        "kind": "script",
-        "file": "scripts/test_check_promotion.py",
-        "function": "test_fixtures"
-      },
-      {
-        "kind": "script",
-        "file": "scripts/test_check_promotion.py",
-        "function": "test_guard_removals"
-      },
-      {
-        "kind": "script",
-        "file": "scripts/test_check_promotion.py",
-        "function": "test_strict_appended_lines"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/promotion_validator_test.go",
-        "function": "TestPromotionValidatorAcceptedLists"
-      }
-    ],
-    "QR14": [
-      {
-        "kind": "script",
-        "file": "scripts/test_check_promotion.py",
-        "function": "test_fixtures"
-      },
-      {
-        "kind": "script",
-        "file": "scripts/test_check_promotion.py",
-        "function": "test_guard_removals"
-      },
-      {
-        "kind": "script",
-        "file": "scripts/test_check_promotion.py",
-        "function": "test_strict_appended_lines"
-      },
-      {
-        "kind": "script",
-        "file": "scripts/test_check_promotion.py",
-        "function": "test_requirements_size_gate"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/promotion_validator_test.go",
-        "function": "TestPromotionValidatorAcceptedLists"
-      },
-      {
-        "kind": "test",
-        "file": "internal/docrefs/workflow_test.go",
-        "function": "TestPromotionWorkflow"
-      },
-      {
-        "kind": "test",
-        "file": "internal/docrefs/workflow_test.go",
-        "function": "TestPromotionWorkflowControls"
-      }
-    ],
-    "QR16": [
-      {
-        "kind": "test",
-        "file": "internal/standing/embed_test.go",
-        "function": "TestReleasedList"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/embedded_released_test.go",
-        "function": "TestReleasedSelection"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/standing_test.go",
-        "function": "TestStandingWiring"
-      }
-    ],
-    "QL2": [
-      {
-        "kind": "case",
-        "case": "case-182"
-      }
-    ],
-    "QL5": [
-      {
-        "kind": "case",
-        "case": "case-182"
-      }
-    ],
-    "QL7": [
-      {
-        "kind": "case",
-        "case": "case-182"
       }
     ],
     "QL26": [
@@ -3335,41 +1039,10 @@
         "case": "case-182"
       }
     ],
-    "QL60": [
-      {
-        "kind": "case",
-        "case": "case-182"
-      },
-      {
-        "kind": "case",
-        "case": "case-882"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/listed_test.go",
-        "function": "TestReportListedSnapshot"
-      }
-    ],
     "QL1": [
       {
         "kind": "case",
         "case": "case-482"
-      }
-    ],
-    "QL8": [
-      {
-        "kind": "case",
-        "case": "case-430"
-      },
-      {
-        "kind": "test",
-        "file": "internal/plan/refusal_plan_test.go",
-        "function": "TestRefusalAbsentLiveAndReplay"
-      },
-      {
-        "kind": "test",
-        "file": "internal/plan/rows_test.go",
-        "function": "TestRowsPlacement"
       }
     ],
     "QL10": [
@@ -3536,12 +1209,6 @@
         "case": "case-188"
       }
     ],
-    "QL38": [
-      {
-        "kind": "case",
-        "case": "case-520"
-      }
-    ],
     "QL41": [
       {
         "kind": "case",
@@ -3558,25 +1225,6 @@
       {
         "kind": "case",
         "case": "case-324"
-      }
-    ],
-    "QL58": [
-      {
-        "kind": "case",
-        "case": "case-482"
-      }
-    ],
-    "QL59": [
-      {
-        "kind": "case",
-        "case": "case-194"
-      }
-    ],
-    "QL61": [
-      {
-        "kind": "test",
-        "file": "internal/importguard/importguard_test.go",
-        "function": "TestCommandDependencies"
       }
     ],
     "QL62": [
@@ -3875,42 +1523,6 @@
         "function": "TestExclusionGapPrecedesOverrides"
       }
     ],
-    "QS6": [
-      {
-        "kind": "case",
-        "case": "case-893"
-      }
-    ],
-    "QS7": [
-      {
-        "kind": "case",
-        "case": "case-910"
-      }
-    ],
-    "QP20": [
-      {
-        "kind": "case",
-        "case": "case-893"
-      }
-    ],
-    "QP21": [
-      {
-        "kind": "case",
-        "case": "case-893"
-      }
-    ],
-    "QE7": [
-      {
-        "kind": "case",
-        "case": "case-933"
-      }
-    ],
-    "QE2": [
-      {
-        "kind": "case",
-        "case": "case-962"
-      }
-    ],
     "QL70": [
       {
         "kind": "case",
@@ -3942,202 +1554,7 @@
         "function": "TestReplayMaskControls"
       }
     ],
-    "QE1": [
-      {
-        "kind": "test",
-        "file": "internal/grade/baseline_standing_test.go",
-        "function": "TestComparedBaselineStanding"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/baseline_standing_test.go",
-        "function": "TestStoredRecordStanding"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_scripted_test.go",
-        "function": "TestPR17Anchor"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/formats14_scripted_test.go",
-        "function": "TestPreviousBaselineComparison"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/formats14_test.go",
-        "function": "TestBaselineFormatVersions"
-      },
-      {
-        "kind": "test",
-        "file": "internal/recording/formats14_test.go",
-        "function": "TestReplaySpecVersions"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/listed_test.go",
-        "function": "TestReportListedSnapshot"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/formats15_scripted_test.go",
-        "function": "TestBaseline14Comparison"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/formats15_test.go",
-        "function": "TestBaseline15Parameters"
-      },
-      {
-        "kind": "test",
-        "file": "internal/recording/masks_test.go",
-        "function": "TestRecordingMaskVersions"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/live_recording_version_test.go",
-        "function": "TestRecordingFactsVersion"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/behaviour12_test.go",
-        "function": "TestBehaviour12Stdin"
-      },
-      {
-        "kind": "case",
-        "case": "case-947"
-      }
-    ],
-    "QE12": [
-      {
-        "kind": "test",
-        "file": "internal/confine/proof_test.go",
-        "function": "TestVariantProbeExitOrder"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr14_test.go",
-        "function": "TestPR14InterimStored"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/presentation_test.go",
-        "function": "TestInvocationCauseActions"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/release_metadata_test.go",
-        "function": "TestInvocationCauseRelevantRuns"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/pr13_test.go",
-        "function": "TestNextActionsSealed"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/pr14_test.go",
-        "function": "TestPR14Interim"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scorecard/fixtures_test.go",
-        "function": "TestDisplayRows"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/cause_test.go",
-        "function": "TestGateCause"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/cause_test.go",
-        "function": "TestGateCauseTable"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/review_test.go",
-        "function": "TestGateCauseVariantPairs"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/review_test.go",
-        "function": "TestGatePredicateAgreement"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/action_cause_test.go",
-        "function": "TestActionCause"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/cause_actions_test.go",
-        "function": "TestCauseActionsContract"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/actions_current_test.go",
-        "function": "TestConfinedKillAction"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scorecard/report_fields_test.go",
-        "function": "TestScorecardCausesHaveRecordFields"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scorecard/report_fields_test.go",
-        "function": "TestScorecardListsHaveReportFields"
-      }
-    ],
-    "QE18": [
-      {
-        "kind": "test",
-        "file": "internal/grade/round_a_test.go",
-        "function": "TestRoundACanaryMasking"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr10_fix1_test.go",
-        "function": "TestFix1BuildMasksValue"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/pr16_evidence_darwin_test.go",
-        "function": "TestMacOSProductionCanaryMask_QE18"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/pr16_evidence_darwin_test.go",
-        "function": "TestMacOSProductionPlantedRead_QE18"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/listed_test.go",
-        "function": "TestListedPublishedOffline"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/stdin_test.go",
-        "function": "TestDeclaredStdinMasking"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/stdin_test.go",
-        "function": "TestDeclaredStdinCanaryOverlap"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/stdin_test.go",
-        "function": "TestDeclaredStdinPublication"
-      }
-    ],
     "QE24": [
-      {
-        "kind": "test",
-        "file": "internal/record/action_cause_test.go",
-        "function": "TestActionCause"
-      },
       {
         "kind": "test",
         "file": "internal/record/probes_test.go",
@@ -4177,10 +1594,6 @@
       },
       {
         "kind": "case",
-        "case": "case-809"
-      },
-      {
-        "kind": "case",
         "case": "case-817"
       },
       {
@@ -4206,213 +1619,13 @@
       },
       {
         "kind": "test",
-        "file": "internal/record/actions_current_test.go",
-        "function": "TestConfinedKillAction"
-      },
-      {
-        "kind": "test",
         "file": "internal/scorecard/report_fields_test.go",
         "function": "TestScorecardCausesHaveRecordFields"
-      }
-    ],
-    "QE25": [
-      {
-        "kind": "test",
-        "file": "internal/record/listed_test.go",
-        "function": "TestListedOfflineDeclarations"
       },
       {
         "kind": "test",
-        "file": "internal/record/listed_test.go",
-        "function": "TestListedModeNulls"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/listed_test.go",
-        "function": "TestListedRefusalFacts"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/listed_test.go",
-        "function": "TestListedRows"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/listed_test.go",
-        "function": "TestListedProbeCounts"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/listed_test.go",
-        "function": "TestListedLiveRowsOrder"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/live_listed_test.go",
-        "function": "TestLiveHintFacts"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/live_listed_test.go",
-        "function": "TestLiveExclusionFacts"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/listed_test.go",
-        "function": "TestListedPublishedOffline"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/listed_publication_test.go",
-        "function": "TestListedPublishedLive"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/listed_publication_test.go",
-        "function": "TestListedPublishedReplay"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/listed_publication_test.go",
-        "function": "TestListedRejectedRecord"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scorecard/listed_test.go",
-        "function": "TestListedSchemaLeavesHaveLines"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scorecard/listed_test.go",
-        "function": "TestListedVerdictAndSentences"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scorecard/live_listed_test.go",
-        "function": "TestLiveListedDisplay"
-      },
-      {
-        "kind": "case",
-        "case": "case-786"
-      },
-      {
-        "kind": "case",
-        "case": "case-819"
-      },
-      {
-        "kind": "case",
-        "case": "case-824"
-      },
-      {
-        "kind": "case",
-        "case": "case-825"
-      },
-      {
-        "kind": "case",
-        "case": "case-840"
-      },
-      {
-        "kind": "case",
-        "case": "case-890"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/listed_decision_test.go",
-        "function": "TestListedRowDecisionOrder"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/listed_schema_test.go",
-        "function": "TestReportListedMembers"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scorecard/report_fields_test.go",
-        "function": "TestScorecardListsHaveReportFields"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/descriptions_test.go",
-        "function": "TestListedDescriptionNames"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/descriptions_test.go",
-        "function": "TestListedPreviewAndEmptyLists"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/unused_rows_test.go",
-        "function": "TestUnusedStoreReasons"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/replay_masks_test.go",
-        "function": "TestListedMasksSorted"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/stdin_test.go",
-        "function": "TestDeclaredStdinListed"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scorecard/stdin_test.go",
-        "function": "TestDeclaredStdinDisplay"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/stdin_test.go",
-        "function": "TestDeclaredStdinPublication"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/replay_masks_test.go",
-        "function": "TestReplayMaskControls"
-      },
-      {
-        "kind": "case",
-        "case": "case-893"
-      },
-      {
-        "kind": "case",
-        "case": "case-910"
-      },
-      {
-        "kind": "case",
-        "case": "case-918"
-      },
-      {
-        "kind": "case",
-        "case": "case-934"
-      },
-      {
-        "kind": "case",
-        "case": "case-938"
-      },
-      {
-        "kind": "case",
-        "case": "case-996"
-      },
-      {
-        "kind": "case",
-        "case": "case-1000"
-      },
-      {
-        "kind": "case",
-        "case": "case-1003"
-      },
-      {
-        "kind": "case",
-        "case": "case-1004"
-      },
-      {
-        "kind": "case",
-        "case": "case-1016"
-      },
-      {
-        "kind": "case",
-        "case": "case-1024"
+        "file": "internal/record/actions_current_test.go",
+        "function": "TestCurrentCauseTable"
       }
     ],
     "QE9": [
@@ -4420,11 +1633,6 @@
         "kind": "test",
         "file": "internal/confine/pr16_tiers_scripted_test.go",
         "function": "TestPR16RealTiers"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
-        "function": "TestMacOSRealCorpus_QH2_QE9_QE19"
       },
       {
         "kind": "test",
@@ -4440,143 +1648,6 @@
         "kind": "test",
         "file": "internal/record/stdin_test.go",
         "function": "TestDeclaredStdinTier"
-      }
-    ],
-    "QH13": [
-      {
-        "kind": "test",
-        "file": "internal/confine/environment_test.go",
-        "function": "TestLaunchPlan"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/ends_evidence_darwin_test.go",
-        "function": "TestMacOSEnvironmentDescriptorProbe"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "cmd/pql/confinement_evidence_test.go",
-        "function": "TestMacOSCoreSession"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/pr16b_evidence_darwin_test.go",
-        "function": "TestMacOSNullInput"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/stdin_test.go",
-        "function": "TestDeclaredStdinResolver"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/stdin_test.go",
-        "function": "TestDeclaredStdinExcludedInvocations"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/stdin_evidence_darwin_test.go",
-        "function": "TestMacOSDeclaredStdin"
-      }
-    ],
-    "QH15": [
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/path_resolution_evidence_darwin_test.go",
-        "function": "TestMacOSSubjectPathResolution"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/path_resolution_evidence_darwin_test.go",
-        "function": "TestMacOSSubjectPathResolutionOtherVolume"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/profile_test.go",
-        "function": "TestSealedProfile"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/necessity_evidence_darwin_test.go",
-        "function": "TestMacOSAllowances"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/stdin_evidence_darwin_test.go",
-        "function": "TestMacOSDeclaredStdin"
-      }
-    ],
-    "QL12": [
-      {
-        "kind": "case",
-        "case": "case-202"
-      },
-      {
-        "kind": "case",
-        "case": "case-834"
-      },
-      {
-        "kind": "case",
-        "case": "case-844"
-      },
-      {
-        "kind": "case",
-        "case": "case-856"
-      },
-      {
-        "kind": "case",
-        "case": "case-858"
-      },
-      {
-        "kind": "case",
-        "case": "case-883"
-      },
-      {
-        "kind": "case",
-        "case": "case-884"
-      },
-      {
-        "kind": "case",
-        "case": "case-886"
-      },
-      {
-        "kind": "case",
-        "case": "case-887"
-      },
-      {
-        "kind": "case",
-        "case": "case-1012"
-      },
-      {
-        "kind": "case",
-        "case": "case-1014"
-      },
-      {
-        "kind": "case",
-        "case": "case-1024"
-      }
-    ],
-    "QL19": [
-      {
-        "kind": "test",
-        "file": "cmd/pql/create_test.go",
-        "function": "TestCreate"
-      },
-      {
-        "kind": "test",
-        "file": "internal/subject/version13_test.go",
-        "function": "TestVersion13CreateOmitsDeclarations"
-      }
-    ],
-    "QL20": [
-      {
-        "kind": "case",
-        "case": "case-570"
-      },
-      {
-        "kind": "test",
-        "file": "internal/subject/excluded_command_bound_test.go",
-        "function": "TestQL20ExcludedCommandDoesNotCount"
       }
     ],
     "QL23": [
@@ -4654,17 +1725,6 @@
       {
         "kind": "case",
         "case": "case-990"
-      }
-    ],
-    "QL4": [
-      {
-        "kind": "case",
-        "case": "case-468"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/baseline_standing_test.go",
-        "function": "TestBaselineStandingLifecycle"
       }
     ],
     "QL40": [
@@ -4761,26 +1821,6 @@
         "case": "case-990"
       }
     ],
-    "QL45": [
-      {
-        "kind": "script",
-        "file": "scripts/test_live_required.py",
-        "function": "test_exchange_credit_is_structural"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/live_computation_jsonmask_test.go",
-        "function": "TestLiveComputationKeepsTextMasksForJSON"
-      },
-      {
-        "kind": "case",
-        "case": "case-1007"
-      },
-      {
-        "kind": "case",
-        "case": "case-1008"
-      }
-    ],
     "QL52": [
       {
         "kind": "case",
@@ -4800,87 +1840,6 @@
         "kind": "test",
         "file": "internal/decide/replay_dependencies_test.go",
         "function": "TestReplayDependenciesSyncAndRequestOrder"
-      }
-    ],
-    "QL54": [
-      {
-        "kind": "case",
-        "case": "case-473"
-      },
-      {
-        "kind": "test",
-        "file": "internal/recording/formats14_test.go",
-        "function": "TestReplaySpecVersions"
-      },
-      {
-        "kind": "test",
-        "file": "internal/recording/masks_test.go",
-        "function": "TestRecordingMaskValidation"
-      },
-      {
-        "kind": "test",
-        "file": "internal/recording/masks_test.go",
-        "function": "TestRecordingMaskVersions"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/live_recording_version_test.go",
-        "function": "TestRecordingFactsVersion"
-      }
-    ],
-    "QL55": [
-      {
-        "kind": "case",
-        "case": "case-354"
-      },
-      {
-        "kind": "test",
-        "file": "internal/recording/formats14_test.go",
-        "function": "TestReplaySpecVersions"
-      },
-      {
-        "kind": "test",
-        "file": "internal/recording/masks_test.go",
-        "function": "TestRecordingMaskValidation"
-      },
-      {
-        "kind": "test",
-        "file": "internal/recording/masks_test.go",
-        "function": "TestRecordingMaskVersions"
-      },
-      {
-        "kind": "test",
-        "file": "cmd/pql/live_recording_version_test.go",
-        "function": "TestRecordingFactsVersion"
-      },
-      {
-        "kind": "test",
-        "file": "internal/livecapture/recording_masks_test.go",
-        "function": "TestRecordingNumberMasks"
-      },
-      {
-        "kind": "test",
-        "file": "internal/livecapture/recording_masks_test.go",
-        "function": "TestRecordingMaskFieldOrder"
-      },
-      {
-        "kind": "test",
-        "file": "internal/livecapture/recording_masks_test.go",
-        "function": "TestRecordingMaskListsCountTowardBound"
-      },
-      {
-        "kind": "test",
-        "file": "internal/recording/number_replay_test.go",
-        "function": "TestReplayLiteralMaskText"
-      },
-      {
-        "kind": "test",
-        "file": "internal/livemask/jsonmask_test.go",
-        "function": "TestJSONMaskSpanQuotes"
-      },
-      {
-        "kind": "case",
-        "case": "case-970"
       }
     ],
     "QL56": [
@@ -4931,34 +1890,6 @@
         "kind": "test",
         "file": "cmd/pql/replay_canary_test.go",
         "function": "TestReplayCanaryConfigAllPlacements"
-      }
-    ],
-    "QL6": [
-      {
-        "kind": "case",
-        "case": "case-001"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/formats14_scripted_test.go",
-        "function": "TestPreviousBaselineComparison"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/formats15_scripted_test.go",
-        "function": "TestBaseline14Comparison"
-      },
-      {
-        "kind": "test",
-        "file": "internal/plan/formats15_test.go",
-        "function": "TestSubjectVersionStableID"
-      }
-    ],
-    "QL63": [
-      {
-        "kind": "limit",
-        "section": "Not expressible as a case",
-        "route": "- QL63: the private half is written, kept and scored outside the repository by a separate agent, and the repository records counts only, so no case or engine test can show it. The plan records how it is written, kept and scored (LR56). Record: `docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`."
       }
     ],
     "QL69": [
@@ -5109,44 +2040,6 @@
       {
         "kind": "case",
         "case": "case-1010"
-      }
-    ],
-    "QL9": [
-      {
-        "kind": "case",
-        "case": "case-510"
-      },
-      {
-        "kind": "test",
-        "file": "internal/subject/version13_test.go",
-        "function": "TestVersion13Declarations"
-      },
-      {
-        "kind": "test",
-        "file": "internal/plan/formats15_test.go",
-        "function": "TestSubjectVersionStableID"
-      }
-    ],
-    "QO3": [
-      {
-        "kind": "test",
-        "file": "internal/decide/u44_test.go",
-        "function": "TestOtherInvocationEnds"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/parity_full_darwin_test.go",
-        "function": "TestParityReplay"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/cause_actions_test.go",
-        "function": "TestCauseActionsContract"
-      },
-      {
-        "kind": "test",
-        "file": "internal/record/actions_current_test.go",
-        "function": "TestConfinedKillAction"
       }
     ],
     "QP22": [
@@ -5372,160 +2265,6 @@
         "case": "case-990"
       }
     ],
-    "QR17": [
-      {
-        "kind": "script",
-        "file": "scripts/test_collection_gate.py",
-        "function": "test_kit_state"
-      },
-      {
-        "kind": "script",
-        "file": "scripts/test_collection_gate.py",
-        "function": "test_sealed_integrity"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/digests_test.go",
-        "function": "TestKitDigests"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/carry_forward_test.go",
-        "function": "TestCarryForward"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/formats14_scripted_test.go",
-        "function": "TestPreviousBaselineComparison"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/formats15_scripted_test.go",
-        "function": "TestBaseline14Comparison"
-      }
-    ],
-    "QR2": [
-      {
-        "kind": "test",
-        "file": "internal/standing/standing_test.go",
-        "function": "TestMatch"
-      },
-      {
-        "kind": "test",
-        "file": "internal/standing/carry_forward_test.go",
-        "function": "TestCarryForward"
-      }
-    ],
-    "QR5": [
-      {
-        "kind": "test",
-        "file": "internal/grade/baseline_standing_test.go",
-        "function": "TestBaselineStandingLifecycle"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/baseline_standing_test.go",
-        "function": "TestComparedBaselineStanding"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/pr17_readers_test.go",
-        "function": "TestNamedStandingRefusals"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/release_metadata_test.go",
-        "function": "TestFlaggedRollupPrecedence"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/release_metadata_test.go",
-        "function": "TestJudgeReceivesOnlyBaseline"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/release_metadata_test.go",
-        "function": "TestMeasuredEntryStanding"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/baseline_schema_test.go",
-        "function": "TestBaselineStandingRefusals"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/formats14_scripted_test.go",
-        "function": "TestPreviousBaselineComparison"
-      },
-      {
-        "kind": "test",
-        "file": "internal/store/formats14_test.go",
-        "function": "TestBaselineFormatVersions"
-      },
-      {
-        "kind": "test",
-        "file": "internal/grade/formats15_scripted_test.go",
-        "function": "TestBaseline14Comparison"
-      }
-    ],
-    "QS1": [
-      {
-        "kind": "test",
-        "file": "internal/subject/subject_test.go",
-        "function": "TestVersion"
-      },
-      {
-        "kind": "case",
-        "case": "case-844"
-      },
-      {
-        "kind": "case",
-        "case": "case-885"
-      },
-      {
-        "kind": "case",
-        "case": "case-888"
-      },
-      {
-        "kind": "test",
-        "file": "internal/subject/version13_test.go",
-        "function": "TestVersion13OlderUnknownMembers"
-      },
-      {
-        "kind": "test",
-        "file": "internal/subject/version13_test.go",
-        "function": "TestVersion13LiveOlderUnknownMembers"
-      },
-      {
-        "kind": "test",
-        "file": "internal/subject/version14_test.go",
-        "function": "TestVersion14Availability"
-      },
-      {
-        "kind": "case",
-        "case": "case-940"
-      },
-      {
-        "kind": "case",
-        "case": "case-947"
-      },
-      {
-        "kind": "case",
-        "case": "case-948"
-      },
-      {
-        "kind": "case",
-        "case": "case-953"
-      },
-      {
-        "kind": "case",
-        "case": "case-954"
-      },
-      {
-        "kind": "case",
-        "case": "case-955"
-      }
-    ],
     "QS13": [
       {
         "kind": "case",
@@ -5666,200 +2405,1132 @@
         "function": "TestSteeringRefusalBoundaries"
       }
     ],
-    "QT5": [
+    "QH27": [
       {
         "kind": "test",
-        "file": "internal/confine/parity_test.go",
-        "function": "TestParityComparison"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/reader_test.go",
-        "function": "TestCorpusProjection"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/parity_full_darwin_test.go",
-        "function": "TestParityReplay"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/parity_smoke_darwin_test.go",
-        "function": "TestParitySmoke"
+        "file": "cmd/pql/offline_decision_test.go",
+        "function": "TestOfflinePlantedDecision"
       },
       {
         "kind": "test",
-        "file": "internal/plan/refusal_plan_test.go",
-        "function": "TestRefusalPlan"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/formats11_test.go",
-        "function": "TestBehaviourVersions"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/formats11_test.go",
-        "function": "TestBehaviourCutBytes"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/formats11_test.go",
-        "function": "TestBehaviourRefusalGuards"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/formats11_test.go",
-        "function": "TestRefusalRunsHaveNoUnconfinedControl"
-      },
-      {
-        "kind": "test",
-        "file": "internal/plan/refusal_key_test.go",
-        "function": "TestRefusalKey"
-      },
-      {
-        "kind": "test",
-        "file": "internal/scripted/behaviour12_test.go",
-        "function": "TestBehaviour12Stdin"
-      },
-      {
-        "kind": "test",
-        "file": "internal/plan/formats15_test.go",
-        "function": "TestStdinIdentity"
-      },
-      {
-        "kind": "test",
-        "file": "internal/plan/stdin_test.go",
-        "function": "TestDeclaredStdinKey"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/stdin_recording_test.go",
-        "function": "TestDeclaredStdinRecordingVersion"
-      },
-      {
-        "kind": "case",
-        "case": "case-910"
-      },
-      {
-        "kind": "case",
-        "case": "case-924"
+        "file": "internal/throwaway/pr15_test.go",
+        "function": "TestSwappedPlantedFile"
       }
     ],
-    "QT6": [
+    "QH34": [
       {
         "kind": "test",
-        "file": "internal/caseassembly/assembly_test.go",
-        "function": "TestEveryCaseAssembles"
+        "file": "cmd/pql/offline_safety_test.go",
+        "function": "TestOfflineSafetyRealHome"
+      }
+    ],
+    "QE12": [
+      {
+        "kind": "test",
+        "file": "internal/record/pr13_test.go",
+        "function": "TestNextActionsSealed"
+      }
+    ],
+    "QE13": [
+      {
+        "kind": "test",
+        "file": "internal/record/action_cause_test.go",
+        "function": "TestActionCause"
+      }
+    ],
+    "QH12": [
+      {
+        "kind": "test",
+        "file": "internal/unconfined/offline_test.go",
+        "function": "TestOfflineEnvironment"
       },
       {
         "kind": "test",
-        "file": "internal/caseassembly/assembly_test.go",
-        "function": "TestFixtureKinds"
+        "file": "cmd/pql/offline_source_test.go",
+        "function": "TestOfflineSourceEnvironment"
+      }
+    ],
+    "QH13": [
+      {
+        "kind": "test",
+        "file": "internal/unconfined/unconfined_test.go",
+        "function": "TestStartSession"
       },
       {
         "kind": "test",
-        "file": "internal/collectionkit/cases_test.go",
-        "function": "TestCorpusOrderTags"
+        "file": "cmd/pql/offline_safety_test.go",
+        "function": "TestOfflineSafety"
+      }
+    ],
+    "QE2": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentIdentityDeclarations"
+      }
+    ],
+    "QE3": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentFixedSetThroughCollection"
       },
       {
         "kind": "test",
-        "file": "internal/collectionkit/cases_test.go",
-        "function": "TestCorpusTwinChains"
+        "file": "internal/plan/remote_test.go",
+        "function": "TestHelpKeepsFileExclusion"
+      }
+    ],
+    "QE7": [
+      {
+        "kind": "test",
+        "file": "internal/plan/judge_test.go",
+        "function": "TestJudgeRequiredMarks"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/judge_test.go",
+        "function": "TestOnlyPlainOfflineChecksGetMarks"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/judge_test.go",
+        "function": "TestSurfaceJudgedCallsOnly"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/judge_test.go",
+        "function": "TestRefusalSurfaceIgnoresControls"
+      }
+    ],
+    "QE8": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentFixedSetThroughCollection"
+      }
+    ],
+    "QE22": [
+      {
+        "kind": "test",
+        "file": "internal/grade/result_facts_test.go",
+        "function": "TestResultRulesSurfaces"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20ForeignAnchorStated"
+      }
+    ],
+    "QE25": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentRemoteRefusalListed"
+      },
+      {
+        "kind": "test",
+        "file": "internal/record/listed_test.go",
+        "function": "TestListedRefusalFacts"
+      }
+    ],
+    "QE27": [
+      {
+        "kind": "test",
+        "file": "internal/grade/result_facts_test.go",
+        "function": "TestResultRulesSurfaces"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_facts_test.go",
+        "function": "TestOfflineResultStatements"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/refusal_facts_test.go",
+        "function": "TestOfflineRefusalFactsAtEachStep"
+      }
+    ],
+    "QE28": [
+      {
+        "kind": "test",
+        "file": "internal/grade/refusal_facts_test.go",
+        "function": "TestOfflineOmissionsPublished"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/refusal_facts_test.go",
+        "function": "TestOfflineUnstatedPublished"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_agreement_test.go",
+        "function": "TestResultFactsAgree"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_agreement_test.go",
+        "function": "TestOfflineSummaryCallDetails"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_agreement_test.go",
+        "function": "TestCrashSignalNamedBesideCheck"
+      },
+      {
+        "kind": "test",
+        "file": "internal/collect/offline_names_test.go",
+        "function": "TestOfflineUnstatedNamesBound"
+      },
+      {
+        "kind": "test",
+        "file": "internal/collect/pr14_test.go",
+        "function": "TestPR14UndeclaredByteBound"
+      }
+    ],
+    "QS1": [
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15Declarations"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15InheritsVersion14"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/version15_test.go",
+        "function": "TestVersion15OfflineGrade"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/current_qs_test.go",
+        "function": "TestCurrentVersion15Steering"
+      }
+    ],
+    "QS5": [
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15Declarations"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qs_test.go",
+        "function": "TestCurrentPlaceholderLeavesRemoteOut"
+      }
+    ],
+    "QS6": [
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15Declarations"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15InheritsVersion14"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteStarts"
+      }
+    ],
+    "QS7": [
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15OfflineCommandSwitch"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15OfflineStepCommandSwitch"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15InheritsVersion14"
+      }
+    ],
+    "QS14": [
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15LivePairs"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/call_statement_test.go",
+        "function": "TestCallStatementTable"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/current_qs_test.go",
+        "function": "TestCurrentBareStatement"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/version15_test.go",
+        "function": "TestVersion15LivePlanUnchanged"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteStarts"
+      }
+    ],
+    "QS15": [
+      {
+        "kind": "test",
+        "file": "internal/subject/call_statement_test.go",
+        "function": "TestCallStatementTable"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/current_qs_test.go",
+        "function": "TestCurrentProbeWordPosition"
+      },
+      {
+        "kind": "test",
+        "file": "internal/observe/help_statement_test.go",
+        "function": "TestHelpStatementNames"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteStarts"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/version15_test.go",
+        "function": "TestVersion15LivePlanUnchanged"
+      },
+      {
+        "kind": "test",
+        "file": "internal/observe/current_qs_test.go",
+        "function": "TestCurrentHelpReadInFull"
+      }
+    ],
+    "QS16": [
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15Declarations"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qs_test.go",
+        "function": "TestCurrentConfigCommentIdentity"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_home_test.go",
+        "function": "TestOfflineHomeFactsNoPlacesAndRootOrder"
+      }
+    ],
+    "QR1": [
+      {
+        "kind": "test",
+        "file": "internal/grade/host_facts_test.go",
+        "function": "TestUnreadHostFacts"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/host_facts_test.go",
+        "function": "TestHostCharacterBounds"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/host_facts_test.go",
+        "function": "TestLinuxHostFacts"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qs_test.go",
+        "function": "TestCurrentHostFactsDoNotDecide"
+      }
+    ],
+    "QR4": [
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestBinaryCommit"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestApproval"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/current_qs_test.go",
+        "function": "TestCurrentModifiedStatus"
+      }
+    ],
+    "QR5": [
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20Write"
+      },
+      {
+        "kind": "test",
+        "file": "internal/store/baseline20_test.go",
+        "function": "TestBaseline20LiveLane"
+      }
+    ],
+    "QR19": [
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestApproval"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestVersionsAndPythonDigest"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/current_qs_test.go",
+        "function": "TestCurrentApprovalEverySpecification"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/current_qs_test.go",
+        "function": "TestCurrentEmbeddedRulesAwayFromTree"
+      }
+    ],
+    "QR20": [
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestApproval"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestInvalidList"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/current_qs_test.go",
+        "function": "TestCurrentApprovalEverySpecification"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/current_qs_test.go",
+        "function": "TestCurrentModifiedStatus"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_facts_test.go",
+        "function": "TestResultRulesBeforeSubject"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_facts_test.go",
+        "function": "TestResultRulesSurfaces"
+      }
+    ],
+    "QR22": [
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20Foreign"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20ForeignAnchorStated"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20Rules"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20Write"
+      },
+      {
+        "kind": "test",
+        "file": "internal/ruleset/baseline_test.go",
+        "function": "TestBaselineApprovedPair"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qs_test.go",
+        "function": "TestCurrentForeignDigestPipeline"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qs_test.go",
+        "function": "TestCurrentNonOfflineBaselineNotForeign"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineWarningAndEdits"
+      }
+    ],
+    "QR21": [
+      {
+        "kind": "test",
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestApprovalLifecycle"
+      }
+    ],
+    "QL2": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      }
+    ],
+    "QL4": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_ql_test.go",
+        "function": "TestCurrentQLCrossLaneOffline"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_ql_test.go",
+        "function": "TestCurrentQLCarriedStanding"
+      }
+    ],
+    "QL5": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLMixedSummary"
+      }
+    ],
+    "QL6": [
+      {
+        "kind": "test",
+        "file": "internal/plan/current_ql_test.go",
+        "function": "TestCurrentQLOfflineIdentity"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15LivePairs"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_home_test.go",
+        "function": "TestOfflineHomeFactsNoPlacesAndRootOrder"
+      }
+    ],
+    "QL7": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      }
+    ],
+    "QL8": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/version15_test.go",
+        "function": "TestVersion15LivePlanUnchanged"
+      }
+    ],
+    "QL12": [
+      {
+        "kind": "test",
+        "file": "internal/subject/current_ql_test.go",
+        "function": "TestCurrentQLToolMembers"
+      }
+    ],
+    "QL19": [
+      {
+        "kind": "test",
+        "file": "internal/subject/create_test.go",
+        "function": "TestCreateVersion15"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/create_test.go",
+        "function": "TestCreate"
+      }
+    ],
+    "QL20": [
+      {
+        "kind": "test",
+        "file": "internal/subject/current_ql_test.go",
+        "function": "TestCurrentQLCommandBound"
+      }
+    ],
+    "QL38": [
+      {
+        "kind": "test",
+        "file": "internal/unconfined/rules_test.go",
+        "function": "TestKnownFast"
+      }
+    ],
+    "QL45": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/u16a_computation_test.go",
+        "function": "TestU16aComputationRunner"
+      }
+    ],
+    "QL54": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      },
+      {
+        "kind": "test",
+        "file": "internal/recording/current_ql_test.go",
+        "function": "TestCurrentQLRecordingPair"
+      }
+    ],
+    "QL55": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      },
+      {
+        "kind": "test",
+        "file": "internal/recording/current_ql_test.go",
+        "function": "TestCurrentQLRecordingPair"
+      }
+    ],
+    "QL58": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLApprovalFlags"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_ql_test.go",
+        "function": "TestCurrentQLRefusalReport"
+      }
+    ],
+    "QL60": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLLiveReplay"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_ql_test.go",
+        "function": "TestCurrentQLRefusalReport"
+      }
+    ],
+    "QL9": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLMissingLive"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/current_ql_test.go",
+        "function": "TestCurrentQLSteeringDeclarations"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15LivePairs"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/version15_test.go",
+        "function": "TestVersion15LivePlanUnchanged"
+      }
+    ],
+    "QL59": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_ql_test.go",
+        "function": "TestCurrentQLMissingLive"
+      }
+    ],
+    "QP11": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQP11Pipeline"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_faults_test.go",
+        "function": "TestOfflineFaults"
+      }
+    ],
+    "QP14": [
+      {
+        "kind": "limit",
+        "section": "Not expressible as a case",
+        "route": "- QP14: each limit it states is something the engine cannot observe, so no recording can show it. `TestSourceEOFRead`."
+      }
+    ],
+    "QP20": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQP21Pipeline"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteRefusalStarts"
+      },
+      {
+        "kind": "test",
+        "file": "internal/observe/refusal_seed_test.go",
+        "function": "TestRefusalSeedWithoutStoreSharedMemory"
+      }
+    ],
+    "QO5": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQO5ExternalKill"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_decision_test.go",
+        "function": "TestOfflineOutputDecision"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/result_agreement_test.go",
+        "function": "TestCrashSignalNamedBesideCheck"
+      }
+    ],
+    "QO8": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQO8PlaceholderPrefix"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteStarts"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineGuardWithoutPlanningRule"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteRunbookStarts"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRemoteRefusalStarts"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineSharedProbeStarts"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineGuardGradeExit"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineRefusalConfirmationSubcommandStarts"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/remote_test.go",
+        "function": "TestRemoteRunbookMarks"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/remote_test.go",
+        "function": "TestRemoteRefusalAndSecretMarks"
+      },
+      {
+        "kind": "test",
+        "file": "internal/plan/remote_test.go",
+        "function": "TestHelpKeepsFileExclusion"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/remote_test.go",
+        "function": "TestOfflineLeftOutReachesJudgeWithoutEvidence"
+      }
+    ],
+    "QT8": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQP11Pipeline"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQP21Pipeline"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQT8ComparedPlace"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_faults_test.go",
+        "function": "TestOfflineFaults"
+      }
+    ],
+    "QP21": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qp_test.go",
+        "function": "TestCurrentQP21Pipeline"
+      }
+    ],
+    "QE4": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qe_test.go",
+        "function": "TestCurrentForeignSelectionStops"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20RemoteMissing"
+      }
+    ],
+    "QE16": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qe_test.go",
+        "function": "TestCurrentExitClassification"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qe_test.go",
+        "function": "TestCurrentForeignSelectionStops"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineApprovalMissingAndFlag"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_scripted_test.go",
+        "function": "TestOfflineTerminalApproval"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineApprovalFlagSyntaxAndMode"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_remote_test.go",
+        "function": "TestOfflineGuardGradeExit"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_review_regression_test.go",
+        "function": "TestReviewQA4ComputationSeed"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentRemovedFlags"
+      }
+    ],
+    "QE17": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentHelpActionAndStoreDisclosure"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentRecordDeletionGuide"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentPublishedVersions"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20Write"
+      }
+    ],
+    "QE18": [
+      {
+        "kind": "test",
+        "file": "internal/record/pr10_mask_test.go",
+        "function": "TestPR10Masking"
+      },
+      {
+        "kind": "test",
+        "file": "internal/record/stdin_test.go",
+        "function": "TestDeclaredStdinMasking"
+      },
+      {
+        "kind": "test",
+        "file": "internal/record/stdin_test.go",
+        "function": "TestDeclaredStdinCanaryOverlap"
+      }
+    ],
+    "QE19": [
+      {
+        "kind": "test",
+        "file": "internal/corpusrunner/current_qe_test.go",
+        "function": "TestCurrentIndependentRulesComparison"
+      },
+      {
+        "kind": "test",
+        "file": "internal/corpusrunner/standing_test.go",
+        "function": "TestMachineFactsSubstitution"
+      },
+      {
+        "kind": "test",
+        "file": "internal/corpusrunner/report_test.go",
+        "function": "TestReportMachineFactsSubstitution"
       },
       {
         "kind": "test",
         "file": "internal/corpusrunner/controls_test.go",
-        "function": "TestRejudgeControls"
+        "function": "TestResultAndRatchet"
       },
       {
         "kind": "test",
-        "file": "internal/corpusrunner/placeholders_test.go",
-        "function": "TestCreateThenGrade"
+        "file": "internal/corpusrunner/standing_test.go",
+        "function": "TestMachineBaselineSubstitution"
       },
       {
         "kind": "test",
-        "file": "internal/corpusrunner/prediction_test.go",
-        "function": "TestPredictedEndingControls"
+        "file": "internal/corpusrunner/standing_test.go",
+        "function": "TestStoredStandingComparison"
+      }
+    ],
+    "QE23": [
+      {
+        "kind": "test",
+        "file": "internal/grade/current_qe_test.go",
+        "function": "TestCurrentPipelineOrder"
       },
       {
         "kind": "test",
-        "file": "internal/corpusrunner/prediction_test.go",
-        "function": "TestRequiredTraceControls"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/corpusrunner/real_evidence_darwin_test.go",
-        "function": "TestMacOSRealCorpus_QH2_QE9_QE19"
+        "file": "internal/grade/current_qe_test.go",
+        "function": "TestCurrentSubjectBeforeBaseline"
       },
       {
         "kind": "test",
-        "file": "internal/corpusrunner/real_pending_test.go",
-        "function": "TestRealPendingEnding"
+        "file": "internal/grade/refusal_facts_test.go",
+        "function": "TestOfflineRefusalFactsAtEachStep"
       },
       {
         "kind": "test",
-        "file": "internal/corpusrunner/real_pending_test.go",
-        "function": "TestRealRejectionRule"
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentPublishedVersions"
       },
       {
         "kind": "test",
-        "file": "internal/corpusrunner/runner_test.go",
-        "function": "TestCorpus"
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentRemovedFlags"
       },
       {
         "kind": "test",
-        "file": "internal/formtest/form_test.go",
-        "function": "TestChangedFormRejected"
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentForeignRefusalEdits"
       },
       {
         "kind": "test",
-        "file": "internal/grade/pr14_test.go",
-        "function": "TestPR14ComputationOrder"
+        "file": "internal/grade/result_facts_test.go",
+        "function": "TestResultRulesSurfaces"
       },
       {
         "kind": "test",
-        "file": "internal/grade/pr14_test.go",
-        "function": "TestPR14InvocationEvidence"
+        "file": "cmd/pql/listed_schema_test.go",
+        "function": "TestReportListedSchema"
       },
       {
         "kind": "test",
-        "file": "internal/grade/prediction_scripted_test.go",
-        "function": "TestPredictedCheckEndings"
+        "file": "cmd/pql/json_report_test.go",
+        "function": "TestRejectedJSONReport"
       },
       {
         "kind": "test",
-        "file": "internal/plan/corpus_test.go",
-        "function": "TestCorpus"
-      },
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentSnapshotBeforeControls"
+      }
+    ],
+    "QE1": [
       {
-        "kind": "case",
-        "case": "case-766"
-      },
-      {
-        "kind": "case",
-        "case": "case-809"
-      },
-      {
-        "kind": "case",
-        "case": "case-848"
-      },
-      {
-        "kind": "case",
-        "case": "case-882"
+        "kind": "test",
+        "file": "internal/ruleset/current_qe_test.go",
+        "function": "TestCurrentDraftVersion"
       },
       {
         "kind": "test",
-        "file": "internal/corpusrunner/mask_tags_test.go",
-        "function": "TestMaskTagControls"
+        "file": "internal/ruleset/ruleset_test.go",
+        "function": "TestApprovalLifecycle"
       },
       {
-        "kind": "case",
-        "case": "case-970"
+        "kind": "test",
+        "file": "internal/grade/current_contract_proof_test.go",
+        "function": "TestCurrentPublishedVersions"
       },
       {
-        "kind": "case",
-        "case": "case-990"
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20Write"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline20_test.go",
+        "function": "TestBaseline20LegacyCompare"
+      },
+      {
+        "kind": "test",
+        "file": "internal/recording/current_qe_test.go",
+        "function": "TestCurrentRecordingVersions"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/create_test.go",
+        "function": "TestCreate"
+      },
+      {
+        "kind": "test",
+        "file": "internal/subject/version15_test.go",
+        "function": "TestVersion15Declarations"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_record.py",
+        "function": "test_could_not_start_and_shell_reserved_exit_codes"
+      }
+    ],
+    "QD6": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentHelpActionAndStoreDisclosure"
+      }
+    ],
+    "QE26": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentHelpActionAndStoreDisclosure"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentForeignRefusalEdits"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineWarningAndEdits"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineApprovalMissingAndFlag"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineApprovalFlagSyntaxAndMode"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_test.go",
+        "function": "TestOfflineFileEditsAndDestructiveSelection"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_scripted_test.go",
+        "function": "TestOfflineTerminalApproval"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_front_scripted_test.go",
+        "function": "TestOfflineApprovalBeforeSyntheticStart"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_approval_order_test.go",
+        "function": "TestOfflineApprovalOrder"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/current_qe_test.go",
+        "function": "TestCurrentDestructiveWarningPlan"
+      }
+    ],
+    "QT5": [
+      {
+        "kind": "script",
+        "file": "scripts/test_current_collection_schemas.py",
+        "function": "test_recording_shape"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_current_collection_schemas.py",
+        "function": "test_source_manifest"
+      },
+      {
+        "kind": "script",
+        "file": "scripts/test_current_collection_schemas.py",
+        "function": "test_publication"
+      }
+    ],
+    "QT6": [
+      {
+        "kind": "script",
+        "file": "scripts/test_current_collection_schemas.py",
+        "function": "test_case_shape"
+      }
+    ],
+    "QT7": [
+      {
+        "kind": "test",
+        "file": "cmd/pql/real_cases_test.go",
+        "function": "TestRealCases"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/real_cases_test.go",
+        "function": "TestRealCasesControls"
       }
     ]
   }

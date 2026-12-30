@@ -11,6 +11,8 @@ import (
 // QE18: every part of a declared standard input from 8 bytes is masked, in plain
 // and JSON-string form, and overlapping matches become stars.
 func TestDeclaredStdinMasking(t *testing.T) {
+	// QE18
+
 	m := NewMasker(nil, []string{"ghijklmn"})
 	adder, ok := any(m).(interface{ AddStdin(string) })
 	if !ok {
@@ -41,6 +43,8 @@ func TestDeclaredStdinMasking(t *testing.T) {
 // QE18: matches are found in the original text, so an overlap hides neither
 // match, and the canary keeps its own mask where a declared input covers it.
 func TestDeclaredStdinCanaryOverlap(t *testing.T) {
+	// QE18
+
 	const canary = "pqlcanary0123456789abcdef0123456789abcdef"
 	const mask = "pqlcanary00000000000000000000000000000000"
 	m := NewMasker([]string{canary}, nil)

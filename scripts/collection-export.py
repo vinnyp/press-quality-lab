@@ -33,7 +33,7 @@ def cases(directories, offline_only=True):
     return [(index, path.parent, case) for index, directory in enumerate(directories)
             for path in sorted(directory.glob("*/case.json"))
             for case in (load(path),)
-            if not offline_only or case["input"].get("mode", "offline") == "offline"]
+            if (not offline_only or case["input"].get("mode", "offline") == "offline")]
 
 
 def local(root, name):
@@ -44,6 +44,7 @@ def local(root, name):
 
 
 def export(args, corpus):
+    fixture_kit = args.kit
     out = args.out.resolve()
     if args.out.exists() or args.out.is_symlink():
         raise ValueError("--out must not exist")
@@ -53,13 +54,14 @@ def export(args, corpus):
     form_ids = {name: f"f{index:02d}" for index, name in enumerate(forms, 1)}
     args.out.mkdir(parents=True)
     (out / "spec").mkdir()
-    for name in ("collection-rules.md", "confinement.md", "collection-contract.md", "credit-and-routes.md"):
+    isolation = "isolation.md" if (args.kit / "isolation.md").is_file() else "confinement.md"
+    for name in ("collection-rules.md", isolation, "collection-contract.md", "credit-and-routes.md"):
         shutil.copyfile(args.kit / name, out / "spec" / name)
     shutil.copytree(args.kit / "schema", out / "spec/schema")
-    all_forms = {path.name for path in (args.kit / "subjects").iterdir() if path.is_dir()}
+    all_forms = {path.name for path in (fixture_kit / "subjects").iterdir() if path.is_dir()}
     computation_names = {}
     for form in forms:
-        base = local(args.kit / "subjects", form) / "computations"
+        base = local(fixture_kit / "subjects", form) / "computations"
         for path in base.rglob("*"):
             if path.is_file() and any(name in path.name for name in all_forms):
                 relative = path.relative_to(base).as_posix()
@@ -77,7 +79,7 @@ def export(args, corpus):
     mapping = {"forms": {identifier: name for name, identifier in form_ids.items()}, "cases": {}}
     for form, identifier in form_ids.items():
         for name in ("seed", "computations"):
-            source = local(args.kit / "subjects", form) / name
+            source = local(fixture_kit / "subjects", form) / name
             if source.exists():
                 shutil.copytree(source, out / "subjects" / identifier / name)
         for old, new in computation_names.items():
@@ -86,7 +88,7 @@ def export(args, corpus):
                 destination = out / "subjects" / identifier / new
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 original.rename(destination)
-        recording = load(local(args.kit / "behaviour", form + ".json"))
+        recording = load(local(fixture_kit / ("recordings" if (fixture_kit / "recordings" / (form + ".json")).is_file() else "behaviour"), form + ".json"))
         recording["form"] = identifier
         write(out / "behaviour" / (identifier + ".json"), rename_references(recording))
     for number, (index, directory, case) in enumerate(sorted(corpus, key=lambda item: digest(item[2]["id"])), 1):
@@ -138,7 +140,8 @@ def strings(value):
 
 
 def check(args, corpus):
-    forms = {path.name for path in (args.kit / "subjects").iterdir() if path.is_dir()}
+    fixture_kit = args.kit
+    forms = {path.name for path in (fixture_kit / "subjects").iterdir() if path.is_dir()}
     ids = set()
     for _, directory, _ in corpus:
         preimages = directory / "preimages.json"
@@ -163,7 +166,7 @@ def check(args, corpus):
         elif isinstance(value, list):
             for item in value:
                 properties(item)
-    properties(load(args.kit / "schema/behaviour.schema.json"))
+    properties(load(fixture_kit / "schema/behaviour.schema.json"))
     findings = []
     for section in ("cases", "behaviour", "subjects"):
         for path in sorted((args.check / section).rglob("*")):
@@ -173,6 +176,13 @@ def check(args, corpus):
                 content = path.read_bytes().decode("utf-8", errors="replace")
                 try:
                     parsed = json.loads(content)
+                    # QT5's format-2 execution end is a raw observation, not a
+                    # judge result. Exempt only that field, never another string.
+                    if section == "behaviour" and isinstance(parsed, dict) and parsed.get("behaviour_version") == "2.0":
+                        for invocation in parsed.get("invocations", []):
+                            end = invocation.get("run", {}).get("end", {})
+                            if end.get("kind") == "could_not_start":
+                                end["kind"] = None
                     values = sorted(set(strings(parsed)))
                     keys = set(object_keys(parsed))
 

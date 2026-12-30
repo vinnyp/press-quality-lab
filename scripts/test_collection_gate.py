@@ -11,13 +11,46 @@ import tempfile
 import unittest
 
 SCRIPTS = Path(__file__).resolve().parent
-KIT = SCRIPTS.parent / (SCRIPTS / 'kitpath.txt').read_text().strip()
+KIT = SCRIPTS.parent / (SCRIPTS / 'certified-kitpath.txt').read_text().strip()
 spec = importlib.util.spec_from_file_location('case_ids', SCRIPTS / 'check-case-ids.py')
 checker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checker)
 
 
 class GateControls(unittest.TestCase):
+    def test_validation_parts_cover_family_steps(self):
+        text = (SCRIPTS.parent / 'check.sh').read_text()
+        block = text.split('check_collection_validation() {', 1)[1].split('\n}\n', 1)[0]
+        setup = """set -euo pipefail
+ROOT=$1
+PART=$2
+kit_families=(conformance steering)
+kit_paths=(conformance steering)
+kit_roots=("$ROOT/conformance" "$ROOT/steering")
+kit_drafts=(0 0)
+CONFORMANCE_KIT="$ROOT/conformance"
+step() { printf '%s:%s\n' "$family" "$1"; }
+python3() { :; }
+shasum() { :; }
+uv() { :; }
+"""
+        with tempfile.TemporaryDirectory(prefix='pql-family-parts-') as temporary:
+            root = Path(temporary)
+            for family in ('conformance', 'steering'):
+                (root / family / 'cases').mkdir(parents=True)
+            def run(part, source=block):
+                result = subprocess.run(['bash', '-c', setup + source, 'parts', str(root), part], capture_output=True, text=True, check=False)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                return result.stdout.splitlines()
+            expected = [family + ':' + step for family in ('conformance', 'steering')
+                        for step in ('collection-kit', 'collection-schemas', 'collection-controls', 'cases')]
+            self.assertEqual(run('all'), expected)
+            self.assertEqual(run('kits'), expected)
+            self.assertEqual(run('kits-1') + run('kits-3'), expected)
+            # Knock out an actual validation step, rather than its list-only entry.
+            mutant = block.replace("step collection-controls ", ": ")
+            self.assertNotEqual(run('kits-1', mutant) + run('kits-3', mutant), expected)
+
     def test_current_judge_integrity(self):
         spec = importlib.util.spec_from_file_location('current_judge', SCRIPTS / 'check-current-judge.py')
         current = importlib.util.module_from_spec(spec)
@@ -91,7 +124,7 @@ class GateControls(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='pql-kits-') as temporary:
             root = Path(temporary)
             (root / 'scripts').mkdir()
-            (root / 'scripts/kitpath.txt').write_text('conformance\n')
+            (root / 'scripts/current-kitpath.txt').write_text('conformance\n')
             (root / 'scripts/steering-kitpath.txt').write_text('steering\n')
             command = 'source "$1"; active_kits "$2"'
             def run():
@@ -113,7 +146,7 @@ class GateControls(unittest.TestCase):
         schema = schema[schema.index('if [['):]
         with tempfile.TemporaryDirectory(prefix='pql-steering-') as temporary:
             root = Path(temporary)
-            kit = root / 'steering-collection-fixture'
+            kit = root / 'steering'
             kit.mkdir()
             (kit / 'CASES.md').write_text('Corpus: incomplete\n')
             (kit / 'common.py').write_text('def draft(root): return 0\n')
@@ -126,7 +159,7 @@ class GateControls(unittest.TestCase):
             uv = tools / 'uv'
             uv.write_text('#!/bin/sh\nshift 4\nexec python3 "$@"\n')
             uv.chmod(0o700)
-            command = 'source "$1"; ROOT="$2"; kit_path=steering-collection-fixture; kit_state "$ROOT/$kit_path" "$3"; ' + block + schema
+            command = 'source "$1"; ROOT="$2"; family=steering; offline_schema_args=(); kit_path=steering; kit_state "$ROOT/$kit_path" "$3"; ' + block + schema
             def run():
                 return subprocess.run(['bash', '-eu', '-o', 'pipefail', '-c', command, 'draft', str(SCRIPTS / 'kit-state.sh'), str(root), str(scratch)], env=dict(os.environ, PATH=str(tools) + ':' + os.environ['PATH']), capture_output=True, text=True, check=False)
             result = run()
@@ -232,7 +265,7 @@ check_legacy_kit older
         with tempfile.TemporaryDirectory(prefix='pql-missing-') as temporary:
             root = Path(temporary)
             shutil.copytree(SCRIPTS, root / 'scripts', ignore=shutil.ignore_patterns('__pycache__'))
-            conformance = (SCRIPTS / 'kitpath.txt').read_text().strip()
+            conformance = (SCRIPTS / 'current-kitpath.txt').read_text().strip()
             (root / conformance).mkdir(parents=True)
             command = 'ROOT="$PWD"; PART=all; STEP=; step() { STEP="$1"; }\n' + prepare + 'check_collection_state\necho prepared\n'
             result = subprocess.run(['bash', '-euo', 'pipefail', '-c', command], cwd=root, capture_output=True, text=True, check=False)
@@ -245,15 +278,13 @@ check_legacy_kit older
         root = SCRIPTS.parent
         sealed = {p.parent.name for p in (root / 'docs/specs').glob('*-collection-*/KIT.sha256')}
         self.assertTrue(sealed)
-        real = tuple((SCRIPTS / name).read_text().strip() for name in ('kitpath.txt', 'steering-kitpath.txt'))
-        # Active drafts also join the legacy loop when another pair is selected.
-        sealed.update(Path(name).name for name in real)
+        real = tuple((SCRIPTS / name).read_text().strip() for name in ('current-kitpath.txt', 'steering-kitpath.txt'))
         for active in (real, ('docs/specs/other-conformance', 'docs/specs/other-steering')):
             with self.subTest(active=active), tempfile.TemporaryDirectory(prefix='pql-steps-') as temporary:
                 copy = Path(temporary)
                 shutil.copyfile(root / 'check.sh', copy / 'check.sh')
                 shutil.copytree(SCRIPTS, copy / 'scripts', ignore=shutil.ignore_patterns('__pycache__'))
-                (copy / 'scripts/kitpath.txt').write_text(active[0] + '\n')
+                (copy / 'scripts/current-kitpath.txt').write_text(active[0] + '\n')
                 (copy / 'scripts/steering-kitpath.txt').write_text(active[1] + '\n')
                 result = subprocess.run(['bash', 'check.sh', '--list-steps'], cwd=copy, env=dict(os.environ, CHECK_PART='kits-1'), capture_output=True, text=True, check=False)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -270,7 +301,7 @@ check_legacy_kit older
                 target = root / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(SCRIPTS.parent / relative, target)
-            active = root / (SCRIPTS / 'kitpath.txt').read_text().strip()
+            active = root / (SCRIPTS / 'certified-kitpath.txt').read_text().strip()
             script = active / 'subjects/fixture/computations/check.sh'
             script.parent.mkdir(parents=True)
             script.write_bytes(b'#!/bin/sh\nexit 0\n')

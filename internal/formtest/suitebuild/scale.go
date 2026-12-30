@@ -25,7 +25,7 @@ func CheckScale() error {
 	if err != nil {
 		return err
 	}
-	data, err := os.ReadFile(filepath.Join(root, kitpath.Active, "suite/manifest.json"))
+	data, err := os.ReadFile(filepath.Join(root, kitpath.Certified, "suite/manifest.json"))
 	if err != nil {
 		return err
 	}

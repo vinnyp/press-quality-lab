@@ -5,15 +5,15 @@ package main_test
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
+	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
@@ -49,7 +49,7 @@ func liveClaudeSteeringGrade(t *testing.T, mode string, bundle bool) {
 			t.Fatal(err)
 		}
 	}
-	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", installed)
+	pql.CachedPackageBuild(t, "internal/corpusrunner/testdata/fake-claude", "", installed)
 	capture := filepath.Join(contents, "capture")
 	// Synthetic control evidence uses the protocol's shapes and the fixture's eight tools.
 	names := []string{"destroy_item", "echo_error", "echo_result", "exit_mid_call", "hang", "synthetic_000006", "synthetic_000007", "write_item"}
@@ -97,12 +97,12 @@ func liveClaudeSteeringGrade(t *testing.T, mode string, bundle bool) {
 `))
 	} else {
 		// The single-file copy carries this marker line to the fake.
-		file, err := os.OpenFile(installed, os.O_WRONLY|os.O_APPEND, 0)
+		data, err := os.ReadFile(installed)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, writeErr := file.WriteString("\nPQL-FAKE-RESOURCES:" + resources + "\n")
-		if err = errors.Join(writeErr, file.Close()); err != nil {
+		data = append(data, []byte("\nPQL-FAKE-RESOURCES:"+resources+"\n")...)
+		if err = testexecfile.WriteFile(installed, data, 0700); err != nil {
 			t.Fatal(err)
 		}
 	}

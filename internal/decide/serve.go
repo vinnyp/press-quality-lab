@@ -192,6 +192,9 @@ func servingCommand(ch plan.Check, words plan.Array) plan.Object {
 
 // placeholderRunbook applies E-54 using raw scope tokens and source classes.
 func placeholderRunbook(ch plan.Check, name any, scopes []rulebook.Scope) bool {
+	if !ch.Mode.IsLive() {
+		return offlinePlaceholderRunbook(ch, name, scopes)
+	}
 	if name == nil {
 		return false
 	}
@@ -222,6 +225,41 @@ func placeholderRunbook(ch plan.Check, name any, scopes []rulebook.Scope) bool {
 				return true
 			}
 		}
+	}
+	return false
+}
+
+// offlinePlaceholderRunbook applies QO8 to every source step, including setup
+// steps without checks. A class outside destructive blocks the whole book.
+func offlinePlaceholderRunbook(ch plan.Check, name any, scopes []rulebook.Scope) bool {
+	if name == nil {
+		return false
+	}
+	destructive := false
+	for _, scope := range scopes {
+		destructive = destructive || scope == "destructive"
+	}
+	for _, value := range array(ch.Subject["runbooks"]) {
+		book := object(value)
+		if book["name"] != name {
+			continue
+		}
+		blocked, reached := false, false
+		for _, value := range array(book["steps"]) {
+			step := object(value)
+			command := servingCommand(ch, array(step["words"]))
+			class := placeholder(command["class"])
+			if class && !destructive {
+				return true
+			}
+			if !reached {
+				blocked = blocked || class || placeholder(command["writes"])
+			}
+			if step["name"] == ch.Preimage["step"] {
+				reached = true
+			}
+		}
+		return blocked
 	}
 	return false
 }

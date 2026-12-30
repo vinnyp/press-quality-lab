@@ -27,20 +27,23 @@ type homeFile interface {
 }
 type homeOpener func(*os.Root, string) (homeFile, error)
 type homeHooks struct {
-	listed          func(string)
-	missingMetadata func(string)
-	entryLimit      int
-	open            homeOpener
-	chmod           func(*os.Root, string, os.FileMode) error
-	now             func() time.Time
-	openRoot        func(*os.Root, string) (*os.Root, error)
-	openDirectory   func(*os.Root) (*os.File, error)
+	root              func(string) (*os.Root, error)
+	allowOtherDevices bool
+	device            deviceReader
+	listed            func(string)
+	missingMetadata   func(string)
+	entryLimit        int
+	open              homeOpener
+	chmod             func(*os.Root, string, os.FileMode) error
+	now               func() time.Time
+	openRoot          func(*os.Root, string) (*os.Root, error)
+	openDirectory     func(*os.Root) (*os.File, error)
 }
 
 func defaultHomeHooks(open homeOpener) homeHooks {
-	return homeHooks{openRoot: func(r *os.Root, n string) (*os.Root, error) { return r.OpenRoot(n) }, openDirectory: func(r *os.Root) (*os.File, error) {
+	return homeHooks{root: func(home string) (*os.Root, error) { return openStandaloneHome(home) }, openRoot: func(r *os.Root, n string) (*os.Root, error) { return openHomeRoot(r, n) }, openDirectory: func(r *os.Root) (*os.File, error) {
 		return r.OpenFile(".", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_DIRECTORY, 0)
-	}, open: open, chmod: func(r *os.Root, n string, m os.FileMode) error { return r.Chmod(n, m) }, now: time.Now, entryLimit: MaxWalkEntries}
+	}, open: open, chmod: func(r *os.Root, n string, m os.FileMode) error { return chmodHomeEntry(r, n, m) }, now: time.Now, entryLimit: MaxWalkEntries}
 }
 
 const MaxHomeDepth = 256
@@ -56,6 +59,9 @@ func linked(info os.FileInfo) bool {
 	return !ok || st.Nlink > 1
 }
 func checkedHomeFile(root *os.Root, name string, h homeHooks) (homeFile, error) {
+	if err := checkHomeDevice(root, name, h.device); err != nil {
+		return nil, err
+	}
 	before, err := root.Lstat(name)
 	if err != nil {
 		return nil, err
@@ -80,11 +86,14 @@ func checkedHomeFile(root *os.Root, name string, h homeHooks) (homeFile, error) 
 }
 
 // withParent resolves one component at a time, never re-resolving a full path.
-func withParent(root *os.Root, name string, fn func(*os.Root, string) error) (err error) {
+func withParent(root *os.Root, name string, fn func(*os.Root, string) error) error {
+	return withParentUsing(root, name, fn, openHomeRoot)
+}
+func withParentUsing(root *os.Root, name string, fn func(*os.Root, string) error, openRoot func(*os.Root, string) (*os.Root, error)) (err error) {
 	parts := strings.Split(name, "/")
 	parent := root
 	for _, part := range parts[:len(parts)-1] {
-		next, e := parent.OpenRoot(part)
+		next, e := openRoot(parent, part)
 		if parent != root {
 			e = errors.Join(e, parent.Close())
 		}
@@ -103,14 +112,18 @@ func withParent(root *os.Root, name string, fn func(*os.Root, string) error) (er
 }
 
 func openHomeFile(root *os.Root, name string) (homeFile, error) {
-	return root.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	var f homeFile
+	err := withParent(root, name, func(parent *os.Root, leaf string) error {
+		var err error
+		f, err = openHomeChild(parent, leaf, os.O_RDONLY)
+		return err
+	})
+	return f, err
 }
 
-func homeNames(root *os.Root, reset bool) ([]HomeEntry, error) {
-	return homeNamesWith(root, reset, defaultHomeHooks(openHomeFile))
-}
 func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry, err error) {
 	b := budget{remaining: h.entryLimit, deadline: h.now().Add(MaxWalkDuration), now: h.now}
+	listedDirectories := map[string]bool{}
 	var walk func(*os.Root, string, int) error
 	walk = func(parent *os.Root, prefix string, depth int) (err error) {
 		if depth > MaxHomeDepth {
@@ -148,6 +161,7 @@ func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry,
 		if err := f.Close(); err != nil {
 			return errors.Join(errHomeUnreadable, err)
 		}
+		listedDirectories[prefix] = true
 		if h.listed != nil {
 			h.listed(prefix)
 		}
@@ -181,15 +195,33 @@ func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry,
 			}
 			full := path.Join(prefix, name)
 			entries = append(entries, HomeEntry{Path: full, Kind: kind, Size: info.Size(), Info: info})
+			entryIndex := len(entries) - 1
+			if e := checkInspectionDevice(parent, name, h); e != nil {
+				entries[len(entries)-1].Unreadable = true
+				unreadable = errHomeUnreadable
+				continue
+			}
 			if kind != "directory" {
 				continue
 			}
+			if reset {
+				if e := h.chmod(parent, name, 0700); e != nil {
+					entries[entryIndex].Unreadable = true
+					unreadable = errHomeUnreadable
+					continue
+				}
+			}
 			child, e := h.openRoot(parent, name)
 			if e != nil {
+				entries[entryIndex].Unreadable = true
 				unreadable = errHomeUnreadable
 				continue
 			}
 			e = walk(child, full, depth+1)
+			// A failed descendant does not make this directory unreadable.
+			if e != nil && !homeBound(e) && !listedDirectories[full] {
+				entries[entryIndex].Unreadable = true
+			}
 			e = errors.Join(e, child.Close())
 			if homeBound(e) {
 				return errors.Join(unreadable, e)
@@ -206,23 +238,24 @@ func homeNamesWith(root *os.Root, reset bool, h homeHooks) (entries []HomeEntry,
 }
 
 // SnapshotHome reads names, kinds and regular-file contents, never link targets.
-func SnapshotHome(home string) (HomeSnapshot, error) { return snapshotHome(home, openHomeFile) }
+func SnapshotHome(home string, workspace *Workspace) (HomeSnapshot, error) {
+	return snapshotHomeWith(home, temporaryHomeHooks(workspace))
+}
 func snapshotHome(home string, open homeOpener) (HomeSnapshot, error) {
 	return snapshotHomeWith(home, defaultHomeHooks(open))
 }
 
 // SnapshotPlanted uses the digest from planting without reading that file again.
-func SnapshotPlanted(home, name, digest string) (HomeSnapshot, error) {
-	return snapshotHomeKnown(home, defaultHomeHooks(openHomeFile), name, digest)
+func SnapshotPlanted(home, name, digest string, workspace *Workspace) (HomeSnapshot, error) {
+	return snapshotHomeKnown(home, temporaryHomeHooks(workspace), name, digest)
 }
 func snapshotHomeWith(home string, hooks homeHooks) (HomeSnapshot, error) {
 	return snapshotHomeKnown(home, hooks, "", "")
 }
 func snapshotHomeKnown(home string, hooks homeHooks, knownName, knownDigest string) (out HomeSnapshot, err error) {
-	root, err := os.OpenRoot(home)
+	root, err := hooks.root(home)
 	if err != nil {
 		out.Unreadable = true
-		out.Incomplete = true
 		return out, nil
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
@@ -231,7 +264,7 @@ func snapshotHomeKnown(home string, hooks homeHooks, knownName, knownDigest stri
 	out.Entries, err = homeNamesWith(root, true, hooks)
 	if err != nil {
 		out.Unreadable = true
-		out.Incomplete = true
+		out.Incomplete = homeBound(err)
 		err = nil
 	}
 	deadline := hooks.now().Add(MaxWalkDuration)
@@ -288,18 +321,32 @@ func snapshotHomeKnown(home string, hooks homeHooks, knownName, knownDigest stri
 // HomeDelta reports raw changes before the decision's QP7/QP8 exclusions.
 type HomeDelta struct{ Path, Kind, Change, Digest string }
 
-func CompareHomes(before, after HomeSnapshot) (changes []HomeDelta, unreadable bool) {
+// CompareHomes applies the offline QH25 coverage rules.
+func CompareHomes(before, after HomeSnapshot) ([]HomeDelta, bool) {
+	return compareHomes(before, after)
+}
+
+// CompareLiveHomes applies QH25 coverage rules to live and replay.
+func CompareLiveHomes(before, after HomeSnapshot) ([]HomeDelta, bool) {
+	return compareHomes(before, after)
+}
+
+func compareHomes(before, after HomeSnapshot) (changes []HomeDelta, unreadable bool) {
 	unreadable = before.Unreadable || after.Unreadable || before.Incomplete || after.Incomplete
 	old := map[string]HomeEntry{}
 	seen := map[string]bool{}
+	beforeUnreadable := before.Unreadable || before.Incomplete
 	for _, e := range before.Entries {
+		beforeUnreadable = beforeUnreadable || e.Unreadable
+		unreadable = unreadable || e.Unreadable
 		old[e.Path] = e
 	}
 	for _, e := range after.Entries {
+		unreadable = unreadable || e.Unreadable
 		seen[e.Path] = true
 		b, ok := old[e.Path]
 		change := "modified"
-		if !ok && (before.Incomplete || after.Incomplete) {
+		if !ok && beforeUnreadable {
 			continue
 		}
 		if !ok {
@@ -309,30 +356,68 @@ func CompareHomes(before, after HomeSnapshot) (changes []HomeDelta, unreadable b
 			changes = append(changes, HomeDelta{e.Path, e.Kind, change, e.Digest})
 		}
 	}
+	removalVisible := homeRemovalReader(after)
+	unfinished := before.Incomplete || after.Incomplete
 	for _, e := range before.Entries {
-		if !seen[e.Path] && !before.Incomplete && !after.Incomplete {
-			changes = append(changes, HomeDelta{e.Path, e.Kind, "removed", ""})
+		if !seen[e.Path] && !unfinished {
+			if removalVisible(e.Path) {
+				changes = append(changes, HomeDelta{e.Path, e.Kind, "removed", ""})
+			} else {
+				unreadable = true
+			}
 		}
 	}
 	sort.Slice(changes, func(i, j int) bool { return changes[i].Path < changes[j].Path })
 	return changes, unreadable
 }
 
+// homeRemovalReader requires positive name-list evidence for every removal.
+func homeRemovalReader(snapshot HomeSnapshot) func(string) bool {
+	listed := map[string]bool{}
+	present := map[string]bool{}
+	entries := map[string]HomeEntry{}
+	for _, directory := range snapshot.ListedDirectories {
+		listed[directory] = true
+	}
+	for _, name := range snapshot.MissingMetadata {
+		present[name] = true
+	}
+	for _, entry := range snapshot.Entries {
+		present[entry.Path] = true
+		entries[entry.Path] = entry
+	}
+	var removed func(string) bool
+	removed = func(name string) bool {
+		if present[name] {
+			return false
+		}
+		parent := path.Dir(name)
+		if parent == "." {
+			return listed[""]
+		}
+		if listed[parent] {
+			return true
+		}
+		if entry, ok := entries[parent]; ok {
+			return entry.Kind != "directory"
+		}
+		return removed(parent)
+	}
+	return removed
+}
+
 // CopySeed creates a fresh home and copies only regular-file bytes and directories.
-func CopySeed(seed, home string) (err error) {
+func CopySeed(seed, home string, workspace *Workspace) (err error) {
 	src, err := os.OpenRoot(seed)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, src.Close()) }()
-	names, err := homeNames(src, false)
+	names, err := homeNamesWith(src, false, seedHomeHooks())
 	if err != nil {
 		return err
 	}
-	if err = os.Mkdir(home, 0700); err != nil {
-		return err
-	}
-	dst, err := os.OpenRoot(home)
+	dst, err := createHomeRoot(home, false, workspace)
 	if err != nil {
 		return err
 	}
@@ -345,7 +430,7 @@ func CopySeed(seed, home string) (err error) {
 				return err
 			}
 		case "file":
-			in, openErr := openHomeFile(src, e.Path)
+			in, openErr := openSeedFile(src, e.Path)
 			if openErr != nil {
 				return openErr
 			}
@@ -365,8 +450,8 @@ func CopySeed(seed, home string) (err error) {
 }
 
 // PlantCanary replaces a unique token in a fresh home and backdates access time.
-func PlantCanary(home, name, token string) (canary string, err error) {
-	root, err := os.OpenRoot(home)
+func PlantCanary(home, name, token string, workspace *Workspace) (canary string, err error) {
+	root, err := openTemporaryHome(home, workspace)
 	if err != nil {
 		return "", err
 	}

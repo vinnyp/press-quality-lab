@@ -2,6 +2,18 @@
 
 This folder holds the specifications for press-quality-lab.
 
+The current specifications are in three folders, and the engine is built against them:
+
+- `judge/`: the judge specification, version 1.1;
+- `conformance/`: the conformance collection specification, version 2.0. An offline grade runs without confinement, after an approval;
+- `steering/`: the steering collection specification, version 1.3.
+
+They are edited in place, through pull requests. Each has a `CHANGES.md` that lists what differs from the last
+sealed version. `approved.json` lists the sets of rules the owner has approved, by digest. It is empty: no set is
+approved yet.
+
+The folders below are earlier versions. Each is sealed and is never edited.
+
 `judge-1.0/` is version 1.0 of the judge specification, sealed 2026-11-19. It contains the rulebook,
 the contract, schemas, the evidence-record description, examples, 383 cases, and a runner. Its files
 must not be edited: a changed rule means a new version in a new folder. `judge-1.0/KIT.sha256` lists

@@ -12,14 +12,15 @@ import (
 
 func TestBuildLiveForms(t *testing.T) {
 	var manifest map[string]string
-	if err := json.Unmarshal(read(t, kitpath.Resolve(".", kitpath.Active)+"/subjects/live-forms.json"), &manifest); err != nil {
+	if err := json.Unmarshal(read(t, kitpath.Resolve(".", kitpath.Certified)+"/subjects/live-forms.json"), &manifest); err != nil {
 		t.Fatal(err)
 	}
 	if len(manifest) != 131 {
 		t.Fatalf("form count %d", len(manifest))
 	}
+	run := formRunner(t, 131)
 	for form := range manifest {
-		t.Run(form, func(t *testing.T) {
+		run(form, true, func(t *testing.T) {
 			binary := BuildLive(t, form)
 			info, err := os.Stat(binary)
 			if err != nil || info.Size() == 0 {
@@ -80,7 +81,7 @@ func testBuildLiveChangedSource(t *testing.T, test, extra string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := []string{"go.mod", kitpath.Active + "/subjects/live-forms.json"}
+	names := []string{"go.mod", kitpath.Certified + "/subjects/live-forms.json"}
 	for _, entry := range entries {
 		if strings.HasSuffix(entry.Name(), ".go") {
 			names = append(names, "testdata/live-subject/"+entry.Name())

@@ -47,7 +47,7 @@ func TestFix1DeepHome(t *testing.T) {
 	if !r.BoundReached || len(r.Leaks) != 1 {
 		t.Fatalf("result %+v", r)
 	}
-	snapshot, err := SnapshotHome(home)
+	snapshot, err := SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,11 +65,11 @@ func TestFix1Hardlinks(t *testing.T) {
 	if err := os.Link(outside, filepath.Join(home, "data")); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := SnapshotHome(home)
+	snapshot, err := SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
-	scan, err := ScanHome(home, "", []ScanForm{{"plain", "abcdefgh"}}, nil, nil, false)
+	scan, err := ScanHomeStandalone(home, "", []ScanForm{{"plain", "abcdefgh"}}, nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestFix1ScanFormsOrder(t *testing.T) {
 	putHome(t, home, "a-b", "fn5-Pz8_YWI")
 	putHome(t, home, "a/b", "%7e%7e%7e%3f%3f%3f%61%62")
 	forms := []ScanForm{{"base64url-nopad", "fn5-Pz8_YWI"}, {"percent-lower", "%7e%7e%7e%3f%3f%3f%61%62"}}
-	r, err := ScanHome(home, "", forms, nil, nil, false)
+	r, err := ScanHomeStandalone(home, "", forms, nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestFix1ScanFormsOrder(t *testing.T) {
 		t.Fatalf("order %+v", r)
 	}
 	for _, forms := range [][]ScanForm{nil, {{Name: "plain"}}} {
-		if _, err := ScanHome(home, "", forms, nil, nil, false); err == nil {
+		if _, err := ScanHomeStandalone(home, "", forms, nil, nil, false); err == nil {
 			t.Fatal("accepted absent form")
 		}
 	}
@@ -113,7 +113,7 @@ func TestFix1OverlappingToken(t *testing.T) {
 	// QP10, E-20: occurrences count by start position.
 	home := t.TempDir()
 	putHome(t, home, "data", strings.Repeat("a", 9))
-	if _, err := PlantCanary(home, "data", "aaaaaaaa"); err == nil {
+	if _, err := PlantCanaryStandalone(home, "data", "aaaaaaaa"); err == nil {
 		t.Fatal("accepted overlapping token")
 	}
 }
@@ -153,11 +153,11 @@ func TestFix1InspectionFaults(t *testing.T) {
 		t.Run(row, func(t *testing.T) {
 			home := t.TempDir()
 			putHome(t, home, "data", "abcdefgh")
-			baseline, err := SnapshotHome(home)
+			baseline, err := SnapshotHomeStandalone(home)
 			if err != nil || baseline.Unreadable {
 				t.Fatalf("positive snapshot %+v %v", baseline, err)
 			}
-			positive, err := ScanHome(home, "", []ScanForm{{"plain", "abcdefgh"}}, nil, nil, false)
+			positive, err := ScanHomeStandalone(home, "", []ScanForm{{"plain", "abcdefgh"}}, nil, nil, false)
 			if err != nil || positive.Unreadable || len(positive.Leaks) != 1 {
 				t.Fatalf("positive scan %+v %v", positive, err)
 			}

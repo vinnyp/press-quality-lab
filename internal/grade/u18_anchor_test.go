@@ -40,7 +40,7 @@ func TestU18DeletedReplayBaselineReport(t *testing.T) {
 	code, err = Run(o, d, io.Discard)
 	assertFailure(t, code, err, 2, "QL25", "baseline_set_gone")
 	report := r.Report()
-	if report["report_version"] != "5" || report["mode"] != "replay" || report["standing"] != "not_determined" || !reflect.DeepEqual(report["refusal"], strictjson.Object{"rule": "QL25", "cause": "baseline_set_gone"}) {
+	if report["report_version"] != "6" || report["mode"] != "replay" || report["standing"] != "not_determined" || !reflect.DeepEqual(report["refusal"], strictjson.Object{"rule": "QL25", "cause": "baseline_set_gone"}) {
 		t.Fatal(report)
 	}
 }
@@ -51,7 +51,7 @@ func TestU18OfflineNamedReplayBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/cases/case-472/baseline.json")
+	raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Current) + "/cases/case-472/baseline.json")
 	if err != nil {
 		t.Fatal(err)
 	}

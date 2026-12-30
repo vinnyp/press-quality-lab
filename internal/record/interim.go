@@ -21,24 +21,10 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 		if !ok {
 			continue
 		}
+		if context.LiveResults == nil && (reason == "network_unverifiable" || reason == "network_attempted") {
+			panic(&Fault{"QE13"})
+		}
 		if action, ok := table[reason]; ok || reason == "network_unverifiable" {
-			if reason == "network_unverifiable" {
-				cause := context.GateCause
-				if cause != "" {
-					action = GateActions()[string(cause)]
-				} else if id, ok := ch["id"].(string); ok {
-					cause = context.InvocationCauses[id]
-					if cause != "" {
-						action = InvocationActions()[string(cause)]
-					}
-				}
-				if cause != "" {
-					action = "Cause: " + string(cause) + ". " + action
-				}
-				if cause == "confined_kill" && context.Flagged {
-					action += " This release is not named and the kill may be the release's own."
-				}
-			}
 			if context.LiveResults != nil {
 				if reason == "network_unverifiable" {
 					action = ""
@@ -56,6 +42,14 @@ func Interim(subject, output Object, masker *Masker, contexts ...ActionContext) 
 			if context.LiveResults == nil {
 				if cause, action, ok := rowAction(context, actionCheckID(ch["id"])); ok {
 					entry["cause"], entry["action"] = cause, action
+				}
+			}
+			if context.LiveResults == nil {
+				if cause, text, ok := offlineAction(subject, context, actionCheckID(ch["id"]), masker); ok {
+					if OfflineActions()[cause].Reason != reason {
+						panic(&Fault{"QE24"})
+					}
+					entry["cause"], entry["action"] = cause, text
 				}
 			}
 			if reason == "network_unverifiable" && entry["action"] == "" {
@@ -112,8 +106,8 @@ func actionCheckID(v any) string {
 	return id
 }
 
-// actionCause is QE24's cause of one next action. The gate's cause is kept in
-// the standing, so a check it decides has none here.
+// actionCause supplies QL40's live or replay cause. Offline causes are
+// supplied by the generated rule actions.
 func actionCause(context ActionContext, id, reason string) any {
 	if context.LiveResults != nil {
 		if cause := context.LiveResults[id].Result.Cause; cause != "" {
@@ -121,8 +115,6 @@ func actionCause(context ActionContext, id, reason string) any {
 		}
 		return nil
 	}
-	if cause := context.InvocationCauses[id]; reason == "network_unverifiable" && context.GateCause == "" && cause != "" {
-		return string(cause)
-	}
+
 	return nil
 }

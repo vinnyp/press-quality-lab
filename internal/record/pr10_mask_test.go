@@ -44,6 +44,8 @@ func TestPR10Encoder(t *testing.T) {
 }
 
 func TestPR10Masking(t *testing.T) {
+	// QE18
+
 	// QE18, E-39: mask whole forms before the head and kept-byte cuts.
 	canary := "pqlcanary0123456789abcdef0123456789abcdef"
 	for n, v := range []string{canary, "~~~???ab", "éééé", "1234567"} {

@@ -42,8 +42,21 @@ type homeSource struct {
 }
 
 func newHomeSource(p plan.Plan, source observe.Source, options Options) *homeSource {
-	s := &homeSource{preparation: preparation{random: rand.Reader, compare: throwaway.CompareHomes, refusalCompare: throwaway.CompareRefusalHomes, plant: throwaway.PlantGivenCanary, snapshot: throwaway.SnapshotPlanted, backdate: throwaway.BackdatePlanted}, source: source, directory: p.SubjectDirectory, options: options, checks: map[string]plan.Check{}, books: map[string]string{}, homes: map[string]*throwaway.Workspace{}, captures: map[string][]observe.Invocation{}, invocationRuns: map[string]observe.Run{}}
+	s := &homeSource{preparation: preparation{random: rand.Reader, compare: throwaway.CompareHomes, refusalCompare: throwaway.CompareRefusalHomes}, source: source, directory: p.SubjectDirectory, options: options, checks: map[string]plan.Check{}, books: map[string]string{}, homes: map[string]*throwaway.Workspace{}, captures: map[string][]observe.Invocation{}, invocationRuns: map[string]observe.Run{}}
+	s.preparation.plant = func(home, name, token, canary string) (string, error) {
+		return throwaway.PlantGivenCanary(home, name, token, canary, s.workspace)
+	}
+	s.preparation.snapshot = func(home, name, digest string) (throwaway.HomeSnapshot, error) {
+		return throwaway.SnapshotPlanted(home, name, digest, s.workspace)
+	}
+	s.preparation.backdate = func(home, name string) (throwaway.FileFacts, error) {
+		return throwaway.BackdatePlanted(home, name, s.workspace)
+	}
+
 	for _, ch := range p.Checks {
+		if ch.Mode.IsLive() {
+			s.preparation.compare = throwaway.CompareLiveHomes
+		}
 		s.checks[ch.ID] = ch
 	}
 	return s
@@ -59,6 +72,11 @@ func (s *homeSource) close() error {
 		err = closer.CloseMCP()
 	}
 	if s.workspace != nil {
+		if s.options.Workspace != nil {
+			// The run owner removes remaining homes after storing the record (QE20).
+			return err
+		}
+
 		err = errors.Join(err, s.workspace.Remove())
 	}
 	return err
@@ -69,13 +87,19 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 		return "", &plan.Fault{Rule: "QE20", Cause: "run directory required"}
 	}
 	if s.workspace == nil {
-		w, err := throwaway.Create(s.options.RunDirectory)
+		var w *throwaway.Workspace
+		var err error
+		if s.options.Workspace != nil {
+			w, err = s.options.Workspace.Child()
+		} else {
+			w, err = throwaway.Create(s.options.RunDirectory)
+		}
 		if err != nil {
 			return "", err
 		}
 		s.workspace = w
 	}
-	w, err := throwaway.Create(s.workspace.Path())
+	w, err := s.workspace.Child()
 	if err != nil {
 		return "", err
 	}
@@ -90,10 +114,10 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 		if seedPath == "" {
 			seedPath = filepath.Join(s.directory, seed)
 		}
-		if err := throwaway.CopySeed(seedPath, home); err != nil {
+		if err := throwaway.CopySeed(seedPath, home, s.workspace); err != nil {
 			return "", err
 		}
-		copied, err := throwaway.SnapshotHome(home)
+		copied, err := throwaway.SnapshotHome(home, s.workspace)
 		if err != nil {
 			return "", err
 		}
@@ -114,10 +138,10 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 		}
 	}
 	if ch.Mode.IsLive() {
-		if err := throwaway.PrepareLiveHome(home); err != nil {
+		if err := throwaway.PrepareLiveHome(home, s.workspace); err != nil {
 			return "", err
 		}
-	} else if err := throwaway.EmptyHome(home); err != nil {
+	} else if err := throwaway.EmptyHome(home, s.workspace); err != nil {
 		return "", err
 	}
 	if s.options.PathCreated != nil {
@@ -125,7 +149,7 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 		s.options.PathCreated(filepath.Join(home, ".pql-tmp"))
 	}
 	if fixtures {
-		if err := applyHomeFixtures(home, s.options); err != nil {
+		if err := applyHomeFixtures(home, s.options, s.workspace); err != nil {
 			return "", err
 		}
 	}
@@ -207,7 +231,7 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 				for _, inv := range s.captures[book] {
 					if inv.Key["step"] == name {
 						file := "capture-" + fmt.Sprint(len(spec.CapturePaths))
-						if err := throwaway.WriteHomeFiles(home, []throwaway.NamedFile{{Name: file, Data: inv.Run.Stdout}}); err != nil {
+						if err := throwaway.WriteHomeFiles(home, []throwaway.NamedFile{{Name: file, Data: inv.Run.Stdout}}, s.workspace); err != nil {
 							return spec, err
 						}
 						spec.CapturePaths[name] = filepath.Join(home, file)
@@ -245,7 +269,7 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 		spec.Canary, spec.PlantedPath = canary, filepath.Join(home, name)
 	} else {
 		var err error
-		spec.Before, err = throwaway.SnapshotHome(home)
+		spec.Before, err = throwaway.SnapshotHome(home, s.workspace)
 		if err != nil {
 			return spec, err
 		}
@@ -258,7 +282,7 @@ func (s *homeSource) storeControl(ch plan.Check) (result *bool, err error) {
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, s.removeHome(home)) }()
-	before, err := throwaway.SnapshotHome(home)
+	before, err := throwaway.SnapshotHome(home, s.workspace)
 	if err != nil {
 		return nil, err
 	}
@@ -273,10 +297,10 @@ func (s *homeSource) storeControl(ch plan.Check) (result *bool, err error) {
 	if !throwaway.StoreTarget(before, store, bookkeeping) {
 		return &detected, nil
 	}
-	if err := throwaway.AppendStoreControl(home, store); err != nil {
+	if err := throwaway.AppendStoreControl(home, store, s.workspace); err != nil {
 		return nil, err
 	}
-	after, err := throwaway.SnapshotHome(home)
+	after, err := throwaway.SnapshotHome(home, s.workspace)
 	if err != nil {
 		return nil, err
 	}
@@ -289,11 +313,15 @@ func (s *homeSource) storeControl(ch plan.Check) (result *bool, err error) {
 	}
 	return &detected, nil
 }
-func assertBackdated(spec observe.Spec) error {
+func assertBackdated(spec observe.Spec, workspace *throwaway.Workspace) error {
 	if spec.PlantedPath == "" {
 		return nil
 	}
-	facts, err := throwaway.InspectFile(spec.PlantedPath)
+	name, err := filepath.Rel(spec.HomePath, spec.PlantedPath)
+	if err != nil {
+		return err
+	}
+	facts, err := throwaway.InspectHomeFile(spec.HomePath, name, workspace)
 	if err != nil {
 		return err
 	}
@@ -318,7 +346,7 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 			if decide.CommonCheck(s.checks[spec.CheckID]).Preimage["probe"] == "store_unchanged" && run.Details.Home.ControlDetected == nil {
 				run.Details.Home.ControlDetected, err = s.storeControl(s.checks[spec.CheckID])
 				if err != nil {
-					return observe.Run{}, err
+					return s.preparationFailure(key, spec, err)
 				}
 				s.invocationRuns[cacheKey] = run
 			}
@@ -331,7 +359,7 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 	}
 	prepared, err := s.prepare(ch, key, spec, "")
 	if err != nil {
-		return observe.Run{}, err
+		return s.preparationFailure(key, spec, err)
 	}
 	if prepared.HomeKind != "runbook" {
 		defer func() { err = errors.Join(err, s.removeHome(prepared.HomePath)) }()
@@ -339,43 +367,35 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 	if decide.CommonCheck(ch).Preimage["probe"] == "store_unchanged" {
 		prepared.StoreControl, err = s.storeControl(ch)
 		if err != nil {
-			return observe.Run{}, err
+			return s.preparationFailure(key, spec, err)
 		}
 	}
-	if err := assertBackdated(prepared); err != nil {
-		return observe.Run{}, err
+	if err := assertBackdated(prepared, s.workspace); err != nil {
+		return s.preparationFailure(key, spec, err)
 	}
 	run, err := s.source.Observe(key, prepared)
+	if !ch.Mode.IsLive() && key["computation"] != nil {
+		if seedErr := s.checkComputationSeed(ch); seedErr != nil {
+			return observe.Run{}, seedErr
+		}
+	}
 	if err != nil {
 		return observe.Run{}, err
+	}
+	if prepared.PlantedPath != "" && run.Details.Planted != nil && !run.GroupLeft {
+		name, err := filepath.Rel(prepared.HomePath, prepared.PlantedPath)
+		if err != nil {
+			return observe.Run{}, err
+		}
+		planted := *run.Details.Planted
+		planted.BytesUnchanged = observe.PlantedBytesUnchanged(prepared.Before, run.Details.Home, name)
+		run.Details.Planted = &planted
 	}
 	if cacheKey != "" {
 		s.invocationRuns[cacheKey] = run
 	}
-	p := run.Details.Planted
 	if err := afterObserve(s.options, key, prepared, run); err != nil {
 		return observe.Run{}, err
-	}
-	if prepared.HomeKind == "planted" && p != nil && p.AtimeMoved && p.SameFile && s.controls.ReadCalibrationMoved && acceptedRead(ch, key, run) {
-		controlSpec, err := s.prepare(ch, key, spec, prepared.Canary)
-		if err != nil {
-			return observe.Run{}, err
-		}
-		defer func() { err = errors.Join(err, s.removeHome(controlSpec.HomePath)) }()
-		controlSpec.Control = true
-		if err := assertBackdated(controlSpec); err != nil {
-			return observe.Run{}, err
-		}
-		control, err := s.source.Observe(key, controlSpec)
-		if err != nil {
-			return observe.Run{}, err
-		}
-		if err := afterObserve(s.options, key, controlSpec, control); err != nil {
-			return observe.Run{}, err
-		}
-		planted := *p
-		planted.ControlEnd = &observe.InvocationProtocol{End: control.End, Markers: control.Markers}
-		run.Details.Planted = &planted
 	}
 	if prepared.HomeKind == "runbook" {
 		book := homeText(key["runbook"])
@@ -399,18 +419,26 @@ func homeText(value any) string {
 	return text
 }
 
-func acceptedRead(ch plan.Check, key observe.Key, run observe.Run) bool {
-	attribution, err := observe.Attribute(run)
-	return err == nil && attribution == observe.Exited && decide.AcceptedInvocationCode(ch, key, run.End.Code)
-}
 func (s *homeSource) removeHome(home string) error {
 	w := s.homes[home]
 	if w == nil {
 		return nil
 	}
-	if err := w.Remove(); err != nil {
+	// A replaced collection workspace is cleaned by the run's outer owner.
+	// Never reopen a child's parent through the replacement's pathname.
+	root, err := w.OpenHome(w.Path())
+	if err != nil {
+		delete(s.homes, home)
+		return nil
+	}
+	if err = root.Close(); err != nil {
 		return err
 	}
+	err = w.Remove()
+	if err != nil && s.options.Workspace == nil {
+		return err
+	}
+	// The outer owner retries incomplete cleanup after storing the record (QE20).
 	delete(s.homes, home)
 	return nil
 }
@@ -436,4 +464,12 @@ func sharedCLI(ch plan.Check, key observe.Key) bool {
 		}
 	}
 	return false
+}
+
+func (s *homeSource) preparationFailure(key observe.Key, spec observe.Spec, err error) (observe.Run, error) {
+	if !errors.Is(err, throwaway.ErrWorkspaceUnavailable) {
+		return observe.Run{}, err
+	}
+	spec.HomeUnavailable = true
+	return s.source.Observe(key, spec)
 }

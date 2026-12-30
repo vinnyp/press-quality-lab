@@ -13,7 +13,7 @@ import re
 import subprocess
 import sys
 
-KIT = Path(__file__).with_name('kitpath.txt').read_text().strip() + '/'
+KIT = Path(__file__).with_name('certified-kitpath.txt').read_text().strip() + '/'
 LIST = 'named/list.jsonl'
 # This is deliberately a named, closed subset, not a permissive schema reader.
 KEYWORDS = set('$schema $id $ref $defs title description type const enum properties additionalProperties required items oneOf uniqueItems minItems maxItems minLength maxLength minimum maximum pattern'.split())

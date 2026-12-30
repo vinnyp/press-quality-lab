@@ -25,7 +25,7 @@ def load(name, filename):
 case_ids = load('case_ids_probes', 'check-case-ids.py')
 outcomes = load('outcomes_probes', 'check-case-outcomes.py')
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / Path(__file__).with_name('kitpath.txt').read_text().strip()
+KIT = ROOT / Path(__file__).with_name('certified-kitpath.txt').read_text().strip()
 
 
 def find_case(form, probe, **parameters):

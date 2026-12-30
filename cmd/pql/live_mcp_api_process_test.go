@@ -2,6 +2,7 @@ package main_test
 
 import (
 	"context"
+	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,23 +12,29 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 func TestLiveMCPRelay(t *testing.T) {
-	t.Setenv("GOFLAGS", "-mod=readonly -buildvcs=true")
+	buildEnv := []string{}
+	for _, entry := range os.Environ() {
+		if !strings.HasPrefix(entry, "GOFLAGS=") {
+			buildEnv = append(buildEnv, entry)
+		}
+	}
+	buildEnv = append(buildEnv, "GOFLAGS=-mod=readonly -buildvcs=true")
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
 	binary := filepath.Join(dir, "engine.test")
-	if err = suitebuild.CompileTest(root, "cmd/pql", "scripted", binary, nil); err != nil {
+	if err = pql.CachedCompileTest(root, "cmd/pql", "scripted", binary, buildEnv); err != nil {
 		t.Fatal(err)
 	}
-	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
+	pql.CachedPackageBuildEnv(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"), buildEnv)
+	run := pql.CompleteGradeRunner(t, 28)
 	for _, variant := range []string{"ReplayMaskedStart", "CLIWriter", "CoveredStart", "Authored", "LeakHome", "LeakRelaunch", "U15GExecFail", "U15GExecRelaunch", "U15GCopyRelaunch", "U15GNames", "U15GMissingName", "U15GNonstringName", "U15GForcedHandshake", "LeakClean", "LeakNotification", "LeakStderr", "LeakResult", "LeakShutdown", "Good", "Remote503", "Relaunch", "Oversize", "ForcedPrefix", "ForcedExtra", "ForcedFits", "ForcedIgnored", "ForcedSignal", "ForcedEnv"} {
-		t.Run(variant, func(t *testing.T) {
+		run(variant, !strings.HasPrefix(variant, "Forced"), func(t *testing.T) {
 			form := "known_good"
 			if variant == "Relaunch" {
 				form = "mcp_exits_on_discover"
@@ -59,7 +66,7 @@ func TestLiveMCPRelay(t *testing.T) {
 			defer cancel()
 			cmd := exec.CommandContext(ctx, binary, "-test.run=^TestLiveMCPScenario$", "-test.v")
 			env := map[string]string{"PQL_MCP_SUBJECT": formtest.BuildLive(t, form), "PQL_MCP_API": api.URL, "PQL_MCP_VALUE": cfg.Credential.Key, "PQL_MCP_FORM": variant}
-			for _, entry := range os.Environ() {
+			for _, entry := range buildEnv {
 				name, _, _ := strings.Cut(entry, "=")
 				if _, replaced := env[name]; !replaced {
 					cmd.Env = append(cmd.Env, entry)

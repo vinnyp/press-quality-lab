@@ -2,12 +2,12 @@
 
 A live grade runs a subject against its real API and checks what it did. A replay grade runs the same checks against a recording of one live grade, with no call to the real API. This guide covers how to prepare a subject file, how to approve and run a live grade, where its recording goes, how to replay it, and what neither grade can show.
 
-The rules are family QL of collection specification 1.5, `docs/specs/conformance-collection-1.5/live-and-replay.md`. Where this guide and the specification differ, the specification governs. Version 1.5 is sealed; its seal note is `docs/specs/conformance-collection-1.5-seal.md`. Its predecessor is version 1.4. Version 1.5 changes how a recording masks a response that is JSON, what replay does with a recording made before it, where a command's rows are declared, and what a grade lists. It keeps what grades under 1.2, 1.3 and 1.4 recorded readable (see "Replay" and "Versions").
+The rules are family QL of the conformance collection specification, `docs/specs/conformance/live-and-replay.md`. Where this guide and the specification differ, the specification governs. The current version is 2.0, which is not yet approved. Its predecessor is version 1.5, sealed in `docs/specs/conformance-collection-1.5/`. Live and replay grades keep 1.5's rules and verdicts.
 
 ## What a live grade is
 
 - It is opt-in. `pql grade` and `pql anchor` take `--mode offline` (the default), `--mode live` or `--mode replay`.
-- It runs the subject with no confinement, on any operating system, with your privileges and your real key. Its computations run the same way. Its standing is `none`: neither named nor flagged. Before the grade, `pql` warns about this on standard error.
+- It runs the subject with no confinement, on any operating system, with your privileges and your real key. Its computations run the same way. Its standing is `none`. Before the grade, `pql` warns about this on standard error.
 - The subject runs in a fresh home, set by environment only. The engine builds each process's environment from nothing: `HOME`, the XDG directories, `TMPDIR`, a short `PATH` of `/usr/bin:/bin`, `LANG`, `LC_ALL` and `TZ`, plus the variables the subject file declares, and on macOS `__CF_USER_TEXT_ENCODING`. A credential variable is passed only to a command or tool the file declares to need it. A subject that needs a program outside `/usr/bin` and `/bin` cannot be graded live.
 - Every API request the subject makes through its base URL goes through a relay. The relay records each exchange with secrets masked and puts it in one class: answered, remote-failed, remote-refused, injected, foreign or unmatched. Expected values come from what the API actually returned.
 - A replay grade accepts only the scopes `conformance` and `conformance+destructive`. A live grade accepts those and the steering scopes `steering`, `conformance+steering` and `conformance+destructive+steering`. Write them joined by `+`, as in `--scope conformance+destructive`. Any other scope is refused with exit 2. An offline grade separates scope tokens with a comma (`--scope conformance,destructive`); a live or replay grade writes them joined by `+`, and the comma form is refused there.
@@ -29,7 +29,7 @@ Build both from one clean, committed git checkout: no uncommitted or untracked c
 
 ## The subject file's live section
 
-A live or replay grade needs a subject file of version `1.1`, `1.2`, `1.3` or `1.4`. A version `1.0` file is refused with exit 2. `pql create` writes a version `1.4` file with a placeholder, a sentence saying what belongs there, for every live value it cannot know. It writes none of the members that only version `1.3` or `1.4` allows (below), because each is a claim only you can make. A live grade is refused before anything runs while any value the plan needs is still a placeholder. The `live` section declares:
+A live or replay grade needs a subject file of version `1.1` to `1.5` with a `live` section. A version `1.0` file, and a `1.5` file with no `live` section, are refused with exit 2. `pql create` writes a version `1.5` file with a placeholder, a sentence saying what belongs there, for every live value it cannot know. It writes none of the members that only version `1.3` or later allows (below), because each is a claim only you can make. A live grade is refused before anything runs while any value the plan needs is still a placeholder. The `live` section declares:
 
 - **Base URL.** `base_url` names the one environment variable through which both the CLI and its MCP server take their API base URL. A subject whose base URL cannot be set through one variable cannot be graded live. The engine sets the variable to the relay's address for each invocation.
 - **Upstream.** `origin` is `https://` and a host, with an optional port. `base_path` is `/` or a path under the origin that every API request must stay inside. A loopback `http` origin is accepted only for the repository's fake API, with the repository's synthetic credential values.
@@ -40,12 +40,12 @@ A live or replay grade needs a subject file of version `1.1`, `1.2`, `1.3` or `1
 
 A writer that is not remote-safe never runs. A run-once writer runs once per grade. Each remote writer whose `per_grade_arg` is declared gets a fresh per-grade argument, a value of `pql-` and 32 hexadecimal digits, so its effect can be told from an earlier grade's.
 
-### What only a version 1.3 or 1.4 file may declare
+### What only a version 1.3 or later file may declare
 
-A version 1.3 or 1.4 file may hold these members in `live.commands` entries and in `live.mcp.tools` entries. A file of an earlier version that holds one is rejected.
+A version 1.3, 1.4 or 1.5 file may hold these members in `live.commands` entries and in `live.mcp.tools` entries. A file of an earlier version that holds one is rejected.
 
 - **`destructive`, on a tool:** `true` when the tool can destroy data, `false` when it cannot. `true` is allowed only on a tool whose `remote_effect` is `writes`; any other tool is rejected. A tool declared `destructive` runs only in a scope that includes `destructive`. In any other scope, every check and runbook that would call it leaves the required set and is listed, as a writer that does not run is. That tool places no gap (see "Commands and tools that must not run"). A tool that destroys only local data cannot be declared.
-- **`rows`:** where the rows of a command's or tool's output are. See "Rows in a live grade". A version 1.4 file may declare more in it: a `store` description, a reason for each description, `single_record` and `item`.
+- **`rows`:** where the rows of a command's or tool's output are. See "Rows in a live grade". A version 1.4 or 1.5 file may declare more in it: a `store` description, a reason for each description, `single_record` and `item`.
 - **`must_not_run`:** a reason why the command or tool must not run live although it changes nothing. See "Commands and tools that must not run".
 
 A placeholder in `destructive` rejects the file.
@@ -139,7 +139,7 @@ The gap is fixed before the run, from the file. It depends on no run.
 
 ### Rows in a live grade
 
-A command or tool may say where the rows of its output are, so that an answer with no rows earns no credit. The declaration is `rows`: the string `none`, or an object with one or more descriptions and `may_be_empty`, which is `null` or a reason of 1 to 512 characters. A command's descriptions are `offline`, `live` and, in a version 1.4 file, `store`. A tool's object holds `live` only. A tool's description also names the `source`, `text` for the result's text items or `structured` for its `structuredContent`. `structured` takes the format `json` only. Offline rows and `single_record` are in `docs/offline-checks.md`.
+A command or tool may say where the rows of its output are, so that an answer with no rows earns no credit. The declaration is `rows`: the string `none`, or an object with one or more descriptions and `may_be_empty`, which is `null` or a reason of 1 to 512 characters. A command's descriptions are `offline`, `live` and, in a version 1.4 or 1.5 file, `store`. A tool's object holds `live` only. A tool's description also names the `source`, `text` for the result's text items or `structured` for its `structuredContent`. `structured` takes the format `json` only. Offline rows and `single_record` are in `docs/offline-checks.md`.
 
 Which description governs a run:
 
@@ -148,7 +148,7 @@ Which description governs a run:
 - `live` governs every other run, including one that falls back to the stored data.
 - A run whose description the object leaves out has none, and its checks run as if nothing were declared.
 
-In a version 1.4 file each description may hold a reason of its own, `may_be_empty`. A description's reason is its own when it has one, and otherwise the object's. The object's `may_be_empty` is still required, and `null` there gives none. A reason on one description never reaches another: an empty answer from the stored data can be right because the store cannot apply a filter, and that must not excuse an empty answer from the API.
+In a version 1.4 or 1.5 file each description may hold a reason of its own, `may_be_empty`. A description's reason is its own when it has one, and otherwise the object's. The object's `may_be_empty` is still required, and `null` there gives none. A reason on one description never reaches another: an empty answer from the stored data can be right because the store cannot apply a filter, and that must not excuse an empty answer from the API.
 
 A tool whose result holds its JSON in one text item, among other text items, names that item with `item`, an integer from 0 to 65,535 that counts the result's text items only, from 0. It is allowed only with `source` `text`. The output is then that item alone, and a result with no such item is unreadable (`rows_unreadable`). Without `item`, the text items are joined in order, with one line feed between them for `ndjson` and nothing between them for `json`.
 
@@ -317,7 +317,7 @@ pql grade <subject-file> --mode replay --replay-from <set-dir>
 ```
 
 - It needs no approval, no key and no network. It supplies a canary in place of every credential and serves the recorded responses from a relay that sends nothing upstream. It can run in continuous integration.
-- It reads a set made by a complete live grade under collection specification 1.2, 1.3, 1.4 or 1.5, for the same upstream. A set made under 1.2, 1.3 or 1.4 has `recording_version` `1`, and one made under 1.5 has `recording_version` `2`. A set made under any other version, or one that pairs them otherwise, is readable but unusable. The set is read as written and is never rewritten. The subject's binary may differ from the recorded one.
+- It reads a set made by a complete live grade under collection specification 1.2 to 1.5 or 2.0, for the same upstream. A set made under 1.2, 1.3 or 1.4 has `recording_version` `1`, and one made under 1.5 or 2.0 has `recording_version` `2`. A set made under any other version, or one that pairs them otherwise, is readable but unusable. The set is read as written and is never rewritten. The subject's binary may differ from the recorded one.
 - A set that is readable but unusable is not refused. The grade runs, every check is not measured (`recording_unusable`), and the grade is not complete. A set that cannot be read as a directory is refused (`recording_unreadable`, exit 2).
 - A replay-only runbook matches only a set recorded while the file declared it for live. Reordering, adding or renaming credentials in the subject file shifts the masks, and those requests come out `not_recorded`.
 - It matches each request, within an invocation, by method, path, query, body and the state of each credential location. A request the recording does not hold gets status 503 and makes its check not measured (`not_recorded`).
@@ -354,7 +354,7 @@ Stated limits:
 
 Each mode keeps its own baseline lane: offline, `live`, and `replay/<digest>`, one per recording set. A grade reads only its own lane. A replay grade reads only the lane of the set it replays, and a replay baseline of another set is refused (`baseline_other_set`, exit 2), as is one whose set `delete-recording` removed (`baseline_set_gone`). A baseline of one lane named for a grade of another compares nothing: the checks come out missing or not compared, and the comparison is not measured.
 
-`pql anchor` works in live and replay as in offline mode. An anchor of a live grade writes the live lane. An anchor of a replay grade writes the lane of its set, and a replay baseline is tied to that one set. A baseline written by this version has `baseline_version` `1.5`. Any anchor, offline included, writes this version. This version also reads baselines of versions 1.0 to 1.4. An older binary refuses a store holding a 1.5 baseline, as a 1.0 binary refuses a 1.1 baseline. The `--json` report's `report_version` is 5 in every mode.
+`pql anchor` works in live and replay as in offline mode. An anchor of a live grade writes the live lane. An anchor of a replay grade writes the lane of its set, and a replay baseline is tied to that one set. A baseline written by this version has `baseline_version` `2.0`. Any anchor, offline included, writes this version. This version also reads live and replay baselines of versions 1.0 to 1.5, and they still compare. An older binary refuses a store holding a 2.0 baseline (`docs/release-notes.md`). The `--json` report's `report_version` is 6 in every mode.
 
 When a check that the baseline holds is no longer placed, for example because its declaration changed and gave it a new id, the grade lists its old id and the cause, and prints `ids not in the new required set:` with the path of a file (on stderr with `--json`). That file is the retired list to give `pql anchor --retired`, once you have checked each cause. Do not build the list from the checks the comparison counts as `missing`: that class is the judge's, and is not the list of ids that are gone.
 
@@ -362,11 +362,11 @@ When a check that the baseline holds is no longer placed, for example because it
 
 | What | Written | Read |
 |---|---|---|
-| subject file | `1.4`, by `pql create`, without the optional members | `1.0` to `1.4`; a live or replay grade needs `1.1` or later |
-| recording set | `spec_version` `1.5` with `recording_version` `2` | `spec_version` `1.2` to `1.4` with `recording_version` `1`, and `1.5` with `2` |
-| baseline | `1.5` | `1.0` to `1.5` |
-| stored record | `1.5` | none |
-| `--json` report | `report_version` `5` | none |
+| subject file | `1.5`, by `pql create`, without the optional members | `1.0` to `1.5`; a live or replay grade needs `1.1` or later with `live` |
+| recording set | `spec_version` `2.0` with `recording_version` `2` | `spec_version` `1.2` to `1.4` with `recording_version` `1`, and `1.5` and `2.0` with `2` |
+| baseline | `2.0` | `1.0` to `1.5` and `2.0` |
+| stored record | `2.0` | none |
+| `--json` report | `report_version` `6` | none |
 | stated plan | `plan_version` `3` | none: the approval of a plan stated under an earlier collection version is refused as `approval_mismatch` |
 
 ## Deleting recordings
@@ -427,7 +427,6 @@ A mask stands in place of the real value, so a replay can differ from the live g
 
 ## Related
 
-- `docs/specs/conformance-collection-1.5/live-and-replay.md`: the rules, QL1 to QL70, and the stated limits in section 11. QL23, QL55, QL56, QL69 and QL70 are the main ones this version changed or added; QS13 in `collection-rules.md` defines the row descriptions.
-- `docs/specs/conformance-collection-1.5/schema/stated-plan.schema.json` and `recording-set.schema.json`: the plan and the recording set.
+- `docs/specs/conformance/live-and-replay.md`: the rules, QL1 to QL70, and the stated limits in section 11. QL23, QL55, QL56, QL69 and QL70 are the main ones version 1.5 changed or added; QS13 in `collection-rules.md` defines the row descriptions.
+- `docs/specs/conformance/schema/stated-plan.schema.json` and `recording-set.schema.json`: the plan and the recording set.
 - `docs/offline-checks.md`: the offline checks, the delete-refusal check and `rows` for commands.
-- `docs/promotion-guide.md`: naming a macOS release, which applies to offline grades only.

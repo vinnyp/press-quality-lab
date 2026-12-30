@@ -58,11 +58,16 @@ func TestListedRefusalFacts(t *testing.T) {
 	results := map[string]Resolution{ch.ID: {Result: decide.Result{Outcome: "held", Refusal: &decide.RefusalResult{SeedHasContent: &yes, ConfirmedKilled: &yes, ConfirmedRemovedSeed: &no, ReadConfirmedDiffered: &no, StoreBytesChanged: &no, KillOnly: true}}}}
 	got := Listed(p, plan.OfflineMode, sub, results, nil)
 	check := object(array(object(got["refusals"])["checks"])[0])
-	if string(strictBytes(check["env_names"])) != `["DUMMY_KEY"]` || strings.Contains(string(strictBytes(got)), "synthetic-environment-value") || check["remote_effect_not_seen"] != true || check["seed_has_content"] != true || check["store_bytes_changed"] != false {
+	if string(strictBytes(check["env_names"])) != `["DUMMY_KEY"]` || strings.Contains(string(strictBytes(got)), "synthetic-environment-value") || check["seed_has_content"] != true || check["store_bytes_changed"] != false {
 		t.Fatal(got)
 	}
-	if check["confirmed_killed"] != true || check["confirmed_removed_file"] != false || check["read_back_differed"] != false || string(strictBytes(check["read_back"])) != `{"args":[],"words":["read"]}` || string(strictBytes(check["confirm"])) != `{"args":["--yes"],"position":"end"}` || check["text"] != "confirmation required" {
+	if check["confirmed_removed_file"] != false || check["read_back_differed"] != false || string(strictBytes(check["read_back"])) != `{"args":[],"words":["read"]}` || string(strictBytes(check["confirm"])) != `{"args":["--yes"],"position":"end"}` || check["text"] != "confirmation required" {
 		t.Fatal(check)
+	}
+	for _, key := range []string{"confirmed_killed", "remote_effect_not_seen"} {
+		if _, ok := check[key]; ok {
+			t.Fatalf("obsolete listed member %s", key)
+		}
 	}
 	results[ch.ID] = Resolution{Result: decide.Result{Outcome: "not_held", Refusal: &decide.RefusalResult{SeedHasContent: &no, ChangedPaths: []string{"a", "b"}}}}
 	changed := object(array(object(Listed(p, plan.OfflineMode, sub, results, nil)["refusals"])["checks"])[0])

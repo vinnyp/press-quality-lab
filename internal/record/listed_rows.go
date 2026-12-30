@@ -35,7 +35,7 @@ func listedRows(p plan.Plan, mode plan.Mode, sub Object, results map[string]Reso
 		rows := object(declaration["rows"])
 		matches := []plan.Check{}
 		for _, ch := range p.Checks {
-			if !listedRowCheck(ch, mode) {
+			if ch.Remote.LeftOut || !listedRowCheck(ch, mode) {
 				continue
 			}
 			invocation := Object{"words": ch.Preimage["words"]}

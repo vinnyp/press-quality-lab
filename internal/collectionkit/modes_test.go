@@ -13,8 +13,8 @@ import (
 
 func TestCollectionKitExecutableModes(t *testing.T) {
 	root := kitpath.Resolve(".", ".")
-	active := filepath.Join(root, kitpath.Active)
-	t.Run("ComputationShebangs", func(t *testing.T) {
+	active := filepath.Join(root, kitpath.Certified)
+	kitRun(t, "ComputationShebangs", func(t *testing.T) {
 		kits, err := os.ReadDir(filepath.Join(root, "docs/specs"))
 		if err != nil {
 			t.Fatal(err)
@@ -65,7 +65,7 @@ func TestCollectionKitExecutableModes(t *testing.T) {
 			t.Fatal("computation shebang rule examined no scripts in the active kit")
 		}
 	})
-	t.Run("CopiedExecutables", func(t *testing.T) {
+	kitRun(t, "CopiedExecutables", func(t *testing.T) {
 		source := filepath.Join(root, kitpath.Collection12Dir)
 		compared := 0
 		err := filepath.WalkDir(source, func(path string, _ fs.DirEntry, walkErr error) error {
@@ -90,7 +90,7 @@ func TestCollectionKitExecutableModes(t *testing.T) {
 			}
 			compared++
 			if !copyInfo.Mode().IsRegular() || copyInfo.Mode().Perm()&0111 == 0 {
-				t.Errorf("%s: copied executable rule requires an executable regular file", filepath.Join(kitpath.Active, relative))
+				t.Errorf("%s: copied executable rule requires an executable regular file", filepath.Join(kitpath.Certified, relative))
 			}
 			return nil
 		})
@@ -101,4 +101,26 @@ func TestCollectionKitExecutableModes(t *testing.T) {
 			t.Fatal("copied executable rule compared no executable files")
 		}
 	})
+}
+
+// Kept here because the scripted gate also exercises this file on its own.
+// A selected parent must evaluate every child it registers. In particular,
+// -skip, SkipNow and Fatal before the end cannot silently shrink its inventory.
+func kitRun(t *testing.T, name string, run func(*testing.T)) {
+	t.Helper()
+	invoked := false
+	t.Run(name, func(t *testing.T) {
+		invoked = true
+		returned := false
+		t.Cleanup(func() {
+			if !returned || t.Skipped() {
+				t.Error("case skipped or did not reach its end")
+			}
+		})
+		run(t)
+		returned = true
+	})
+	if !invoked {
+		t.Errorf("case %s was not reached", name)
+	}
 }

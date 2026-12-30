@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -50,7 +51,7 @@ func TestTrialKillPointProcess(t *testing.T) {
 			}
 			trialRoot := filepath.Join(liveRoot, "steering")
 			subject := filepath.Join(root, "subject.json")
-			data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "cases", "case-713", "subject.json"))
+			data, err := os.ReadFile(filepath.Join("../..", kitpath.Current, "cases", "case-713", "subject.json"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -60,7 +61,7 @@ func TestTrialKillPointProcess(t *testing.T) {
 			if err := os.CopyFS(filepath.Join(root, "empty-store"), os.DirFS("../../testdata/live-subject/assets/empty-store")); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(root, "bin", "subject"), []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
+			if err := testexecfile.WriteFile(filepath.Join(root, "bin", "subject"), []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(subject, data, 0600); err != nil {

@@ -568,24 +568,76 @@ def prompt_seq_of(lines):
     return None
 
 
-def _no_constant(name):
-    raise ValueError(name)
-
-
 def raw_is_object(text):
-    """Whether a stdout line the store holds as `raw` is one JSON object (errata E-19): a line `pql` read as an object but the
-    store cannot carry as a value (a duplicate key, a lone surrogate, a number outside binary64, deep nesting) is no truncation.
+    """E-19: validate one JSON object without materializing values or recursing.
 
-    Only the structure matters, so a number is not converted (a number of any size costs no more than its length) and the
-    constants NaN and Infinity, which are not JSON, are refused.
+    Duplicate keys, lone surrogates and arbitrarily spelled JSON numbers still
+    describe an object. NaN, Infinity and incomplete JSON do not.
     """
     if not isinstance(text, str):
         return False
+    length, index = len(text), 0
+    while index < length and text[index] in ' \t\r\n':
+        index += 1
+    if index == length or text[index] != '{':
+        return False
+    index += 1
+    stack = [['object', 'key_or_end']]
+    number = re.compile(r'-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?')
     try:
-        value = json.loads(text, parse_int=lambda digits: 0, parse_float=lambda digits: 0.0, parse_constant=_no_constant)
+        while stack:
+            while index < length and text[index] in ' \t\r\n':
+                index += 1
+            if index == length:
+                return False
+            kind, state = stack[-1]
+            token = text[index]
+            if state in ('key_or_end', 'key'):
+                if token == '}' and state == 'key_or_end':
+                    stack.pop()
+                    index += 1
+                elif token == '"':
+                    _, index = json.decoder.scanstring(text, index + 1)
+                    stack[-1][1] = 'colon'
+                else:
+                    return False
+            elif state == 'colon':
+                if token != ':':
+                    return False
+                index += 1
+                stack[-1][1] = 'value'
+            elif state == 'comma_or_end':
+                if token == ('}' if kind == 'object' else ']'):
+                    stack.pop()
+                    index += 1
+                elif token == ',':
+                    stack[-1][1] = 'key' if kind == 'object' else 'value'
+                    index += 1
+                else:
+                    return False
+            else:
+                if state == 'value_or_end' and token == ']':
+                    stack.pop()
+                    index += 1
+                    continue
+                stack[-1][1] = 'comma_or_end'
+                if token in '{[':
+                    stack.append(['object', 'key_or_end'] if token == '{' else ['array', 'value_or_end'])
+                    index += 1
+                elif token == '"':
+                    _, index = json.decoder.scanstring(text, index + 1)
+                elif text.startswith(('true', 'null'), index):
+                    index += 4
+                elif text.startswith('false', index):
+                    index += 5
+                else:
+                    match = number.match(text, index)
+                    if match is None:
+                        return False
+                    index = match.end()
     except ValueError:
         return False
-    return isinstance(value, dict)
+    return not text[index:].strip(' \t\r\n')
 
 
 def event_unreadable(value):

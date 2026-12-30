@@ -21,7 +21,6 @@ import (
 	"time"
 
 	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/relay"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 )
@@ -46,7 +45,7 @@ type steeringRelayProcess struct {
 func startSteeringRelay(t *testing.T, origin string, sink *steeringObservations, credentials []relaywire.Credential) *steeringRelayProcess {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "pql-relay")
-	suitebuild.Build(t, "cmd/pql-relay", "", binary)
+	pql.CachedPackageBuild(t, "cmd/pql-relay", "", binary)
 	ctx, cancel := context.WithCancel(context.Background())
 	child := exec.CommandContext(ctx, binary)
 	input, err := child.StdinPipe()

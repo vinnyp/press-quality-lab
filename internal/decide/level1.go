@@ -6,16 +6,8 @@ import (
 )
 
 func level1(ch plan.Check, c observe.Controls, e Evidence) Result {
-	// QO1, QH2, QH6, QH9; E-15 includes checks with no invocation.
-	failed := !c.GatePassed()
-	for _, invocation := range ConfinementInvocations(ch, e) {
-		if !invocation.Run.Markers.Confinement {
-			failed = true
-		}
-	}
-	if failed {
-		return Result{Outcome: NotObserved, Reason: NetworkUnverifiable, Level: 1}
-	}
+	// Step 1 is handled before collection; step 2 is reserved for the
+	// real-home guard. Step 4 runs after level2 in offlineStatement.
 	return Result{}
 }
 

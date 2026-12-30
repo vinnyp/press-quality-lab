@@ -70,7 +70,7 @@ func productionFixture(t *testing.T) *productionScenario {
 	}
 	// Collection 1.4 probes every command with a flag and a long argument, and `add` needs a name, so the
 	// fixture takes the 1.4 kit's own case-069 subject file, which opts `add` out of both.
-	subject, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-069/subject.json")
+	subject, err := os.ReadFile("../../" + kitpath.Certified + "/cases/case-069/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func (f *productionScenario) edit(t *testing.T, change func(map[string]any)) {
 }
 func (f *productionScenario) run(t *testing.T) (int, error) {
 	t.Helper()
-	d := grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, Builder: confine.ProductionBuilder(), Stderr: &f.stderr, Write: func(r store.Record) error { f.record = r; return nil }, PathCreated: func(p string) {
+	d := grade.Dependencies{OfflineApproval: func(grade.Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, Builder: confine.ProductionBuilder(), Stderr: &f.stderr, Write: func(r store.Record) error { f.record = r; return nil }, PathCreated: func(p string) {
 		f.paths = append(f.paths, p)
 		if filepath.Base(p) == "program" {
 			f.copiesRecorded++

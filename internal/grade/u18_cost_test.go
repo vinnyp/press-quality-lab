@@ -3,7 +3,7 @@ package grade
 import (
 	"errors"
 	"fmt"
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -28,7 +28,7 @@ func costRead(t *testing.T, path string) strictjson.Object {
 	return subjectObject(v)
 }
 func TestU18CostCorpus(t *testing.T) {
-	paths, e := filepath.Glob(kitpath.Resolve(".", kitpath.Active) + "/cases/*/case.json")
+	paths, e := formtest.CaseFiles(".")
 	if e != nil {
 		t.Fatal(e)
 	}

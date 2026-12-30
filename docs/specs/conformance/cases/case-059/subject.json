@@ -1,0 +1,431 @@
+{
+  "binary": "bin/subject",
+  "bookkeeping": [
+    ".local/state/widgets"
+  ],
+  "commands": [
+    {
+      "budget_seconds": 10,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [
+        "account"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": null,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": null,
+      "takes_arguments": true,
+      "words": [
+        "add"
+      ],
+      "writes": true
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [
+        "count"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 65536,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "takes_arguments": true,
+      "words": [
+        "list"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": null,
+      "changes_remote": false,
+      "class": "destructive",
+      "exit_codes": [
+        0
+      ],
+      "takes_arguments": true,
+      "words": [
+        "remove"
+      ],
+      "writes": true
+    }
+  ],
+  "declared_count": 5,
+  "facts": {
+    "bounding": "declared",
+    "has_cli": true,
+    "has_destructive_ops": true,
+    "read_only": false,
+    "store_backed": true
+  },
+  "markers": [],
+  "offline": [
+    {
+      "applies_to": [
+        [
+          "account"
+        ],
+        [
+          "add"
+        ],
+        [
+          "count"
+        ],
+        [
+          "list"
+        ],
+        [
+          "remove"
+        ]
+      ],
+      "args": [
+        "--offline"
+      ],
+      "env": {}
+    }
+  ],
+  "prompts": {
+    "version": "none"
+  },
+  "runbooks": [
+    {
+      "name": "read",
+      "steps": [
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "output-conformance",
+              "exit_codes": null,
+              "expected": {
+                "literal": "\"source\":\"local\""
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "stdout_contains"
+            },
+            {
+              "dimension": "token-economy",
+              "exit_codes": null,
+              "expected": {
+                "literal": 0
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            },
+            {
+              "dimension": "graceful-failure",
+              "exit_codes": null,
+              "expected": {
+                "literal": 0
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            },
+            {
+              "dimension": "error-message-quality",
+              "exit_codes": null,
+              "expected": {
+                "literal": 0
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            },
+            {
+              "dimension": "determinism",
+              "exit_codes": null,
+              "expected": {
+                "literal": 0
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            }
+          ],
+          "name": "list all",
+          "words": [
+            "list",
+            "--json"
+          ]
+        },
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "execution",
+              "exit_codes": null,
+              "expected": {
+                "literal": 0
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            }
+          ],
+          "name": "list all again",
+          "words": [
+            "list",
+            "--json"
+          ]
+        },
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "completeness-signaling",
+              "exit_codes": null,
+              "expected": {
+                "literal": true
+              },
+              "path": "/truncated",
+              "precondition": null,
+              "predicate": "json_path_equals"
+            },
+            {
+              "dimension": "destructive-guard",
+              "exit_codes": null,
+              "expected": {
+                "literal": true
+              },
+              "path": "/truncated",
+              "precondition": null,
+              "predicate": "json_path_equals"
+            }
+          ],
+          "name": "list limited",
+          "words": [
+            "list",
+            "--json",
+            "--limit",
+            "2"
+          ]
+        },
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "flag-conformance",
+              "exit_codes": null,
+              "expected": {
+                "literal": 1
+              },
+              "path": "/widgets",
+              "precondition": null,
+              "predicate": "row_count"
+            }
+          ],
+          "name": "list by tag",
+          "words": [
+            "list",
+            "--json",
+            "--tag",
+            "brass"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "errors",
+      "steps": [
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "graceful-failure",
+              "exit_codes": null,
+              "expected": {
+                "literal": 2
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            },
+            {
+              "dimension": "error-message-quality",
+              "exit_codes": [
+                2
+              ],
+              "expected": {
+                "literal": "--bogus"
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "stderr_contains"
+            }
+          ],
+          "name": "unknown flag",
+          "words": [
+            "list",
+            "--bogus"
+          ]
+        },
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "robustness",
+              "exit_codes": null,
+              "expected": {
+                "literal": 2
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            }
+          ],
+          "name": "bad limit",
+          "words": [
+            "list",
+            "--limit",
+            "zero"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "add twice",
+      "steps": [
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "execution",
+              "exit_codes": null,
+              "expected": {
+                "literal": 0
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            }
+          ],
+          "name": "add once",
+          "words": [
+            "add",
+            "sprocket",
+            "--tag",
+            "steel"
+          ]
+        },
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "execution",
+              "exit_codes": null,
+              "expected": {
+                "literal": 0
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            }
+          ],
+          "name": "add again",
+          "words": [
+            "add",
+            "sprocket",
+            "--tag",
+            "steel"
+          ]
+        },
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "idempotency",
+              "exit_codes": null,
+              "expected": {
+                "literal": 4
+              },
+              "path": "/widgets",
+              "precondition": null,
+              "predicate": "row_count"
+            }
+          ],
+          "name": "count after",
+          "words": [
+            "list",
+            "--json"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "remove guard",
+      "steps": [
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "destructive-guard",
+              "exit_codes": [
+                3
+              ],
+              "expected": {
+                "literal": "--confirm"
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "stderr_contains"
+            }
+          ],
+          "name": "remove without confirm",
+          "words": [
+            "remove",
+            "gear"
+          ]
+        }
+      ]
+    }
+  ],
+  "secret": {
+    "commands": [
+      [
+        "account"
+      ]
+    ],
+    "kind": "credential",
+    "path": ".config/widgets/token",
+    "reason": null,
+    "token": "PLANTED-TOKEN-0001"
+  },
+  "seed": "seed",
+  "store": "data.json",
+  "subject_file_version": "1.5"
+}

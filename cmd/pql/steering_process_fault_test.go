@@ -11,13 +11,12 @@ import (
 	"unsafe"
 
 	"github.com/vinnyp/press-quality-lab/internal/agent"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 )
 
 func TestSteeringClaudeProcessFault(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "process")
-	suitebuild.Build(t, "internal/unconfined/testdata/claude-process", "", binary)
+	CachedPackageBuild(t, "internal/unconfined/testdata/claude-process", "", binary)
 	for _, mode := range []string{"Clean", "ReaderFault", "HeldPipe"} {
 		t.Run(mode, func(t *testing.T) {
 			childMode := "result"
@@ -71,8 +70,8 @@ func TestSteeringClaudeProcessFault(t *testing.T) {
 func TestSteeringClaudeInterruptWaitBound(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "stream"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage})
 	writeClaudeLaunchFile(t, filepath.Join(f.capture, "stream.jsonl"), []byte(claudeResultLine), 0600)
 	f.agent.stopBound = 200 * time.Millisecond
@@ -166,7 +165,7 @@ func TestSteeringClaudeCleanupGroupFault(t *testing.T) {
 // unconfined and production has no reader-fault injection interface.
 func TestSteeringClaudeLaunchReaderFault(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "stream")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
 	f := newClaudeLaunchFixture(t, binary, binary, "serve", nil, 20*time.Second)
 	writeClaudeLaunchFile(t, filepath.Join(f.capture, "meta.json"), []byte(`{"trial":true,"stream_end":"never"}`), 0600)
 	o := loggedTrialOptions(t)

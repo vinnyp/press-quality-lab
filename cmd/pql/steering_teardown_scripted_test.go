@@ -4,12 +4,12 @@ package main_test
 
 import (
 	"bytes"
+	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"path/filepath"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
@@ -21,7 +21,7 @@ func TestSteeringTeardownOrdinaryStopProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := suitebuild.CompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
+	if err := pql.CachedCompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
 		t.Fatal(err)
 	}
 	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
@@ -56,7 +56,7 @@ func TestSteeringTeardownCredentialStopProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := suitebuild.CompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
+	if err := pql.CachedCompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
 		t.Fatal(err)
 	}
 	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")

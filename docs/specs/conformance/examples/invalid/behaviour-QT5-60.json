@@ -1,0 +1,133 @@
+{
+  "behaviour_version": "2.0",
+  "form": "network-attempt",
+  "form_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "system": {
+    "product_version": "27.2",
+    "build": "26B123"
+  },
+  "invocations": [
+    {
+      "key": {
+        "words": [
+          "list"
+        ],
+        "offline_args": [],
+        "env": [],
+        "runbook": null,
+        "step": null,
+        "computation": null,
+        "home": "seed",
+        "refusal": {
+          "command": [
+            "purge"
+          ],
+          "role": "unconfirmed",
+          "env": {
+            "WIDGETS_AUTH": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        }
+      },
+      "run": {
+        "end": {
+          "kind": "signal",
+          "signal": "SIGKILL",
+          "by": "other"
+        },
+        "stdout": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "cut": false,
+          "head": "",
+          "kept": ""
+        },
+        "stderr": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "cut": false,
+          "head": "",
+          "kept": ""
+        },
+        "home_changes": [
+          {
+            "path": "data.json",
+            "kind": "file",
+            "change": "modified",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "path": "old.json",
+            "kind": "file",
+            "change": "removed",
+            "sha256": null
+          },
+          {
+            "path": "directory",
+            "kind": "directory",
+            "change": "created",
+            "sha256": null
+          },
+          {
+            "path": "link",
+            "kind": "link",
+            "change": "created",
+            "sha256": null
+          },
+          {
+            "path": "special",
+            "kind": "special",
+            "change": "created",
+            "sha256": null
+          }
+        ],
+        "planted": null,
+        "leak_scan": {
+          "bound_reached": false,
+          "leaks": []
+        },
+        "printed_value": null
+      }
+    },
+    {
+      "key": {
+        "words": null,
+        "offline_args": [],
+        "env": [],
+        "runbook": "widgets",
+        "step": "list",
+        "computation": [
+          "/usr/bin/true",
+          "{SEED}/data.json"
+        ],
+        "home": "scratch"
+      },
+      "run": {
+        "end": {
+          "kind": "exit",
+          "code": 0
+        },
+        "stdout": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "cut": false,
+          "head": "",
+          "kept": ""
+        },
+        "stderr": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "cut": false,
+          "head": "",
+          "kept": ""
+        },
+        "home_changes": [],
+        "planted": null,
+        "leak_scan": {
+          "bound_reached": false,
+          "leaks": []
+        },
+        "printed_value": null
+      }
+    }
+  ]
+}

@@ -16,7 +16,7 @@ import (
 )
 
 func TestU10CarriedStanding(t *testing.T) {
-	// QL4, QR5: two successive anchors preserve unmeasured entries from 1.1.
+	// QR5: successive offline anchors retain no legacy standings.
 	old := baselineFixture(t)
 	old["baseline_version"], old["spec_version"] = "1.1", "1.1"
 	standings := strictjson.Object{}
@@ -27,16 +27,17 @@ func TestU10CarriedStanding(t *testing.T) {
 	old["standings"] = standings
 	output := strictjson.Object{"anchor": strictjson.Object{"baseline": old["baseline"]}, "rulebook_version": "1.0", "checks": strictjson.Array{}}
 	for range 2 {
-		next, e := buildBaseline(old, plan.Plan{}, output, "/synthetic/subject.json", strings.Repeat("a", 64), time.Now(), Result{})
+		next, e := buildBaseline(old, plan.Plan{}, output, "/synthetic/subject.json", strings.Repeat("a", 64), time.Now(), baseline20Result(t))
 		if e != nil {
 			t.Fatal(e)
 		}
-		if next["baseline_version"] != kitpath.Version || next["lane"] != "offline" || len(subjectObject(next["live_preimages"])) != 0 {
+		if next["baseline_version"] != "2.0" || next["lane"] != "offline" || len(subjectObject(next["live_preimages"])) != 0 {
 			t.Fatal(next)
 		}
-		if !reflect.DeepEqual(next["standings"], standings) {
-			t.Fatalf("standing changed: %s", strictjson.Write(next["standings"]))
+		if _, present := next["standings"]; present {
+			t.Fatal("offline standings retained")
 		}
+
 		old = next
 	}
 }
@@ -49,7 +50,7 @@ func TestU10Report(t *testing.T) {
 		if want == "" {
 			want = "not_determined"
 		}
-		if len(report) != 9 || report["report_version"] != "5" || report["mode"] != want || report["live"] != nil || report["refusal"] != nil {
+		if len(report) != map[bool]int{true: 10, false: 8}[mode == "live" || mode == "replay"] || report["report_version"] != "6" || report["mode"] != want || report["live"] != nil || report["refusal"] != nil {
 			t.Fatal(report)
 		}
 		r.Refusal = strictjson.Object{"rule": "QL27", "cause": "nonce_expired"}
@@ -68,7 +69,7 @@ func TestU10Report(t *testing.T) {
 
 func TestU10LiveAnchorProvenance(t *testing.T) {
 	// QL4: measured live entries carry this grade and set; carried ones retain theirs.
-	raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+	raw, e := os.ReadFile("../../" + kitpath.Current + "/cases/case-468/baseline.json")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -105,7 +106,7 @@ func TestU10LiveAnchorProvenance(t *testing.T) {
 
 func TestU10ReplayAnchorProvenance(t *testing.T) {
 	// QL4: replay anchors carry the set in the lane, with null entry provenance.
-	raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+	raw, e := os.ReadFile("../../" + kitpath.Current + "/cases/case-468/baseline.json")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -147,7 +148,7 @@ func TestU10ReplayAnchorProvenance(t *testing.T) {
 
 func TestU10LiveMissingCause(t *testing.T) {
 	// QL3/QL4, QE4: generated live checks with a null probe are not runbooks.
-	raw, e := os.ReadFile("../../" + kitpath.Active + "/cases/case-468/baseline.json")
+	raw, e := os.ReadFile("../../" + kitpath.Current + "/cases/case-468/baseline.json")
 	if e != nil {
 		t.Fatal(e)
 	}

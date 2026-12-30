@@ -7,6 +7,7 @@ any link without evaluating QS9 and therefore proved no E-17 behavior.
 import copy
 import importlib.util
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -769,9 +770,8 @@ class PredictorTests(unittest.TestCase):
                 } <= predictor.pending_rules(built))
 
     def test_pending_tokens_are_real_rules(self):
-        rules = predictor.load(KIT.parents[2] / 'internal/docrefs/rule-ledger.json')['rules']
-        valid = set(rules)
-        valid.update((KIT.parents[2] / 'internal/docrefs/unmapped-rules.txt').read_text().splitlines())
+        valid = {rule for path in KIT.glob('*.md') if path.name != 'CASES.md'
+                 for rule in re.findall(r'\*\*(Q[A-Z][0-9]+)\.', path.read_text())}
         for built in (BUILT, {'levels': [], 'builds': [], 'rejects': []}):
             pending = predictor.pending_rules(built)
             self.assertTrue(pending)

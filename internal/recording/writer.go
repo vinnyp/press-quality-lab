@@ -25,6 +25,8 @@ var setLimit uint64 = 1 << 30
 // Config holds QL32's set bound, excluding refusals.jsonl. Zero uses 1 GiB.
 type Config struct {
 	SetLimit uint64
+	// Workspace pins the run directory used after subject execution.
+	Workspace *throwaway.Workspace
 	// ApprovedTarget binds creation to the physical path in the stated plan.
 	ApprovedTarget string
 }
@@ -62,6 +64,7 @@ type keptFile struct {
 type Writer struct {
 	limit     uint64
 	run       string
+	workspace *throwaway.Workspace
 	directory string
 	root      *os.Root
 	files     map[string]keptFile
@@ -321,7 +324,7 @@ func (w *Writer) Complete() (digest string, err error) {
 		return "", ErrBound
 	}
 	if w.run != "" {
-		if err = RememberDigest(w.run, w.directory, digest); err != nil {
+		if err = RememberDigest(w.run, w.directory, digest, w.workspace); err != nil {
 			return "", err
 		}
 	}
@@ -371,5 +374,8 @@ func CreateStarted(run, gradeID, path string, loopbackIdentity, syntheticCredent
 		return nil, errors.Join(err, untrack(run, path, gradeID))
 	}
 	w.run = run
+	if len(config) > 0 {
+		w.workspace = config[0].Workspace
+	}
 	return w, nil
 }

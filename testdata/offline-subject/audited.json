@@ -346,6 +346,15 @@
     "imports": [],
     "literals": []
   },
+  "form_offline_safety.go": {
+    "sha256": "6dcf5bd30b7aad37b7b1013206081c0af4d792c24b84ad27ba6523c2491c3529",
+    "imports": [
+      "syscall"
+    ],
+    "literals": [
+      "/dev/tty"
+    ]
+  },
   "form_opens_secret.go": {
     "sha256": "89fc0725f37027ff10e292b45aa65518c8d8eb2b3fbfbe4fad460c189da4d013",
     "imports": [],
@@ -413,6 +422,11 @@
   },
   "form_reads_process_env.go": {
     "sha256": "d1a817a411c108fcb6df723b342abfc820163d2f31a4683b7a70623895460f0f",
+    "imports": [],
+    "literals": []
+  },
+  "form_remote_boundary.go": {
+    "sha256": "d247dda7f8283b43045eef59d1b094ebb5cbcbc83ed277c581af6e8cccae2281",
     "imports": [],
     "literals": []
   },
@@ -956,6 +970,11 @@
   },
   "resolves_home_test.go": {
     "sha256": "1b159a8783aa71537eeec4066346f999c1a5e1b4b1e88bb8d25ecdc9b884aa1b",
+    "imports": [],
+    "literals": []
+  },
+  "u12_start_log.go": {
+    "sha256": "47a6b504f957cc1172674ed732835ac81d803eae77b2a220a673158f3ca1ab52",
     "imports": [],
     "literals": []
   }

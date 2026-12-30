@@ -4,7 +4,6 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
-	"strings"
 	"testing"
 )
 
@@ -20,13 +19,5 @@ func TestListedPlaceholderSeedUnknown(t *testing.T) {
 }
 
 func TestProbeKillActionNamesCause(t *testing.T) {
-	for _, probe := range []string{"unknown_flag", "flag_named", "long_argument", "refusal"} {
-		t.Run(probe, func(t *testing.T) {
-			ctx := ActionContext{ProbeChecks: map[string]plan.Check{"one": {Preimage: Object{"probe": probe}}}, ProbeResults: map[string]Resolution{"one": {Result: decide.Result{Cause: "confined_kill"}}}}
-			actions, _, _ := Interim(Object{"subject_file_version": "1.3"}, Object{"checks": Array{Object{"id": "one", "reason": "network_unverifiable"}}}, NewMasker(nil, nil), ctx)
-			if len(actions) != 1 || !strings.HasPrefix(actionCheckID(object(actions[0])["action"]), "Cause: confined_kill. ") {
-				t.Fatalf("cause missing: %#v", actions)
-			}
-		})
-	}
+	assertOfflineNetworkRejected(t, ActionContext{Flagged: true, InvocationCauses: map[string]Cause{"a": ConfinedKill}})
 }

@@ -8,7 +8,8 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+OFFLINE_KIT = ROOT / Path(__file__).with_name("certified-kitpath.txt").read_text().strip()
+KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 STEERING_KIT = ROOT / Path(__file__).with_name('steering-kitpath.txt').read_text().strip()
 MISSING = '<missing>'
 
@@ -53,8 +54,8 @@ def packet(directory):
     if recording == 'twin':
         result['recording_note'] = 'Use the recording set written by the live case.'
     elif recording:
-        source = (KIT / 'recordings' / recording).resolve()
-        if not source.is_relative_to((KIT / 'recordings').resolve()):
+        source = (OFFLINE_KIT / 'recordings' / recording).resolve()
+        if not source.is_relative_to((OFFLINE_KIT / 'recordings').resolve()):
             raise ValueError('recording outside recordings')
         # outcomes.json is part of the set: QL57's divergence control reads it.
         result['recording_files'] = {str(p.relative_to(source)): base64.b64encode(p.read_bytes()).decode('ascii')
@@ -132,8 +133,8 @@ STEERING_README = """# Independent steering derivation
 
 Derive each answer from the kit text only:
 `@STEERING_KIT@/*.md` except `CASES.md`, its schemas,
-`testdata/live-subject/README.md`, judge 1.0's rulebook and contract, and
-collection @COLLECTION_VERSION@'s text except its `CASES.md`.
+`testdata/live-subject/README.md`, the current judge's rulebook and contract, and
+the current collection's text except its `CASES.md`.
 Never consult `oracle.py`, `runner.py`, `common.py`, either `CASES.md`, or
 any case's committed files. Use only these answer-free packets for case inputs.
 
@@ -147,8 +148,7 @@ Write answers.json in this form:
 `{"case-NNN": [{"step": 1, "path": "...", "value": null, "basis": "LSn …"}]}`.
 Use the actual derived JSON value. For an answer the text does not decide,
 use `{"value": "undecided", "basis": "…"}` in that answer's step/path row.
-""".replace("@STEERING_KIT@", STEERING_KIT.relative_to(ROOT).as_posix()).replace(
-    "@COLLECTION_VERSION@", KIT.name.removeprefix("conformance-collection-"))
+""".replace("@STEERING_KIT@", STEERING_KIT.relative_to(ROOT).as_posix())
 
 
 def steering_cases():

@@ -10,6 +10,7 @@ import (
 
 // Options binds home preparation to the run workspace and reports fresh canaries.
 type Options struct {
+	Workspace     *throwaway.Workspace
 	PathCreated   func(string)
 	SeedDirectory string
 	RunDirectory  string
@@ -18,8 +19,8 @@ type Options struct {
 	HomeFiles     []throwaway.NamedFile
 }
 
-func applyHomeFixtures(home string, o Options) error {
-	return throwaway.WriteHomeFiles(home, o.HomeFiles)
+func applyHomeFixtures(home string, o Options, workspace *throwaway.Workspace) error {
+	return throwaway.WriteHomeFiles(home, o.HomeFiles, workspace)
 }
 func CollectWithOptions(p plan.Plan, source observe.Source, options Options) ([]Check, error) {
 	return collectWithOptions(p, source, options)

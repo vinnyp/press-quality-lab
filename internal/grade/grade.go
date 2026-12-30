@@ -25,6 +25,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
+	"github.com/vinnyp/press-quality-lab/internal/ruleset"
 	"github.com/vinnyp/press-quality-lab/internal/scorecard"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
 	"github.com/vinnyp/press-quality-lab/internal/store"
@@ -79,6 +80,12 @@ type LiveHomeGuard interface {
 // Source is constructed inside the funnel. Its trace closes only after groups
 // end and the collector stops; otherwise a stuck collector may still hold it.
 type Dependencies struct {
+	// Rules describes the embedded rules before subject access.
+	Rules func() (ruleset.Result, error)
+	// OfflineForeignBaseline prints QR22's message before the refusal.
+	OfflineForeignBaseline func(Planned) error
+	// OfflineApproval runs after the pre-check, before source construction or controls.
+	OfflineApproval func(Planned) error
 	// approvalNonce is retained across store opens until the approval row reads it.
 	approvalNonce    string
 	ReadReplay       func(string, string, string) (*ReplaySet, error)
@@ -142,6 +149,9 @@ type Dependencies struct {
 func UserIDs() (int, int) { return os.Getuid(), os.Geteuid() }
 
 func defaults(d Dependencies) Dependencies {
+	if d.Rules == nil {
+		d.Rules = ruleset.Current
+	}
 	if d.Now == nil {
 		d.Now = time.Now
 	}
@@ -218,9 +228,10 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	var postJudgeFaults []string
 	var baselineInUse bool
 	var notes []string
-	var result = Result{Mode: "offline"}
+	var result = Result{Mode: "offline", Offline: emptyOffline()}
 	if o.Mode.IsLive() {
 		result.Mode = gradeMode(o.Mode)
+		result.Offline = nil
 	}
 	var refreshLiveSummary func() error
 	var refreshGate func()
@@ -483,6 +494,11 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if effective == 0 {
 		return 70, failure(70, "QH3", "effective user is root")
 	}
+	rules, rulesErr := d.Rules()
+	if rulesErr != nil {
+		return 70, failure(70, "QR20", rulesErr.Error())
+	}
+	result.Rules = &rules
 	if d.Prepare != nil {
 		closeSource, err = d.Prepare()
 		if err != nil {
@@ -550,6 +566,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	if inputErr != nil {
 		return 70, inputErr
+	}
+	if !o.Mode.IsLive() {
+		result.Offline["unstated"] = offlineUnstated(s, nil, d.Masker)
 	}
 	var bindings []store.Binding
 	var steeringSampling any
@@ -667,6 +686,18 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return 2, err
 		}
 	}
+	foreign := ""
+	if !o.Mode.IsLive() && chosen != nil {
+		foreign, err = foreignBaseline(chosen, rules)
+		if err != nil {
+			return 70, err
+		}
+		if foreign != "" && o.Anchor {
+			chosen, retired, accepted = nil, strictjson.Array{}, strictjson.Array{}
+			result.ForeignBaseline = foreign
+			notes = append(notes, foreignBaselineNote(foreign))
+		}
+	}
 	fixed := in.Input
 	fixed.Mode = o.Mode
 	fixed.Baseline, fixed.Anchor = false, false
@@ -675,6 +706,15 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		return 70, err
 	}
 	result.Listed = listedFacts(p, o.Mode, s, nil, d.Masker)
+	if foreign != "" && !o.Anchor {
+		result.Refusal = strictjson.Object{"rule": "QR22", "cause": foreign}
+		if d.OfflineForeignBaseline != nil {
+			if err := d.OfflineForeignBaseline(Planned{Subject: s, Plan: p}); err != nil {
+				return 70, err
+			}
+		}
+		return 2, failure(2, "QR22", foreign)
+	}
 	if o.Mode.IsLive() {
 		for _, note := range omissionNotes(p) {
 			notes = append(notes, d.Masker.Mask(note))
@@ -688,7 +728,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		hostValue.BinaryCommit = d.BinaryCommit()
 	}
 	host := hostValue.recordFields()
-	result = Result{Listed: result.Listed, Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
+	result = Result{Rules: result.Rules, Offline: result.Offline, ForeignBaseline: result.ForeignBaseline, Listed: result.Listed, Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
 	if o.Mode.IsLive() {
 		result.Mode = gradeMode(o.Mode)
 		result.Standing = Standing{Standing: "none"}
@@ -809,7 +849,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	required := strictjson.Array{}
 	for _, ch := range p.Checks {
-		required = append(required, ch.Required)
+		required = append(required, plan.JudgeRequired(ch))
 	}
 	rawFacts, factsOK := s["facts"].(strictjson.Object)
 	if !factsOK {
@@ -838,8 +878,25 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			return precheck(rule, o.BaselineSet || o.Baseline != "" || o.Anchor && len(retired) > 0)
 		}
 	}
+	if !o.Mode.IsLive() {
+		if d.OfflineApproval == nil {
+			return 70, failure(70, "QE26", "offline approval hook missing")
+		}
+		if err := d.OfflineApproval(planned); err != nil {
+			var refusal *Error
+			if errors.As(err, &refusal) && refusal.Code == 70 {
+				return 70, err
+			}
+			if errors.As(err, &refusal) && refusal.Rule == "QE26" {
+				result.Refusal = strictjson.Object{"rule": refusal.Rule, "cause": refusal.Cause}
+			}
+			return 2, err
+		}
+	}
 	collectionFault := false
 	liveHomeAction := ""
+	offlineHomePath := ""
+	var offlineHomeFacts OfflineHomeFacts
 	var finishRecording func(strictjson.Object, strictjson.Object, bool)
 	finish := func(checks []collect.Check, controls observe.Controls) (int, error) {
 		if o.Mode == plan.ReplayMode {
@@ -854,7 +911,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 		live := result.Live
 		recovery := result.recovery
-		result = Result{Listed: listedFacts(p, o.Mode, s, checks, d.Masker), Steering: result.Steering, recovery: recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		result = Result{Rules: result.Rules, Offline: result.Offline, ForeignBaseline: result.ForeignBaseline, Listed: listedFacts(p, o.Mode, s, checks, d.Masker), Steering: result.Steering, recovery: recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
 		if o.Mode.IsLive() {
 			result.Standing.Standing = "none"
 		}
@@ -869,6 +926,23 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		markers, markersOK := s["markers"].(strictjson.Array)
 		if !markersOK {
 			return 70, failure(70, "QE16", "parsed subject shape lost")
+		}
+		if !o.Mode.IsLive() {
+			statements := offlineStatements(offlineHomeFacts, checks)
+			for i, v := range statements {
+				text, ok := v.(string)
+				if !ok {
+					return 70, failure(70, "QE16", "offline statement is not text")
+				}
+				statements[i] = d.Masker.Mask(text)
+			}
+			result.Offline = emptyOffline()
+			result.Offline["statements"] = statements
+			compared := strictjson.Array{}
+			for _, path := range offlineHomeFacts.Compared {
+				compared = append(compared, d.Masker.Mask(path))
+			}
+			result.Offline["compared"] = compared
 		}
 		input, names, err := record.Build(record.Input{Mode: o.Mode, Plan: p, Results: results, Request: request, Scope: scopes, SubjectFacts: facts, Markers: markers, Scripted: o.Scripted, Masker: d.Masker})
 		if err != nil {
@@ -897,7 +971,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if err != nil {
 			return 70, err
 		}
-		result = Result{Listed: result.Listed, Steering: result.Steering, recovery: result.recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
+		result = Result{Rules: result.Rules, Offline: result.Offline, ForeignBaseline: result.ForeignBaseline, Listed: result.Listed, Steering: result.Steering, recovery: result.recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
 		if o.Mode.IsLive() {
 			result.Standing.Standing = "none"
 		}
@@ -919,22 +993,30 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			result.RecordingDigest = &digest
 		}
 		liveJudgeCounts(planned.Plan, output, result.Live, checks)
+		if !o.Mode.IsLive() {
+			fillOffline(result.Offline, s, p.Checks, checks, output, d.Masker)
+			if result.ForeignBaseline != "" {
+				result.Offline["foreign_baseline"] = result.ForeignBaseline
+			}
+		}
 		rejected := output["outcome"] == "rejected"
 		code = judgedCode
 		if rejected || collectionFault {
 			code = 70
 		}
 
-		r := store.Record{Listed: result.Listed, Steering: steeringMember, Mode: result.Mode, Live: result.Live, Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
-		if s["seed"] != nil {
+		r := store.Record{Rules: result.Rules.Document(), Offline: result.Offline, Listed: result.Listed, Steering: steeringMember, Mode: result.Mode, Live: result.Live, Host: host, Standing: result.Standing.document(), SubjectFilePath: canonical, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Request: request, Scope: scopes, ExitCode: code, JudgeInput: input, JudgeOutput: output, JudgeRejected: rejected}
+		if _, declared := s["seed"].(string); declared {
 			digest, digestErr := plan.SeedDigest(in.Seed)
 			if digestErr != nil {
 				return 70, digestErr
 			}
 			r.SeedDigest = &digest
 		}
-		r.NextActions, r.OfflineSettings, r.BookkeepingExcluded = record.Interim(s, output, d.Masker, actionContext(result, checks, controls))
-		if liveHomeAction != "" {
+		actions := actionContext(result, checks, controls)
+		actions.HomePath = offlineHomePath
+		r.NextActions, r.OfflineSettings, r.BookkeepingExcluded = record.Interim(s, output, d.Masker, actions)
+		if o.Mode.IsLive() && liveHomeAction != "" {
 			homeChanged := map[string]bool{}
 			for _, ch := range checks {
 				homeChanged[ch.Plan.ID] = ch.Result.Cause == "real_home_changed"
@@ -1228,7 +1310,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	if d.Collect == nil {
 		d.Collect = func(p plan.Plan, source observe.Source) ([]collect.Check, error) {
-			return collect.Collect(p, source, collect.Options{RunDirectory: workspace.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory, PathCreated: d.PathCreated})
+			return collect.Collect(p, source, collect.Options{Workspace: workspace, RunDirectory: workspace.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory, PathCreated: d.PathCreated})
 		}
 	}
 	tracked := &controlsSource{Source: source}
@@ -1251,6 +1333,19 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	controls, controlErr := source.Controls()
 	if controlErr != nil {
 		return 70, controlErr
+	}
+	if guarded, ok := source.(interface {
+		OfflineHomeChanges() ([]string, OfflineHomeFacts, error)
+	}); ok {
+		paths, facts, guardErr := guarded.OfflineHomeChanges()
+		if guardErr != nil {
+			return 70, guardErr
+		}
+		offlineHomeFacts = facts
+		_ = applyOfflineHomeGuard(checks, paths)
+		if len(paths) > 0 {
+			offlineHomePath = paths[0]
+		}
 	}
 	return finish(checks, controls)
 }

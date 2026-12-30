@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -28,7 +29,7 @@ func TestGradeIgnoresSuiteScale(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "bin"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "bin/subject"), []byte("synthetic"), 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(dir, "bin/subject"), []byte("synthetic"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "subject.json")
@@ -46,7 +47,7 @@ func TestGradeIgnoresSuiteScale(t *testing.T) {
 		}
 		source := &budgetSource{}
 		collectionDependencies = func(commandOptions) grade.Dependencies {
-			return grade.Dependencies{IDs: func() (int, int) { return 1000, 1000 }, ReadStoreRoot: func() (string, error) { return filepath.Join(dir, "absent"), nil }, Workspace: func() (*throwaway.Workspace, error) { return throwaway.BeginAt(filepath.Join(dir, "runs")) }, Source: func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+			return grade.Dependencies{OfflineApproval: func(grade.Planned) error { return nil }, IDs: func() (int, int) { return 1000, 1000 }, ReadStoreRoot: func() (string, error) { return filepath.Join(dir, "absent"), nil }, Workspace: func() (*throwaway.Workspace, error) { return throwaway.BeginAt(filepath.Join(dir, "runs")) }, Source: func(grade.Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 				return source, func() error { return nil }, nil
 			}}
 		}

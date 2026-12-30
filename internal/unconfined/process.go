@@ -45,6 +45,7 @@ type Invocation struct {
 type Result struct {
 	// OutputCutAfterExit reports an inherited writer cut after the 100 ms
 	// post-exit drain grace, when ImmediateKill is selected.
+	GroupLeft                  bool
 	OutputCutAfterExit         bool
 	PID                        int
 	Started                    time.Time
@@ -53,6 +54,7 @@ type Result struct {
 	ExitCode                   int
 	Signal                     syscall.Signal
 	CouldNotStart, CopyChanged bool
+	HomeUnavailable            bool
 	Timing                     Timing
 	EngineKilled               bool
 	StdoutCut, StderrCut       bool
@@ -81,6 +83,14 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	if result.Timing, err = inv.Budget.Measure(0, RelayFacts{}, s.KnownFastWithin); err != nil {
 		return result, err
 	}
+	workspace, e := s.Workspace.ResolveHome(s.Workspace.Path())
+	if errors.Is(e, throwaway.ErrWorkspaceUnavailable) {
+		result.HomeUnavailable = true
+		return result, nil
+	}
+	if e != nil {
+		return result, e
+	}
 	executable := inv.SystemExecutable
 	if executable != "" {
 		if !SystemExecutable(executable) {
@@ -94,23 +104,31 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 			return result, nil
 		}
 	}
-	home, e := filepath.EvalSymlinks(inv.Settings.Home)
-	if e != nil {
-		return result, e
+	// A computation supplies a descriptor-resolved home; other callers retain
+	// the workspace's original spelling. Map either back into the pinned root.
+	relative, e := filepath.Rel(s.Workspace.Path(), inv.Settings.Home)
+	if e != nil || !filepath.IsLocal(relative) || relative == "." {
+		relative, e = filepath.Rel(workspace, inv.Settings.Home)
 	}
-	workspace, e := filepath.EvalSymlinks(s.Workspace.Path())
-	if e != nil {
-		return result, e
-	}
-	relative, e := filepath.Rel(workspace, home)
 	if e != nil || !filepath.IsLocal(relative) || relative == "." {
 		return result, fmt.Errorf("home must be inside workspace")
+	}
+	home, e := s.Workspace.ResolveHome(filepath.Join(s.Workspace.Path(), relative))
+	if errors.Is(e, throwaway.ErrWorkspaceUnavailable) {
+		result.HomeUnavailable = true
+		return result, nil
+	}
+	if e != nil {
+		return result, e
 	}
 	if inv.Directory == "" {
 		inv.Directory = home
 	}
 	env, err := Environment(inv.Settings)
 	if err != nil {
+		return result, err
+	}
+	if err := s.Workspace.PrepareStart(); err != nil {
 		return result, err
 	}
 	input := inv.Input
@@ -199,6 +217,7 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	var sent bool
 	var leaderExited bool
 	var endErr error
+	groupDeadline := time.Now().Add(5 * time.Second)
 	if inv.ImmediateKill {
 		// Sample before signalling, while the unreaped leader pins the group.
 		exited, lookupErr := throwaway.ProcessExited(proc.Pid)
@@ -220,6 +239,16 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 		result.Timing.AtCeiling = false
 	}
 	state, waitErr := proc.Wait()
+	if inv.ImmediateKill {
+		var groupErr error
+		result.GroupLeft, groupErr = waitOfflineGroup(proc.Pid, groupDeadline, offlineGroupExists)
+		if result.GroupLeft {
+			// A group that stayed alive is evidence for QH23, not a failed grade.
+			endErr = nil
+		} else {
+			endErr = errors.Join(endErr, groupErr)
+		}
+	}
 	// Escaped descendants may keep a pipe open; bound their drain as QL34's limit.
 	deadline := time.Now().Add(100 * time.Millisecond)
 	outDeadline := outR.SetReadDeadline(deadline)
@@ -230,7 +259,7 @@ func (s *Source) Observe(inv Invocation) (result Result, err error) {
 	wg.Wait()
 	result.OutputCutAfterExit = outPostExit || errPostExit
 	var forgetErr error
-	if endErr == nil && waitErr == nil {
+	if endErr == nil && waitErr == nil && !result.GroupLeft {
 		forgetErr = s.Workspace.ForgetGroup(proc.Pid)
 	}
 	if state != nil {

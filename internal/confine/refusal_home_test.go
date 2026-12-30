@@ -24,11 +24,13 @@ func TestRefusalHomeProjection(t *testing.T) {
 				for _, c := range got.Changes {
 					names = append(names, c.Path)
 				}
-				if !reflect.DeepEqual(names, []string{"data", "log", "removed"}) || !got.Incomplete || !got.Unreadable || got.ControlDetected == nil || !*got.ControlDetected {
+				// QH25: the unfinished later inspection cannot prove a removal.
+				if !reflect.DeepEqual(names, []string{"data", "log"}) || !got.Incomplete || !got.Unreadable || got.ControlDetected == nil || !*got.ControlDetected {
 					t.Fatalf("comparison %+v", got)
 				}
 			} else if role == "flag" {
-				if len(got.Changes) != 1 || got.Changes[0].Path != "data" || got.ControlDetected != nil {
+				// QH25: the complete earlier inspection proves the created path.
+				if len(got.Changes) != 2 || got.Changes[0].Path != "data" || got.Changes[1].Path != "log" || got.ControlDetected != nil {
 					t.Fatalf("flag facts %+v", got)
 				}
 			} else if len(got.Changes) != 0 || got.ControlDetected != nil {

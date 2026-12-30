@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,7 +18,6 @@ import (
 	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
@@ -37,7 +37,7 @@ func TestSteeringReleaseRefusalsThroughGrade(t *testing.T) {
 	}
 	t.Setenv("CGO_ENABLED", "0")
 	binary := filepath.Join(t.TempDir(), "pql")
-	suitebuild.Build(t, "cmd/pql", "", binary)
+	pql.CachedPackageBuild(t, "cmd/pql", "", binary)
 	// Parsing controls and the full grade pipeline are covered by
 	// TestReleasedSteeringFlags and TestReleaseKnownGoodLiveReplay respectively.
 	for _, row := range []struct {
@@ -68,7 +68,7 @@ func TestSteeringReleaseRefusalsThroughGrade(t *testing.T) {
 				}
 			}
 			refusal, ok := report["refusal"].(map[string]any)
-			if code != 2 || len(out) != 0 || !ok || refusal["rule"] != row.rule || refusal["cause"] != "mode_usage" || report["live"] != nil || report["standing"] != "not_determined" {
+			if code != 2 || len(out) != 0 || !ok || refusal["rule"] != row.rule || refusal["cause"] != "mode_usage" || report["live"] != nil || report["standing"] != map[bool]any{true: nil, false: "not_determined"}[row.name == "offline_steering"] {
 				t.Fatalf("refusal: exit=%d out=%s diag=%s", code, out, diag)
 			}
 			if bytes.Contains(out, []byte(`"nonce"`)) || bytes.Contains(diag, []byte(`"nonce"`)) {
@@ -110,7 +110,7 @@ func newReleasedSteering(t *testing.T) releasedSteering {
 	subjectBinary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	dir := t.TempDir()
 	installed := filepath.Join(dir, "claude", "bin", "claude")
-	suitebuild.Build(t, "internal/corpusrunner/testdata/fake-claude", "", installed)
+	pql.CachedPackageBuild(t, "internal/corpusrunner/testdata/fake-claude", "", installed)
 
 	cfg, err := fakeapi.Load("../../testdata/fake-api/default.json")
 	if err != nil {
@@ -142,7 +142,7 @@ func newReleasedSteering(t *testing.T) releasedSteering {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(subjectDir, "bin", "subject"), raw, 0700); err != nil {
+	if err = testexecfile.WriteFile(filepath.Join(subjectDir, "bin", "subject"), raw, 0700); err != nil {
 		t.Fatal(err)
 	}
 	s := releasedRead(t, "../../"+kitpath.Steering+"/cases/case-018/subject.json")
@@ -194,13 +194,13 @@ func newReleasedSteering(t *testing.T) releasedSteering {
 			t.Fatal(err)
 		}
 	}
-	file, err := os.OpenFile(installed, os.O_WRONLY|os.O_APPEND, 0)
+	data, err := os.ReadFile(installed)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, writeErr := file.WriteString("\nPQL-FAKE-RESOURCES:" + resources + "\n")
-	if err = file.Close(); writeErr != nil || err != nil {
-		t.Fatal(writeErr, err)
+	data = append(data, []byte("\nPQL-FAKE-RESOURCES:"+resources+"\n")...)
+	if err = testexecfile.WriteFile(installed, data, 0700); err != nil {
+		t.Fatal(err)
 	}
 	log := filepath.Join(dir, "controls")
 	config, err := json.Marshal(map[string]any{"edits": []string{}, "capture": capture, "version": "2.1.346 (Claude Code)", "control_log": log})

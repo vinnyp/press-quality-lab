@@ -3,7 +3,7 @@ package throwaway
 import (
 	"errors"
 	"io"
-	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -13,7 +13,7 @@ func (w *Workspace) CalibrateRead() (bool, error) {
 }
 
 func (w *Workspace) calibrateRead(inspect func(string) (FileFacts, error)) (_ bool, err error) {
-	f, err := os.CreateTemp(w.path, "read-control-")
+	f, err := w.temporaryFile()
 	if err != nil {
 		return false, err
 	}
@@ -23,8 +23,13 @@ func (w *Workspace) calibrateRead(inspect func(string) (FileFacts, error)) (_ bo
 	if _, err := f.WriteString("calibration_value\n"); err != nil {
 		return false, err
 	}
+	root, err := w.openRoot()
+	if err != nil {
+		return false, err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
 	modified := time.Now().Add(-time.Hour)
-	if err := os.Chtimes(name, modified.Add(-24*time.Hour), modified); err != nil {
+	if err := root.Chtimes(filepath.Base(name), modified.Add(-24*time.Hour), modified); err != nil {
 		return false, err
 	}
 	before, err := inspect(name)

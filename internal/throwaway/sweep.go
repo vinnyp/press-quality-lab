@@ -51,11 +51,14 @@ func (w *Workspace) publish(p Process, groups []Process) (err error) {
 	if err := privateParent(filepath.Dir(w.path)); err != nil {
 		return err
 	}
-	root, err := os.OpenRoot(w.path)
-	if err != nil {
-		return err
+	if w.publication == nil {
+		root, err := w.openRoot()
+		if err != nil {
+			return err
+		}
+		w.publication = root
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
+	root := w.publication
 	obj := strictjson.Object{"pid": p.PID, "start_time": p.StartTime}
 	if len(groups) > 0 {
 		a := strictjson.Array{}
@@ -97,6 +100,7 @@ func (w *Workspace) publish(p Process, groups []Process) (err error) {
 func Sweep(parent string, lookup ProcessLookup, options ...SweepOptions) (err error) {
 	opts := SweepOptions{End: EndGroup, Report: os.Stderr}
 	if len(options) > 0 {
+		opts.device = options[0].device
 		if options[0].End != nil {
 			opts.End = options[0].End
 		}
@@ -166,7 +170,7 @@ func Sweep(parent string, lookup ProcessLookup, options ...SweepOptions) (err er
 				err = nil
 				continue
 			}
-			b := &budget{remaining: MaxWalkEntries, deadline: time.Now().Add(MaxWalkDuration), now: time.Now}
+			b := &budget{device: opts.device, remaining: MaxWalkEntries, deadline: time.Now().Add(MaxWalkDuration), now: time.Now}
 			if err = removeEntry(root, name, b); err != nil {
 				sweepReport(opts.Report, "cannot remove", filepath.Join(parent, name), err)
 				err = nil
@@ -181,7 +185,7 @@ func Sweep(parent string, lookup ProcessLookup, options ...SweepOptions) (err er
 	}
 }
 func published(parent *os.Root, name string) (p Process, groups []Process, found bool, err error) {
-	root, err := parent.OpenRoot(name)
+	root, err := openHomeRoot(parent, name)
 	if err != nil {
 		return p, nil, false, err
 	}

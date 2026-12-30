@@ -47,6 +47,10 @@ func NewWithApprovalSweep(root string, now time.Time, nonce string) (*Store, err
 	return s, nil
 }
 func privateDirectory(path string) error {
+	// Create only missing ancestors; existing parent permissions are not ours.
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return err
+	}
 	if err := os.Mkdir(path, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 		return err
 	}
@@ -86,6 +90,8 @@ func ApplicationSupportRoot() (string, error) {
 // Host must contain the actual host facts supplied by the caller (KTD8).
 // SubjectFilePath must be the canonical absolute subject-file path.
 type Record struct {
+	Rules           strictjson.Object
+	Offline         strictjson.Object
 	Steering        strictjson.Object
 	Listed          strictjson.Object
 	Mode            string
@@ -124,8 +130,9 @@ func (r Record) Document() strictjson.Object {
 		path = *r.DisplaySubjectFilePath
 	}
 	doc := strictjson.Object{
-		"record_version":       "1.5",
-		"spec_version":         "1.5",
+		"rules":                r.Rules,
+		"record_version":       "2.0",
+		"spec_version":         "2.0",
 		"mode":                 r.mode(),
 		"live":                 r.live(),
 		"listed":               r.Listed,
@@ -144,6 +151,20 @@ func (r Record) Document() strictjson.Object {
 		"next_actions":         nonnil(r.NextActions),
 		"offline_settings":     nonnil(r.OfflineSettings),
 		"bookkeeping_excluded": nonnil(r.BookkeepingExcluded),
+	}
+	if r.mode() == "offline" {
+		delete(doc, "standing")
+		for _, key := range []string{"statements", "left_out", "unstated", "unstated_calls"} {
+			doc[key] = r.Offline[key]
+			if key != "left_out" {
+				values, ok := r.Offline[key].(strictjson.Array)
+				if ok {
+					doc[key] = nonnil(values)
+				} else {
+					doc[key] = strictjson.Array{}
+				}
+			}
+		}
 	}
 	if r.Steering != nil {
 		doc["steering"] = r.Steering

@@ -25,7 +25,14 @@ func TestPR14DiscoveryBounds(t *testing.T) {
 		{"DepthAfterTrim", 4200, 65, false, true, 65},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			ch := discoveryCheck("c0")
+			names := []string{"c0"}
+			if !row.request && !row.deep {
+				// QD3: every found command is declared, so none lacks a statement.
+				for i := 1; i < row.width; i++ {
+					names = append(names, fmt.Sprintf("c%d", i))
+				}
+			}
+			ch := discoveryCheck(names...)
 			ch.Subject["declared_count"] = strictjson.Number(fmt.Sprint(row.width + row.depth))
 			result, d, s := resolveWalk(t, ch, func(w plan.Array) observe.Run {
 				if len(w) == 0 && row.width > 0 {
@@ -81,7 +88,7 @@ func TestPR14UndeclaredPreview(t *testing.T) {
 }
 
 func TestPR14UndeclaredByteBound(t *testing.T) {
-	// QD3: the byte cap has a held twin at exactly 1 MiB, independently of the entry cap.
+	// QE28 QD3: the byte cap has a held twin at exactly 1 MiB, independently of the entry cap.
 	for _, past := range []bool{false, true} {
 		_, d, _ := resolveWalk(t, discoveryCheck(), func(w plan.Array) observe.Run {
 			if len(w) > 0 {
@@ -118,7 +125,7 @@ func TestPR14DiscoveryCarried(t *testing.T) {
 		other.Preimage = plan.Object{"probe": "bare", "dimension": "availability", "earlier": plan.Array{}, "expected": nil, "words": plan.Array{}}
 		other.Keys = nil
 		controls := goodControls()
-		controls.SubjectVariant.Applied = ran
+		controls.PrivateCopyUnchanged = ran
 		source := &helpSource{controls: controls, serve: func(plan.Array) observe.Run { return help("leaf") }}
 		checks, err := Collect(plan.Plan{Checks: []plan.Check{ch, other}}, source, Options{RunDirectory: t.TempDir()})
 		if err != nil {

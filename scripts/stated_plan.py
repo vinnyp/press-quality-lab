@@ -11,7 +11,7 @@ import jsonschema
 from referencing import Registry, Resource
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 _spec = importlib.util.spec_from_file_location("collection_ids", Path(__file__).with_name("collection_ids.py"))
 ids = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ids)

@@ -24,6 +24,7 @@ func TestOfflineAudit(t *testing.T) {
 }
 
 func TestOfflineAuditMutations(t *testing.T) {
+	run := formRunner(t, 28)
 	for _, tc := range []struct {
 		name, source, want string
 		digest             bool
@@ -57,7 +58,7 @@ func TestOfflineAuditMutations(t *testing.T) {
 		{"cgo", "package main\nimport \"C\"\n", "cgo forbidden", true},
 		{"alias", "package main\nimport e \"os/exec\"\nvar _ = e.Command\n", "unlisted sensitive import os/exec", true},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		run(tc.name, true, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "subject")
 			if err := os.CopyFS(dir, os.DirFS(offlineSource(t))); err != nil {
 				t.Fatal(err)

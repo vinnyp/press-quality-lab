@@ -52,7 +52,7 @@ func TestSteeringScopeRefusals(t *testing.T) {
 					if !ok {
 						t.Fatalf("missing refusal: %v", report)
 					}
-					if entered || code != 2 || refusal["rule"] != "QL1" || refusal["cause"] != "mode_usage" || report["standing"] != "not_determined" || report["host"] != "not_determined" || report["live"] != nil || out.Len() != 0 {
+					if entered || code != 2 || refusal["rule"] != "QL1" || refusal["cause"] != "mode_usage" || report["standing"] != map[bool]any{true: nil, false: "not_determined"}[mode == "offline"] || report["host"] != "not_determined" || report["live"] != nil || out.Len() != 0 {
 						t.Fatalf("code=%d out=%s report=%v", code, out.String(), report)
 					}
 					_, present := report["steering"]

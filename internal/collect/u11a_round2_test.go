@@ -201,7 +201,7 @@ func (s *round2StoreSource) Invoke(k observe.Key, spec observe.Spec, in observe.
 		if spec.StoreControl == nil || !*spec.StoreControl {
 			s.t.Fatal("store comparison control did not detect change")
 		}
-		after, e := throwaway.SnapshotHome(spec.HomePath)
+		after, e := throwaway.SnapshotHomeStandalone(spec.HomePath)
 		if e != nil {
 			s.t.Fatal(e)
 		}

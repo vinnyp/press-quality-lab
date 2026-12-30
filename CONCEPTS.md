@@ -32,7 +32,7 @@ The project's rule, quoted in full: "The judge decides every verdict. Code that 
 
 ### Standing
 
-Whether the macOS release a grade ran on is named or flagged. A named release is on the named list: someone submitted a passing run of the published confinement suite on it, and a maintainer merged it. A flagged release has no active promotion there that matches the binary's version and profiles (QR2), and its result rests only on that machine's self-test. The standing is stored when the grade runs and never worked out again; it changes no verdict. Defined by collection specification 1.1, `docs/specs/conformance-collection-1.1/release-gate.md` QR1 to QR8.
+An earlier term: a grade under collection 2.0 or later records no named or flagged standing. Whether the macOS release a grade ran on is named or flagged. A named release is on the named list: someone submitted a passing run of the published confinement suite on it, and a maintainer merged it. A flagged release has no active promotion there that matches the binary's version and profiles (QR2), and its result rests only on that machine's self-test. The standing is stored when the grade runs and never worked out again; it changes no verdict. Defined by collection specification 1.1, `docs/specs/conformance-collection-1.1/release-gate.md` QR1 to QR8.
 
 ### Named list
 
@@ -97,6 +97,14 @@ A live command or tool whose entry declares `must_not_run`: it changes nothing, 
 The one check that the engine places, always not measured with `no_credit_left`, on a dimension that lost a crediting check to an **exclusion** and has no other crediting check left, so the dimension cannot pass with nothing measured (QL68).
 
 ## Grade modes
+
+### Offline grade
+
+A grade that runs the subject with the user's own privileges, in throwaway homes set by environment only, on Linux or macOS. Nothing stops the subject from using the network or the user's files, so it starts only after an approval, and only the commands the subject file states as local run, apart from a `--help` request to each command. The result says what was not checked. Defined by the conformance collection specification, `docs/specs/conformance/`. The user guide is `docs/offline-checks.md`.
+
+### Rules approval
+
+Whether the owner has approved the set of rules a build holds. The set is identified by a digest of its files, and `docs/specs/approved.json` lists the approved ones. Every result says which rules decided it and whether they are approved; the approval changes no verdict.
 
 ### Live grade
 

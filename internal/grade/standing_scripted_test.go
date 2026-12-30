@@ -3,8 +3,10 @@
 package grade
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"io"
 	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -21,9 +23,23 @@ const currentHost = `{"system":{"kind":"macos","os_version":"X-test.1","os_build
 // QR1: this test checks the clause's behavior.
 func TestScriptedStanding(t *testing.T) {
 	// QR3, QT4: injected standing results and host facts survive the pipeline; changing standing leaves judge input unchanged.
-	recording, err := os.ReadFile("../../" + kitpath.Active + "/behaviour/known-good.json")
+	recording, err := os.ReadFile("../../" + kitpath.Certified + "/behaviour/known-good.json")
 	if err != nil {
 		t.Fatal(err)
+	}
+	sourceCase := filepath.Join("../../", kitpath.Certified, "cases", "case-069")
+	var oracleCase caseassembly.Case
+	if err := caseassembly.Read(filepath.Join(sourceCase, "case.json"), &oracleCase); err != nil {
+		t.Fatal(err)
+	}
+	_, expectedInput, err := caseassembly.OfflineOracle(kitpath.Resolve(".", "."), sourceCase, oracleCase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectedEvidence := map[string]map[string]any{}
+	for _, value := range requireFixtureType[[]any](t, expectedInput["evidence"]) {
+		entry := requireFixtureType[map[string]any](t, value)
+		expectedEvidence[requireFixtureType[string](t, entry["check_id"])] = entry
 	}
 	var namedInput strictjson.Object
 	for _, row := range []struct {
@@ -118,8 +134,9 @@ func TestScriptedStanding(t *testing.T) {
 				}
 				for _, value := range evidence {
 					e := subjectObject(value)
-					if e["outcome"] != "not_observed" || e["reason"] != "network_unverifiable" {
-						t.Fatalf("evidence %v", e)
+					expected, ok := expectedEvidence[stringValue(e["check_id"])]
+					if !ok || e["outcome"] != expected["outcome"] || e["reason"] != expected["reason"] {
+						t.Fatalf("evidence %v; expected %v", e, expected)
 					}
 				}
 			}

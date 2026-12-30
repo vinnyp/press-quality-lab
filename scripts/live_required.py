@@ -1,7 +1,7 @@
 """Independent live required-set mirror for collection 1.4; never evaluates outcomes.
 
 It follows QL43's table, QL66 (the hint check), QL67 and QL68 (what must not run, and the
-gap), and QP23 (the rows a check reads). The subject file may be version 1.1, 1.2, 1.3 or 1.4."""
+gap), and QP23 (the rows a check reads). The subject file may be version 1.1, 1.2, 1.3, 1.4 or 1.5."""
 import argparse
 import copy
 import hashlib
@@ -13,7 +13,7 @@ import jsonschema
 from referencing import Registry, Resource
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 _spec = importlib.util.spec_from_file_location('collection_ids', Path(__file__).with_name('collection_ids.py'))
 ids = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ids)
@@ -24,8 +24,8 @@ def validate(subject):
     registry = Registry().with_resources((s['$id'], Resource.from_contents(s)) for s in schemas)
     schema = ids.load(KIT / 'schema/subject-file.schema.json')
     jsonschema.Draft202012Validator(schema, registry=registry).validate(subject)
-    if subject['subject_file_version'] not in ('1.1', '1.2', '1.3', '1.4') or 'live' not in subject:
-        raise ValueError('a 1.1, 1.2, 1.3 or 1.4 subject with live declarations is required')
+    if subject['subject_file_version'] not in ('1.1', '1.2', '1.3', '1.4', '1.5') or 'live' not in subject:
+        raise ValueError('a 1.1, 1.2, 1.3, 1.4 or 1.5 subject with live declarations is required')
 
 
 # credit-and-routes.md section 2, in the order of its table (QL26's `gaps` follow it).

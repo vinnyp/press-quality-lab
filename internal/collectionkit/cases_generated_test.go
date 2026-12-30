@@ -583,7 +583,7 @@ func (g corpusGenerated) refusalConditions(pre, in map[string]any) map[string]bo
 func TestGeneratedCorpusControls(t *testing.T) {
 	texts := map[string]string{}
 	for _, name := range []string{"collection-rules.md", "collection-contract.md", "live-and-replay.md"} {
-		texts[name] = string(read(t, filepath.Join(kit, name)))
+		texts[name] = string(read(t, filepath.Join(offlineKit, name)))
 	}
 	tags := corpusGeneratedTags(texts["collection-rules.md"], texts["collection-contract.md"], texts["live-and-replay.md"])
 
@@ -619,7 +619,7 @@ func TestGeneratedCorpusControls(t *testing.T) {
 		{"QP23", "exit_codes"}, {"QP23", "byte_bound"}, {"QP23", "store_unchanged"},
 		{"QL9", "byte_bound"},
 	} {
-		t.Run("concerns_"+row.rule+"_"+row.probe, func(t *testing.T) {
+		kitRun(t, "concerns_"+row.rule+"_"+row.probe, func(t *testing.T) {
 			root := scratchCorpus(t)
 			mutateCorpus(t, root, "cases/case-001/case.json", func(v map[string]any) {
 				v["rules"] = []string{row.rule}
@@ -641,12 +641,20 @@ func TestGeneratedCorpusControls(t *testing.T) {
 
 	// Published rows are positive controls; the unrelated scratch case below is
 	// their negative control. Renaming the copied case preserves its treatment.
-	paths, err := filepath.Glob(filepath.Join(kit, "cases", "*", "case.json"))
+	// QT6: offline positive controls use the same sealed rules and recordings.
+	paths, err := filepath.Glob(filepath.Join(offlineKit, "cases/*/case.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	currentLive, err := corpusCurrentLivePaths()
 	if err != nil {
 		t.Fatal(err)
 	}
 	positive := map[string]bool{}
 	for _, path := range paths {
+		if current := currentLive[filepath.Base(filepath.Dir(path))]; current != "" {
+			path = filepath.Join(current, "case.json")
+		}
 		var c corpusCase
 		if err := corpusJSON(path, &c); err != nil {
 			t.Fatal(err)
@@ -659,10 +667,10 @@ func TestGeneratedCorpusControls(t *testing.T) {
 			if !tags[tag] {
 				continue
 			}
-			t.Run("shown_"+tag, func(t *testing.T) {
+			kitRun(t, "shown_"+tag, func(t *testing.T) {
 				c.ID = "case-999"
 				c.Covers = []string{tag}
-				if failures := corpusGeneratedCoverage(kit, filepath.Dir(path), &c, tags); len(failures) != 0 {
+				if failures := corpusGeneratedCoverage(offlineKit, filepath.Dir(path), &c, tags); len(failures) != 0 {
 					t.Fatal(failures)
 				}
 			})
@@ -670,7 +678,7 @@ func TestGeneratedCorpusControls(t *testing.T) {
 		}
 	}
 	for _, tag := range sortedCorpusKeys(tags) {
-		t.Run(tag, func(t *testing.T) {
+		kitRun(t, tag, func(t *testing.T) {
 			root := scratchCorpus(t)
 			if err := os.WriteFile(filepath.Join(root, "live-and-replay.md"), []byte(texts["live-and-replay.md"]), 0600); err != nil {
 				t.Fatal(err)
@@ -688,7 +696,7 @@ func TestGeneratedCorpusControls(t *testing.T) {
 		})
 	}
 	// A focal unobserved check is valid, independently of coverage tags.
-	t.Run("named unobserved", func(t *testing.T) {
+	kitRun(t, "named unobserved", func(t *testing.T) {
 		root := scratchCorpus(t)
 		mutateCorpus(t, root, "cases/case-001/case.json", func(v map[string]any) {
 			corpusMap(corpusMap(v["expect"])["judge_output"])["checks"] = []any{map[string]any{"id": "a", "result": "unobserved"}}
@@ -724,7 +732,7 @@ func TestGeneratedRowControls(t *testing.T) {
 		{"long_argument", "QP18.2", 2, "", false, true, "not_observed", "stream_cut", ""},
 		{"long_argument", "QP18.3", 2, "", false, false, "held", "", ""},
 	} {
-		t.Run(test.row, func(t *testing.T) {
+		kitRun(t, test.row, func(t *testing.T) {
 			argument := "--pql-no-such-flag-7b3e"
 			if test.probe == "long_argument" {
 				argument = strings.Repeat("a", 4096)
@@ -771,7 +779,7 @@ func TestGeneratedRowControls(t *testing.T) {
 		{"destructive false", "none", "missing", "false", true, true},
 		{"independent comparisons", "writes", "true", "malformed", true, true},
 	} {
-		t.Run("hints_"+test.name, func(t *testing.T) {
+		kitRun(t, "hints_"+test.name, func(t *testing.T) {
 			tool := map[string]any{"remote_effect": test.effect, "read_only_hint": reportedHint(test.readOnly), "destructive": test.destructive, "destructive_hint": reportedHint(test.destructiveHint)}
 			g := corpusGenerated{raw: map[string]any{"expect": map[string]any{"report": map[string]any{"listed": map[string]any{"hints": map[string]any{"tools": []any{tool}}}}}}}
 			outcome, failure, want := "held", "", "QL66.3"
@@ -808,7 +816,7 @@ func TestGeneratedRefusalHostControls(t *testing.T) {
 		{"computation variant", true, false, "arm64"},
 		{"unsupported architecture", true, true, "unsupported"},
 	} {
-		t.Run(test.name, func(t *testing.T) {
+		kitRun(t, test.name, func(t *testing.T) {
 			host := map[string]any{"system": map[string]any{"kind": "macos", "arch": test.arch}, "self_test": "passed", "variants": map[string]any{"subject": map[string]any{"applied": test.subject}, "computation": map[string]any{"applied": test.computation}}}
 			rows := (corpusGenerated{}).rows("a", map[string]any{"probe": "refusal"}, map[string]any{"outcome": "not_observed"}, map[string]any{"host": host})
 			if !rows["QP21.1"] {
@@ -841,7 +849,7 @@ func TestGeneratedListedRowControls(t *testing.T) {
 			{"red populated", "not_held", "", "failed", "", []any{float64(2)}, false},
 			{"red unreadable", "not_held", "", "failed", "", []any{"unreadable"}, false},
 		} {
-			t.Run(family+"_"+test.name, func(t *testing.T) {
+			kitRun(t, family+"_"+test.name, func(t *testing.T) {
 				counts := []any{map[string]any{"check_id": "foreign", "rows": "cut"}}
 				for _, count := range test.counts {
 					counts = append(counts, map[string]any{"check_id": "a", "rows": count})
@@ -874,7 +882,7 @@ func TestGeneratedDuplicateHintControls(t *testing.T) {
 					continue
 				}
 				for _, outcome := range []string{"held", "not_held", "not_observed"} {
-					t.Run(fmt.Sprintf("%s_first=%t_aggregate=%t_%s", mode, firstHint, contradicts, outcome), func(t *testing.T) {
+					kitRun(t, fmt.Sprintf("%s_first=%t_aggregate=%t_%s", mode, firstHint, contradicts, outcome), func(t *testing.T) {
 						tool := map[string]any{"remote_effect": "writes", "read_only_hint": firstHint, "contradicts": contradicts}
 						g := corpusGenerated{raw: map[string]any{"expect": map[string]any{"report": map[string]any{"listed": map[string]any{"hints": map[string]any{"tools": []any{tool}}}}}}, causes: map[string]string{"a": ""}}
 						evidence := map[string]any{"outcome": outcome, "failure_kind": ""}
@@ -900,7 +908,7 @@ func TestGeneratedDuplicateHintControls(t *testing.T) {
 
 func TestGeneratedHintCauseControls(t *testing.T) {
 	for _, outcome := range []string{"held", "not_held"} {
-		t.Run(outcome, func(t *testing.T) {
+		kitRun(t, outcome, func(t *testing.T) {
 			tool := map[string]any{"contradicts": outcome == "not_held"}
 			g := corpusGenerated{raw: map[string]any{"expect": map[string]any{"report": map[string]any{"listed": map[string]any{"hints": map[string]any{"tools": []any{tool}}}}}}, causes: map[string]string{}}
 			evidence := map[string]any{"outcome": outcome, "failure_kind": ""}

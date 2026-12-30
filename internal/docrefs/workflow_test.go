@@ -238,6 +238,9 @@ func ciWorkflowProblems(text string) []string {
 		value = strings.TrimSpace(value)
 		// Compare the key as YAML reads it: without the list dash, spaces or quotes.
 		plainKey := strings.Trim(strings.TrimSpace(strings.TrimPrefix(key, "- ")), `"'`)
+		if section == "jobs" && (job == "real-cases-part" || job == "real-cases") && plainKey == "uses" && !regexp.MustCompile(`^[^\s@]+@[0-9a-f]{40}\s+# v\S+$`).MatchString(value) {
+			problems = append(problems, "action pin "+job)
+		}
 		if section == "jobs" && step > 0 && indent >= 6 && plainKey == "continue-on-error" {
 			problems = append(problems, "step continue-on-error "+job)
 		}
@@ -303,27 +306,39 @@ func ciWorkflowProblems(text string) []string {
 			break
 		}
 	}
-	if !equal("jobs", "") || !equal("job", "gate-part", "cases-part", "gate", "cases", "race", "real-runs", "scan") {
+	if !equal("jobs", "") || !equal("job", "gate-part", "cases-part", "gate", "cases", "race", "real-cases-part", "real-cases", "scan") {
 		problems = append(problems, "jobs")
 	}
 	for job, run := range map[string]string{
 		"gate-part":  `GATE_PART="${{ matrix.part }}" ./gate.sh`,
 		"cases-part": `CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh`,
-		"real-runs":  `go test -tags 'scripted real_runs' -run '^TestRealRuns($|Controls$)' -count=1 -timeout=25m -v ./cmd/pql`,
 	} {
 		body := strings.Join(fields["job."+job+".body"], "\n")
 		if strings.Count(body+"\n", "      - run: "+run+"\n") != 1 {
 			problems = append(problems, "job run "+job)
 		}
 	}
+	if strings.Count(strings.Join(fields["job.cases-part.body"], "\n"), "          fetch-depth: 0") != 1 {
+		problems = append(problems, "cases checkout tags")
+	}
 	// The race job is advisory: nothing requires it, and it must still fail red.
 	raceBody := strings.Join(fields["job.race.body"], "\n") + "\n"
 	if !equal("job.race.needs") || strings.Count(raceBody, raceSteps) != 1 {
 		problems = append(problems, "job race")
 	}
-	if !equal("job.real-runs.needs") || !equal("job.real-runs.runs-on", "ubuntu-24.04") || !equal("job.real-runs.timeout-minutes", "30") {
-		problems = append(problems, "job real-runs")
+	if !equal("job.real-cases-part.needs") || !equal("job.real-cases-part.runs-on", "ubuntu-24.04") || !equal("job.real-cases-part.timeout-minutes", "30") {
+		problems = append(problems, "job real-cases-part")
 	}
+	for job, tail := range map[string]string{"real-cases-part": realCasesPartSteps, "real-cases": realCasesSteps} {
+		body := strings.Join(fields["job."+job+".body"], "\n") + "\n"
+		if !strings.HasSuffix(body, tail) {
+			problems = append(problems, "job steps "+job)
+		}
+	}
+	if !equal("job.real-cases.needs", "[real-cases-part]") || !equal("job.real-cases.if", "always()") || !equal("job.real-cases.runs-on", "ubuntu-24.04") || !equal("job.real-cases.timeout-minutes", "30") {
+		problems = append(problems, "job aggregate real-cases")
+	}
+
 	// Exact spellings are required on purpose.
 	for _, job := range fields["job"] {
 		for _, key := range []string{"concurrency", "continue-on-error", "defaults"} {
@@ -331,14 +346,17 @@ func ciWorkflowProblems(text string) []string {
 				problems = append(problems, "job "+key+" "+job)
 			}
 		}
-		if job == "gate-part" || job == "cases-part" || job == "race" {
+		if job == "gate-part" || job == "cases-part" || job == "race" || job == "real-cases-part" {
 			matrix := []string{
 				"      fail-fast: false",
 				"      matrix:",
 				"        part: [lint, test, test-scripted, test-necessity_test, \"test-scripted,necessity_test\"]",
 			}
 			if job == "cases-part" {
-				matrix[2] = "        part: [kits-1, kits-2, corpus-1, corpus-2, corpus-3]"
+				matrix[2] = "        part: [kits-1, kits-2, kits-3, corpus-1, corpus-2, corpus-3, corpus-4]"
+			}
+			if job == "real-cases-part" {
+				matrix[2] = "        part: [1, 2, 3, 4]"
 			}
 			if job == "race" {
 				matrix[2] = "        part: [internal, cmd-scripted, cmd-released]"
@@ -357,8 +375,8 @@ func ciWorkflowProblems(text string) []string {
 			}
 			needs, result := "[gate-part]", "        env:\n          RESULT_0: ${{ needs.gate-part.result }}\n        run: '[[ \"$RESULT_0\" == success ]]'"
 			if job == "cases" {
-				needs = "[cases-part]"
-				result = "        env:\n          RESULT_0: ${{ needs.cases-part.result }}\n        run: '[[ \"$RESULT_0\" == success ]]'"
+				needs = "[cases-part, real-cases]"
+				result = "        env:\n          RESULT_0: ${{ needs.cases-part.result }}\n          RESULT_1: ${{ needs.real-cases.result }}\n        run: '[[ \"$RESULT_0\" == success && \"$RESULT_1\" == success ]]'"
 			}
 			if !equal("job."+job+".needs", needs) {
 				problems = append(problems, "job needs "+job)
@@ -367,7 +385,7 @@ func ciWorkflowProblems(text string) []string {
 			if !strings.HasSuffix(body, "      - name: Require every part to succeed\n"+result) {
 				problems = append(problems, "job result "+job)
 			}
-		} else if !equal("job." + job + ".if") {
+		} else if job != "real-cases" && !equal("job."+job+".if") {
 			problems = append(problems, "job if "+job)
 		}
 		if !equal("job."+job+".first step",
@@ -438,7 +456,7 @@ func TestCIWorkflowControls(t *testing.T) {
 	if got := ciWorkflowProblems(text); len(got) != 0 {
 		t.Fatal(got)
 	}
-	for _, job := range []string{"gate-part", "cases-part", "gate", "cases", "race", "real-runs", "scan"} {
+	for _, job := range []string{"gate-part", "cases-part", "gate", "cases", "race", "real-cases-part", "real-cases", "scan"} {
 		start := strings.Index(text, "  "+job+":\n")
 		end := len(text)
 		if next := regexp.MustCompile("\n  [^ ]").FindStringIndex(text[start+1:]); next != nil {
@@ -468,6 +486,9 @@ func TestCIWorkflowControls(t *testing.T) {
 				if tc.name == "step continue-on-error" {
 					want = append(want, "draft refusal "+job)
 				}
+				if job == "real-cases" && tc.name == "job if" {
+					want = []string{"job aggregate real-cases"}
+				}
 				if tc.name == "first step" {
 					// The inserted step becomes the first, so the real refusal step
 					// is then a later step carrying an if.
@@ -480,10 +501,12 @@ func TestCIWorkflowControls(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ name, old, replacement, problem string }{
-		{"real_runs_command", `go test -tags 'scripted real_runs' -run '^TestRealRuns($|Controls$)' -count=1 -timeout=25m -v ./cmd/pql`, "true", "job run real-runs"},
-		{"real_runs_step_if", "      - run: go mod download\n      - run: go test -tags 'scripted real_runs'", "      - run: go mod download\n        if: false\n      - run: go test -tags 'scripted real_runs'", "step if real-runs"},
+
 		{"gate command", `GATE_PART="${{ matrix.part }}" ./gate.sh`, "true", "job run gate-part"},
 		{"cases_command", `CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh`, "true", "job run cases-part"},
+		{"cases_tags_absent", "          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-go@", "          fetch-depth: 1\n          persist-credentials: false\n      - uses: actions/setup-go@", "cases checkout tags"},
+		{"cases_matrix_kits3_absent", "kits-2, kits-3, corpus-1", "kits-2, corpus-1", "job strategy cases-part"},
+		{"cases_matrix_corpus4_absent", "corpus-3, corpus-4]", "corpus-3]", "job strategy cases-part"},
 		{"cases_matrix_part_absent", "part: [kits-1, kits-2,", "part: [kits-1,", "job strategy cases-part"},
 		{"matrix_part_absent", "part: [lint, test,", "part: [lint,", "job strategy gate-part"},
 		{"gate_fail_fast", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: false", "  gate-part:\n    timeout-minutes: 60\n    strategy:\n      fail-fast: true", "job strategy gate-part"},
@@ -691,5 +714,62 @@ func TestU19QuotedCommand(t *testing.T) {
 		if !reflect.DeepEqual(got, []string{"target command"}) {
 			t.Fatalf("%s: %v", command, got)
 		}
+	}
+}
+
+const realCasesPartSteps = `      - run: go mod download
+      - run: go test -tags real_cases ./cmd/pql -run '^TestRealCases' -count=1 -timeout=25m -v
+        env:
+          PQL_REAL_CASE_PART: ${{ matrix.part }}/4
+          PQL_REAL_CASE_SUMMARY: ${{ runner.temp }}/real-cases-${{ matrix.part }}.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: real-cases-${{ matrix.part }}
+          path: ${{ runner.temp }}/real-cases-${{ matrix.part }}.json
+          if-no-files-found: error
+`
+
+const realCasesSteps = `      - name: Require every part to succeed
+        env:
+          RESULT_0: ${{ needs.real-cases-part.result }}
+        run: '[[ "$RESULT_0" == success ]]'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: real-cases-*
+          path: real-case-summaries
+          merge-multiple: true
+      - run: python3 -I -B scripts/check-inventory.py --root . real-case-summaries/*.json
+`
+
+func TestCIRealCasesControls(t *testing.T) {
+	text := ciWorkflow(t)
+	for _, tc := range []struct{ name, old, replacement, problem string }{
+		{"missing part", "part: [1, 2, 3, 4]", "part: [1, 2, 3]", "job strategy real-cases-part"},
+		{"wrong count", "PQL_REAL_CASE_PART: ${{ matrix.part }}/4", "PQL_REAL_CASE_PART: ${{ matrix.part }}/3", "job steps real-cases-part"},
+		{"test command", "go test -tags real_cases ./cmd/pql -run '^TestRealCases' -count=1 -timeout=25m -v", "true", "job steps real-cases-part"},
+		{"test if", "      - run: go test -tags real_cases", "      - if: false\n        run: go test -tags real_cases", "step if real-cases-part"},
+		{"inventory removed", "      - run: python3 -I -B scripts/check-inventory.py --root . real-case-summaries/*.json\n", "", "job steps real-cases"},
+		{"inventory masked", "scripts/check-inventory.py --root . real-case-summaries/*.json", "scripts/check-inventory.py --root . real-case-summaries/*.json || true", "job steps real-cases"},
+		{"missing dependency", "needs: [real-cases-part]", "needs: []", "job aggregate real-cases"},
+		{"cases missing real-cases dependency", "needs: [cases-part, real-cases]", "needs: [cases-part]", "job needs cases"},
+		{"cases unchecked real-cases result", `run: '[[ "$RESULT_0" == success && "$RESULT_1" == success ]]'`, `run: '[[ "$RESULT_0" == success ]]'`, "job result cases"},
+		{"cases either result", `run: '[[ "$RESULT_0" == success && "$RESULT_1" == success ]]'`, `run: '[[ "$RESULT_0" == success || "$RESULT_1" == success ]]'`, "job result cases"},
+		{"cases skipped accepted", `run: '[[ "$RESULT_0" == success && "$RESULT_1" == success ]]'`, `run: '[[ "$RESULT_0" == success && ( "$RESULT_1" == success || "$RESULT_1" == skipped ) ]]'`, "job result cases"},
+		{"unpinned upload", "cf430e030ddbb5b0abf93d22962f4752f3646cd9", "v7", "job steps real-cases-part"},
+		{"unpinned download", "9000827ccba6bdab643e8b6fd33ac0654aef8333", "v8", "job steps real-cases"},
+		{"masked part result", "needs.real-cases-part.result", "needs.cases-part.result", "job steps real-cases"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if strings.Count(text, tc.old) != 1 {
+				t.Fatal("mutation anchor")
+			}
+			got := ciWorkflowProblems(strings.Replace(text, tc.old, tc.replacement, 1))
+			for _, problem := range got {
+				if problem == tc.problem {
+					return
+				}
+			}
+			t.Fatalf("got %v, want %s", got, tc.problem)
+		})
 	}
 }

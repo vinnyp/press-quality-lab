@@ -1,0 +1,10 @@
+{
+  "name": "find-listing",
+  "check_id": null,
+  "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+  "declared_count": 40,
+  "scored": 0,
+  "errored": 0,
+  "scored_remaining": 40,
+  "replacement_max": 11
+}

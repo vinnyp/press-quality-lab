@@ -56,9 +56,13 @@ func main() {
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 	var result grade.Result
 	jsonReport, malformedJSON := false, false
+	malformedApproval := false
 	for _, arg := range args {
 		if arg == "--" {
 			break
+		}
+		if strings.HasPrefix(arg, "--approve-unconfined=") {
+			malformedApproval = true
 		}
 		if strings.HasPrefix(arg, "--json=") {
 			malformedJSON = true
@@ -85,6 +89,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 			}
 		}
 	}()
+	if malformedApproval {
+		if _, err := io.WriteString(stderr, "--approve-unconfined takes no value\n"); err != nil {
+			return exitSoftware
+		}
+		return exitUsage
+	}
 	maskedOut, maskedErr := masker.Writer(stdout), masker.Writer(stderr)
 	stdout, stderr = maskedOut, maskedErr
 	defer func() {

@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 )
 
-// The sealed 1.0 corpus is the compatibility oracle, including rejected inputs.
-func TestVersionsAgreeOnPublished10(t *testing.T) {
+// The sealed expectations are the compatibility oracle; no old judge is run.
+func TestJudge11MatchesStored10(t *testing.T) {
 	inputs, err := filepath.Glob("../../docs/specs/judge-1.0/cases/*/input.json")
 	if err != nil {
 		t.Fatal(err)
@@ -17,64 +19,127 @@ func TestVersionsAgreeOnPublished10(t *testing.T) {
 		t.Fatalf("case count %d", len(inputs))
 	}
 	for _, path := range inputs {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		old, oldCode := Judge(data)
-		current, currentCode := Judge11(data)
-		// New anchor entries carry the producing version too. Replaced and
-		// carried entries remain unchanged, so normalize only freshly made entries.
-		v, ok := readDocument(current, nil)
-		if !ok {
-			t.Fatalf("%s: invalid output", path)
-		}
-		o := obj(v)
-		if o["rulebook_version"] != "1.1" {
-			t.Fatalf("%s: version %v", path, o["rulebook_version"])
-		}
-		o["rulebook_version"] = "1.0"
-		if o["anchor"] != nil && obj(o["anchor"])["baseline"] != nil {
-			for _, entry := range arr(obj(obj(o["anchor"])["baseline"])["entries"]) {
-				e := obj(entry)
-				input, valid := readDocument(data, nil)
-				if !valid {
-					t.Fatal("invalid corpus input")
-				}
-				// Scope membership is literal from rulebook §3, independently
-				// of the judge's replaced list or scope helper.
-				made := false
-				d := str(e["dimension"])
-				for _, scope := range arr(obj(input)["scope"]) {
-					switch scope {
-					case "conformance":
-						made = made || d != "destructive-guard" && d != "cli-mcp-parity" && d != "steering" && d != "tool-description-efficacy"
-					case "destructive":
-						made = made || d == "destructive-guard"
-					case "steering":
-						made = made || d == "steering"
-					case "compare":
-						made = made || d == "tool-description-efficacy"
-					}
-				}
-				if !made {
-					var original object
-					for _, entry := range arr(obj(obj(input)["baseline"])["entries"]) {
-						if obj(entry)["check_id"] == e["check_id"] {
-							original = obj(entry)
+		t.Run(filepath.Base(filepath.Dir(path)), func(t *testing.T) {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			input, valid := readDocument(data, nil)
+			if valid {
+				for _, c := range maybeArray(maybeObject(input)["required"]) {
+					for _, key := range []string{"not_run", "surface"} {
+						if _, exists := maybeObject(c)[key]; exists {
+							t.Skip("uses a new field")
 						}
 					}
-					if original == nil || !bytes.Equal(write(e), write(original)) {
-						t.Fatalf("%s: carried entry changed: %s", path, write(e))
+				}
+				for _, e := range maybeArray(maybeObject(maybeObject(input)["baseline"])["entries"]) {
+					if maybeObject(e)["rulebook_version"] != "1.0" {
+						t.Skip("baseline uses another version")
 					}
 				}
-				if made && e["rulebook_version"] == "1.1" {
-					e["rulebook_version"] = "1.0"
+			}
+			output, code := Judge(data)
+			value, ok := readDocument(output, nil)
+			if !ok {
+				t.Fatal("invalid output")
+			}
+			actual := maybeObject(value)
+			if actual["rulebook_version"] != "1.1" {
+				t.Fatal("wrong version")
+			}
+			actual["rulebook_version"] = "1.0"
+			for _, e := range maybeArray(maybeObject(maybeObject(actual["anchor"])["baseline"])["entries"]) {
+				if maybeObject(e)["rulebook_version"] == "1.1" {
+					maybeObject(e)["rulebook_version"] = "1.0"
 				}
 			}
-		}
-		if oldCode != currentCode || !bytes.Equal(old, write(o)) {
-			t.Fatalf("%s: versions differ\n1.0 %s\n1.1 %s", path, old, write(o))
-		}
+			data, err = os.ReadFile(filepath.Join(filepath.Dir(path), "case.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			stored, ok := readDocument(data, nil)
+			if !ok {
+				t.Fatal("invalid expectation")
+			}
+			expect := maybeObject(maybeObject(stored)["expect"])
+			if expect["exit_code"] != number(strconv.Itoa(code)) {
+				t.Fatalf("exit %d want %v", code, expect["exit_code"])
+			}
+			compareStored(t, "", expect, actual)
+		})
 	}
+}
+
+// Stored cases select fields and select list entries by their wire identity.
+func compareStored(t *testing.T, path string, want, got any) {
+	t.Helper()
+	if w, ok := want.(object); ok {
+		if a, ok := got.(array); ok {
+			identity := map[string]string{"checks": "id", "dimensions": "dimension", "groups": "group", "comparison.entries": "check_id", "anchor.replaced": "check_id", "anchor.baseline": "check_id"}[path]
+			if identity == "" {
+				t.Fatalf("%s: unexpected list", path)
+			}
+			indexed := object{}
+			for _, entry := range a {
+				indexed[str(maybeObject(entry)[identity])] = entry
+			}
+			for id, expected := range w {
+				actual, exists := indexed[id]
+				if expected == nil {
+					if exists {
+						t.Fatalf("%s.%s: should be absent", path, id)
+					}
+					continue
+				}
+				if !exists {
+					t.Fatalf("%s.%s: missing", path, id)
+				}
+				compareStored(t, path+"."+id, expected, actual)
+			}
+			return
+		}
+		g := maybeObject(got)
+		for key, expected := range w {
+			actual, exists := g[key]
+			if strings.HasSuffix(key, "_count") {
+				items := g[strings.TrimSuffix(key, "_count")]
+				if key == "baseline_count" {
+					items = maybeObject(g["baseline"])["entries"]
+				}
+				actual = number(strconv.Itoa(len(maybeArray(items))))
+				exists = true
+			}
+			next := key
+			if path != "" {
+				next = path + "." + key
+			}
+			if next == "anchor.baseline" && expected != nil {
+				actual = maybeObject(actual)["entries"]
+			}
+			if !exists {
+				t.Fatalf("%s: missing", next)
+			}
+			compareStored(t, next, expected, actual)
+		}
+		return
+	}
+	if !bytes.Equal(write(want), write(got)) {
+		t.Fatalf("%s: got %s want %s", path, write(got), write(want))
+	}
+}
+
+func maybeObject(v any) object {
+	o, ok := v.(object)
+	if !ok {
+		return nil
+	}
+	return o
+}
+func maybeArray(v any) array {
+	a, ok := v.(array)
+	if !ok {
+		return nil
+	}
+	return a
 }

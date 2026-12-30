@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/agent"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
@@ -21,8 +20,8 @@ import (
 func TestClaudeLaunchScan(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "stream"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	controls := []string{launchInitialize, launchStatus, launchUsage}
 	t.Run("TokenAndEnvironment", func(t *testing.T) {
 		f := newClaudeLaunchFixture(t, binary, helper, "serve", controls)

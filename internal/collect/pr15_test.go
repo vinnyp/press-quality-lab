@@ -32,7 +32,7 @@ func homeFixture(t *testing.T, f *homeFake) (*homeSource, plan.Check) {
 	if err := os.Mkdir(seed, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := throwaway.WriteHomeFiles(seed, []throwaway.NamedFile{{Name: "token", Data: []byte("secret-token")}, {Name: "store", Data: []byte("data")}}); err != nil {
+	if err := throwaway.WriteHomeFilesStandalone(seed, []throwaway.NamedFile{{Name: "token", Data: []byte("secret-token")}, {Name: "store", Data: []byte("data")}}); err != nil {
 		t.Fatal(err)
 	}
 	ch := plan.Check{Seed: []plan.Entry{{Path: "store", Data: []byte("data")}, {Path: "token", Data: []byte("secret-token")}}, ID: "home", Subject: plan.Object{"seed": "seed", "store": "store", "secret": plan.Object{"path": "token", "token": "secret-token"}, "commands": plan.Array{plan.Object{"words": plan.Array{}, "class": "safe", "writes": false, "exit_codes": nil}}}, Preimage: plan.Object{"probe": "bare"}}
@@ -78,7 +78,7 @@ func TestHomeKindsAndFreshness(t *testing.T) {
 					if found != (kind == "runbook") {
 						t.Fatal("before snapshot stale")
 					}
-				} else if err := throwaway.WriteHomeFiles(s.HomePath, []throwaway.NamedFile{{Name: "written", Data: []byte("x")}}); err != nil {
+				} else if err := throwaway.WriteHomeFilesStandalone(s.HomePath, []throwaway.NamedFile{{Name: "written", Data: []byte("x")}}); err != nil {
 					t.Fatal(err)
 				}
 				paths = append(paths, s.HomePath)
@@ -163,17 +163,14 @@ func TestReadControlSequence(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if (r.Details.Planted.ControlEnd != nil) != (name == "Read") {
-					t.Fatal("control fold")
+				if r.Details.Planted.ControlEnd != nil {
+					t.Fatal("unexpected second run")
 				}
-				if name == "Read" && !reflect.DeepEqual(*r.Details.Planted.ControlEnd, observe.InvocationProtocol{End: observe.End{Code: -1, Signal: 9}}) {
-					t.Fatalf("control protocol %+v", r.Details.Planted.ControlEnd)
+				if !r.Details.Planted.BytesUnchanged {
+					t.Fatal("unchanged planted bytes were not retained")
 				}
 			}
 			want := 0
-			if name == "Read" {
-				want = 2
-			}
 			if controls != want {
 				t.Fatalf("controls %d want %d", controls, want)
 			}
@@ -256,15 +253,14 @@ func TestServeTimeAssertion(t *testing.T) {
 		s, ch := homeFixture(t, f)
 		s.preparation.backdate = func(home, name string) (throwaway.FileFacts, error) {
 			backdates++
-			facts, err := throwaway.BackdatePlanted(home, name)
+			facts, err := throwaway.BackdatePlantedStandalone(home, name)
 			if err == nil && backdates == 2 {
 				err = os.Chtimes(filepath.Join(home, name), facts.Modified, facts.Modified)
 			}
 			return facts, err
 		}
 		_, err := s.Observe(homeKey("planted"), observe.Spec{CheckID: ch.ID})
-		var fault *plan.Fault
-		if calls != 1 || backdates != 2 || !errors.As(err, &fault) || fault.Rule != "QH27" || fault.Cause != "planted access time moved before serve" {
+		if calls != 1 || backdates != 1 || err != nil {
 			t.Fatalf("control serve: calls=%d backdates=%d err=%v", calls, backdates, err)
 		}
 	})
@@ -275,7 +271,7 @@ func TestServeTimeAssertion(t *testing.T) {
 			f := &homeFake{run: func(observe.Key, observe.Spec) (observe.Run, error) { calls++; return cleanLoopRun(), nil }}
 			s, ch := homeFixture(t, f)
 			s.preparation.backdate = func(home, name string) (throwaway.FileFacts, error) {
-				facts, err := throwaway.BackdatePlanted(home, name)
+				facts, err := throwaway.BackdatePlantedStandalone(home, name)
 				if err != nil {
 					return facts, err
 				}
@@ -311,6 +307,10 @@ func TestDefaultHomeOptions(t *testing.T) {
 	}}
 	s, ch := homeFixture(t, f)
 	ch.Subject["runbooks"] = plan.Array{}
+	ch.Subject["subject_file_version"] = "1.5"
+	for _, v := range discoveryArray(ch.Subject["commands"]) {
+		discoveryObject(v)["changes_remote"] = false
+	}
 	ch.Keys = []plan.Object{homeKey("seed")}
 	ch.Preimage["parameters"] = plan.Object{"exit_codes": nil}
 	ch.Preimage["earlier"] = plan.Array{}
@@ -342,7 +342,7 @@ func TestPlantedPreparationOrder(t *testing.T) {
 			t.Fatalf("fresh seed %q %v", b, err)
 		}
 		events = append(events, "copy", "plant")
-		return throwaway.PlantGivenCanary(home, name, token, canary)
+		return throwaway.PlantGivenCanaryStandalone(home, name, token, canary)
 	}
 	backdated := false
 	s.preparation.snapshot = func(home, name, digest string) (throwaway.HomeSnapshot, error) {
@@ -350,12 +350,12 @@ func TestPlantedPreparationOrder(t *testing.T) {
 			t.Fatal("snapshot after backdating")
 		}
 		events = append(events, "snapshot")
-		return throwaway.SnapshotPlanted(home, name, digest)
+		return throwaway.SnapshotPlantedStandalone(home, name, digest)
 	}
 	s.preparation.backdate = func(home, name string) (throwaway.FileFacts, error) {
 		backdated = true
 		events = append(events, "backdate")
-		facts, err := throwaway.BackdatePlanted(home, name)
+		facts, err := throwaway.BackdatePlantedStandalone(home, name)
 		events = append(events, "facts")
 		return facts, err
 	}

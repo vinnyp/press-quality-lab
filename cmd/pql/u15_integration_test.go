@@ -10,6 +10,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/relaywire"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
+	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 	"os"
 	"path/filepath"
 	"testing"
@@ -74,7 +75,7 @@ func TestMCPLeakStarts(t *testing.T) {
 }
 
 func TestMCPHomeAfterTeardown(t *testing.T) {
-	home := t.TempDir()
+	workspace, home := keyLeakTestHome(t)
 	supplied := "pql-synthetic-supplied-value"
 	cfg := relaywire.Config{Credentials: []relaywire.Credential{{Env: "SUPPLIED", Secret: true, Values: []string{supplied}}}}
 	collector := newKeyLeakCollector(cfg, livemask.New([]livemask.Credential{{Value: supplied, Secret: true}}, nil).Subset([]string{supplied}))
@@ -84,7 +85,7 @@ func TestMCPHomeAfterTeardown(t *testing.T) {
 	}
 	start := plan.ServerStartKey(nil, "mcp", 1)
 	session := &liveMCPSession{client: &mcp.Client{}}
-	source := &liveCommandSource{config: cfg, store: store, keyLeaks: collector, p: grade.Planned{Subject: subject.File{"live": plan.Object{}}}, mcpSessions: map[string]*liveMCPSession{mcpID(start): session}}
+	source := &liveCommandSource{process: unconfined.Source{Workspace: workspace}, config: cfg, store: store, keyLeaks: collector, p: grade.Planned{Subject: subject.File{"live": plan.Object{}}}, mcpSessions: map[string]*liveMCPSession{mcpID(start): session}}
 	spec := observe.Spec{HomePath: home}
 	if err = os.WriteFile(filepath.Join(home, "transient"), []byte(supplied), 0600); err != nil {
 		t.Fatal(err)

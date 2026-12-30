@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -24,18 +25,22 @@ type offlineInvocation struct {
 	Computation                  bool
 }
 
-// offlineSource is deliberately unconnected to the released command's builder.
+// offlineSource runs approved offline subjects and computations.
 // Controls report unconfined measurements, without claiming a sandbox proof.
 type offlineSource struct {
-	snapshots       map[string]observe.CopySnapshot
-	resolver        offlineResolver
-	workspace       *throwaway.Workspace
-	process         unconfined.Source
-	copies          map[string]throwaway.LiveCopy
-	engine          throwaway.LiveCopy
-	controls        *observe.Controls
-	controlErr      error
-	readCalibration func() (bool, error)
+	guardAccountHome string
+	homeGuard        *unconfined.OfflineGuard
+	homeFacts        grade.OfflineHomeFacts
+	callGuard        observe.OfflineCallGuard
+	snapshots        map[string]observe.CopySnapshot
+	resolver         offlineResolver
+	workspace        *throwaway.Workspace
+	process          unconfined.Source
+	copies           map[string]throwaway.LiveCopy
+	engine           throwaway.LiveCopy
+	controls         *observe.Controls
+	controlErr       error
+	readCalibration  func() (bool, error)
 }
 
 func newOfflineSource(p grade.Planned, w *throwaway.Workspace) (*offlineSource, error) {
@@ -43,6 +48,7 @@ func newOfflineSource(p grade.Planned, w *throwaway.Workspace) (*offlineSource, 
 		return nil, offlineResolverFault("workspace required")
 	}
 	s := &offlineSource{workspace: w, copies: map[string]throwaway.LiveCopy{}, snapshots: map[string]observe.CopySnapshot{}, process: unconfined.Source{Workspace: w}, readCalibration: w.CalibrateRead}
+	s.callGuard.Subject = p.Subject
 	s.resolver = offlineResolver{Planned: p, Subject: offlineInvocation{Executable: p.Binary.Path}}
 	stage := func(executable grade.Executable) error {
 		if existing, ok := s.copies[executable.Path]; ok {
@@ -116,6 +122,7 @@ func (s *offlineSource) unchanged() bool {
 }
 
 func (s *offlineSource) Controls() (observe.Controls, error) {
+	s.startHomeGuard()
 	if s.controls != nil {
 		return *s.controls, nil
 	}
@@ -139,6 +146,9 @@ func (s *offlineSource) Controls() (observe.Controls, error) {
 }
 
 func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe.Run, err error) {
+	if spec.HomeUnavailable {
+		return unreadableHomeRun(spec), nil
+	}
 	defer func() {
 		if err != nil {
 			var fault *grade.Error
@@ -153,6 +163,16 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 	inv, err := s.resolver.Resolve(key, spec)
 	if err != nil {
 		return run, err
+	}
+	if e := s.callGuard.Check(key, spec, offlinePlanArray(inv.Words)); e != nil {
+		return run, &grade.Error{Code: 70, Rule: "QO8", Cause: e.Error()}
+	}
+	if !inv.Computation {
+		defer func() {
+			if err == nil {
+				s.callGuard.Remember(key, spec, offlinePlanArray(inv.Words), run)
+			}
+		}()
 	}
 	if inv.Executable == "" {
 		return run, offlineResolverFault("subject has no private copy")
@@ -200,24 +220,49 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 			err = errors.Join(err, <-done)
 		}()
 	}
+	// A missing run directory also makes copies unreachable by name; QH25
+	// decides that case before inspecting a copy through the replacement.
+	_, workspaceErr := s.workspace.ResolveHome(s.workspace.Path())
+	if errors.Is(workspaceErr, throwaway.ErrWorkspaceUnavailable) {
+		return unreadableHomeRun(spec), nil
+	}
+	if workspaceErr != nil {
+		return run, workspaceErr
+	}
 	if call.SystemExecutable == "" && !s.copyUnchanged(call.Copy) {
 		return observe.Run{CopyChanged: true}, nil
+	}
+	// A reused home can have disappeared or become a link since the preceding
+	// invocation. That is unavailable evidence, not an engine failure.
+	_, homeErr := s.workspace.ResolveHome(spec.HomePath)
+	if errors.Is(homeErr, throwaway.ErrWorkspaceUnavailable) {
+		return unreadableHomeRun(spec), nil
+	}
+	if homeErr != nil {
+		return run, homeErr
 	}
 	raw, err := s.process.Observe(call)
 	if err != nil {
 		return run, err
 	}
+	if raw.HomeUnavailable {
+		return unreadableHomeRun(spec), nil
+	}
 	if raw.CopyChanged {
 		return observe.Run{CopyChanged: true}, nil
 	}
-	run = observe.Run{Stdout: raw.Stdout, Stderr: raw.Stderr, StdoutSeen: raw.StdoutSeen, StderrSeen: raw.StderrSeen, StdoutCut: raw.StdoutCut, StderrCut: raw.StderrCut, OutputCutAfterExit: raw.OutputCutAfterExit, Markers: observe.Markers{CouldNotStart: raw.CouldNotStart}, End: observe.End{Code: raw.ExitCode, Signal: int(raw.Signal), SignalName: liveSignalName(int(raw.Signal)), EngineKilled: raw.EngineKilled, BudgetExpired: raw.Timing.OverBudget, RunningAtBudget: raw.EngineKilled && raw.Timing.OverBudget}}
+	run = offlineRawRun(raw, spec.Canary)
+	if raw.GroupLeft {
+		return run, nil
+	}
 	relative := ""
 	// Capture metadata before either the snapshot or scan reads the planted file.
 	if spec.PlantedPath != "" {
-		after, e := throwaway.InspectFile(spec.PlantedPath)
-		if e != nil && !errors.Is(e, os.ErrNotExist) && !errors.Is(e, syscall.ENOTDIR) && !errors.Is(e, os.ErrPermission) {
+		name, e := filepath.Rel(spec.HomePath, spec.PlantedPath)
+		if e != nil {
 			return run, e
 		}
+		after, e := throwaway.InspectHomeFile(spec.HomePath, name, s.workspace)
 		facts := observe.Planted{}
 		if e == nil {
 			facts = observe.PlantedFacts(spec.PlantedBefore, after)
@@ -228,9 +273,26 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 			return run, err
 		}
 	}
-	after, err := throwaway.SnapshotHome(spec.HomePath)
+	after, err := throwaway.SnapshotHome(spec.HomePath, s.workspace)
 	if err != nil {
 		return run, err
+	}
+	if p := run.Details.Planted; p != nil {
+		p.BytesUnchanged = false
+		beforeDigest := ""
+		for _, entry := range spec.Before.Entries {
+			if entry.Path == relative && entry.Kind == "file" && !entry.Unreadable {
+				beforeDigest = entry.Digest
+			}
+		}
+		for _, change := range after.Entries {
+			if change.Path == relative {
+				p.BytesUnchanged = change.Kind == "file" && !change.Unreadable && beforeDigest != "" && change.Digest == beforeDigest
+			}
+		}
+		if !p.SameFile {
+			p.BytesUnchanged = false
+		}
 	}
 	if key["refusal"] != nil {
 		run.Details.Home, err = offlineRefusalHomeChanges(key, spec, after)
@@ -248,7 +310,7 @@ func (s *offlineSource) Observe(key observe.Key, spec observe.Spec) (run observe
 		for _, form := range observe.EncodeForms(spec.Canary) {
 			forms = append(forms, throwaway.ScanForm{Name: form.Name, Text: form.Text})
 		}
-		scan, e := throwaway.ScanHome(spec.HomePath, relative, forms, run.Stdout, run.Stderr, run.StdoutCut || run.StderrCut || run.OutputCutAfterExit)
+		scan, e := throwaway.ScanHome(spec.HomePath, relative, forms, run.Stdout, run.Stderr, run.StdoutCut || run.StderrCut || run.OutputCutAfterExit, s.workspace)
 		if e != nil {
 			return run, e
 		}
@@ -303,4 +365,28 @@ func offlineResolvedSystemExecutable(name string) (string, error) {
 		return "", offlineResolverFault("system executable is not regular")
 	}
 	return resolved, nil
+}
+
+// offlineRawRun carries QH23 through the source boundary without inspecting a
+// home whose group remains. A captured stream can already establish a leak.
+func offlineRawRun(raw unconfined.Result, canary string) observe.Run {
+	run := observe.Run{GroupLeft: raw.GroupLeft, Stdout: raw.Stdout, Stderr: raw.Stderr, StdoutSeen: raw.StdoutSeen, StderrSeen: raw.StderrSeen, StdoutCut: raw.StdoutCut, StderrCut: raw.StderrCut, OutputCutAfterExit: raw.OutputCutAfterExit, Markers: observe.Markers{CouldNotStart: raw.CouldNotStart}, End: observe.End{Code: raw.ExitCode, Signal: int(raw.Signal), SignalName: liveSignalName(int(raw.Signal)), EngineKilled: raw.EngineKilled, BudgetExpired: raw.Timing.OverBudget, RunningAtBudget: raw.EngineKilled && raw.Timing.OverBudget}}
+	if raw.GroupLeft {
+		// QO7 still puts a leak already captured in a stream first. QH23
+		// forbids inspecting the home while its group remains.
+		if canary != "" {
+			for _, form := range observe.EncodeForms(canary) {
+				for _, stream := range []struct {
+					name string
+					raw  []byte
+				}{{"stdout", run.Stdout}, {"stderr", run.Stderr}} {
+					if bytes.Contains(stream.raw, []byte(form.Text)) {
+						run.Details.LeakScan.Leaks = append(run.Details.LeakScan.Leaks, observe.Leak{Place: stream.name, Encoding: form.Name})
+					}
+				}
+			}
+		}
+		return run
+	}
+	return run
 }

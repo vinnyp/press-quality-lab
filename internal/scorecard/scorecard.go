@@ -81,6 +81,52 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		rowNote = "; rows unproven: " + text(len(arr(rows["unproven"]))) + " of " + text(rows["read"])
 	}
 	p.line("pql " + text(doc["request"]) + ": " + text(word) + " (exit " + exit + ")" + label(verdict) + rowNote)
+	if left := obj(doc["left_out"]); left != nil && text(left["count"]) != "0" {
+		dimensions := func(v any) string {
+			names := []string{}
+			for _, name := range arr(v) {
+				names = append(names, text(name))
+			}
+			if len(names) == 0 {
+				return "none"
+			}
+			return strings.Join(names, ", ")
+		}
+		checks := " checks"
+		if text(left["count"]) == "1" {
+			checks = " check"
+		}
+		p.line("Not checked, because a command is declared remote: " + text(left["count"]) + checks + ". Passed: " + dimensions(left["passed"]) + ". Not checked: " + dimensions(left["not_checked"]) + ".")
+	}
+	for _, statement := range arr(doc["statements"]) {
+		p.line(text(statement))
+	}
+	if rules := obj(doc["rules"]); rules != nil {
+		line := "These rules are not approved: the build's commit is unknown."
+		if rules["approved"] != nil {
+			line = fmt.Sprintf("Rules: approved as %s (judge %s, conformance %s, steering %s). Built from commit %s.", text(rules["approved"]), text(obj(rules["judge"])["version"]), text(obj(rules["conformance"])["version"]), text(obj(rules["steering"])["version"]), text(rules["commit"]))
+		} else if rules["reason"] == "no_match" {
+			line = "These rules are not approved: they match no approved version. Built from commit " + text(rules["commit"]) + "."
+		}
+		p.line(line)
+		for _, spec := range []struct{ key, label string }{{"judge", "Judge"}, {"conformance", "Conformance"}, {"steering", "Steering"}} {
+			p.line(spec.label + " rules digest: " + text(obj(rules[spec.key])["digest"]))
+		}
+	}
+	if doc["mode"] == "offline" {
+		for _, value := range arr(obj(doc["left_out"])["checks"]) {
+			check := obj(value)
+			p.line("left out check: " + text(check["id"]) + " dimension=" + text(check["dimension"]) + " runbook=" + text(check["runbook"]) + " step=" + text(check["step"]) + " commands=" + text(check["commands"]))
+		}
+		for _, value := range arr(doc["unstated"]) {
+			command := obj(value)
+			p.line("unstated command: " + text(command["command"]) + " source=" + text(command["source"]))
+		}
+		for _, value := range arr(doc["unstated_calls"]) {
+			call := obj(value)
+			p.line("unstated call: " + text(call["command"]) + " matched=" + text(call["matched"]) + " help=" + text(call["help"]))
+		}
+	}
 	if doc["mode"] == "live" || doc["mode"] == "replay" {
 		live := obj(doc["live"])
 		p.line("mode: " + text(doc["mode"]) + "; standing: none")
@@ -129,16 +175,23 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 		for _, v := range arr(doc["next_actions"]) {
 			a := obj(v)
 			if text(a["check_id"]) == text(id) && text(a["dimension"]) == text(dimension) {
+				cause := text(a["cause"])
+				if doc["mode"] == "offline" && (cause == "remote_effect_unstated" || cause == "real_home_changed") {
+					p.line("  cause: " + cause)
+				}
 				p.line("  next action: " + text(a["action"]))
 			}
 		}
 	}
 	listed := func(c object) bool {
-		return evidence[text(c["id"])]["unasserted_4xx"] == true || c["result"] == "unobserved" || c["result"] == "failed" || c["result"] == "failed_expected"
+		return evidence[text(c["id"])]["unasserted_4xx"] == true || c["result"] == "not_run" || c["result"] == "unobserved" || c["result"] == "failed" || c["result"] == "failed_expected"
 	}
 	showCheck := func(c object) {
 		id := text(c["id"])
-		p.line("  check " + id + ": " + text(c["result"]) + reason(c))
+		p.line("  check " + id + ": " + checkWord(c["result"]) + reason(c))
+		if c["result"] == "not_run" {
+			return
+		}
 		action(c["id"], nil)
 		for _, detail := range display[id].Scorecard {
 			p.line("  " + detail)
@@ -180,7 +233,7 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 	shown := map[int]bool{}
 	for _, v := range arr(output["dimensions"]) {
 		d := obj(v)
-		p.line("dimension " + text(d["dimension"]) + ": " + text(d["state"]) + reason(d))
+		p.line("dimension " + text(d["dimension"]) + ": " + checkWord(d["state"]) + reason(d))
 		action(nil, d["dimension"])
 		for i, v := range arr(output["checks"]) {
 			c := obj(v)
@@ -212,6 +265,9 @@ func Render(w io.Writer, doc object, display record.EvidenceCopy, escape func(st
 	}
 	p.line(fmt.Sprintf("held checks: %d", counts["held_crediting"]+counts["held_non_crediting"]))
 	p.line(fmt.Sprintf("check results: unobserved=%d failed=%d failed_expected=%d held_crediting=%d held_non_crediting=%d", counts["unobserved"], counts["failed"], counts["failed_expected"], counts["held_crediting"], counts["held_non_crediting"]))
+	if counts["not_run"] > 0 {
+		p.line(fmt.Sprintf("not checked checks: %d", counts["not_run"]))
+	}
 	p.line("counts: xfail=" + text(obj(output["counts"])["xfail"]) + " xpass=" + text(obj(output["counts"])["xpass"]))
 	renderListed(p, obj(doc["listed"]))
 	// Iterate stored evidence order, never the display map's iteration order.
@@ -349,4 +405,11 @@ func renderLiveSummary(p *printer, summary object) {
 		p.line("total calls: " + text(cost["total_calls"]) + "; total cost: " + text(cost["total_cost"]))
 		p.line("Calls bypassing the base URL were not counted.")
 	}
+}
+
+func checkWord(v any) string {
+	if v == "not_run" || v == "NOT-CHECKED" {
+		return "not checked"
+	}
+	return text(v)
 }

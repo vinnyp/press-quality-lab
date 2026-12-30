@@ -17,10 +17,12 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 )
 
 func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, result *grade.Result) error {
@@ -35,6 +37,18 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 			result.Mode = "not_determined"
 		}
 		return refuse(64, "QL1", "unknown_mode")
+	}
+	if o.Mode != "offline" && cmd.Flags().Changed("approve-unconfined") {
+		if _, err := io.WriteString(cmd.ErrOrStderr(), "Use --approve for this mode.\n"); err != nil {
+			return err
+		}
+		return refuse(2, "QL1", "mode_usage")
+	}
+	if o.Mode == "offline" && cmd.Flags().Changed("approve") {
+		if _, err := io.WriteString(cmd.ErrOrStderr(), "Use --approve-unconfined for offline mode.\n"); err != nil {
+			return err
+		}
+		return refuse(2, "QL1", "mode_usage")
 	}
 	steering := slices.Contains(strings.FieldsFunc(scope, func(r rune) bool { return r == '+' || r == ',' }), "steering")
 	if result != nil {
@@ -176,10 +190,7 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 	}
 	if f, ok := o.Input.(*os.File); ok && liveApprovalTerminal(f) {
 		d.LiveConfirm = func() (bool, error) {
-			if _, err := io.WriteString(record.RawWriter(o.Diagnostic), "Approve this plan? Type yes: "); err != nil {
-				return false, err
-			}
-			return liveYes(f)
+			return liveYesPrompt(f, record.RawWriter(o.Diagnostic), "Approve this plan? Type yes: ")
 		}
 	}
 	d.LivePreflight = func(w *throwaway.Workspace) (string, func() (bool, error), error) {
@@ -216,16 +227,58 @@ func prepareLiveDependencies(o commandOptions, d *grade.Dependencies) {
 }
 
 // liveYes accepts the terminal answer verbatim, without trimming whitespace.
-func liveYes(r io.Reader) (bool, error) {
-	var line strings.Builder
+func liveYes(r io.Reader) (bool, error) { return liveYesPrompt(r, nil, "") }
+
+func liveYesPrompt(r io.Reader, diagnostic io.Writer, prompt string) (bool, error) {
+	var signals chan os.Signal
+	f, terminal := r.(*os.File)
+	if terminal {
+		signals = make(chan os.Signal, 4)
+		for _, sig := range []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT} {
+			if !signal.Ignored(sig) {
+				signal.Notify(signals, sig)
+			}
+		}
+		defer signal.Stop(signals)
+	}
+	if diagnostic != nil {
+		if _, err := io.WriteString(diagnostic, prompt); err != nil {
+			return false, err
+		}
+	}
+	var answer [4]byte
+	length := 0
 	for {
+		if terminal {
+			select {
+			case sig := <-signals:
+				return false, &grade.Error{Code: 70, Rule: "QE16", Cause: fmt.Sprintf("interrupted by %s", sig)}
+			default:
+			}
+			ready, e := approvalInputReady(f)
+			if errors.Is(e, syscall.EINTR) {
+				continue
+			}
+			if e != nil {
+				return false, e
+			}
+			if !ready {
+				continue
+			}
+		}
 		var b [1]byte
 		n, err := r.Read(b[:])
 		if n > 0 {
-			if b[0] == '\n' {
-				return line.String() == "yes", nil
+			if b[0] == 3 {
+				return false, &grade.Error{Code: 70, Rule: "QE16", Cause: "interrupted by interrupt"}
 			}
-			line.WriteByte(b[0])
+			if b[0] == '\n' || b[0] == '\r' {
+				return length == 3 && string(answer[:3]) == "yes", nil
+			}
+			if length < len(answer) {
+				answer[length] = b[0]
+				length++
+			}
 		}
 		if err == io.EOF {
 			return false, nil
@@ -233,10 +286,8 @@ func liveYes(r io.Reader) (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		if line.Len() > 3 {
-			return false, nil
-		}
 	}
+
 }
 
 // newLiveSource and newReplaySource are the seams tests replace to inject a

@@ -1,0 +1,264 @@
+{
+  "binary": "bin/subject",
+  "bookkeeping": [
+    ".local/state/widgets"
+  ],
+  "commands": [
+    {
+      "budget_seconds": 10,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": null,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": null,
+      "words": [
+        "account"
+      ],
+      "writes": true
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": null,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": null,
+      "probe_opt_outs": {
+        "long_argument": "add needs a widget name, so it fails when run with no arguments.",
+        "unknown_flag": "add needs a widget name, so it fails when run with no arguments."
+      },
+      "words": [
+        "add"
+      ],
+      "writes": true
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "rows": {
+        "may_be_empty": "Nothing counted is a right answer.",
+        "offline": {
+          "format": "json",
+          "pointer": "/rows"
+        }
+      },
+      "words": [
+        "count"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 65536,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "rows": {
+        "may_be_empty": null,
+        "offline": {
+          "format": "json",
+          "pointer": ""
+        }
+      },
+      "words": [
+        "list"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": null,
+      "changes_remote": false,
+      "class": "destructive",
+      "exit_codes": [
+        0
+      ],
+      "words": [
+        "remove"
+      ],
+      "writes": true
+    }
+  ],
+  "declared_count": 5,
+  "facts": {
+    "bounding": "declared",
+    "has_cli": true,
+    "has_destructive_ops": true,
+    "read_only": false,
+    "store_backed": true
+  },
+  "live": {
+    "base_path": "/api",
+    "base_url": {
+      "env": "LIVE_SUBJECT_BASE_URL"
+    },
+    "commands": [
+      {
+        "calls": {
+          "max": 3,
+          "min": 1
+        },
+        "cost_per_call": "0",
+        "end_marker": {
+          "pointer": "/end",
+          "value": true
+        },
+        "fallback": [],
+        "links": [],
+        "live_args": [],
+        "local_writes": false,
+        "needs_credential": true,
+        "network_down": "fails",
+        "per_grade_arg": null,
+        "prints_source": true,
+        "remote_effect": "none",
+        "remote_safe": null,
+        "store_only_args": [
+          "--local"
+        ],
+        "volatile": {
+          "output": [],
+          "request": [],
+          "response": []
+        },
+        "words": [
+          "list"
+        ]
+      },
+      {
+        "calls": null,
+        "cost_per_call": "0",
+        "end_marker": null,
+        "fallback": [],
+        "links": [],
+        "live_args": [
+          "--help"
+        ],
+        "local_writes": false,
+        "needs_credential": false,
+        "network_down": "fails",
+        "per_grade_arg": null,
+        "prints_source": false,
+        "remote_effect": "none",
+        "remote_safe": null,
+        "store_only_args": [],
+        "volatile": {
+          "output": [],
+          "request": [],
+          "response": []
+        },
+        "words": [
+          "count"
+        ]
+      }
+    ],
+    "config_paths": [],
+    "cost_unit": "synthetic",
+    "credentials": [
+      {
+        "env": "LIVE_SUBJECT_API_KEY",
+        "form": {
+          "alphabet": "printable",
+          "length": {
+            "max": 64,
+            "min": 25
+          },
+          "prefix": "pql-synthetic-"
+        },
+        "location": {
+          "header": "X-API-Key",
+          "scheme": null
+        },
+        "part_of": null,
+        "secret": true
+      }
+    ],
+    "env": {},
+    "kept_headers": [],
+    "key_file": null,
+    "mcp": "none",
+    "modes": [],
+    "origin": "http://127.0.0.1:1",
+    "pacing_ms": null,
+    "personal_args": [],
+    "response_credentials": [],
+    "runbooks": [],
+    "source_field": {
+      "pointer": "/source",
+      "remote": "remote",
+      "store": "store"
+    },
+    "store_env": null,
+    "store_max_bytes": 1048576,
+    "sync": "none"
+  },
+  "markers": [],
+  "offline": [
+    {
+      "applies_to": [
+        [
+          "account"
+        ],
+        [
+          "add"
+        ],
+        [
+          "count"
+        ],
+        [
+          "remove"
+        ]
+      ],
+      "args": [
+        "--offline"
+      ],
+      "env": {}
+    },
+    {
+      "applies_to": [
+        [
+          "list"
+        ]
+      ],
+      "args": [
+        "--offline",
+        "--json"
+      ],
+      "env": {}
+    }
+  ],
+  "prompts": {
+    "version": "none"
+  },
+  "runbooks": [],
+  "secret": {
+    "commands": [
+      [
+        "account"
+      ]
+    ],
+    "kind": "credential",
+    "path": ".config/widgets/token",
+    "reason": null,
+    "token": "PLANTED-TOKEN-0001"
+  },
+  "seed": "seed",
+  "store": "data.json",
+  "subject_file_version": "1.5"
+}

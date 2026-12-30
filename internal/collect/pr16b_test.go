@@ -11,7 +11,7 @@ import (
 
 func TestMarkerlessSharedKey(t *testing.T) {
 	// QH6: both checks sharing a markerless key are network_unverifiable.
-	subject := plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{}, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}, "budget_seconds": strictjson.Number("10"), "byte_bound": strictjson.Number("100")}}, "runbooks": plan.Array{}, "offline": plan.Array{}, "bookkeeping": plan.Array{}, "seed": nil, "store": nil, "secret": nil, "declared_count": strictjson.Number("0")}
+	subject := plan.Object{"subject_file_version": "1.5", "commands": plan.Array{plan.Object{"words": plan.Array{}, "changes_remote": false, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}, "budget_seconds": strictjson.Number("10"), "byte_bound": strictjson.Number("100")}}, "runbooks": plan.Array{}, "offline": plan.Array{}, "bookkeeping": plan.Array{}, "seed": nil, "store": nil, "secret": nil, "declared_count": strictjson.Number("0")}
 	p, err := plan.Build(plan.Input{Subject: subject, Scopes: []rulebook.Scope{rulebook.ConformanceScope}})
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ func TestMarkerlessSharedKey(t *testing.T) {
 					if ch.Result.Outcome != "held" {
 						t.Fatalf("positive result %+v", ch.Result)
 					}
-				} else if ch.Result.Level != 1 || ch.Result.Outcome != "not_observed" || ch.Result.Reason != "network_unverifiable" {
+				} else if ch.Result.Level != 8 || ch.Result.Outcome != "held" || ch.Result.Reason != "" {
 					t.Fatalf("wrong refusal %+v", ch.Result)
 				}
 			}

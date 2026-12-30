@@ -4,6 +4,7 @@ package corpusrunner
 
 import (
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -31,7 +32,7 @@ func TestU16aMixedRunbook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "live-subject"), raw, 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(dir, "live-subject"), raw, 0700); err != nil {
 		t.Fatal(err)
 	}
 	read := func(path string) strictjson.Object {
@@ -46,7 +47,7 @@ func TestU16aMixedRunbook(t *testing.T) {
 		}
 		return walkingObject(v)
 	}
-	doc := read(filepath.Join("../../", kitpath.Active, "cases/case-306/subject.json"))
+	doc := read(filepath.Join("../../", kitpath.Current, "cases/case-306/subject.json"))
 	doc["binary"] = "live-subject"
 	check := func(dimension, predicate string, expected any) strictjson.Object {
 		return strictjson.Object{"dimension": dimension, "predicate": predicate, "path": nil, "expected": expected, "precondition": nil, "exit_codes": nil, "expects_truncation": false, "compares": nil}

@@ -8,10 +8,11 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
+	"github.com/vinnyp/press-quality-lab/internal/subject"
 )
 
 func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rulebook.Scope) (*decide.Discovery, []plan.Object, error) {
-	d := &decide.Discovery{}
+	d := &decide.Discovery{Help: subject.HelpStatements{}}
 	keys := []plan.Object{plan.DiscoveryKey(plan.Array{})}
 	if ch.Mode.IsLive() {
 		keys = []plan.Object{plan.ProbeKey("discovery", nil, plan.Array{"--help"}, 1)}
@@ -21,7 +22,7 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 		}
 	}
 	binary := discoveryObject(ch.Subject["binary"])
-	if !ch.Mode.IsLive() && (!c.GatePassed() || !c.PrivateCopyUnchanged) || binary["placeholder"] != nil {
+	if !ch.Mode.IsLive() && !c.PrivateCopyUnchanged || binary["placeholder"] != nil {
 		return d, keys, nil
 	}
 	d.Ran = true
@@ -132,6 +133,9 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 			return nil, nil, err
 		}
 		keys = append(keys, key)
+		if !ch.Mode.IsLive() && (len(words) == 0 || nodes[current].declared != nil && len(nodes[current].declared.indexes) > 0) {
+			d.Help[subject.HelpStatementKey(words)] = observe.StatementHelp(run)
+		}
 		retained := run
 		// PR11's Darwin capture must hash while streaming if the record needs a help's sha256.
 		retained.BytesDropped = !retained.CopyChanged
@@ -142,15 +146,15 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 		retained.Details.Stdout.Head = ""
 		retained.Details.Stderr.Head = ""
 		d.Invocations = append(d.Invocations, observe.Invocation{Key: map[string]any(key), Run: retained})
-		a, err := observe.Attribute(run)
+		a, err := observe.OfflineAttribute(run)
 		if ch.Mode.IsLive() {
 			a, err = observe.Exited, nil
-			if run.CopyChanged {
+			if run.CopyChanged || run.HomeUnavailable {
 				a = observe.CouldNotStart
 			} else if run.Live == nil {
 				return nil, nil, &plan.Fault{Rule: "QL8", Cause: "live discovery lacks final facts"}
 			}
-			if run.CopyChanged || run.Live.CouldNotStart {
+			if run.CopyChanged || run.HomeUnavailable || run.Live.CouldNotStart {
 				a = observe.CouldNotStart
 			} else if observe.LiveEngineEnded(run.End, run.Live.Timing) || run.End.Signal != 0 || run.End.SignalName != "" {
 				a = observe.Crashed

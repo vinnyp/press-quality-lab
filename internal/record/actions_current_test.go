@@ -3,6 +3,9 @@ package record
 import (
 	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
+	"os"
+	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -10,30 +13,45 @@ import (
 func TestOptOutVersionAction(t *testing.T) {
 	context := ActionContext{ProbeChecks: map[string]plan.Check{"a": {Preimage: Object{"probe": "unknown_flag"}}}, ProbeResults: map[string]Resolution{"a": {Result: decide.Result{Cause: "ordinary_run_failed"}}}}
 	_, got, ok := probeAction(Object{"subject_file_version": "1.2"}, context, "a")
-	want := "The command did not succeed without the made-up argument. Declare an offline setting that lets it succeed, or opt it out of the probe with a reason. An offline setting applies to every generated check of the command and changes their ids. Move the subject file to version 1.4, which allows the opt-out."
+	want := "The command did not succeed without the made-up argument. Declare an offline setting that lets it succeed, or opt it out of the probe with a reason. An offline setting applies to every generated check of the command and changes their ids. Move the subject file to version 1.5, which allows the opt-out."
 	if !ok || got != want {
 		t.Fatalf("got %q", got)
 	}
 }
 
-// QE12, QO3, QE24: a kill by the confinement names its cause, its possible
-// causes and the log command; a flagged release and a probe each add a sentence.
+// QE13: a legacy kill cause cannot authorize an offline network reason.
 func TestConfinedKillAction(t *testing.T) {
-	const own = "Cause: confined_kill. The confinement ended the subject. Possible causes: a network request, another program it started, another refused operation, or an external kill. Check that the command has an offline setting that keeps it off the network, and that it starts no other program: a command that does cannot be measured here. The macOS log may name the refused operation: `log show --last 5m --predicate 'subsystem == \"com.apple.sandbox.reporting\"'`."
-	probe := ActionContext{ProbeChecks: map[string]plan.Check{"a": {Preimage: Object{"probe": "unknown_flag"}}}, ProbeResults: map[string]Resolution{"a": {Result: decide.Result{Outcome: decide.NotObserved, Reason: decide.NetworkUnverifiable, Cause: "confined_kill"}}}}
-	for _, row := range []struct {
-		name, want string
-		context    ActionContext
-	}{
-		{"authored", own, ActionContext{InvocationCauses: map[string]Cause{"a": ConfinedKill}}},
-		{"flagged", own + " This release is not named and the kill may be the release's own.", ActionContext{Flagged: true, InvocationCauses: map[string]Cause{"a": ConfinedKill}}},
-		{"probe", own + " Or opt the command out of this probe with a reason.", probe},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			actions, _, _ := Interim(Object{"subject_file_version": "1.4"}, Object{"checks": Array{Object{"id": "a", "reason": "network_unverifiable"}}}, NewMasker(nil, nil), row.context)
-			if len(actions) != 1 || object(actions[0])["cause"] != "confined_kill" || object(actions[0])["action"] != row.want {
-				t.Fatalf("%#v", actions)
+	assertOfflineNetworkRejected(t, ActionContext{Flagged: true, InvocationCauses: map[string]Cause{"a": ConfinedKill}})
+}
+
+// QE24: every generated cause's action and reason match the current table.
+func TestCurrentCauseTable(t *testing.T) {
+	data, err := os.ReadFile("../../docs/specs/conformance/collection-contract.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	section := strings.Split(strings.Split(string(data), "| Cause | Reason | Rule | Next action |")[1], "Two next actions")[0]
+	want := map[string]LiveAction{}
+	for _, line := range strings.Split(section, "\n") {
+		cols := strings.Split(strings.TrimSpace(line), "|")
+		if len(cols) == 6 && strings.HasPrefix(strings.TrimSpace(cols[1]), "`") {
+			want[strings.Trim(strings.TrimSpace(cols[1]), "`")] = LiveAction{Reason: strings.Trim(strings.TrimSpace(cols[2]), "`"), Action: strings.TrimSpace(cols[4])}
+		}
+	}
+	if len(want) != 20 || !reflect.DeepEqual(OfflineActions(), want) {
+		t.Fatalf("cause table: got %v want %v", OfflineActions(), want)
+	}
+	for cause, cell := range want {
+		ctx := ActionContext{ProbeResults: map[string]Resolution{"a": {Result: decide.Result{Cause: cause}}}, ProbeChecks: map[string]plan.Check{"a": {Preimage: Object{"probe": "refusal"}}}}
+		_, action, ok := refusalAction(ctx, "a")
+		if ok {
+			expected := cell.Action
+			if cause == "stream_cut" {
+				expected = "The command printed more than 1 MiB, so its error could not be read in full. Make its error shorter, or write an authored check."
 			}
-		})
+			if action != expected {
+				t.Fatalf("%s: %s", cause, action)
+			}
+		}
 	}
 }

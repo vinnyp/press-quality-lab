@@ -170,7 +170,7 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 	storeConfig.SetLimit = o.RecordingLimit
 	s.keyLeaks = newKeyLeakCollector(config, storeConfig.LeakMasker)
 	if p.SeedDirectory != "" {
-		scan, scanErr := throwaway.ScanLiveHome(p.SeedDirectory, throwaway.LiveScanOptions{StoreMax: int64(liveNumber(liveObject(p.Subject["live"])["store_max_bytes"])), Visit: func(_ string, b []byte, _ uint32) { s.keyLeaks.response(string(b)) }})
+		scan, scanErr := throwaway.ScanLiveSeed(p.SeedDirectory, throwaway.LiveScanOptions{StoreMax: int64(liveNumber(liveObject(p.Subject["live"])["store_max_bytes"])), Visit: func(_ string, b []byte, _ uint32) { s.keyLeaks.response(string(b)) }})
 		s.keyLeaks.facts.ScanBound = scanErr != nil || scan.Unreadable || scan.BoundReached
 		s.keyLeaks.facts.ScanDetails = append(s.keyLeaks.facts.ScanDetails, scan.LiveDetails...)
 		if scanErr != nil {
@@ -293,7 +293,11 @@ func newCommandSource(o commandOptions, p grade.Planned, w *throwaway.Workspace,
 		return s, close, err
 	}
 	if o.RecordTo != "" {
-		s.writer, err = recording.CreateStarted(w.Path(), s.gradeID, o.RecordTo, strings.HasPrefix(s.config.Origin, "http:"), liveSyntheticEligible(p.Subject, p.LiveBindings), recording.Config{SetLimit: o.RecordingLimit, ApprovedTarget: p.RecordTo})
+		enginePath, pathErr := w.EnginePath()
+		if pathErr != nil {
+			return s, close, pathErr
+		}
+		s.writer, err = recording.CreateStarted(enginePath, s.gradeID, o.RecordTo, strings.HasPrefix(s.config.Origin, "http:"), liveSyntheticEligible(p.Subject, p.LiveBindings), recording.Config{SetLimit: o.RecordingLimit, ApprovedTarget: p.RecordTo})
 		if err != nil {
 			s.gradeID = ""
 			// A location race is a refusal, not a relay end. Stop the relay
@@ -669,6 +673,9 @@ func (s *liveCommandSource) Match(f *relaywire.Match) (*relaywire.Playback, erro
 }
 
 func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observe.LiveInput) (result observe.Run, invokeErr error) {
+	if spec.HomeUnavailable {
+		return unreadableHomeRun(spec), nil
+	}
 	defer func() {
 		invokeErr = errors.Join(invokeErr, s.positionReplayServed(key, result))
 	}()
@@ -685,6 +692,15 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	if s.store != nil {
 		if err := s.store.LearnedEnd(); err != nil {
 			return observe.Run{}, err
+		}
+	}
+	if s.process.Workspace != nil && spec.HomePath != "" {
+		_, e := s.process.Workspace.ResolveHome(spec.HomePath)
+		if errors.Is(e, throwaway.ErrWorkspaceUnavailable) {
+			return unreadableHomeRun(spec), nil
+		}
+		if e != nil {
+			return observe.Run{}, e
 		}
 	}
 	if key["kind"] == "server_start" || key["kind"] == "tool_call" {
@@ -791,8 +807,8 @@ func (s *liveCommandSource) Invoke(key observe.Key, spec observe.Spec, in observ
 	}
 	s.store.LearnText(string(run.Stdout))
 	s.store.LearnText(string(run.Stderr))
-	after, snapshotErr := throwaway.SnapshotHome(spec.HomePath)
-	changes, unreadable := throwaway.CompareHomes(spec.Before, after)
+	after, snapshotErr := throwaway.SnapshotHome(spec.HomePath, s.process.Workspace)
+	changes, unreadable := throwaway.CompareLiveHomes(spec.Before, after)
 	run.Details.Home.Unreadable = unreadable
 	run.Details.Home.ControlDetected = spec.StoreControl
 	for _, change := range changes {

@@ -26,7 +26,8 @@ func TestCompareHomeNonRegularEntries(t *testing.T) {
 		{"LinkReplacedBySpecial", "link", "special", []HomeDelta{{Path: "entry", Kind: "special", Change: "modified"}}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			var before, after HomeSnapshot
+			before := HomeSnapshot{ListedDirectories: []string{""}}
+			after := HomeSnapshot{ListedDirectories: []string{""}}
 			if row.before != "" {
 				before.Entries = []HomeEntry{{Path: "entry", Kind: row.before, Size: 1}}
 			}
@@ -46,12 +47,12 @@ func TestSeedHomeCreatedLinkDecision(t *testing.T) {
 	seed := t.TempDir()
 	putHome(t, seed, "data", "clean")
 	home := filepath.Join(t.TempDir(), "home")
-	if err := CopySeed(seed, home); err != nil {
+	if err := CopySeedStandalone(seed, home); err != nil {
 		t.Fatal(err)
 	}
 	snapshot := func() HomeSnapshot {
 		t.Helper()
-		got, err := SnapshotHome(home)
+		got, err := SnapshotHomeStandalone(home)
 		if err != nil || got.Unreadable || got.Incomplete {
 			t.Fatalf("snapshot %+v: %v", got, err)
 		}

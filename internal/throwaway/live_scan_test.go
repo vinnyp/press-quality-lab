@@ -44,7 +44,7 @@ func TestLiveHomeScan(t *testing.T) {
 			h := t.TempDir()
 			row.setup(t, h)
 			var names []string
-			r, err := ScanLiveHome(h, LiveScanOptions{Store: "store", StoreMax: 2, Visit: func(n string, b []byte, m uint32) {
+			r, err := ScanLiveHomeStandalone(h, LiveScanOptions{Store: "store", StoreMax: 2, Visit: func(n string, b []byte, m uint32) {
 				names = append(names, n)
 				if string(b) != "payload" || m != 0600 {
 					t.Fatalf("content or mode %q %o", b, m)
@@ -67,7 +67,7 @@ func TestLiveHomeModeUnchanged(t *testing.T) {
 	h := t.TempDir()
 	liveScanPut(t, h, "data", 0644)
 	var mode uint32
-	r, err := ScanLiveHome(h, LiveScanOptions{Visit: func(_ string, _ []byte, m uint32) { mode = m }})
+	r, err := ScanLiveHomeStandalone(h, LiveScanOptions{Visit: func(_ string, _ []byte, m uint32) { mode = m }})
 	info, e := os.Stat(filepath.Join(h, "data"))
 	if err != nil || e != nil || r.Unreadable || mode != 0644 || info.Mode().Perm() != 0644 {
 		t.Fatalf("mode %o scan %+v err %v", mode, r, errors.Join(err, e))
@@ -79,7 +79,7 @@ func TestLiveHomeSpecial(t *testing.T) {
 	if e := syscall.Mkfifo(filepath.Join(h, "pipe"), 0600); e != nil {
 		t.Fatal(e)
 	}
-	got, e := ScanLiveHome(h, LiveScanOptions{Visit: func(string, []byte, uint32) { t.Fatal("special opened") }})
+	got, e := ScanLiveHomeStandalone(h, LiveScanOptions{Visit: func(string, []byte, uint32) { t.Fatal("special opened") }})
 	if e != nil || got.BoundReached || got.Unreadable {
 		t.Fatalf("scan %+v %v", got, e)
 	}

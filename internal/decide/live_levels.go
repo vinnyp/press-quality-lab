@@ -153,6 +153,9 @@ func liveInvocationOutcome(ch plan.Check, run observe.Run, e Evidence) Result {
 }
 
 func liveInvocationDecision(ch plan.Check, run observe.Run, e Evidence) (Result, int) {
+	if run.HomeUnavailable {
+		return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 7}, 8
+	}
 	if run.Live == nil {
 		panic(&plan.Fault{Rule: "QL8", Cause: "live invocation lacks final facts"})
 	}

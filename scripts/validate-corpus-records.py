@@ -16,14 +16,16 @@ def expected_cases(cases, pending, shard=None):
     expected = set()
     found = set()
     documents = {}
-    for directory in sorted(cases.iterdir()):
+    directories = sorted(cases.iterdir())
+    for directory in directories:
         case = json.loads((directory / 'case.json').read_text())
         if case['id'] != directory.name:
             raise ValueError('case id mismatch: ' + directory.name)
+        if case['id'] in found:
+            raise ValueError('overlapping case id: ' + case['id'])
         found.add(case['id'])
         documents[case['id']] = case
-        if (case['kind'] == 'judge-checked' and (case['input']['verifier'] == 'scripted'
-                    or case['input'].get('mode') in ('live', 'replay'))
+        if (case['kind'] == 'judge-checked' and case['input'].get('mode') in ('live', 'replay')
                 and case['id'] not in excluded):
             expected.add(case['id'])
     if excluded - found:
@@ -43,7 +45,7 @@ def expected_cases(cases, pending, shard=None):
                 raise ValueError('twin must have exactly one live owner: ' + name)
             owner = owners[0]
         if mode in ('live', 'replay'):
-            assigned = 'live-a' if owner[-1] in '024' else 'live-b'
+            assigned = 'live-a' if owner[-1] in '024' else ('live-b' if owner[-1] in '135' else 'live-c')
         else:
             assigned = 'rest'
         if assigned == shard:
@@ -63,9 +65,7 @@ def validate(kit, cases, pending, copies, shard=None):
         raise ValueError('export file set differs: missing=' + repr(sorted(wanted - actual))
                          + ' extra=' + repr(sorted(actual - wanted)))
     if not expected:
-        count = len(pending_entries(pending))
-        print(f'nothing to validate: {count} pending')
-        return
+        raise ValueError('empty corpus part')
     import jsonschema
     from referencing import Registry, Resource
     # Resolve only resources in the sealed schema directory; never fetch refs.
@@ -97,7 +97,7 @@ def main():
     parser.add_argument('--kit', type=Path, required=True)
     parser.add_argument('--pending', type=Path, required=True)
     parser.add_argument('--copies', type=Path, required=True)
-    parser.add_argument('--shard', choices=('live-a', 'live-b', 'rest'))
+    parser.add_argument('--shard', choices=('live-a', 'live-b', 'live-c', 'rest'))
     args = parser.parse_args()
     validate(args.kit, args.kit / 'cases', args.pending, args.copies, args.shard)
 

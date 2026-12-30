@@ -14,7 +14,7 @@ import (
 
 func corpusPlan(t *testing.T, name string) plan.Plan {
 	t.Helper()
-	root := "../../" + kitpath.Active
+	root := "../../" + kitpath.Certified
 	b, err := os.ReadFile(filepath.Join(root, "cases", name, "subject.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -22,6 +22,10 @@ func corpusPlan(t *testing.T, name string) plan.Plan {
 	s, parseErr := subject.Parse(b)
 	if parseErr != nil {
 		t.Fatal(parseErr)
+	}
+	s["subject_file_version"] = "1.5"
+	for _, v := range array(s["commands"]) {
+		object(v)["changes_remote"] = false
 	}
 	in := plan.Input{Subject: s, Scopes: []rulebook.Scope{rulebook.ConformanceScope}, Files: map[string][]byte{}}
 	// The corpus subject names computation files; their contents affect ids only.
@@ -122,13 +126,8 @@ func TestGradeWide(t *testing.T) {
 				c.ComputationVariant.Applied = false
 			}
 			for _, ch := range p.Checks {
-				r := level1(ch, c, Evidence{})
-				if r != (Result{Outcome: "not_observed", Reason: "network_unverifiable", Level: 1}) {
-					t.Errorf("%s: %+v", ch.ID, r)
-					continue
-				}
-				if r := Resolve(ch, c, Evidence{}); r != (Result{Outcome: "not_observed", Reason: "network_unverifiable", Level: 1}) {
-					t.Errorf("%s: %+v", ch.ID, r)
+				if r := level1(ch, c, Evidence{}); r != (Result{}) {
+					t.Fatalf("confinement control decided: %+v", r)
 				}
 			}
 		})
@@ -154,7 +153,7 @@ func TestInvocationConfinement(t *testing.T) {
 			e := Evidence{Invocations: []observe.Invocation{{Key: observe.Key{"computation": row.computation}, Run: row.run}}}
 			r := level1(ch, passing(), e)
 			if row.want {
-				if r != (Result{Outcome: "not_observed", Reason: "network_unverifiable", Level: 1}) {
+				if r != (Result{}) {
 					t.Fatalf("%+v", r)
 				}
 			} else if r != (Result{}) {

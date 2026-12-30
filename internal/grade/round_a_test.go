@@ -48,6 +48,10 @@ func TestRoundACanaryMasking(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			o, d, saved := fixture(t)
 			s := inputSubject(t)
+			s["subject_file_version"] = "1.5"
+			for _, v := range subjectArray(s["commands"]) {
+				subjectObject(v)["changes_remote"] = false
+			}
 			s["seed"] = "seed"
 			s["secret"] = strictjson.Object{"path": "token", "kind": "credential", "reason": nil, "token": "secret-token", "commands": strictjson.Array{strictjson.Array{}}}
 			writeInput(t, filepath.Join(filepath.Dir(o.SubjectFile), "seed", "token"), "secret-token")
@@ -173,6 +177,10 @@ func TestRoundAGradeSeedChanged(t *testing.T) {
 	for _, changed := range []bool{false, true} {
 		o, d, _ := fixture(t)
 		s := inputSubject(t)
+		s["subject_file_version"] = "1.5"
+		for _, v := range subjectArray(s["commands"]) {
+			subjectObject(v)["changes_remote"] = false
+		}
 		s["seed"] = "seed"
 		seedFile := filepath.Join(filepath.Dir(o.SubjectFile), "seed", "value")
 		writeInput(t, seedFile, "original")

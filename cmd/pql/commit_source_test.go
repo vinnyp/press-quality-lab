@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -17,7 +18,7 @@ import (
 
 func TestReleasedCommitThroughRun(t *testing.T) {
 	// QR4: production wiring passes the build information's commit through Run.
-	d := collectionDependencies(commandOptions{Verifier: "real"})
+	d := collectionDependencies(commandOptions{ApproveUnconfined: true, Verifier: "real"})
 	if d.BinaryCommit == nil {
 		t.Fatal("released commit wiring missing")
 	}
@@ -29,7 +30,7 @@ func TestReleasedCommitThroughRun(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "bin"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "bin/subject"), []byte("synthetic"), 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(dir, "bin/subject"), []byte("synthetic"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	subject := filepath.Join(dir, "subject.json")

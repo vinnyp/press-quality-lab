@@ -243,7 +243,7 @@ func TestRecordBehaviour(t *testing.T) {
 			}
 			capture := s.capture
 			if repeat < 0 {
-				capture = &parityCapture{source: behaviourPositiveSource{s.grade, s.decoys, t}, maskValues: parityEnvironmentValues(replay)}
+				capture = &parityCapture{workspace: s.grade.workspace, source: behaviourPositiveSource{s.grade, s.decoys, t}, maskValues: parityEnvironmentValues(replay)}
 			}
 			options := s.options
 			if repeat < 0 {

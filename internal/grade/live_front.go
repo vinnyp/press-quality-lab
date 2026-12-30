@@ -40,7 +40,7 @@ func liveDeclarations(o Options, s subject.File, masker *record.Masker) ([]store
 func liveDeclarationsWithCredentials(o Options, s subject.File, masker *record.Masker, checkAgent, checkClaude func() error) ([]store.Binding, error) {
 	refuse := func(rule, cause string) ([]store.Binding, error) { return nil, failure(2, rule, cause) }
 	l := subjectObject(s["live"])
-	if s["subject_file_version"] != "1.1" && s["subject_file_version"] != "1.2" && s["subject_file_version"] != "1.3" && s["subject_file_version"] != "1.4" {
+	if !subject.VersionAtLeast(s["subject_file_version"], "1.1") || s["live"] == nil {
 		return refuse("QL9", "live_declarations_missing")
 	}
 	for _, name := range []string{"base_url", "origin", "base_path"} {
@@ -301,6 +301,9 @@ func liveFront(o Options, d Dependencies, out io.Writer, result *Result, w *thro
 		if e != nil {
 			return e
 		}
+		if !json {
+			b = []byte(ApprovalLine(nil, "%s", doc))
+		}
 		if _, e = writer.Write(append(b, '\n')); e != nil {
 			return e
 		}
@@ -558,7 +561,7 @@ func approvalDecimal(s string, point bool) bool {
 
 // liveCollect owns the transport closer before collection can invoke a subject.
 func liveCollect(p plan.Plan, source observe.LiveSource, w *throwaway.Workspace, d Dependencies, planned Planned) ([]collect.Check, error) {
-	return collect.CollectLive(p, source, collect.Options{RunDirectory: w.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory, PathCreated: d.PathCreated})
+	return collect.CollectLive(p, source, collect.Options{Workspace: w, RunDirectory: w.Path(), CanaryDrawn: d.Masker.AddCanary, SeedDirectory: planned.SeedDirectory, PathCreated: d.PathCreated})
 }
 
 // liveJudgeCounts reads the judge's results, never evidence-side resolutions.

@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/confine"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 func TestCredentialProcessPrivacy(t *testing.T) {
@@ -37,7 +36,7 @@ func TestCredentialPrivacyEntryLinuxAMD64(t *testing.T) {
 	t.Setenv("GOARCH", "amd64")
 	t.Setenv("CGO_ENABLED", "0")
 	binary := filepath.Join(t.TempDir(), "pql")
-	suitebuild.Build(t, "cmd/pql", "", binary)
+	CachedPackageBuild(t, "cmd/pql", "", binary)
 	out, err := exec.Command(binary, confine.HiddenPrefix+"privacy").CombinedOutput()
 	if err != nil || string(out) != "Dumpable=0 RLIMIT_CORE=0,0\n" {
 		t.Fatalf("entry privacy: %q %v", out, err)

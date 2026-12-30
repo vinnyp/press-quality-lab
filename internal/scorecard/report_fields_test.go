@@ -25,7 +25,7 @@ func reportSchemas(t *testing.T) map[string]object {
 	t.Helper()
 	roots := map[string]object{}
 	for _, name := range []string{"json-report.schema.json", "record.schema.json", "subject-file.schema.json"} {
-		raw, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "schema", name))
+		raw, err := os.ReadFile(filepath.Join("../..", kitpath.Current, "schema", name))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -160,7 +160,7 @@ func TestScorecardListsHaveReportFields(t *testing.T) {
 			"opt_outs": array{object{"words": array{"read"}, "probe": "long_argument", "reason": "Reads a file name."}}},
 		"refusals": object{"destructive_commands": 5, "previews": 1, "without": array{array{"wipe"}}, "checks": array{object{
 			"check_id": id("a"), "words": array{"erase"}, "args": array{"--id"}, "env_names": array{"SYNTHETIC_MODE"}, "kind": "preview", "text": "would remove", "confirm": object{"args": array{"--yes"}, "position": "end"},
-			"read_back": object{"words": array{"show"}, "args": array{"--all"}}, "seed_has_content": false, "store_bytes_changed": true, "confirmed_killed": true, "confirmed_removed_file": false, "read_back_differed": false, "changed_paths": array{"data.json"}, "remote_effect_not_seen": true}}},
+			"read_back": object{"words": array{"show"}, "args": array{"--all"}}, "seed_has_content": false, "store_bytes_changed": true, "confirmed_removed_file": false, "read_back_differed": false, "changed_paths": array{"data.json"}}}},
 		"rows": object{"read": 9, "unproven": array{entry("bare")}, "none": array{entry("version")},
 			"may_be_empty": array{object{"entry": entry("read"), "description": "offline", "reason": "The account may be empty.", "inherited": true}},
 			"locations": array{object{"entry": object{"tool": "read_rows"}, "description": "live", "location": object{"format": "json", "pointer": "/items", "source": "text", "item": 3, "may_be_empty": "Nothing new."},
@@ -186,11 +186,8 @@ func TestScorecardListsHaveReportFields(t *testing.T) {
 		{"    declared text: would remove", "refusals.checks.0.text"},
 		{"    environment names: SYNTHETIC_MODE; read-back: show --all", "refusals.checks.0.env_names refusals.checks.0.read_back.words refusals.checks.0.read_back.args"},
 		{"    seed has content: no; unconfirmed call changed the store's bytes: yes", "refusals.checks.0.seed_has_content refusals.checks.0.store_bytes_changed"},
-		{"    confirmed call: killed by the confinement: yes; removed a supplied file: no; read-back differed: no", "refusals.checks.0.confirmed_killed refusals.checks.0.confirmed_removed_file refusals.checks.0.read_back_differed"},
-		{"    held on the kill alone: yes", "refusals.checks.0.remote_effect_not_seen"},
+		{"    confirmed call: removed a supplied file: no; read-back differed: no", "refusals.checks.0.confirmed_removed_file refusals.checks.0.read_back_differed"},
 		{"    changed by the unconfirmed call: data.json", "refusals.checks.0.changed_paths.0"},
-		{"    The remote effect was not seen.", "~refusals.checks.0.remote_effect_not_seen"},
-		{"    The read-back (show --all) was not shown to see what the delete removes.", "~refusals.checks.0.remote_effect_not_seen refusals.checks.0.read_back.words"},
 		{"    No local comparison was made.", "~refusals.checks.0.seed_has_content"},
 		{"rows: commands and tools read=9 unproven=1", "rows.read rows.unproven#"},
 		{"  unproven: bare", "rows.unproven.0.words"},

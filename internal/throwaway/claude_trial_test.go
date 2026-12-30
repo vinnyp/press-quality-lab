@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -20,13 +21,17 @@ func TestClaudeTrialLayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"first", "second"} {
+	var first string
+	for _, name := range []string{"first", "second", "first"} {
 		trial, err := w.ClaudeTrial(name, []byte("configuration\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if trial.Path() != filepath.Join(w.Path(), name) {
+		if filepath.Dir(trial.Path()) != w.Path() || !strings.HasPrefix(filepath.Base(trial.Path()), "pql-") || len(filepath.Base(trial.Path())) != 14 || trial.Path() == first {
 			t.Fatalf("unexpected trial path %q", trial.Path())
+		}
+		if first == "" {
+			first = trial.Path()
 		}
 		for _, relative := range []string{".", "home", "config", "work", "mcp.json"} {
 			info, err := os.Stat(filepath.Join(trial.Path(), relative))
@@ -54,11 +59,7 @@ func TestClaudeTrialLayout(t *testing.T) {
 			t.Fatal("incorrect launch paths")
 		}
 	}
-	_, err = w.ClaudeTrial("first", []byte("changed"))
-	if !errors.Is(err, os.ErrExist) {
-		t.Fatalf("existing trial: %v", err)
-	}
-	data, err := os.ReadFile(filepath.Join(w.Path(), "first", "mcp.json"))
+	data, err := os.ReadFile(filepath.Join(first, "mcp.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +177,7 @@ func TestClaudeTrialExistingEntry(t *testing.T) {
 			if _, err := w.ClaudeTrial("fresh", nil); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := w.ClaudeTrial("occupied", nil); !errors.Is(err, os.ErrExist) {
+			if _, err := w.ClaudeTrial("occupied", nil); err != nil {
 				t.Fatalf("existing entry: %v", err)
 			}
 			if _, err := os.Lstat(path); err != nil {

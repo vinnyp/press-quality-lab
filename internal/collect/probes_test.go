@@ -40,7 +40,7 @@ func TestProbeSharedRuns(t *testing.T) {
 		{"all", nil, 3}, {"existing_exit", nil, 4}, {"flag_only", plan.Object{"long_argument": "not text"}, 2}, {"long_only", plan.Object{"unknown_flag": "pass through"}, 2}, {"none", plan.Object{"unknown_flag": "pass through", "long_argument": "not text"}, 0},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			sub := plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{"list"}, "class": "safe", "writes": true, "budget_seconds": strictjson.Number("4"), "probe_opt_outs": row.opt}}, "declared_count": strictjson.Number("1"), "facts": plan.Object{"store_backed": true}, "runbooks": plan.Array{}, "offline": plan.Array{plan.Object{"applies_to": plan.Array{plan.Array{"list"}}, "args": plan.Array{"--offline"}}}}
+			sub := plan.Object{"subject_file_version": "1.5", "commands": plan.Array{plan.Object{"words": plan.Array{"list"}, "changes_remote": false, "class": "safe", "writes": true, "budget_seconds": strictjson.Number("4"), "probe_opt_outs": row.opt}}, "declared_count": strictjson.Number("1"), "facts": plan.Object{"store_backed": true}, "runbooks": plan.Array{}, "offline": plan.Array{plan.Object{"applies_to": plan.Array{plan.Array{"list"}}, "args": plan.Array{"--offline"}}}}
 			if row.name == "existing_exit" {
 				command, ok := discoveryArray(sub["commands"])[0].(plan.Object)
 				if !ok {

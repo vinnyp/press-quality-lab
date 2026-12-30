@@ -83,7 +83,7 @@ func TestCensusCatalog(t *testing.T) {
 
 // QH29: this test checks the clause's behavior.
 func TestCensusCatalogOperations(t *testing.T) {
-	catalog, err := LoadCensusCatalog(filepath.Join(kitpath.Resolve(".", kitpath.Active), "census/catalog.json"), os.ReadFile)
+	catalog, err := LoadCensusCatalog(filepath.Join(kitpath.Resolve(".", kitpath.Certified), "census/catalog.json"), os.ReadFile)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,7 +8,7 @@ import (
 func assert11(t *testing.T, f fixture) {
 	t.Helper()
 	f.want["rulebook_version"] = "1.1"
-	output, code, defect := Safe(Judge11, write(f.in))
+	output, code, defect := Safe(Judge, write(f.in))
 	if defect != nil {
 		t.Fatal(defect)
 	}
@@ -49,21 +49,6 @@ func Test11OptionalFields(t *testing.T) {
 				f.c("execution")[k] = v
 			}
 			assert11(t, f)
-		})
-	}
-}
-func Test10RejectsNewFields(t *testing.T) {
-	for _, row := range []struct {
-		name, key string
-		value     any
-	}{
-		{"NotRun", "not_run", nil}, {"Surface", "surface", false},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			f := conformanceFixture()
-			assertFixture(t, f)
-			f.c("execution")[row.key] = row.value
-			assertBytes(t, write(f.in), rejectedExpected(X12))
 		})
 	}
 }
@@ -514,12 +499,12 @@ func Test11AgentAnchorVersions(t *testing.T) {
 			if kind == "comparison" {
 				f = allScopeFixture(12)
 			}
-			out, code := Judge11(write(f.in))
+			out, code := Judge(write(f.in))
 			if code != 0 {
 				t.Fatalf("control: %d %s", code, out)
 			}
 			f.in["request"] = "anchor"
-			out, code = Judge11(write(f.in))
+			out, code = Judge(write(f.in))
 			if code != 0 {
 				t.Fatalf("anchor: %d %s", code, out)
 			}

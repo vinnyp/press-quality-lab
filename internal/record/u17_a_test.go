@@ -14,12 +14,12 @@ import (
 
 // QL40: every live cause has the reason and the next action of the clause's table.
 func TestU17LiveActionCells(t *testing.T) {
-	b, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/live-and-replay.md")
+	b, err := os.ReadFile(kitpath.Resolve(".", kitpath.Current) + "/live-and-replay.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	start := strings.Index(string(b), "  | Cause | Reason | When | Next action |")
-	end := strings.Index(string(b)[start:], "  1.1's next actions") + start
+	end := strings.Index(string(b)[start:], "\n- **QL41.") + start
 	want := map[string]LiveAction{}
 	for _, line := range strings.Split(string(b)[start:end], "\n") {
 		cols := strings.Split(line, "|")
@@ -73,13 +73,13 @@ func TestU17RecordBoundary(t *testing.T) {
 }
 
 func TestU17AllCauseRecordsAndActions(t *testing.T) {
-	b, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/live-and-replay.md")
+	b, err := os.ReadFile(kitpath.Resolve(".", kitpath.Current) + "/live-and-replay.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(b)
 	start := strings.Index(text, "  | Cause | Reason | When | Next action |")
-	end := strings.Index(text[start:], "  1.1's next actions") + start
+	end := strings.Index(text[start:], "\n- **QL41.") + start
 	for _, line := range strings.Split(text[start:end], "\n") {
 		cols := strings.Split(line, "|")
 		if len(cols) != 6 || !strings.HasPrefix(strings.TrimSpace(cols[1]), "`") {

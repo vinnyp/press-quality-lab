@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/agent"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -20,7 +19,7 @@ import (
 
 func TestSteeringDeclaredCredentialHelper(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "claude")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-helper-env", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-helper-env", "", binary)
 	helper := buildPQL(t)
 	f := newClaudeLaunchFixture(t, binary, helper, "", nil)
 	trials, err := store.NewTrialStore(filepath.Join(t.TempDir(), "trials"), "", nil)

@@ -42,6 +42,10 @@ func collect(p plan.Plan, source observe.Source, resolve func(plan.Check, observ
 }
 func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, observe.Controls, decide.Evidence) decide.Result) ([]Check, error) {
 	p.Checks = append([]plan.Check(nil), p.Checks...)
+	p.Runbooks = append([]plan.Runbook(nil), p.Runbooks...)
+	for i := range p.Runbooks {
+		p.Runbooks[i].Steps = append([]plan.Step(nil), p.Runbooks[i].Steps...)
+	}
 	// QE3, QA7: validate the entire schedule before discovery can serve a key.
 	scheduledAtStart := map[int]bool{}
 	for _, book := range p.Runbooks {
@@ -82,7 +86,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 	decided := func() []Check {
 		var done []Check
 		for _, ch := range checks {
-			if ch.Plan.ID != "" {
+			if ch.Plan.ID != "" || ch.Plan.Subject != nil {
 				ch.Result = decide.FinalOverride(ch.Plan, ch.Result)
 				ch.Result = decide.DiscoveryOverride(ch.Plan, ch.Result, discovery)
 				done = append(done, ch)
@@ -96,7 +100,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 	for _, book := range p.Runbooks {
 		for _, step := range book.Steps {
 			for _, i := range step.Required {
-				membership[p.Checks[i].ID] = true
+				membership[p.Checks[i].ID] = !p.Checks[i].Remote.LeftOut
 				scheduled[i] = true
 			}
 			for _, id := range step.Outside {
@@ -180,6 +184,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 			break
 		}
 	}
+	if discovery != nil {
+		plan.ApplyHelpStatements(&p, discovery.Help)
+	}
 	finish := func(i int, facts decide.Evidence) error {
 		facts.RecordingBound = recordingBound()
 		ch := p.Checks[i]
@@ -216,7 +223,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 	syncEnumeration := hasSyncEnumeration(p)
 	// QP1's probes keep their existing serving procedure and order.
 	for i, ch := range p.Checks {
-		if scheduled[i] || ch.Mode.IsLive() && ch.Preimage["family"] == "key_leak" {
+		if ch.Remote.LeftOut || scheduled[i] || ch.Mode.IsLive() && ch.Preimage["family"] == "key_leak" {
 			continue
 		}
 		if ch.Mode.IsLive() {
@@ -284,9 +291,6 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				}
 			} else {
 				for _, key := range ch.Keys {
-					if ch.Preimage["probe"] == "refusal" && (refusalRole(key) == "confirmed" || refusalRole(key) == "read_confirmed") && source.refusalBlocked(ch.ID) {
-						continue
-					}
 					shared := decide.ArgumentProbe(ch)
 					var inv observe.Invocation
 					var found bool
@@ -351,7 +355,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 				break
 			}
 		}
-		for _, step := range book.Steps {
+		for stepIndex, step := range book.Steps {
 			stopped := decide.Stopped(previous, earlier, membership)
 			facts := decide.Evidence{Discovery: discovery, Membership: membership, Earlier: earlier, Captures: captures}
 			eligible := map[int]bool{}
@@ -361,11 +365,11 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 						return decided(), fault
 					}
 				}
-				eligible[i] = decide.BeforeRunbookInvocation(p.Checks[i], controls, facts).Level == 0
+				eligible[i] = !p.Checks[i].Remote.LeftOut && decide.BeforeRunbookInvocation(p.Checks[i], controls, facts).Level == 0
 			}
 			var stepRun *observe.Invocation
 			var serverStart *observe.Invocation
-			if len(step.Required) == 0 {
+			if len(step.Required) == 0 && !step.Remote.LeftOut && !step.Remote.Unstated && (context.Mode.IsLive() || laterOfflineCheckNeeds(book, stepIndex, p.Checks)) {
 				bookName, bookOK := step.Key["runbook"].(string)
 				stepName, stepOK := step.Key["step"].(string)
 				if context.Mode.IsLive() && step.Key["kind"] == "tool_call" {
@@ -439,6 +443,9 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 			}
 			var computations []observe.Invocation
 			for _, i := range step.Required {
+				if p.Checks[i].Remote.LeftOut {
+					continue
+				}
 				ch := p.Checks[i]
 				own := facts
 				if serverStart != nil {
@@ -540,7 +547,7 @@ func collectPrepared(p plan.Plan, source *homeSource, resolve func(plan.Check, o
 		checks[i].Result = decide.FinalOverride(checks[i].Plan, checks[i].Result)
 		checks[i].Result = decide.DiscoveryOverride(checks[i].Plan, checks[i].Result, discovery)
 	}
-	return checks, nil
+	return decided(), nil
 }
 
 // Build fixes the complete plan before asking the source for any facts.
@@ -550,4 +557,16 @@ func Build(in plan.Input, source observe.Source) ([]Check, error) {
 		return nil, err
 	}
 	return Collect(p, source)
+}
+
+// QO8 permits a shared earlier call only for a check whose calls may run.
+func laterOfflineCheckNeeds(book plan.Runbook, index int, checks []plan.Check) bool {
+	for _, step := range book.Steps[index+1:] {
+		for _, i := range step.Required {
+			if !checks[i].Remote.LeftOut && !checks[i].Remote.Unstated {
+				return true
+			}
+		}
+	}
+	return false
 }

@@ -22,7 +22,7 @@ PY
 active_kits() {
  local root="$1" family file kit
  for family in conformance steering; do
-  file=kitpath.txt
+  file=current-kitpath.txt
   if [[ "$family" == steering ]]; then file=steering-kitpath.txt; fi
   kit=$(cat "$root/scripts/$file")
   if [[ ! -d "$root/$kit" ]]; then echo "active $family kit is missing: $kit" >&2; return 1; fi

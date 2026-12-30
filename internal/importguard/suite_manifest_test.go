@@ -113,7 +113,7 @@ func budgetCallProblems(data []byte, budgets []manifestBudget) ([]string, error)
 // QR9: this test checks the clause's behavior.
 func TestManifestBudgetCalls(t *testing.T) {
 	root := moduleRoot(t)
-	data, err := os.ReadFile(filepath.Join(root, kitpath.Active+"/suite/manifest.json"))
+	data, err := os.ReadFile(filepath.Join(root, kitpath.Certified+"/suite/manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +296,7 @@ func TestSuiteProvenanceReadBoundary(t *testing.T) {
 
 func TestManifestTestPackages(t *testing.T) {
 	root := moduleRoot(t)
-	data, err := os.ReadFile(filepath.Join(root, kitpath.Active+"/suite/manifest.json"))
+	data, err := os.ReadFile(filepath.Join(root, kitpath.Certified+"/suite/manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

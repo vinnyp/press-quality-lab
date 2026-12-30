@@ -35,7 +35,7 @@ class CurrentJudgeControls(unittest.TestCase):
 
     def test_current_judge_kit_checks_schemas(self):
         text = (SCRIPTS.parent / 'check.sh').read_text()
-        functions = text[text.index('check_current_judge_kit() {'):text.index('check_current_judge_cases() {')]
+        functions = text[text.index('check_current_judge_kit() {'):text.index('check_judge_cases() {')]
         with tempfile.TemporaryDirectory(prefix='pql-current-kit-') as temporary:
             root = Path(temporary)
             kit = root / 'docs/specs/judge'
@@ -74,19 +74,19 @@ class CurrentJudgeControls(unittest.TestCase):
             case.mkdir(parents=True)
             (case / 'case.json').write_text(json.dumps({'id': 'stub-case', 'expect': {'exit_code': output['exit_code']}}))
             (case / 'input.json').write_text('{}')
-            stub = root / 'bin/pql-judge-1.1'
+            stub = root / 'bin/pql'
             stub.write_text('#!/usr/bin/env python3\nimport json, sys\nassert sys.argv[1:] == ["judge"]\nsys.stdin.read()\nprint(' + repr(json.dumps(output)) + ')\nsys.exit(' + str(output['exit_code']) + ')\n')
             stub.chmod(0o755)
             scratch = root / 'scratch'
             scratch.mkdir()
-            command = functions + '\nstep() { :; }; go() { printf "%s\n" "$*"; }; check_current_judge_cases'
+            command = functions + '\nstep() { :; }; go() { printf "%s\n" "$*"; }; check_judge_cases'
             def run():
                 return subprocess.run(['bash', '-euo', 'pipefail', '-c', command], cwd=root,
                     env=dict(os.environ, ROOT=str(root), TMPDIR=str(scratch)), capture_output=True, text=True, check=False)
             result = run()
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("test -tags judge_1_1 -run ^TestJudgeSelectedVersion$ -count=1 ./cmd/pql", result.stdout)
-            self.assertIn('build -tags judge_1_1 -o bin/pql-judge-1.1 ./cmd/pql', result.stdout)
+            self.assertIn("test -run ^TestJudgeSelectedVersion$ -count=1 ./cmd/pql", result.stdout)
+            self.assertIn('build -o bin/pql ./cmd/pql', result.stdout)
             self.assertIn('1 cases ran; 1 passed; 0 failed', result.stdout)
             self.assertEqual(list(scratch.glob("pql-current-judge.*")), [])
             self.assertFalse((kit / 'KIT.sha256').exists())

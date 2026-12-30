@@ -24,7 +24,7 @@ func TestU18CommandSurface(t *testing.T) {
 					called := false
 					runGrade = func(commandOptions) error { called = true; return nil }
 					runAnchor = runGrade
-					check := func(args []string, code int, rule, cause string) {
+					check := func(t *testing.T, args []string, code int, rule, cause string) {
 						t.Helper()
 						called = false
 						var out, diagnostic bytes.Buffer
@@ -32,11 +32,17 @@ func TestU18CommandSurface(t *testing.T) {
 						if got != code || called != (code == 0) {
 							t.Fatalf("%v: code %d called %v: %s", args, got, called, diagnostic.String())
 						}
+						if code == 64 && rule == "" {
+							if !strings.Contains(diagnostic.String(), cause) {
+								t.Fatal(diagnostic.String())
+							}
+							return
+						}
 						if code != 0 && !strings.Contains(diagnostic.String(), fmt.Sprintf(`"refusal":{"cause":%q,"rule":%q}`, cause, rule)) {
 							t.Fatal(diagnostic.String())
 						}
 					}
-					check(base, 0, "", "")
+					check(t, base, 0, "", "")
 					var flags [][]string
 					if mode == "offline" {
 						flags = [][]string{{"--plan-only"}, {"--approve", "value"}, {"--record-to", "set"}, {"--replay-from", "set"}, {"--seam", "known-fast=over"}}
@@ -58,7 +64,11 @@ func TestU18CommandSurface(t *testing.T) {
 					}
 					for i, flag := range flags {
 						t.Run(fmt.Sprintf("cell%d", i), func(t *testing.T) {
-							check(append(append([]string{}, base...), flag...), 2, "QL1", "mode_usage")
+							if newCollectionCommand(command).Flags().Lookup(strings.TrimPrefix(flag[0], "--")) == nil {
+								check(t, append(append([]string{}, base...), flag...), 64, "", "unknown flag: "+flag[0])
+							} else {
+								check(t, append(append([]string{}, base...), flag...), 2, "QL1", "mode_usage")
+							}
 						})
 					}
 				})

@@ -22,7 +22,7 @@ func TestLegacyRecordingKeysUnchanged(t *testing.T) {
 		t.Fatalf("recordings=%d", len(paths))
 	}
 	for _, legacyPath := range paths {
-		path := filepath.Join("../..", kitpath.Active, "behaviour", filepath.Base(legacyPath))
+		path := filepath.Join("../..", kitpath.Certified, "behaviour", filepath.Base(legacyPath))
 		legacyRaw, err := os.ReadFile(legacyPath)
 		if err != nil {
 			t.Fatal(err)

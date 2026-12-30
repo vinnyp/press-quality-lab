@@ -18,7 +18,7 @@ func TestResolve(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, directory := range []string{".", ".."} {
-		for _, kit := range []string{Active, Collection10} {
+		for _, kit := range []string{Current, Collection10} {
 			got := Resolve(directory, kit)
 			if !filepath.IsAbs(got) {
 				t.Fatalf("relative result: %s", got)
@@ -34,11 +34,11 @@ func TestResolve(t *testing.T) {
 }
 
 func TestScriptKitPath(t *testing.T) {
-	data, err := os.ReadFile("../../scripts/kitpath.txt")
+	data, err := os.ReadFile("../../scripts/current-kitpath.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.TrimSpace(string(data)) != Active {
+	if strings.TrimSpace(string(data)) != Current {
 		t.Fatalf("script kit differs: %s", data)
 	}
 }
@@ -131,6 +131,9 @@ func TestLegacyReferenceSpellings(t *testing.T) {
 }
 
 func TestSteeringScriptKitPath(t *testing.T) {
+	if Steering != "docs/specs/steering" || Steering12Dir != "docs/specs/steering-collection-1.2" {
+		t.Fatal("current steering path or sealed predecessor changed")
+	}
 	data, err := os.ReadFile("../../scripts/steering-kitpath.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +141,7 @@ func TestSteeringScriptKitPath(t *testing.T) {
 	if strings.TrimSpace(string(data)) != Steering {
 		t.Fatalf("script steering kit differs: %s", data)
 	}
-	if len(Kits) != 2 || Kits[0].Family != "conformance" || Kits[0].Path != Active || Kits[1].Family != "steering" || Kits[1].Path != Steering {
+	if len(Kits) != 2 || Kits[0].Family != "conformance" || Kits[0].Path != Current || Kits[1].Family != "steering" || Kits[1].Path != Steering {
 		t.Fatalf("active kits: %v", Kits)
 	}
 }

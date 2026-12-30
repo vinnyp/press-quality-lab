@@ -3,16 +3,17 @@ package main
 import (
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"github.com/vinnyp/press-quality-lab/internal/standing"
 	"testing"
 )
 
 // QR16: code-checkable part of the rule.
-func TestStandingWiring(t *testing.T) {
-	d := collectionDependencies(commandOptions{})
-	compute, err := d.Standing()
+func TestHistoricalStandingDecision(t *testing.T) {
+	list, err := standing.Parse(selectedNamedList())
 	if err != nil {
 		t.Fatal(err)
 	}
+	compute := standingDecision(list)
 	version, arch := "X-test.1", "arm64"
 	c := observe.Controls{SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}}
 	h := grade.Host{System: grade.System{Kind: "macos", OSVersion: &version, Arch: &arch, BinaryCommit: "synthetic"}}

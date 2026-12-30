@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"os"
 	"os/exec"
@@ -15,7 +16,6 @@ import (
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/decide"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/livecapture"
@@ -215,12 +215,12 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 	if mode == "stream" {
 		script = "#!/bin/sh\ni=0; while [ $i -lt 4096 ]; do printf 'AKIA%016d ' $i; i=$((i+1)); done\n"
 	}
-	if err = os.WriteFile(shell, []byte(script), 0700); err != nil {
+	if err = testexecfile.WriteFile(shell, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
 	if mode == "mcp_relaunch" {
 		script = "#!/bin/sh\nread opening\nif [ ! -e launched ]; then touch launched; exit 0; fi\nprintf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"protocolVersion\":\"2025-11-25\"}}'\nread notification\nread listing\nprintf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"tools\":[]}}'\nread teardown\n"
-		if err = os.WriteFile(shell, []byte(script), 0700); err != nil {
+		if err = testexecfile.WriteFile(shell, []byte(script), 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -336,7 +336,7 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 		}
 		return
 	}
-	before, err := throwaway.SnapshotHome(home)
+	before, err := throwaway.SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -483,7 +483,7 @@ func TestLiveSourceRelayScenario(t *testing.T) {
 func liveFaultGradeEnd(t *testing.T, binary string) {
 	t.Helper()
 	dir := t.TempDir()
-	raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-190/subject.json")
+	raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -495,7 +495,7 @@ func liveFaultGradeEnd(t *testing.T, binary string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(dir, "subject"), b, 0700); err != nil {
+	if err = testexecfile.WriteFile(filepath.Join(dir, "subject"), b, 0700); err != nil {
 		t.Fatal(err)
 	}
 	sf["binary"], sf["seed"], sf["store"], sf["secret"], sf["bookkeeping"] = "subject", nil, nil, nil, strictjson.Array{}
@@ -594,7 +594,7 @@ func liveFaultFixture(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = suitebuild.CompileTest(root, "cmd/pql", "scripted", binary, nil); err != nil {
+	if err = CachedCompileTest(root, "cmd/pql", "scripted", binary, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -602,7 +602,7 @@ func liveFaultFixture(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(dir, "pql-relay"), raw, 0700); err != nil {
+	if err = testexecfile.WriteFile(filepath.Join(dir, "pql-relay"), raw, 0700); err != nil {
 		t.Fatal(err)
 	}
 

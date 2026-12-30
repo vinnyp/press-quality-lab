@@ -1,0 +1,6 @@
+{
+  "tool": "write",
+  "destructive": false,
+  "max_runs": 102,
+  "unexpected": null
+}

@@ -1,0 +1,190 @@
+{
+  "binary": "bin/subject",
+  "bookkeeping": [
+    ".local/state/widgets"
+  ],
+  "commands": [
+    {
+      "budget_seconds": 10,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [
+        "account"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": null,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": null,
+      "words": [
+        "add"
+      ],
+      "writes": true
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [
+        "count"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 65536,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [
+        "list"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": null,
+      "changes_remote": false,
+      "class": "destructive",
+      "exit_codes": [
+        0
+      ],
+      "words": [
+        "remove"
+      ],
+      "writes": true
+    }
+  ],
+  "declared_count": 5,
+  "facts": {
+    "bounding": "declared",
+    "has_cli": true,
+    "has_destructive_ops": true,
+    "read_only": false,
+    "store_backed": true
+  },
+  "markers": [],
+  "offline": [
+    {
+      "applies_to": [
+        [
+          "account"
+        ],
+        [
+          "add"
+        ],
+        [
+          "count"
+        ],
+        [
+          "list"
+        ],
+        [
+          "remove"
+        ]
+      ],
+      "args": [
+        "--offline"
+      ],
+      "env": {}
+    }
+  ],
+  "prompts": {
+    "version": "none"
+  },
+  "runbooks": [
+    {
+      "name": "self agreement",
+      "steps": [
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "execution",
+              "exit_codes": null,
+              "expected": {
+                "literal": 0
+              },
+              "path": null,
+              "precondition": null,
+              "predicate": "exit_code"
+            }
+          ],
+          "name": "first",
+          "words": [
+            "list",
+            "--json"
+          ]
+        },
+        {
+          "budget_seconds": 30,
+          "checks": [
+            {
+              "dimension": "response-correctness",
+              "exit_codes": null,
+              "expected": {
+                "computation": {
+                  "argv": [
+                    "computations/count-capture.sh",
+                    "{CAPTURE:first}"
+                  ],
+                  "budget_seconds": 5,
+                  "captures": [
+                    "first"
+                  ],
+                  "declared_files": []
+                }
+              },
+              "path": "/widgets",
+              "precondition": null,
+              "predicate": "row_count"
+            }
+          ],
+          "name": "second",
+          "words": [
+            "list",
+            "--json"
+          ]
+        }
+      ]
+    }
+  ],
+  "secret": {
+    "commands": [
+      [
+        "account"
+      ]
+    ],
+    "kind": "credential",
+    "path": ".config/widgets/token",
+    "reason": null,
+    "token": "PLANTED-TOKEN-0001"
+  },
+  "seed": "seed",
+  "store": "data.json",
+  "subject_file_version": "1.5"
+}

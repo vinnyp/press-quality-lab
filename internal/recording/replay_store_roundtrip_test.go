@@ -22,7 +22,7 @@ func TestReplayStoreWriterReaderNumberMasks(t *testing.T) {
 		t.Fatal(err)
 	}
 	facts = bytes.Replace(facts, []byte(`"recording_version":"1"`), []byte(`"recording_version":"2"`), 1)
-	facts = bytes.Replace(facts, []byte(`"spec_version":"1.2"`), []byte(`"spec_version":"1.5"`), 1)
+	facts = bytes.Replace(facts, []byte(`"spec_version":"1.2"`), []byte(`"spec_version":"2.0"`), 1)
 	if err = w.Write("facts.json", facts, NoTraffic); err != nil {
 		t.Fatal(err)
 	}

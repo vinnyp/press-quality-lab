@@ -12,6 +12,10 @@ import (
 
 func authoredPlan(t *testing.T, sub plan.Object, scopes []rulebook.Scope) plan.Plan {
 	t.Helper()
+	sub["subject_file_version"] = "1.5"
+	for _, v := range discoveryArray(sub["commands"]) {
+		discoveryObject(v)["changes_remote"] = false
+	}
 	p, err := plan.Build(plan.Input{Subject: sub, Scopes: scopes})
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +78,7 @@ func TestDestructiveRunbooks(t *testing.T) {
 			}
 			want := []any{"first", "remove", "last"}
 			switch name {
-			case "Outside", "GradeWide", "ClassPlaceholder":
+			case "Outside", "ClassPlaceholder":
 				want = nil
 			case "Stopped", "WritesPlaceholder", "ClassPlaceholderInside", "SafeWritesPlaceholder":
 				want = want[:1]
@@ -96,7 +100,7 @@ func TestDestructiveRunbooks(t *testing.T) {
 			}
 			if name == "GradeWide" {
 				for _, ch := range got {
-					if ch.Result.Level != 1 || ch.Result.Reason != "network_unverifiable" {
+					if ch.Result.Level != 8 || ch.Result.Outcome != "held" {
 						t.Fatal(ch)
 					}
 				}
@@ -109,7 +113,7 @@ func TestDestructiveRunbooks(t *testing.T) {
 				}
 			}
 			if name == "WritesPlaceholder" || name == "ClassPlaceholderInside" || name == "SafeWritesPlaceholder" {
-				if got[1].Result.Level != 2 || got[1].Result.Reason != "placeholder_unfilled" || got[2].Result.Reason != "earlier_step_failed" {
+				if got[1].Result.Level != 2 || got[1].Result.Reason != "placeholder_unfilled" || got[2].Result.Reason != "placeholder_unfilled" {
 					t.Fatal(got)
 				}
 			}
@@ -135,7 +139,11 @@ func TestDestructivePreflight(t *testing.T) {
 		p.Checks = append(p.Checks, discoveryCheck())
 		source := loopSourceWith(func(observe.Key) observe.Run { return cleanLoopRun() })
 		positive, err := Collect(p, source, Options{RunDirectory: t.TempDir()})
-		if err != nil || len(source.keys) != 3 {
+		wantCalls := 3
+		if outside {
+			wantCalls = 2 // QO8: no required later check needs remove.
+		}
+		if err != nil || len(source.keys) != wantCalls {
 			t.Fatal(positive, err, source.keys)
 		}
 		for _, ch := range positive {
@@ -171,12 +179,12 @@ func TestServeSafetyBrakes(t *testing.T) {
 			sub["commands"] = append(discoveryArray(sub["commands"]), cmd)
 			if name != "Destructive" {
 				if name == "ClassPlaceholder" {
-					// E-54 must allow the book so only the serve placeholder brake refuses it.
+					// QO8: destructive scope limits a class placeholder to its step and tail.
 					p.Scopes = append(p.Scopes, "destructive")
 					p.Checks[0].Scopes = p.Scopes
 				}
-				// Preimage dependencies remain safe; a corrupt schedule must still never
-				// serve a placeholder key even when level 2 cannot see that corruption.
+				// The preimage remains safe. QO8 also reads the source step,
+				// whose schedule is changed below.
 				p.Runbooks[0].Steps[0].Key["words"] = plan.Array{"different"}
 				p.Checks[0].Keys[0]["words"] = plan.Array{"different"}
 				book := discoveryObject(discoveryArray(sub["runbooks"])[0])
@@ -198,10 +206,14 @@ func TestServeSafetyBrakes(t *testing.T) {
 				}
 			}}
 			got, err := Collect(p, changed, Options{RunDirectory: t.TempDir()})
-			want, cause := "QS5", "placeholder invocation"
-			if name == "Destructive" {
-				want, cause = "QS6", "destructive invocation outside allowed runbook scope"
+			if name != "Destructive" {
+				// QO8 now sees the source step's placeholder before serving.
+				if err != nil || len(got) != 1 || got[0].Result.Reason != "placeholder_unfilled" || len(source.keys) != 0 {
+					t.Fatal(got, err, source.keys)
+				}
+				return
 			}
+			want, cause := "QS6", "destructive invocation outside allowed runbook scope"
 			var fault *plan.Fault
 			if !errors.As(err, &fault) || fault.Rule != want || fault.Cause != cause || got != nil || len(source.keys) != 0 {
 				t.Fatal(got, err, source.keys)

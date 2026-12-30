@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -113,7 +114,7 @@ func TestLiveAdapterProcessDecisions(t *testing.T) {
 				}
 			})
 			shell := filepath.Join(t.TempDir(), "synthetic-shell")
-			if err := os.WriteFile(shell, []byte("#!/bin/sh\nexec /bin/sh \"$@\"\n"), 0700); err != nil {
+			if err := testexecfile.WriteFile(shell, []byte("#!/bin/sh\nexec /bin/sh \"$@\"\n"), 0700); err != nil {
 				t.Fatal(err)
 			}
 			copy, err := w.StageLive(shell, true, filepath.Dir(shell))

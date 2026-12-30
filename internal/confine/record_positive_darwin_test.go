@@ -55,7 +55,7 @@ func (p behaviourPositiveSource) Observe(key observe.Key, spec observe.Spec) (ob
 			return run, err
 		}
 	}
-	after, err := throwaway.SnapshotHome(spec.HomePath)
+	after, err := throwaway.SnapshotHome(spec.HomePath, p.grade.workspace)
 	if err != nil {
 		return run, err
 	}
@@ -75,7 +75,7 @@ func (p behaviourPositiveSource) Observe(key observe.Key, spec observe.Spec) (ob
 		for _, form := range observe.EncodeForms(spec.Canary) {
 			forms = append(forms, throwaway.ScanForm{Name: form.Name, Text: form.Text})
 		}
-		scan, err := throwaway.ScanHome(spec.HomePath, relative, forms, run.Stdout, run.Stderr, run.StdoutCut || run.StderrCut || run.OutputCutAfterExit)
+		scan, err := throwaway.ScanHome(spec.HomePath, relative, forms, run.Stdout, run.Stderr, run.StdoutCut || run.StderrCut || run.OutputCutAfterExit, p.grade.workspace)
 		if err != nil {
 			return run, err
 		}

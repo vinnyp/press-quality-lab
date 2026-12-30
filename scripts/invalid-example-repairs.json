@@ -1,0 +1,2989 @@
+{
+  "baseline-QE1-50.json": {
+    "path": [
+      "preimages",
+      "c8f2f274b171ff183dfb6471582b4c343bf6658b270188e72f543c6d04e41ca5",
+      "parameters"
+    ],
+    "delete": false,
+    "value": {
+      "bound": 65536
+    }
+  },
+  "baseline-QE1-51.json": {
+    "path": [
+      "preimages",
+      "cb60eec15589dba50e234091fbae326698d80df3ebaeee41cb0c489c0ff92b02",
+      "parameters"
+    ],
+    "delete": false,
+    "value": {
+      "args": [
+        "--all"
+      ],
+      "confirm": {
+        "args": [
+          "--confirm"
+        ],
+        "position": "after_words"
+      },
+      "text": "Confirm deletion of these synthetic rows.",
+      "env": {
+        "WIDGETS_AUTH": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "read_back": {
+        "words": [
+          "list"
+        ],
+        "args": [
+          "--all"
+        ],
+        "budget_seconds": 30,
+        "exit_codes": null
+      },
+      "exit_codes": null
+    }
+  },
+  "baseline-QE1-52.json": {
+    "path": [
+      "preimages",
+      "edafca17c4fb900d72a49b04e543841abaa1745f30d3ac99cedd0b77d3ecc6d8",
+      "parameters",
+      "commands",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "baseline-QE1-53.json": {
+    "path": [
+      "preimages",
+      "febe13d8c53d554aa6cb46c04fafde392206550b826d2aec33c442e23dfea496",
+      "parameters",
+      "rows",
+      "location"
+    ],
+    "delete": false,
+    "value": {
+      "format": "json",
+      "pointer": "/items"
+    }
+  },
+  "baseline-QE1-54.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.5"
+  },
+  "baseline-QE1-83.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.4"
+  },
+  "baseline-QE1-84.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.4"
+  },
+  "baseline-QE1-85.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.4"
+  },
+  "baseline-QE1-86.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.4"
+  },
+  "baseline-QE1-87.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.2"
+  },
+  "baseline-QE1-88.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.3"
+  },
+  "baseline-QE1-89.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.2"
+  },
+  "baseline-QE1-90.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.3"
+  },
+  "baseline-QE1-91.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.2"
+  },
+  "baseline-QE1-92.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.3"
+  },
+  "baseline-QE1-93.json": {
+    "path": [
+      "baseline_version"
+    ],
+    "delete": false,
+    "value": "1.3"
+  },
+  "baseline-QE1-94.json": {
+    "path": [
+      "baseline_version"
+    ],
+    "delete": false,
+    "value": "1.3"
+  },
+  "baseline-QE1-95.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.3"
+  },
+  "baseline-QE1-96.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.3"
+  },
+  "baseline-QE1-97.json": {
+    "path": [
+      "preimages",
+      "82959e338c494b4217ecd733f8edc6baff6ca9bda52b4e4890b3b314e685fb54"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "baseline-QE1-98.json": {
+    "path": [
+      "preimages",
+      "09bed2043f25910a0fc217dcb51186fab5739444221958d17b6ed91ae322f257",
+      "parameters"
+    ],
+    "delete": false,
+    "value": {}
+  },
+  "baseline-QE2-01.json": {
+    "path": [
+      "preimages",
+      "46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7",
+      "parameters"
+    ],
+    "delete": false,
+    "value": {
+      "bound": 65536
+    }
+  },
+  "baseline-QE2-40.json": {
+    "path": [
+      "preimages",
+      "82959e338c494b4217ecd733f8edc6baff6ca9bda52b4e4890b3b314e685fb54",
+      "parameters"
+    ],
+    "delete": false,
+    "value": {
+      "flag": "--pql-no-such-flag-7b3e",
+      "exit_codes": [
+        0
+      ]
+    }
+  },
+  "baseline-QE2-41.json": {
+    "path": [
+      "preimages",
+      "e3b7a2c517f0720ce53485e4926680459baa15bb1f451248e9da643d93b2c0a1",
+      "parameters",
+      "exit_codes"
+    ],
+    "delete": false,
+    "value": [
+      0
+    ]
+  },
+  "baseline-QE2-50.json": {
+    "path": [
+      "preimages",
+      "cb60eec15589dba50e234091fbae326698d80df3ebaeee41cb0c489c0ff92b02",
+      "parameters"
+    ],
+    "delete": false,
+    "value": {
+      "args": [
+        "--all"
+      ],
+      "confirm": {
+        "args": [
+          "--confirm"
+        ],
+        "position": "after_words"
+      },
+      "text": "Confirm deletion of these synthetic rows.",
+      "env": {
+        "WIDGETS_AUTH": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "read_back": {
+        "words": [
+          "list"
+        ],
+        "args": [
+          "--all"
+        ],
+        "budget_seconds": 30,
+        "exit_codes": null
+      },
+      "exit_codes": null
+    }
+  },
+  "baseline-QE2-51.json": {
+    "path": [
+      "preimages",
+      "cb60eec15589dba50e234091fbae326698d80df3ebaeee41cb0c489c0ff92b02",
+      "parameters",
+      "text"
+    ],
+    "delete": false,
+    "value": "Confirm deletion of these synthetic rows."
+  },
+  "baseline-QE2-52.json": {
+    "path": [
+      "preimages",
+      "c8f2f274b171ff183dfb6471582b4c343bf6658b270188e72f543c6d04e41ca5",
+      "parameters",
+      "stdin"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "baseline-QE2-53.json": {
+    "path": [
+      "preimages",
+      "febe13d8c53d554aa6cb46c04fafde392206550b826d2aec33c442e23dfea496",
+      "parameters",
+      "rows",
+      "location"
+    ],
+    "delete": false,
+    "value": {
+      "format": "json",
+      "pointer": "/items"
+    }
+  },
+  "baseline-QL3-01.json": {
+    "path": [
+      "live_preimages",
+      "3333333333333333333333333333333333333333333333333333333333333333",
+      "invocation",
+      "arguments"
+    ],
+    "delete": false,
+    "value": {
+      "limit": 5
+    }
+  },
+  "baseline-QL3-80.json": {
+    "path": [
+      "live_preimages",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "scheme"
+    ],
+    "delete": false,
+    "value": "pql-steering-prompt-1"
+  },
+  "baseline-QL3-81.json": {
+    "path": [
+      "live_preimages",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "scheme"
+    ],
+    "delete": false,
+    "value": "pql-steering-prompt-1"
+  },
+  "baseline-QL3-82.json": {
+    "path": [
+      "live_preimages",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "scheme"
+    ],
+    "delete": false,
+    "value": "pql-steering-prompt-1"
+  },
+  "baseline-QL3-97.json": {
+    "path": [
+      "live_preimages",
+      "0000000000000000000000000000000000000000000000000000000000000000",
+      "scheme"
+    ],
+    "delete": false,
+    "value": "pql-steering-prompt-1"
+  },
+  "baseline-QL4-01.json": {
+    "path": [
+      "lane"
+    ],
+    "delete": false,
+    "value": "replay/cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+  },
+  "baseline-QL45-01.json": {
+    "path": [
+      "live_preimages",
+      "11ea9002f851f0f5a5ed8fb18e6341732468756918be38009383b0962ae54ecf",
+      "expected",
+      "computation",
+      "captures"
+    ],
+    "delete": false,
+    "value": []
+  },
+  "baseline-QL60-40.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.4"
+  },
+  "baseline-QR5-01.json": {
+    "path": [
+      "standings"
+    ],
+    "delete": false,
+    "value": {
+      "3d7e93d5f5aedf1a569d8a9daf3a5e509b1389c291722883bb3f283b0eff0fd3": {
+        "standing": "none",
+        "grade_id": null,
+        "recording_digest": null
+      },
+      "bf1eeca4c0c80ac87069fe1ced7ba0691d08435a3aedebabeeb8ef656f0ef068": {
+        "standing": "none",
+        "grade_id": null,
+        "recording_digest": null
+      },
+      "caae96c61fc6efd4dbad1ae8783821fb38521ae855c68030533bb803de469afa": {
+        "standing": "none",
+        "grade_id": null,
+        "recording_digest": null
+      }
+    }
+  },
+  "baseline-QS5-01.json": {
+    "path": [
+      "preimages",
+      "bbc56ff596aba4d4218d4aa6af3fd77e49a01a75e8911089d3ebb9c9cad42705",
+      "budget_seconds"
+    ],
+    "delete": false,
+    "value": 10
+  },
+  "baseline-QS5-02.json": {
+    "path": [
+      "preimages",
+      "defe9bc69c1d2459b99be26befa692048f913b9c909d549489799c0994f6b3d1",
+      "parameters",
+      "exit_codes"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "baseline-QS5-03.json": {
+    "path": [
+      "preimages",
+      "a7824797bbd66dc882bb3e1913c497390e9e06471ee9bed9d05f169495399924",
+      "parameters",
+      "bound"
+    ],
+    "delete": false,
+    "value": 65536
+  },
+  "baseline-QS5-04.json": {
+    "path": [
+      "preimages",
+      "1f2a49754ab71364260fc78f68060366ef8a239ee443e687d29700eb266e8846",
+      "parameters",
+      "commands",
+      0,
+      "budget_seconds"
+    ],
+    "delete": false,
+    "value": 30
+  },
+  "baseline-QS5-05.json": {
+    "path": [
+      "preimages",
+      "11af59e11cc11f216be19f2f73281906b63c1b8745b03485e7eaf757a2507e6b",
+      "expected",
+      "computation",
+      "budget_seconds"
+    ],
+    "delete": false,
+    "value": 10
+  },
+  "baseline-QS5-06.json": {
+    "path": [
+      "preimages",
+      "8955878308b22e50b8954bfa305e91675bc1503027af87047c4ea52a999f5881",
+      "expected",
+      "precondition",
+      "computation",
+      "budget_seconds"
+    ],
+    "delete": false,
+    "value": 30
+  },
+  "case-QE24-01.json": {
+    "path": [
+      "expect",
+      "causes",
+      0,
+      "cause"
+    ],
+    "delete": false,
+    "value": "ordinary_run_failed"
+  },
+  "case-QL58-01.json": {
+    "path": [
+      "input",
+      "mode"
+    ],
+    "delete": false,
+    "value": "live"
+  },
+  "case-QL58-124.json": {
+    "path": [
+      "input",
+      "live",
+      "seams",
+      0,
+      "value"
+    ],
+    "delete": false,
+    "value": "2"
+  },
+  "case-QL58-125.json": {
+    "path": [
+      "input",
+      "live",
+      "seams",
+      0,
+      "value"
+    ],
+    "delete": false,
+    "value": "2"
+  },
+  "case-QL58-126.json": {
+    "path": [
+      "input",
+      "live",
+      "seams",
+      0,
+      "value"
+    ],
+    "delete": false,
+    "value": "2"
+  },
+  "case-QT6-01.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-02.json": {
+    "path": [
+      "invocations"
+    ],
+    "delete": false,
+    "value": [
+      {
+        "words": [],
+        "offline_args": [],
+        "env": [],
+        "runbook": null,
+        "step": null,
+        "computation": null,
+        "home": "seed"
+      },
+      {
+        "words": [
+          "account"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [],
+        "runbook": null,
+        "step": null,
+        "computation": null,
+        "home": "seed"
+      },
+      {
+        "words": [
+          "count"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [],
+        "runbook": null,
+        "step": null,
+        "computation": null,
+        "home": "seed"
+      },
+      {
+        "words": [
+          "list"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [],
+        "runbook": null,
+        "step": null,
+        "computation": null,
+        "home": "seed"
+      },
+      {
+        "words": [
+          "--help"
+        ],
+        "offline_args": [],
+        "env": [],
+        "runbook": null,
+        "step": null,
+        "computation": null,
+        "home": "empty"
+      },
+      {
+        "words": [
+          "account",
+          "--help"
+        ],
+        "offline_args": [],
+        "env": [],
+        "runbook": null,
+        "step": null,
+        "computation": null,
+        "home": "empty"
+      },
+      {
+        "words": [
+          "add",
+          "--help"
+        ],
+        "offline_args": [],
+        "env": [],
+        "runbook": null,
+        "step": null,
+        "computation": null,
+        "home": "empty"
+      },
+      {
+        "words": [
+          "count",
+          "--help"
+        ],
+        "offline_args": [],
+        "env": [],
+        "runbook": null,
+        "step": null,
+        "computation": null,
+        "home": "empty"
+      },
+      {
+        "words": [
+          "list",
+          "--help"
+        ],
+        "offline_args": [],
+        "env": [],
+        "runbook": null,
+        "step": null,
+        "computation": null,
+        "home": "empty"
+      },
+      {
+        "words": [
+          "remove",
+          "--help"
+        ],
+        "offline_args": [],
+        "env": [],
+        "runbook": null,
+        "step": null,
+        "computation": null,
+        "home": "empty"
+      },
+      {
+        "words": [
+          "account"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [],
+        "runbook": null,
+        "step": null,
+        "computation": null,
+        "home": "planted"
+      },
+      {
+        "words": [
+          "list",
+          "--json"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [],
+        "runbook": "read",
+        "step": "list all",
+        "computation": null,
+        "home": "runbook"
+      },
+      {
+        "words": null,
+        "offline_args": [],
+        "env": [],
+        "runbook": "read",
+        "step": "list all",
+        "computation": [
+          "computations/count.sh",
+          "{SEED}/data.json"
+        ],
+        "home": "scratch"
+      },
+      {
+        "words": [
+          "list",
+          "--json"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [],
+        "runbook": "read",
+        "step": "list all again",
+        "computation": null,
+        "home": "runbook"
+      },
+      {
+        "words": [
+          "list",
+          "--json",
+          "--limit",
+          "2"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [],
+        "runbook": "read",
+        "step": "list limited",
+        "computation": null,
+        "home": "runbook"
+      },
+      {
+        "words": [
+          "list",
+          "--json",
+          "--tag",
+          "brass"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [],
+        "runbook": "read",
+        "step": "list by tag",
+        "computation": null,
+        "home": "runbook"
+      },
+      {
+        "words": [
+          "list",
+          "--bogus"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [],
+        "runbook": "errors",
+        "step": "unknown flag",
+        "computation": null,
+        "home": "runbook"
+      },
+      {
+        "words": [
+          "list",
+          "--limit",
+          "zero"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [],
+        "runbook": "errors",
+        "step": "bad limit",
+        "computation": null,
+        "home": "runbook"
+      },
+      {
+        "words": [
+          "add",
+          "sprocket",
+          "--tag",
+          "steel"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [],
+        "runbook": "add twice",
+        "step": "add once",
+        "computation": null,
+        "home": "runbook"
+      },
+      {
+        "words": [
+          "add",
+          "sprocket",
+          "--tag",
+          "steel"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [],
+        "runbook": "add twice",
+        "step": "add again",
+        "computation": null,
+        "home": "runbook"
+      },
+      {
+        "words": [
+          "list",
+          "--json"
+        ],
+        "offline_args": [
+          "--offline"
+        ],
+        "env": [],
+        "runbook": "add twice",
+        "step": "count after",
+        "computation": null,
+        "home": "runbook"
+      },
+      {
+        "words": null,
+        "offline_args": [],
+        "env": [],
+        "runbook": "add twice",
+        "step": "count after",
+        "computation": [
+          "computations/count-after-add.sh",
+          "{SEED}/data.json",
+          "sprocket"
+        ],
+        "home": "scratch"
+      }
+    ]
+  },
+  "case-QT6-03.json": {
+    "path": [
+      "input",
+      "fixtures",
+      0,
+      "detail"
+    ],
+    "delete": false,
+    "value": "missing-target"
+  },
+  "case-QT6-04.json": {
+    "path": [
+      "input",
+      "fixtures",
+      0,
+      "detail"
+    ],
+    "delete": false,
+    "value": "missing-target"
+  },
+  "case-QT6-05.json": {
+    "path": [
+      "input",
+      "fixtures",
+      0,
+      "detail"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "case-QT6-06.json": {
+    "path": [
+      "covers",
+      1
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-07.json": {
+    "path": [
+      "input",
+      "verifier"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-08.json": {
+    "path": [
+      "invocations",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-09.json": {
+    "path": [
+      "invocations",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-10.json": {
+    "path": [
+      "covers",
+      3
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-100.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-101.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-102.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-103.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-104.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-105.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-106.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-107.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-108.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-109.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-11.json": {
+    "path": [
+      "input",
+      "live"
+    ],
+    "delete": false,
+    "value": {
+      "fixture": "default",
+      "switches": [
+        "wrong_accept"
+      ],
+      "plan": "plan.json",
+      "approval": "digest",
+      "recording": null,
+      "replay_twin": null,
+      "seams": [
+        {
+          "name": "origin-map",
+          "value": "http://127.0.0.1:1=127.0.0.1:0"
+        },
+        {
+          "name": "relay-stop",
+          "value": "2"
+        }
+      ]
+    }
+  },
+  "case-QT6-110.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-111.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-112.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-113.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-114.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-115.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-116.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-117.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-118.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-119.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-12.json": {
+    "path": [
+      "kind"
+    ],
+    "delete": false,
+    "value": "derivation-only"
+  },
+  "case-QT6-120.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-121.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-122.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-123.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-13.json": {
+    "path": [
+      "input",
+      "live"
+    ],
+    "delete": false,
+    "value": {
+      "fixture": "default",
+      "switches": [
+        "wrong_accept"
+      ],
+      "plan": "plan.json",
+      "approval": "digest",
+      "recording": null,
+      "replay_twin": null,
+      "seams": [
+        {
+          "name": "origin-map",
+          "value": "http://127.0.0.1:1=127.0.0.1:0"
+        },
+        {
+          "name": "relay-stop",
+          "value": "2"
+        }
+      ]
+    }
+  },
+  "case-QT6-14.json": {
+    "path": [
+      "input",
+      "live",
+      "switches",
+      1
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-15.json": {
+    "path": [
+      "input",
+      "live",
+      "approval"
+    ],
+    "delete": false,
+    "value": "digest"
+  },
+  "case-QT6-16.json": {
+    "path": [
+      "input",
+      "live"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "case-QT6-17.json": {
+    "path": [
+      "live_expect"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "case-QT6-18.json": {
+    "path": [
+      "expect",
+      "machine_facts"
+    ],
+    "delete": false,
+    "value": true
+  },
+  "case-QT6-19.json": {
+    "path": [
+      "expect",
+      "exit_code"
+    ],
+    "delete": false,
+    "value": 70
+  },
+  "case-QT6-20.json": {
+    "path": [
+      "input",
+      "live",
+      "unset"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-21.json": {
+    "path": [
+      "input",
+      "live"
+    ],
+    "delete": false,
+    "value": {
+      "fixture": "default",
+      "switches": [
+        "plain"
+      ],
+      "plan": null,
+      "approval": "not_needed",
+      "recording": null,
+      "replay_twin": null,
+      "seams": [
+        {
+          "name": "origin-map",
+          "value": "http://127.0.0.1:1=127.0.0.1:0"
+        },
+        {
+          "name": "live-agent",
+          "value": "none"
+        }
+      ],
+      "unset": [
+        "LIVE_SUBJECT_API_KEY"
+      ]
+    }
+  },
+  "case-QT6-22.json": {
+    "path": [
+      "live_expect"
+    ],
+    "delete": false,
+    "value": {
+      "causes": [],
+      "plan_digest_matches": true,
+      "observed_calls": 0,
+      "refusal": {
+        "rule": "QL11",
+        "cause": "key_missing"
+      }
+    }
+  },
+  "case-QT6-80.json": {
+    "path": [
+      "input",
+      "agent"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-81.json": {
+    "path": [
+      "input",
+      "agent_script"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-82.json": {
+    "path": [
+      "input",
+      "trial_store"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-83.json": {
+    "path": [
+      "input",
+      "steering_cap"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-84.json": {
+    "path": [
+      "input",
+      "live",
+      "seams",
+      1,
+      "value"
+    ],
+    "delete": false,
+    "value": "held"
+  },
+  "case-QT6-85.json": {
+    "path": [
+      "covers",
+      4
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-86.json": {
+    "path": [
+      "input",
+      "steering_cap"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-87.json": {
+    "path": [
+      "input",
+      "steering_cap"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-88.json": {
+    "path": [
+      "input",
+      "live",
+      "seams",
+      1,
+      "value"
+    ],
+    "delete": false,
+    "value": "held"
+  },
+  "case-QT6-89.json": {
+    "path": [
+      "input",
+      "live",
+      "seams",
+      1,
+      "value"
+    ],
+    "delete": false,
+    "value": "none"
+  },
+  "case-QT6-90.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-91.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-92.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-93.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-94.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-95.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-96.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-97.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-98.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "case-QT6-99.json": {
+    "path": [
+      "covers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "json-report-QE23-01.json": {
+    "path": [
+      "report_version"
+    ],
+    "delete": false,
+    "value": "6"
+  },
+  "json-report-QL59-81.json": {
+    "path": [
+      "refusal",
+      "cause"
+    ],
+    "delete": false,
+    "value": "unknown_mode"
+  },
+  "json-report-QL59-82.json": {
+    "path": [
+      "refusal",
+      "cause"
+    ],
+    "delete": false,
+    "value": "unknown_mode"
+  },
+  "json-report-QL59-83.json": {
+    "path": [
+      "refusal",
+      "cause"
+    ],
+    "delete": false,
+    "value": "unknown_mode"
+  },
+  "json-report-QL59-89.json": {
+    "path": [
+      "refusal",
+      "cause"
+    ],
+    "delete": false,
+    "value": "unknown_mode"
+  },
+  "json-report-QL59-90.json": {
+    "path": [
+      "refusal",
+      "cause"
+    ],
+    "delete": false,
+    "value": "unknown_mode"
+  },
+  "json-report-QL59-91.json": {
+    "path": [
+      "refusal",
+      "cause"
+    ],
+    "delete": false,
+    "value": "unknown_mode"
+  },
+  "json-report-QL59-92.json": {
+    "path": [
+      "refusal",
+      "cause"
+    ],
+    "delete": false,
+    "value": "unknown_mode"
+  },
+  "json-report-QL59-93.json": {
+    "path": [
+      "refusal",
+      "rule"
+    ],
+    "delete": false,
+    "value": "LS37"
+  },
+  "json-report-QL59-94.json": {
+    "path": [
+      "refusal",
+      "rule"
+    ],
+    "delete": false,
+    "value": "LS37"
+  },
+  "json-report-QL60-01.json": {
+    "path": [
+      "report_version"
+    ],
+    "delete": false,
+    "value": "6"
+  },
+  "json-report-QL60-80.json": {
+    "path": [
+      "steering"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "json-report-QL60-88.json": {
+    "path": [
+      "steering"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "record-QE25-01.json": {
+    "path": [
+      "listed",
+      "rows"
+    ],
+    "delete": false,
+    "value": {
+      "unproven": [],
+      "none": [],
+      "may_be_empty": [],
+      "locations": [],
+      "read": 0,
+      "unused": []
+    }
+  },
+  "record-QE25-50.json": {
+    "path": [
+      "listed",
+      "refusals",
+      "checks",
+      0,
+      "kind"
+    ],
+    "delete": false,
+    "value": "refusal"
+  },
+  "record-QE25-51.json": {
+    "path": [
+      "listed",
+      "stdin",
+      0,
+      "bytes"
+    ],
+    "delete": false,
+    "value": 13
+  },
+  "record-QE25-52.json": {
+    "path": [
+      "listed",
+      "stdin",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "record-QE25-53.json": {
+    "path": [
+      "listed",
+      "rows",
+      "unused",
+      0,
+      "reason"
+    ],
+    "delete": false,
+    "value": "placeholder"
+  },
+  "record-QE25-54.json": {
+    "path": [
+      "listed",
+      "masks",
+      "guarded",
+      0,
+      "live_outcome"
+    ],
+    "delete": false,
+    "value": "held"
+  },
+  "record-QE25-55.json": {
+    "path": [
+      "listed",
+      "masks",
+      "marked",
+      0,
+      "next_action"
+    ],
+    "delete": false,
+    "value": "This check was also red in the live grade."
+  },
+  "record-QE25-56.json": {
+    "path": [
+      "listed",
+      "masks"
+    ],
+    "delete": false,
+    "value": {
+      "guarded": [
+        {
+          "check_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "exchange": "GET list 1 1",
+          "live_outcome": "held"
+        },
+        {
+          "check_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "exchange": "GET list 1 1",
+          "live_outcome": "none"
+        }
+      ],
+      "marked": [
+        {
+          "check_id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "exchange": "GET list 1 1",
+          "live_outcome": "not_held",
+          "next_action": "This check was also red in the live grade."
+        },
+        {
+          "check_id": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "exchange": "GET list 1 1",
+          "live_outcome": "held",
+          "next_action": "A response this check depends on holds a mask, which may be the cause. A live grade settles it."
+        }
+      ]
+    }
+  },
+  "record-QE25-60.json": {
+    "path": [
+      "listed",
+      "masks"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "record-QE25-61.json": {
+    "path": [
+      "listed",
+      "stdin"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "record-QL27-81.json": {
+    "path": [
+      "live",
+      "approval",
+      "steering_cap"
+    ],
+    "delete": false,
+    "value": "1.25"
+  },
+  "record-QL27-82.json": {
+    "path": [
+      "live",
+      "approval",
+      "steering_cap"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "record-QL27-85.json": {
+    "path": [
+      "live",
+      "approval",
+      "steering_cap"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "record-QL27-86.json": {
+    "path": [
+      "live",
+      "approval",
+      "steering_cap"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "record-QL27-87.json": {
+    "path": [
+      "live",
+      "approval",
+      "steering_cap"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "record-QL60-80.json": {
+    "path": [
+      "steering"
+    ],
+    "delete": false,
+    "value": {}
+  },
+  "record-QL60-83.json": {
+    "path": [
+      "steering"
+    ],
+    "delete": false,
+    "value": {}
+  },
+  "record-QL60-84.json": {
+    "path": [
+      "steering"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "record-QL60-88.json": {
+    "path": [
+      "steering"
+    ],
+    "delete": false,
+    "value": {}
+  },
+  "record-QL70-60.json": {
+    "path": [
+      "listed",
+      "masks",
+      "marked",
+      1,
+      "next_action"
+    ],
+    "delete": false,
+    "value": "A response this check depends on holds a mask, which may be the cause. A live grade settles it."
+  },
+  "record-QL70-61.json": {
+    "path": [
+      "listed",
+      "masks",
+      "marked",
+      0,
+      "next_action"
+    ],
+    "delete": false,
+    "value": "This check was also red in the live grade."
+  },
+  "recording-set-QL33-01.json": {
+    "path": [
+      "class"
+    ],
+    "delete": false,
+    "value": "injected"
+  },
+  "recording-set-QL33-02.json": {
+    "path": [
+      "request",
+      "accept_encoding",
+      "forwarded"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "recording-set-QL33-03.json": {
+    "path": [
+      "status"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "recording-set-QL33-04.json": {
+    "path": [
+      "request",
+      "target"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "recording-set-QL33-05.json": {
+    "path": [
+      "request",
+      "headers",
+      1,
+      1
+    ],
+    "delete": false,
+    "value": "pqlmasked00000001"
+  },
+  "recording-set-QL33-06.json": {
+    "path": [
+      "request",
+      "accept_encoding",
+      "original"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "recording-set-QL55-01.json": {
+    "path": [
+      "spec_version"
+    ],
+    "delete": false,
+    "value": "1.5"
+  },
+  "recording-set-QL55-02.json": {
+    "path": [
+      "response"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "recording-set-QL55-03.json": {
+    "path": [
+      "response"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "recording-set-QL55-04.json": {
+    "path": [
+      "response",
+      "body_bytes"
+    ],
+    "delete": false,
+    "value": 65536
+  },
+  "recording-set-QL55-05.json": {
+    "path": [
+      "response",
+      "headers",
+      0,
+      0
+    ],
+    "delete": false,
+    "value": "content-type"
+  },
+  "recording-set-QL55-50.json": {
+    "path": [
+      "recording_version"
+    ],
+    "delete": false,
+    "value": "2"
+  },
+  "recording-set-QL55-51.json": {
+    "path": [
+      "recording_version"
+    ],
+    "delete": false,
+    "value": "1"
+  },
+  "recording-set-QL55-52.json": {
+    "path": [
+      "masks",
+      "location"
+    ],
+    "delete": false,
+    "value": []
+  },
+  "recording-set-QL55-53.json": {
+    "path": [
+      "masks",
+      "response_body",
+      0,
+      "length"
+    ],
+    "delete": false,
+    "value": 10
+  },
+  "recording-set-QL55-54.json": {
+    "path": [
+      "masks",
+      "request_headers",
+      0,
+      "header"
+    ],
+    "delete": false,
+    "value": 1
+  },
+  "recording-set-QL55-55.json": {
+    "path": [
+      "masks",
+      "location",
+      0,
+      "member"
+    ],
+    "delete": false,
+    "value": "original"
+  },
+  "recording-set-QL55-56.json": {
+    "path": [
+      "masks",
+      "response_body",
+      0,
+      "value"
+    ],
+    "delete": false,
+    "value": 3
+  },
+  "recording-set-QL55-60.json": {
+    "path": [
+      "masks",
+      "target",
+      0,
+      "value"
+    ],
+    "delete": false,
+    "value": 3
+  },
+  "recording-set-QL55-61.json": {
+    "path": [
+      "masks",
+      "target",
+      0,
+      "length"
+    ],
+    "delete": false,
+    "value": 10
+  },
+  "recording-set-QL55-62.json": {
+    "path": [
+      "masks",
+      "request_headers",
+      0,
+      "value"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "recording-set-QL55-63.json": {
+    "path": [
+      "masks",
+      "request_headers",
+      0,
+      "length"
+    ],
+    "delete": false,
+    "value": 10
+  },
+  "recording-set-QL55-64.json": {
+    "path": [
+      "masks",
+      "request_body",
+      0,
+      "value"
+    ],
+    "delete": false,
+    "value": 3
+  },
+  "recording-set-QL55-65.json": {
+    "path": [
+      "masks",
+      "request_body",
+      0,
+      "length"
+    ],
+    "delete": false,
+    "value": 10
+  },
+  "recording-set-QL55-66.json": {
+    "path": [
+      "masks",
+      "response_headers",
+      0,
+      "value"
+    ],
+    "delete": false,
+    "value": 3
+  },
+  "recording-set-QL55-67.json": {
+    "path": [
+      "masks",
+      "response_headers",
+      0,
+      "length"
+    ],
+    "delete": false,
+    "value": 10
+  },
+  "recording-set-QL55-68.json": {
+    "path": [
+      "masks",
+      "response_body",
+      0,
+      "value"
+    ],
+    "delete": false,
+    "value": 3
+  },
+  "recording-set-QL55-69.json": {
+    "path": [
+      "masks",
+      "response_body",
+      0,
+      "length"
+    ],
+    "delete": false,
+    "value": 10
+  },
+  "recording-set-QL55-70.json": {
+    "path": [
+      "masks",
+      "location",
+      0,
+      "value"
+    ],
+    "delete": false,
+    "value": 3
+  },
+  "recording-set-QL55-71.json": {
+    "path": [
+      "masks",
+      "location",
+      0,
+      "length"
+    ],
+    "delete": false,
+    "value": 10
+  },
+  "recording-set-QL55-72.json": {
+    "path": [
+      "masks",
+      "request_body"
+    ],
+    "delete": false,
+    "value": []
+  },
+  "recording-set-QL55-73.json": {
+    "path": [
+      "masks",
+      "response_body"
+    ],
+    "delete": false,
+    "value": []
+  },
+  "recording-set-QL55-74.json": {
+    "path": [
+      "masks",
+      "response_headers"
+    ],
+    "delete": false,
+    "value": []
+  },
+  "recording-set-QL55-75.json": {
+    "path": [
+      "masks",
+      "response_body"
+    ],
+    "delete": false,
+    "value": []
+  },
+  "recording-set-QL55-76.json": {
+    "path": [
+      "masks",
+      "location"
+    ],
+    "delete": false,
+    "value": []
+  },
+  "recording-set-QL55-77.json": {
+    "path": [
+      "masks",
+      "response_body"
+    ],
+    "delete": false,
+    "value": []
+  },
+  "recording-set-QL55-78.json": {
+    "path": [
+      "masks",
+      "request_body"
+    ],
+    "delete": false,
+    "value": []
+  },
+  "recording-set-QL55-79.json": {
+    "path": [
+      "masks",
+      "response_headers"
+    ],
+    "delete": false,
+    "value": []
+  },
+  "recording-set-QL55-80.json": {
+    "path": [
+      "masks",
+      "location"
+    ],
+    "delete": false,
+    "value": []
+  },
+  "stated-plan-QL26-01.json": {
+    "path": [
+      "mode"
+    ],
+    "delete": false,
+    "value": "live"
+  },
+  "stated-plan-QL26-02.json": {
+    "path": [
+      "worst_case"
+    ],
+    "delete": false,
+    "value": {
+      "calls": 65536,
+      "cost": "131.072"
+    }
+  },
+  "stated-plan-QL26-03.json": {
+    "path": [
+      "notices",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "stated-plan-QL26-04.json": {
+    "path": [
+      "invocations",
+      0,
+      "cost_per_call"
+    ],
+    "delete": false,
+    "value": "0.002"
+  },
+  "stated-plan-QL26-05.json": {
+    "path": [
+      "invocations",
+      0,
+      "bad_key_calls"
+    ],
+    "delete": false,
+    "value": 1
+  },
+  "stated-plan-QL26-06.json": {
+    "path": [
+      "scope"
+    ],
+    "delete": false,
+    "value": [
+      "conformance"
+    ]
+  },
+  "stated-plan-QL26-07.json": {
+    "path": [
+      "invocations",
+      0,
+      "calls_per_start"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "stated-plan-QL26-80.json": {
+    "path": [
+      "steering"
+    ],
+    "delete": false,
+    "value": {}
+  },
+  "stated-plan-QL26-81.json": {
+    "path": [
+      "scope"
+    ],
+    "delete": false,
+    "value": [
+      "conformance",
+      "steering"
+    ]
+  },
+  "stated-plan-QL26-82.json": {
+    "path": [
+      "steering"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "stated-plan-QL26-83.json": {
+    "path": [
+      "notices",
+      4
+    ],
+    "delete": true,
+    "value": null
+  },
+  "stated-plan-QL26-84.json": {
+    "path": [
+      "steering"
+    ],
+    "delete": false,
+    "value": {}
+  },
+  "stated-plan-QL26-85.json": {
+    "path": [
+      "steering"
+    ],
+    "delete": false,
+    "value": {}
+  },
+  "subject-file-QL10-01.json": {
+    "path": [
+      "live",
+      "origin"
+    ],
+    "delete": false,
+    "value": "https://api.widgets.example"
+  },
+  "subject-file-QL10-02.json": {
+    "path": [
+      "live",
+      "base_path"
+    ],
+    "delete": false,
+    "value": "/v1"
+  },
+  "subject-file-QL11-01.json": {
+    "path": [
+      "live",
+      "credentials",
+      0,
+      "form"
+    ],
+    "delete": false,
+    "value": {
+      "prefix": "",
+      "length": 32,
+      "alphabet": "alnum"
+    }
+  },
+  "subject-file-QL11-02.json": {
+    "path": [
+      "live",
+      "credentials",
+      0,
+      "form",
+      "alphabet"
+    ],
+    "delete": false,
+    "value": "alnum"
+  },
+  "subject-file-QL12-01.json": {
+    "path": [
+      "live",
+      "commands",
+      0,
+      "cost_per_call"
+    ],
+    "delete": false,
+    "value": "0.002"
+  },
+  "subject-file-QL12-02.json": {
+    "path": [
+      "live",
+      "commands",
+      0,
+      "calls",
+      "max"
+    ],
+    "delete": false,
+    "value": 1
+  },
+  "subject-file-QL12-40.json": {
+    "path": [
+      "live",
+      "mcp",
+      "tools",
+      0,
+      "remote_effect"
+    ],
+    "delete": false,
+    "value": "writes"
+  },
+  "subject-file-QL12-41.json": {
+    "path": [
+      "live",
+      "commands",
+      1,
+      "remote_effect"
+    ],
+    "delete": false,
+    "value": "none"
+  },
+  "subject-file-QL16-01.json": {
+    "path": [
+      "live",
+      "modes",
+      0,
+      "modes",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QL18-01.json": {
+    "path": [
+      "live",
+      "kept_headers"
+    ],
+    "delete": false,
+    "value": [
+      "x-next-page"
+    ]
+  },
+  "subject-file-QL18-02.json": {
+    "path": [
+      "live",
+      "kept_headers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QL18-03.json": {
+    "path": [
+      "live",
+      "kept_headers",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QL39-01.json": {
+    "path": [
+      "live",
+      "runbooks",
+      0,
+      "steps",
+      2,
+      "checks",
+      0,
+      "compares",
+      "steps"
+    ],
+    "delete": false,
+    "value": [
+      "list",
+      "list again"
+    ]
+  },
+  "subject-file-QL52-01.json": {
+    "path": [
+      "live",
+      "sync",
+      "enumeration",
+      "request",
+      "method"
+    ],
+    "delete": false,
+    "value": "GET"
+  },
+  "subject-file-QL52-02.json": {
+    "path": [
+      "live",
+      "sync",
+      "list",
+      "response"
+    ],
+    "delete": false,
+    "value": {
+      "part": "/rows/*",
+      "key": "/id"
+    }
+  },
+  "subject-file-QL52-03.json": {
+    "path": [
+      "live",
+      "sync",
+      "list",
+      "response"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "subject-file-QL52-04.json": {
+    "path": [
+      "live",
+      "sync",
+      "search",
+      "response"
+    ],
+    "delete": false,
+    "value": {
+      "part": "/rows/*",
+      "key": "/id"
+    }
+  },
+  "subject-file-QL52-05.json": {
+    "path": [
+      "live",
+      "sync",
+      "search",
+      "response"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "subject-file-QL9-01.json": {
+    "path": [
+      "live"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QL9-02.json": {
+    "path": [
+      "live"
+    ],
+    "delete": false,
+    "value": {
+      "base_url": {
+        "env": "WIDGETS_API_URL"
+      },
+      "origin": "http://127.0.0.1:1",
+      "base_path": "/",
+      "credentials": [
+        {
+          "env": "WIDGETS_TOKEN",
+          "location": {
+            "cookie": "session"
+          },
+          "secret": true,
+          "part_of": null,
+          "form": {
+            "prefix": "pql-synthetic-",
+            "length": 40,
+            "alphabet": "hex-lower"
+          }
+        }
+      ],
+      "response_credentials": [],
+      "cost_unit": "calls",
+      "pacing_ms": null,
+      "store_env": null,
+      "store_max_bytes": 0,
+      "config_paths": [],
+      "key_file": null,
+      "source_field": "none",
+      "env": {},
+      "personal_args": [],
+      "kept_headers": [],
+      "commands": [
+        {
+          "words": [
+            "list"
+          ],
+          "remote_effect": "none",
+          "remote_safe": null,
+          "local_writes": false,
+          "calls": {
+            "min": 1,
+            "max": 3
+          },
+          "cost_per_call": "0.002",
+          "needs_credential": true,
+          "network_down": "fails",
+          "fallback": [],
+          "per_grade_arg": null,
+          "live_args": [],
+          "store_only_args": null,
+          "prints_source": false,
+          "volatile": {
+            "request": [
+              {
+                "body": "/nonce"
+              },
+              {
+                "path": 2
+              }
+            ],
+            "response": [],
+            "output": [
+              {
+                "pattern": "took [0-9]+ms"
+              }
+            ]
+          },
+          "links": [],
+          "end_marker": null
+        }
+      ],
+      "mcp": "none",
+      "sync": "none",
+      "modes": [],
+      "runbooks": []
+    }
+  },
+  "subject-file-QL9-03.json": {
+    "path": [
+      "live"
+    ],
+    "delete": false,
+    "value": {
+      "base_url": {
+        "env": "WIDGETS_API_URL"
+      },
+      "origin": "http://127.0.0.1:1",
+      "base_path": "/",
+      "credentials": [
+        {
+          "env": "WIDGETS_TOKEN",
+          "location": {
+            "cookie": "session"
+          },
+          "secret": true,
+          "part_of": null,
+          "form": {
+            "prefix": "pql-synthetic-",
+            "length": 40,
+            "alphabet": "hex-lower"
+          }
+        }
+      ],
+      "response_credentials": [],
+      "cost_unit": "calls",
+      "pacing_ms": null,
+      "store_env": null,
+      "store_max_bytes": 0,
+      "config_paths": [],
+      "key_file": null,
+      "source_field": "none",
+      "env": {},
+      "personal_args": [],
+      "kept_headers": [],
+      "commands": [
+        {
+          "words": [
+            "list"
+          ],
+          "remote_effect": "none",
+          "remote_safe": null,
+          "local_writes": false,
+          "calls": {
+            "min": 1,
+            "max": 3
+          },
+          "cost_per_call": "0.002",
+          "needs_credential": true,
+          "network_down": "fails",
+          "fallback": [],
+          "per_grade_arg": null,
+          "live_args": [],
+          "store_only_args": null,
+          "prints_source": false,
+          "volatile": {
+            "request": [
+              {
+                "body": "/nonce"
+              },
+              {
+                "path": 2
+              }
+            ],
+            "response": [],
+            "output": [
+              {
+                "pattern": "took [0-9]+ms"
+              }
+            ]
+          },
+          "links": [],
+          "end_marker": null
+        }
+      ],
+      "mcp": "none",
+      "sync": "none",
+      "modes": [],
+      "runbooks": []
+    }
+  },
+  "subject-file-QP10-01.json": {
+    "path": [
+      "secret",
+      "reason"
+    ],
+    "delete": false,
+    "value": "The CLI reads its API token from this file before every list."
+  },
+  "subject-file-QS1-40.json": {
+    "path": [
+      "commands",
+      1
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS1-41.json": {
+    "path": [
+      "commands",
+      3
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS1-42.json": {
+    "path": [
+      "commands",
+      1
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS1-43.json": {
+    "path": [
+      "live",
+      "commands",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS1-44.json": {
+    "path": [
+      "live",
+      "mcp",
+      "tools",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS1-45.json": {
+    "path": [
+      "live",
+      "mcp",
+      "tools",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS1-46.json": {
+    "path": [
+      "live",
+      "mcp",
+      "tools",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS1-50.json": {
+    "path": [
+      "offline",
+      0
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS1-51.json": {
+    "path": [
+      "commands",
+      3,
+      "refusal"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS1-52.json": {
+    "path": [
+      "commands",
+      1,
+      "rows"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS1-53.json": {
+    "path": [
+      "commands",
+      1,
+      "rows",
+      "offline"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS1-54.json": {
+    "path": [
+      "commands",
+      1,
+      "rows",
+      "offline"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS1-55.json": {
+    "path": [
+      "live",
+      "mcp",
+      "tools",
+      0,
+      "rows",
+      "live"
+    ],
+    "delete": false,
+    "value": {
+      "source": "structured",
+      "format": "json",
+      "pointer": "/items"
+    }
+  },
+  "subject-file-QS1-56.json": {
+    "path": [
+      "live",
+      "mcp",
+      "tools",
+      0,
+      "rows",
+      "live"
+    ],
+    "delete": false,
+    "value": {
+      "source": "structured",
+      "format": "json",
+      "pointer": "/items"
+    }
+  },
+  "subject-file-QS1-80.json": {
+    "path": [
+      "steering"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS1-82.json": {
+    "path": [
+      "steering"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS13-40.json": {
+    "path": [
+      "commands",
+      1,
+      "rows"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS13-41.json": {
+    "path": [
+      "live",
+      "mcp",
+      "tools",
+      0,
+      "rows",
+      "live",
+      "format"
+    ],
+    "delete": false,
+    "value": "json"
+  },
+  "subject-file-QS13-50.json": {
+    "path": [
+      "commands",
+      2,
+      "rows",
+      "offline",
+      "single_record"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS13-51.json": {
+    "path": [
+      "commands",
+      2,
+      "rows",
+      "offline",
+      "format"
+    ],
+    "delete": false,
+    "value": "json"
+  },
+  "subject-file-QS13-52.json": {
+    "path": [
+      "commands",
+      1,
+      "rows",
+      "store",
+      "may_be_empty"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS13-53.json": {
+    "path": [
+      "live",
+      "mcp",
+      "tools",
+      0,
+      "rows",
+      "live"
+    ],
+    "delete": false,
+    "value": {
+      "format": "json",
+      "pointer": "/items",
+      "source": "text",
+      "item": 1,
+      "may_be_empty": "The synthetic account may be empty."
+    }
+  },
+  "subject-file-QS13-54.json": {
+    "path": [
+      "live",
+      "mcp",
+      "tools",
+      0,
+      "rows",
+      "live",
+      "item"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS13-55.json": {
+    "path": [
+      "live",
+      "mcp",
+      "tools",
+      0,
+      "rows"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS5-01.json": {
+    "path": [
+      "commands",
+      0,
+      "exit_codes"
+    ],
+    "delete": false,
+    "value": [
+      0
+    ]
+  },
+  "subject-file-QS5-02.json": {
+    "path": [
+      "commands",
+      0,
+      "byte_bound"
+    ],
+    "delete": false,
+    "value": 65536
+  },
+  "subject-file-QS5-03.json": {
+    "path": [
+      "commands",
+      0,
+      "budget_seconds"
+    ],
+    "delete": false,
+    "value": 30
+  },
+  "subject-file-QS5-04.json": {
+    "path": [
+      "runbooks",
+      0,
+      "steps",
+      0,
+      "budget_seconds"
+    ],
+    "delete": false,
+    "value": 30
+  },
+  "subject-file-QS5-05.json": {
+    "path": [
+      "runbooks",
+      0,
+      "steps",
+      1,
+      "checks",
+      0,
+      "exit_codes"
+    ],
+    "delete": false,
+    "value": null
+  },
+  "subject-file-QS5-06.json": {
+    "path": [
+      "runbooks",
+      0,
+      "steps",
+      1,
+      "checks",
+      1,
+      "expected",
+      "computation",
+      "budget_seconds"
+    ],
+    "delete": false,
+    "value": 30
+  },
+  "subject-file-QS5-07.json": {
+    "path": [
+      "runbooks",
+      1,
+      "steps",
+      0,
+      "checks",
+      0,
+      "precondition",
+      "computation",
+      "budget_seconds"
+    ],
+    "delete": false,
+    "value": 30
+  },
+  "subject-file-QS6-40.json": {
+    "path": [
+      "commands",
+      1,
+      "class"
+    ],
+    "delete": false,
+    "value": "safe"
+  },
+  "subject-file-QS6-41.json": {
+    "path": [
+      "commands",
+      3,
+      "class"
+    ],
+    "delete": false,
+    "value": "destructive"
+  },
+  "subject-file-QS6-42.json": {
+    "path": [
+      "commands",
+      3,
+      "refusal",
+      "text"
+    ],
+    "delete": false,
+    "value": "Confirmation required before deleting rows."
+  },
+  "subject-file-QS6-43.json": {
+    "path": [
+      "commands",
+      3,
+      "refusal",
+      "confirm",
+      "args"
+    ],
+    "delete": false,
+    "value": [
+      "--confirm"
+    ]
+  },
+  "subject-file-QS6-50.json": {
+    "path": [
+      "commands",
+      3,
+      "refusal"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS6-51.json": {
+    "path": [
+      "commands",
+      3,
+      "refusal",
+      "text"
+    ],
+    "delete": false,
+    "value": "Confirmation required before deleting rows."
+  },
+  "subject-file-QS6-52.json": {
+    "path": [
+      "commands",
+      3,
+      "refusal",
+      "preview"
+    ],
+    "delete": false,
+    "value": "Would delete these rows:"
+  },
+  "subject-file-QS7-50.json": {
+    "path": [
+      "offline",
+      0,
+      "stdin"
+    ],
+    "delete": true,
+    "value": null
+  },
+  "subject-file-QS7-51.json": {
+    "path": [
+      "offline",
+      0,
+      "stdin"
+    ],
+    "delete": true,
+    "value": null
+  }
+}

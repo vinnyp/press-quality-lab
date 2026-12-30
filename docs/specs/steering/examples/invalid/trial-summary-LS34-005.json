@@ -1,0 +1,10 @@
+{
+  "launch": 0,
+  "prompt": "find-listing",
+  "index": 0,
+  "outcome": "held",
+  "errored_row": null,
+  "end": "result",
+  "cost_charged": "0.1",
+  "claude_code_version": null
+}

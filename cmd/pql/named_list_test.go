@@ -6,7 +6,7 @@ import (
 )
 
 func TestNamedListFlag(t *testing.T) {
-	// QT1, QR6: syntax is parsed before refusing the supplied list.
+	// Scripted builds retain the override refusal; releases treat it as unknown.
 	old := collectionDependencies
 	t.Cleanup(func() { collectionDependencies = old })
 	collectionDependencies = func(o commandOptions) grade.Dependencies {
@@ -15,8 +15,14 @@ func TestNamedListFlag(t *testing.T) {
 		return d
 	}
 	for _, command := range []string{"grade", "anchor"} {
-		checkCLI(t, []string{command, "subject", "--named-list", "x"}, 2, grade.ComputationWarning+"\nThe run was rejected before confinement was checked.\npql: rejected: QR6: named list override refused\n")
-		checkCLI(t, []string{command, "subject", "--named-list", ""}, 2, grade.ComputationWarning+"\nThe run was rejected before confinement was checked.\npql: rejected: QR6: named list override refused\n")
+		if newCollectionCommand(command).Flags().Lookup("named-list") == nil {
+			checkCLI(t, []string{command, "subject", "--named-list", "x"}, 64, "")
+			checkCLI(t, []string{command, "subject", "--named-list", ""}, 64, "")
+			checkCLI(t, []string{command, "subject", "--named-list"}, 64, "")
+			continue
+		}
+		checkCLI(t, []string{command, "subject", "--named-list", "x"}, 2, grade.ComputationWarning+"\npql: rejected: QR6: named list override refused\n")
+		checkCLI(t, []string{command, "subject", "--named-list", ""}, 2, grade.ComputationWarning+"\npql: rejected: QR6: named list override refused\n")
 		checkCLI(t, []string{command, "subject", "--named-list"}, 64, "")
 	}
 }

@@ -2,7 +2,6 @@ package grade
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
 	"github.com/vinnyp/press-quality-lab/internal/decide"
@@ -11,8 +10,6 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
-
-const beforeGate = "The run was rejected before confinement was checked."
 
 // Report is the QE23 snapshot; zero Result means host facts have not been read.
 func (r Result) Report() strictjson.Object {
@@ -23,10 +20,6 @@ func (r Result) Report() strictjson.Object {
 	}
 	if r.BaselineStanding != "" && r.BaselineStanding != "no_entries" {
 		baseline = r.BaselineStanding
-	}
-	withdrawn := strictjson.Array{}
-	for _, digest := range r.WithdrawalNote {
-		withdrawn = append(withdrawn, digest)
 	}
 	mode := r.Mode
 	if mode == "" {
@@ -43,7 +36,30 @@ func (r Result) Report() strictjson.Object {
 	if r.Listed != nil {
 		listed = r.Listed
 	}
-	report := strictjson.Object{"report_version": "5", "listed": listed, "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline, "withdrawn": withdrawn}
+	var offline any
+	if mode == "offline" && r.Offline != nil {
+		offline = r.Offline
+	}
+	var rules any
+	if r.Rules != nil {
+		rules = r.Rules.Document()
+	}
+	report := strictjson.Object{"rules": rules, "offline": offline, "report_version": "6", "listed": listed, "mode": mode, "live": liveReportValue(r.Live), "refusal": refusal, "host": host, "standing": standing, "baseline_standing": baseline}
+	if mode == "live" || mode == "replay" {
+		if r.Standing.Standing != "" {
+			report["standing"] = "none"
+		}
+		if baseline != nil {
+			report["baseline_standing"] = "none"
+		}
+	}
+	if mode != "live" && mode != "replay" {
+		delete(report, "standing")
+		delete(report, "baseline_standing")
+	}
+	if mode == "offline" && offline == nil {
+		report["offline"] = emptyOffline()
+	}
 	if r.Mode == "live" && r.SteeringRequested {
 		report["steering"] = nil
 		if steering := r.recoveryReport(); steering != nil {
@@ -65,6 +81,9 @@ func (r Result) rejectionNotes() []string {
 }
 
 func (r Result) standingNotes() []string {
+	if r.Mode != "live" && r.Mode != "replay" {
+		return []string{}
+	}
 	if r.Mode == "live" || r.Mode == "replay" {
 		subject := "The subject and its computations ran"
 		if scope := subjectArray(r.statedPlan["scope"]); len(scope) == 1 && scope[0] == "steering" {
@@ -80,63 +99,12 @@ func (r Result) standingNotes() []string {
 		}
 		return notes
 	}
-	if r.Standing.Standing == "" {
-		return []string{beforeGate}
-	}
-	value := func(s *string) string {
-		if s == nil {
-			return "unread"
-		}
-		return *s
-	}
-	commit := func(s string) string {
-		if s == "" || s == "unknown" {
-			return "an unknown commit"
-		}
-		return s
-	}
-	notes := []string{}
-	if r.Standing.Standing == "named" {
-		commits := []string{}
-		seen := map[string]bool{}
-		matched := "were not"
-		for _, p := range r.Standing.Promotions {
-			if !seen[p.TestedCommit] {
-				commits = append(commits, commit(p.TestedCommit))
-				seen[p.TestedCommit] = true
-			}
-			if r.Host.OSBuild != nil && r.Host.Arch != nil && p.Build == *r.Host.OSBuild && p.Arch == *r.Host.Arch {
-				matched = "were"
-			}
-		}
-		notes = append(notes, "This macOS release ("+value(r.Host.OSVersion)+") is named: a submitted log of a full run of pql's confinement suite on it, which CI checked for form, backs this standing. Tested at "+strings.Join(commits, ", ")+" against this binary's "+commit(r.Standing.BinaryCommit)+". Neither standing shows operations a later release adds or refusals only the profile's text states. This machine's build and architecture "+matched+" among those tested.")
-	} else {
-		notes = append(notes, "This macOS release ("+value(r.Host.OSVersion)+", "+value(r.Host.OSBuild)+", "+value(r.Host.Arch)+") is not named: pql's named list holds no active promotion of it made for this version of the specification and its confinement.")
-	}
-	if r.Standing.Cause != nil {
-		if *r.Standing.Cause == "not_run" {
-			notes = append(notes, beforeGate)
-		} else {
-			notes = append(notes, "Confinement could not be verified on this machine.")
-		}
-	} else if r.Standing.Standing == "flagged" {
-		notes = append(notes, "This result rests on this machine's self-test. Neither standing shows operations a later release adds or refusals only the profile's text states. A promotion made under an earlier version does not count. If named/list.jsonl in the public repository has since gained one made for this version, rebuild pql from main. To name this release, see docs/promotion-guide.md.")
-	}
-	if r.BaselineStanding != "" && r.BaselineStanding != "no_entries" {
-		baseline := r.BaselineStanding
-		if baseline == "made_under_1_0" {
-			baseline = "made under 1.0, standing not recorded"
-		}
-		notes = append(notes, "Baseline: "+baseline+".")
-	}
-	if len(r.WithdrawalNote) > 0 {
-		notes = append(notes, "The named standing stored with the baseline rests on promotions since withdrawn: "+strings.Join(r.WithdrawalNote, ", ")+".")
-	}
-	return notes
+	return []string{}
 }
 
 func actionContext(result Result, checks []collect.Check, controls observe.Controls) record.ActionContext {
 	context := record.ActionContext{Flagged: result.Standing.Standing == "flagged", InvocationCauses: map[string]record.Cause{}}
+	context.OfflineChecks = map[string]record.OfflineCheck{}
 	context.RowResults = map[string]record.Resolution{}
 	for _, ch := range checks {
 		context.RowResults[ch.Plan.ID] = record.Resolution{Result: ch.Result}
@@ -147,6 +115,11 @@ func actionContext(result Result, checks []collect.Check, controls observe.Contr
 		if ch.Plan.Mode.IsLive() {
 			continue
 		}
+		facts := record.OfflineCheck{Result: ch.Result, Statements: ch.Plan.Remote.Reasons}
+		if ch.Plan.Preimage["probe"] == "discovery" && ch.Discovery != nil {
+			facts.Statements = record.DiscoveryStatements(ch.Plan.Subject, ch.Discovery.UndeclaredNames)
+		}
+		context.OfflineChecks[ch.Plan.ID] = facts
 		switch ch.Plan.Preimage["probe"] {
 		case "unknown_flag", "flag_named", "long_argument", "refusal":
 			context.ProbeChecks[ch.Plan.ID] = ch.Plan

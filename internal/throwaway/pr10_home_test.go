@@ -33,7 +33,7 @@ func TestHomeSnapshots(t *testing.T) {
 	putHome(t, seed, "dir/data-wal", "committed")
 	parent := t.TempDir()
 	home := filepath.Join(parent, "home")
-	if err := CopySeed(seed, home); err != nil {
+	if err := CopySeedStandalone(seed, home); err != nil {
 		t.Fatal(err)
 	}
 	copied, err := os.ReadFile(filepath.Join(home, "dir/data"))
@@ -43,17 +43,17 @@ func TestHomeSnapshots(t *testing.T) {
 	if string(copied) != "original" {
 		t.Fatalf("seed bytes not copied: %q", copied)
 	}
-	if err := CopySeed(seed, home); !errors.Is(err, os.ErrExist) {
+	if err := CopySeedStandalone(seed, home); !errors.Is(err, os.ErrExist) {
 		t.Fatalf("reused a home: %v", err)
 	}
-	before, err := SnapshotHome(home)
+	before, err := SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(filepath.Join(home, "dir/data"), 0); err != nil {
 		t.Fatal(err)
 	}
-	after, err := SnapshotHome(home)
+	after, err := SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestHomeSnapshots(t *testing.T) {
 		t.Fatalf("mode changed identity: %v %v", changes, unreadable)
 	}
 	putHome(t, home, "dir/data", "changed")
-	after, err = SnapshotHome(home)
+	after, err = SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestHomeSnapshots(t *testing.T) {
 	if err := os.Remove(filepath.Join(home, "dir/data")); err != nil {
 		t.Fatal(err)
 	}
-	after, err = SnapshotHome(home)
+	after, err = SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestHomeUnreadable(t *testing.T) {
 	// QH25, QP6: E-10 cannot silently compare an unreadable entry as unchanged.
 	home := t.TempDir()
 	putHome(t, home, "data", "value")
-	before, err := SnapshotHome(home)
+	before, err := SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestHomeUnreadable(t *testing.T) {
 func TestHomeKinds(t *testing.T) {
 	// QH25, QP9, QP5: links and special files are changes, never opened or copied.
 	home := t.TempDir()
-	before, err := SnapshotHome(home)
+	before, err := SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestHomeKinds(t *testing.T) {
 	if unreadable || !reflect.DeepEqual(changes, want) {
 		t.Fatalf("changes %v unreadable %v", changes, unreadable)
 	}
-	if err := CopySeed(home, filepath.Join(t.TempDir(), "copy")); err == nil {
+	if err := CopySeedStandalone(home, filepath.Join(t.TempDir(), "copy")); err == nil {
 		t.Fatal("copied hostile seed")
 	}
 }
@@ -155,7 +155,7 @@ func TestCanaryPlanting(t *testing.T) {
 	// QP10, QH27: fresh random replacements, one occurrence, access time one day before modification.
 	home := t.TempDir()
 	putHome(t, home, "credential", "prefix TOKEN123 suffix")
-	canary, err := PlantCanary(home, "credential", "TOKEN123")
+	canary, err := PlantCanaryStandalone(home, "credential", "TOKEN123")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,12 +191,12 @@ func TestCanaryPlanting(t *testing.T) {
 	}
 	for _, value := range []string{"absent", "TOKEN123 TOKEN123"} {
 		putHome(t, home, "credential", value)
-		if _, err := PlantCanary(home, "credential", "TOKEN123"); err == nil {
+		if _, err := PlantCanaryStandalone(home, "credential", "TOKEN123"); err == nil {
 			t.Fatal("accepted nonunique token")
 		}
 	}
 	putHome(t, home, "credential", "TOKEN123")
-	other, err := PlantCanary(home, "credential", "TOKEN123")
+	other, err := PlantCanaryStandalone(home, "credential", "TOKEN123")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestLeakScan(t *testing.T) {
 	home := t.TempDir()
 	putHome(t, home, "planted", value)
 	putHome(t, home, ".pql-tmp/leak", value)
-	result, err := ScanHome(home, "planted", homeScanForms(value), nil, []byte(value), false)
+	result, err := ScanHomeStandalone(home, "planted", homeScanForms(value), nil, []byte(value), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestLeakScan(t *testing.T) {
 	}
 	names := t.TempDir()
 	putHome(t, names, value, "clean")
-	result, err = ScanHome(names, "", homeScanForms(value), nil, nil, false)
+	result, err = ScanHomeStandalone(names, "", homeScanForms(value), nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +295,7 @@ func TestScanLiteralBounds(t *testing.T) {
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
-	r, err := ScanHome(home, "", homeScanForms("unseen_value"), []byte("stream bytes"), nil, false)
+	r, err := ScanHomeStandalone(home, "", homeScanForms("unseen_value"), []byte("stream bytes"), nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +315,7 @@ func TestScanLiteralBounds(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r, err = ScanHome(home, "", homeScanForms("unseen_value"), []byte("stream bytes"), nil, false)
+	r, err = ScanHomeStandalone(home, "", homeScanForms("unseen_value"), []byte("stream bytes"), nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +323,7 @@ func TestScanLiteralBounds(t *testing.T) {
 		t.Fatal("exact total bound flagged")
 	}
 	putHome(t, home, "z", "!")
-	r, err = ScanHome(home, "", homeScanForms("unseen_value"), nil, nil, false)
+	r, err = ScanHomeStandalone(home, "", homeScanForms("unseen_value"), nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +333,7 @@ func TestScanLiteralBounds(t *testing.T) {
 	if err := os.Truncate(file, (16<<20)+1); err != nil {
 		t.Fatal(err)
 	}
-	r, err = ScanHome(home, "", homeScanForms("unseen_value"), nil, nil, false)
+	r, err = ScanHomeStandalone(home, "", homeScanForms("unseen_value"), nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +361,7 @@ func TestStreamScanBounds(t *testing.T) {
 	}{{"Within", (1 << 20) - len(value), true, false}, {"Crossing", (1 << 20) - 4, false, true}, {"Past", 1 << 20, false, true}} {
 		t.Run(row.name, func(t *testing.T) {
 			data := []byte(strings.Repeat("!", row.offset) + value)
-			r, err := ScanHome(home, "", homeScanForms(value), nil, data, false)
+			r, err := ScanHomeStandalone(home, "", homeScanForms(value), nil, data, false)
 			if err != nil {
 				t.Fatal(err)
 			}

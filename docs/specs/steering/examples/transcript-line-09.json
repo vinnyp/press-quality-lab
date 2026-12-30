@@ -1,0 +1,12 @@
+{
+  "seq": 0,
+  "channel": "journal",
+  "value": {
+    "order": 0,
+    "connection": 0,
+    "name": "list",
+    "arguments": {},
+    "outcome": "subject_faulted",
+    "window": 1
+  }
+}

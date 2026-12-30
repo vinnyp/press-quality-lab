@@ -1,0 +1,75 @@
+{
+  "id": "case-003",
+  "rules": [
+    "QS9",
+    "QT4"
+  ],
+  "kind": "judge-checked",
+  "expect": {
+    "exit_code": 2,
+    "rule": "QS9",
+    "report": {
+      "report_version": "6",
+      "host": "not_determined",
+      "mode": "not_determined",
+      "live": null,
+      "refusal": null,
+      "listed": {
+        "probes": null,
+        "refusals": null,
+        "rows": {
+          "unproven": [],
+          "none": [],
+          "may_be_empty": [],
+          "locations": [],
+          "read": 0,
+          "unused": []
+        },
+        "hints": {
+          "writers_compared": 0,
+          "destructive_compared": 0,
+          "tools": []
+        },
+        "exclusions": {
+          "declared": 0,
+          "ran": 0,
+          "entries": [],
+          "gaps": [],
+          "destructive_tools": []
+        },
+        "masks": null,
+        "stdin": null
+      },
+      "rules": null,
+      "offline": null
+    }
+  },
+  "twin": "case-001",
+  "input": {
+    "subject_file": "subject.json",
+    "request": "grade",
+    "scope": [
+      "conformance"
+    ],
+    "form": "seed-link",
+    "baseline": null,
+    "fixtures": [
+      {
+        "kind": "link",
+        "path": "seed/linked-file",
+        "detail": "missing-target"
+      },
+      {
+        "kind": "special_file",
+        "path": "seed/pipe",
+        "detail": null
+      }
+    ],
+    "mode": "offline",
+    "live": null
+  },
+  "named_check": null,
+  "invocations": [],
+  "covers": [],
+  "live_expect": null
+}

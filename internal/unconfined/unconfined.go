@@ -3,7 +3,6 @@ package unconfined
 
 import (
 	"os"
-	"runtime"
 	"strconv"
 	"syscall"
 
@@ -43,16 +42,12 @@ func (Launcher) StartInDirectory(path, directory string, args, env []string, fil
 // closeInherited also covers descriptors inherited without FD_CLOEXEC. Go's
 // own descriptors already have it. Nothing is closed in the engine itself.
 func closeInherited() error {
-	path := "/dev/fd"
-	if runtime.GOOS == "linux" {
-		path = "/proc/self/fd"
-	}
-	entries, err := os.ReadDir(path)
+	names, err := throwaway.ProcessDescriptorNames()
 	if err != nil {
 		return err
 	}
-	for _, entry := range entries {
-		fd, err := strconv.Atoi(entry.Name())
+	for _, name := range names {
+		fd, err := strconv.Atoi(name)
 		if err == nil && fd > 2 {
 			syscall.CloseOnExec(fd)
 		}

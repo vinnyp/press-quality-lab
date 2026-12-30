@@ -64,7 +64,7 @@ func TestMain(m *testing.M) {
 			fmt.Fprintln(os.Stderr, "suite budget: source unavailable")
 			os.Exit(1)
 		}
-		data, err := os.ReadFile(filepath.Join(filepath.Dir(file), "../..", kitpath.Active, "suite/manifest.json"))
+		data, err := os.ReadFile(filepath.Join(filepath.Dir(file), "../..", kitpath.Certified, "suite/manifest.json"))
 		if err == nil {
 			err = configureBudgets(raw, data)
 		}

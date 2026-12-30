@@ -74,6 +74,9 @@ func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 	}
 	failed := func() Result { return Result{Outcome: NotObserved, Reason: "computation_failed", Level: 6} }
 	for _, run := range runs {
+		if run.HomeUnavailable {
+			return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 6}
+		}
 		if ch.Mode.IsLive() {
 			if run.Live == nil {
 				panic(&plan.Fault{Rule: "QL8", Cause: "live invocation lacks final facts"})
@@ -84,7 +87,10 @@ func level6(ch plan.Check, _ observe.Controls, e Evidence) Result {
 			}
 			continue
 		}
-		a, err := observe.Attribute(run)
+		if run.GroupLeft {
+			return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 6}
+		}
+		a, err := observe.OfflineAttribute(run)
 		if err != nil {
 			panic(err)
 		}

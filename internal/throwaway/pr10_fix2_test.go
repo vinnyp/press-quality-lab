@@ -14,7 +14,7 @@ func TestFix2IncompleteComparison(t *testing.T) {
 	home := t.TempDir()
 	putHome(t, home, "data", "clean")
 	putHome(t, home, "other", "clean")
-	before, err := SnapshotHome(home)
+	before, err := SnapshotHomeStandalone(home)
 	if err != nil || before.Unreadable {
 		t.Fatalf("control %+v %v", before, err)
 	}
@@ -47,7 +47,7 @@ func TestFix2DirectoryOpen(t *testing.T) {
 	// E-46, E-47, QH25: failure opening the root directory cannot invent removals.
 	home := t.TempDir()
 	putHome(t, home, "data", "clean")
-	before, err := SnapshotHome(home)
+	before, err := SnapshotHomeStandalone(home)
 	if err != nil || before.Unreadable {
 		t.Fatalf("control %+v %v", before, err)
 	}
@@ -72,7 +72,7 @@ func TestFix2CoveredChange(t *testing.T) {
 	home := t.TempDir()
 	putHome(t, home, "a", "before")
 	putHome(t, home, "z/data", "clean")
-	before, err := SnapshotHome(home)
+	before, err := SnapshotHomeStandalone(home)
 	if err != nil || before.Unreadable {
 		t.Fatalf("control %+v %v", before, err)
 	}
@@ -102,7 +102,7 @@ func TestFix2BetweenFilesDeadline(t *testing.T) {
 	home := t.TempDir()
 	putHome(t, home, "a", "clean")
 	putHome(t, home, "b", "clean")
-	before, err := SnapshotHome(home)
+	before, err := SnapshotHomeStandalone(home)
 	if err != nil || before.Unreadable {
 		t.Fatalf("control %+v %v", before, err)
 	}

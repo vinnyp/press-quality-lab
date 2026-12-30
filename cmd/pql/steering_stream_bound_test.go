@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/steering"
 )
 
@@ -49,8 +48,8 @@ func TestSteeringStreamPromptBound(t *testing.T) {
 func TestSteeringClaudeUnterminatedBound(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "stream"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	for _, completed := range []bool{false, true} {
 		t.Run(strconv.FormatBool(completed), func(t *testing.T) {
 			f := newClaudeLaunchFixture(t, binary, helper, "serve", []string{launchInitialize, launchStatus, launchUsage}, 20*time.Second)
@@ -81,8 +80,8 @@ func TestSteeringClaudeUnterminatedBound(t *testing.T) {
 func TestSteeringClaudeStoredStreamBound(t *testing.T) {
 	dir := t.TempDir()
 	binary, helper := filepath.Join(dir, "stream"), filepath.Join(dir, "helper")
-	suitebuild.Build(t, "cmd/pql/testdata/claude-stream", "", binary)
-	suitebuild.Build(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-stream", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/claude-launch-helper", "", helper)
 	for _, size := range []int{67108860, 67108864, 67108865} {
 		t.Run(strconv.Itoa(size), func(t *testing.T) {
 			initialize := strings.TrimSuffix(launchInitialize, "}") + `,"padding":"` + strings.Repeat("c", 4096) + `"}`

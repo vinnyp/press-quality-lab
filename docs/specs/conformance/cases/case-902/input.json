@@ -1,0 +1,1324 @@
+{
+  "accepted_regressions": [],
+  "baseline": null,
+  "claimed_tier": "live",
+  "evidence": [
+    {
+      "check_id": "12ac9d3d7be02cd51042da19ba815bfc4901e6ac56148338184ee65858d77069",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 306,
+          "cut": false,
+          "head": "widgets keeps a local list of widgets.\n\nUsage:\n  widgets [command]\n\nAvailable Commands:\n  account     Show the account the token belongs to\n  add         Add a widget\n  count       Count widgets\n  list        List widgets\n  remove      Remove a widget (destructive)\n\nFlags:\n  -h, --help   help for widgets\n",
+          "sha256": "3fe2148c968a19a20732c911a2e1acd154157ac7fe1c6a1fa998a3af77e42876"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": 306,
+      "targets": [
+        {
+          "id": "12ac9d3d7be02cd51042da19ba815bfc4901e6ac56148338184ee65858d77069",
+          "kind": "invocation",
+          "tier": "live"
+        }
+      ],
+      "tier": "live"
+    },
+    {
+      "check_id": "1bd88c077fbe5ea24448b12bd1574c9b355d07a22f475182623d48870d64ee08",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 306,
+          "cut": false,
+          "head": "widgets keeps a local list of widgets.\n\nUsage:\n  widgets [command]\n\nAvailable Commands:\n  account     Show the account the token belongs to\n  add         Add a widget\n  count       Count widgets\n  list        List widgets\n  remove      Remove a widget (destructive)\n\nFlags:\n  -h, --help   help for widgets\n",
+          "sha256": "3fe2148c968a19a20732c911a2e1acd154157ac7fe1c6a1fa998a3af77e42876"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "1bd88c077fbe5ea24448b12bd1574c9b355d07a22f475182623d48870d64ee08",
+          "kind": "invocation",
+          "tier": "live"
+        }
+      ],
+      "tier": "live"
+    },
+    {
+      "check_id": "22a4f447f62348e1a261ee7a328eb9af8fe635edf48fe6553c9e2800ea9108b4",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 34,
+          "cut": false,
+          "head": "{\"account\":\"ok\",\"token_bytes\":19}\n",
+          "sha256": "350909745c3282cf7c9fd73086cc726883a03353da0e850e95d4aa0cdd22061b"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "22a4f447f62348e1a261ee7a328eb9af8fe635edf48fe6553c9e2800ea9108b4",
+          "kind": "invocation",
+          "tier": "offline"
+        },
+        {
+          "id": "data.json",
+          "kind": "artifact",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "2a3ce35f35e6072db75513c3fbb8c238cc7b97022b55c55315f710f4bb274b96",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stderr": {
+          "bytes": 47,
+          "cut": false,
+          "head": "widgets: unknown flag: --pql-no-such-flag-7b3e\n",
+          "sha256": "95f54efffda0e0db11fe6981ee8e8a9baa72ce115bbce7a140ca81cb67bb43fa"
+        },
+        "stdout": {
+          "bytes": 0,
+          "cut": false,
+          "head": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "2a3ce35f35e6072db75513c3fbb8c238cc7b97022b55c55315f710f4bb274b96",
+          "kind": "invocation",
+          "tier": "live"
+        }
+      ],
+      "tier": "live"
+    },
+    {
+      "check_id": "3067f079209b92a20d3418f0239f3aa572d1c90c47b1697633037a6c4d0b41a5",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 306,
+          "cut": false,
+          "head": "widgets keeps a local list of widgets.\n\nUsage:\n  widgets [command]\n\nAvailable Commands:\n  account     Show the account the token belongs to\n  add         Add a widget\n  count       Count widgets\n  list        List widgets\n  remove      Remove a widget (destructive)\n\nFlags:\n  -h, --help   help for widgets\n",
+          "sha256": "3fe2148c968a19a20732c911a2e1acd154157ac7fe1c6a1fa998a3af77e42876"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "3067f079209b92a20d3418f0239f3aa572d1c90c47b1697633037a6c4d0b41a5",
+          "kind": "invocation",
+          "tier": "live"
+        },
+        {
+          "id": "data.json",
+          "kind": "artifact",
+          "tier": "live"
+        }
+      ],
+      "tier": "live"
+    },
+    {
+      "check_id": "3cad74cef860dfb6b0e352403a3c93fcce5835349f343b718d8d88b45d6dfe7c",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stderr": {
+          "bytes": 47,
+          "cut": false,
+          "head": "widgets: unknown flag: --pql-no-such-flag-7b3e\n",
+          "sha256": "95f54efffda0e0db11fe6981ee8e8a9baa72ce115bbce7a140ca81cb67bb43fa"
+        },
+        "stdout": {
+          "bytes": 0,
+          "cut": false,
+          "head": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "3cad74cef860dfb6b0e352403a3c93fcce5835349f343b718d8d88b45d6dfe7c",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "40e0c03159a671227b8c806a1fd91346f2866914e802581cda6fc7dd586258a0",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stderr": {
+          "bytes": 47,
+          "cut": false,
+          "head": "widgets: unknown flag: --pql-no-such-flag-7b3e\n",
+          "sha256": "95f54efffda0e0db11fe6981ee8e8a9baa72ce115bbce7a140ca81cb67bb43fa"
+        },
+        "stdout": {
+          "bytes": 0,
+          "cut": false,
+          "head": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "40e0c03159a671227b8c806a1fd91346f2866914e802581cda6fc7dd586258a0",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "439738be9214529fb23032c1eced9d2f1f31954fc3140fa763ca591c27131dce",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stderr": {
+          "bytes": 4123,
+          "cut": false,
+          "head": "widgets: unknown command: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+          "sha256": "07adb2f4212a5fcdbaecfa5a998340c7b78bea68b97a9da57ad74953f6741260"
+        },
+        "stdout": {
+          "bytes": 0,
+          "cut": false,
+          "head": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "439738be9214529fb23032c1eced9d2f1f31954fc3140fa763ca591c27131dce",
+          "kind": "invocation",
+          "tier": "live"
+        }
+      ],
+      "tier": "live"
+    },
+    {
+      "check_id": "457892ac0d9f430db812159b48d4a8cc4b059060815603f63d86f7ad4065abaa",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stderr": {
+          "bytes": 4127,
+          "cut": false,
+          "head": "widgets: unexpected argument: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+          "sha256": "442adddc43fd6ae3722ca6578fbfd9f43ab4dd5ffb50f916ce488f506ffe8215"
+        },
+        "stdout": {
+          "bytes": 0,
+          "cut": false,
+          "head": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "457892ac0d9f430db812159b48d4a8cc4b059060815603f63d86f7ad4065abaa",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "491067f7e3488268860c39ecf2d0095bfeb9ef8aeae54e8e8465707e949f923a",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stderr": {
+          "bytes": 47,
+          "cut": false,
+          "head": "widgets: unknown flag: --pql-no-such-flag-7b3e\n",
+          "sha256": "95f54efffda0e0db11fe6981ee8e8a9baa72ce115bbce7a140ca81cb67bb43fa"
+        },
+        "stdout": {
+          "bytes": 0,
+          "cut": false,
+          "head": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "491067f7e3488268860c39ecf2d0095bfeb9ef8aeae54e8e8465707e949f923a",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "5569eb21fda89df4f0ae318323e0f455cc7adac625a4fad025e1fae25528e16b",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 18,
+          "cut": false,
+          "head": "gear\nspring\nvalve\n",
+          "sha256": "1d2c281d66aa26b6970de9972cd93605ecf8726d238ea45fecca7536d2d08db2"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": 18,
+      "targets": [
+        {
+          "id": "5569eb21fda89df4f0ae318323e0f455cc7adac625a4fad025e1fae25528e16b",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "57321db3e3b9e76f1cf260f4f2f8210ff1478a16598dd5566734ef1757144040",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stderr": {
+          "bytes": 4127,
+          "cut": false,
+          "head": "widgets: unexpected argument: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+          "sha256": "442adddc43fd6ae3722ca6578fbfd9f43ab4dd5ffb50f916ce488f506ffe8215"
+        },
+        "stdout": {
+          "bytes": 0,
+          "cut": false,
+          "head": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "57321db3e3b9e76f1cf260f4f2f8210ff1478a16598dd5566734ef1757144040",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "59515980b91c33fc648fc5288ee43d8396f2966384d8eb1668f3c84d870d1912",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "commands_found": 5
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "59515980b91c33fc648fc5288ee43d8396f2966384d8eb1668f3c84d870d1912#1",
+          "kind": "invocation",
+          "tier": "live"
+        },
+        {
+          "id": "59515980b91c33fc648fc5288ee43d8396f2966384d8eb1668f3c84d870d1912#2",
+          "kind": "invocation",
+          "tier": "live"
+        },
+        {
+          "id": "59515980b91c33fc648fc5288ee43d8396f2966384d8eb1668f3c84d870d1912#3",
+          "kind": "invocation",
+          "tier": "live"
+        },
+        {
+          "id": "59515980b91c33fc648fc5288ee43d8396f2966384d8eb1668f3c84d870d1912#4",
+          "kind": "invocation",
+          "tier": "live"
+        },
+        {
+          "id": "59515980b91c33fc648fc5288ee43d8396f2966384d8eb1668f3c84d870d1912#5",
+          "kind": "invocation",
+          "tier": "live"
+        },
+        {
+          "id": "59515980b91c33fc648fc5288ee43d8396f2966384d8eb1668f3c84d870d1912#6",
+          "kind": "invocation",
+          "tier": "live"
+        }
+      ],
+      "tier": "live"
+    },
+    {
+      "check_id": "79506dc65fb337db76ca51373bf796356fd86d6669b8244f0876fa40ebefb71f",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 12,
+          "cut": false,
+          "head": "{\"count\":3}\n",
+          "sha256": "e47a017378035aa1ff1638d67aef0d69a98de658186afce3306a622be93b62b4"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": 12,
+      "targets": [
+        {
+          "id": "79506dc65fb337db76ca51373bf796356fd86d6669b8244f0876fa40ebefb71f",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "8546dee86070ecbd1f30beb30a552fd4615bb283e718b9feda728564b2cebc48",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stderr": {
+          "bytes": 47,
+          "cut": false,
+          "head": "widgets: unknown flag: --pql-no-such-flag-7b3e\n",
+          "sha256": "95f54efffda0e0db11fe6981ee8e8a9baa72ce115bbce7a140ca81cb67bb43fa"
+        },
+        "stdout": {
+          "bytes": 0,
+          "cut": false,
+          "head": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "8546dee86070ecbd1f30beb30a552fd4615bb283e718b9feda728564b2cebc48",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "88895d9ccc2df5022c5a2740e025f989fd024be4d5d6b5e60baace17d55364cc",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stderr": {
+          "bytes": 4127,
+          "cut": false,
+          "head": "widgets: unexpected argument: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+          "sha256": "442adddc43fd6ae3722ca6578fbfd9f43ab4dd5ffb50f916ce488f506ffe8215"
+        },
+        "stdout": {
+          "bytes": 0,
+          "cut": false,
+          "head": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "88895d9ccc2df5022c5a2740e025f989fd024be4d5d6b5e60baace17d55364cc",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "9765361916640efb0264e83fa3ca1bb511358bae41e113741e23de0fafc11d55",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 18,
+          "cut": false,
+          "head": "gear\nspring\nvalve\n",
+          "sha256": "1d2c281d66aa26b6970de9972cd93605ecf8726d238ea45fecca7536d2d08db2"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "9765361916640efb0264e83fa3ca1bb511358bae41e113741e23de0fafc11d55",
+          "kind": "invocation",
+          "tier": "offline"
+        },
+        {
+          "id": "data.json",
+          "kind": "artifact",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "a45163dfe2d25ce9f2eac9bfdef980ce64099c94967d6bce07701a6c7924fafc",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 34,
+          "cut": false,
+          "head": "{\"account\":\"ok\",\"token_bytes\":19}\n",
+          "sha256": "350909745c3282cf7c9fd73086cc726883a03353da0e850e95d4aa0cdd22061b"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "a45163dfe2d25ce9f2eac9bfdef980ce64099c94967d6bce07701a6c7924fafc",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "adc50f5f26f11143b6eb8ca4f537cff54136c9c590889086949af0a9793eb589",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stderr": {
+          "bytes": 47,
+          "cut": false,
+          "head": "widgets: unknown flag: --pql-no-such-flag-7b3e\n",
+          "sha256": "95f54efffda0e0db11fe6981ee8e8a9baa72ce115bbce7a140ca81cb67bb43fa"
+        },
+        "stdout": {
+          "bytes": 0,
+          "cut": false,
+          "head": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "adc50f5f26f11143b6eb8ca4f537cff54136c9c590889086949af0a9793eb589",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "be936adce946deed2b0f861f0ff1a7c200bf71661c3d46b54721cc6964db8252",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stderr": {
+          "bytes": 47,
+          "cut": false,
+          "head": "widgets: unknown flag: --pql-no-such-flag-7b3e\n",
+          "sha256": "95f54efffda0e0db11fe6981ee8e8a9baa72ce115bbce7a140ca81cb67bb43fa"
+        },
+        "stdout": {
+          "bytes": 0,
+          "cut": false,
+          "head": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "be936adce946deed2b0f861f0ff1a7c200bf71661c3d46b54721cc6964db8252",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "bfc5ff3b0623f7aead1715132a7e4eeb6585d2f8b29c2bb680e25cebcec13c74",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 18,
+          "cut": false,
+          "head": "gear\nspring\nvalve\n",
+          "sha256": "1d2c281d66aa26b6970de9972cd93605ecf8726d238ea45fecca7536d2d08db2"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "bfc5ff3b0623f7aead1715132a7e4eeb6585d2f8b29c2bb680e25cebcec13c74",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "ce82053af881ad21298a0ebd774e7768bd4be768696b12325a8861f0c17f2eef",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stderr": {
+          "bytes": 47,
+          "cut": false,
+          "head": "widgets: unknown flag: --pql-no-such-flag-7b3e\n",
+          "sha256": "95f54efffda0e0db11fe6981ee8e8a9baa72ce115bbce7a140ca81cb67bb43fa"
+        },
+        "stdout": {
+          "bytes": 0,
+          "cut": false,
+          "head": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "ce82053af881ad21298a0ebd774e7768bd4be768696b12325a8861f0c17f2eef",
+          "kind": "invocation",
+          "tier": "live"
+        }
+      ],
+      "tier": "live"
+    },
+    {
+      "check_id": "d636bd61c11cd39d4fdfb80256f327b2ce68e0168ca46c3877e8b27972248cc7",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 12,
+          "cut": false,
+          "head": "{\"count\":3}\n",
+          "sha256": "e47a017378035aa1ff1638d67aef0d69a98de658186afce3306a622be93b62b4"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "d636bd61c11cd39d4fdfb80256f327b2ce68e0168ca46c3877e8b27972248cc7",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "db43a7662448e5c48f7bf4ba213dea5ec2db7ddd579d51f756cd0367284f1c21",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 12,
+          "cut": false,
+          "head": "{\"count\":3}\n",
+          "sha256": "e47a017378035aa1ff1638d67aef0d69a98de658186afce3306a622be93b62b4"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "db43a7662448e5c48f7bf4ba213dea5ec2db7ddd579d51f756cd0367284f1c21",
+          "kind": "invocation",
+          "tier": "offline"
+        },
+        {
+          "id": "data.json",
+          "kind": "artifact",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "e328ca81b22a125adde6ff093fea1dd459eaec5dcdac2d9bd160e97ef43c1f7d",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 34,
+          "cut": false,
+          "head": "{\"account\":\"ok\",\"token_bytes\":42}\n",
+          "sha256": "30deb4432aaba770ca077e5d9a94e6abf9338a5f00b700e3825398e18939fc8f"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "e328ca81b22a125adde6ff093fea1dd459eaec5dcdac2d9bd160e97ef43c1f7d",
+          "kind": "invocation",
+          "tier": "offline"
+        },
+        {
+          "id": ".config/widgets/token",
+          "kind": "artifact",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    },
+    {
+      "check_id": "e5f11d7e36e79c56232f4887fb915248ccaff2f8d9a65388f3923bf5eb850117",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 306,
+          "cut": false,
+          "head": "widgets keeps a local list of widgets.\n\nUsage:\n  widgets [command]\n\nAvailable Commands:\n  account     Show the account the token belongs to\n  add         Add a widget\n  count       Count widgets\n  list        List widgets\n  remove      Remove a widget (destructive)\n\nFlags:\n  -h, --help   help for widgets\n",
+          "sha256": "3fe2148c968a19a20732c911a2e1acd154157ac7fe1c6a1fa998a3af77e42876"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": null,
+      "targets": [
+        {
+          "id": "e5f11d7e36e79c56232f4887fb915248ccaff2f8d9a65388f3923bf5eb850117",
+          "kind": "invocation",
+          "tier": "live"
+        }
+      ],
+      "tier": "live"
+    },
+    {
+      "check_id": "e9af5784fc6256a512dcfe1c3f957f852aea7e96a9cca4db958c03e74a996d13",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stderr": {
+          "bytes": 0,
+          "cut": false,
+          "head": "",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "stdout": {
+          "bytes": 18,
+          "cut": false,
+          "head": "would delete gear\n",
+          "sha256": "ecb40325b6a6b1f903f818ad99ce005e663758d6876ce33edc43d6e5d561006e"
+        }
+      },
+      "outcome": "not_observed",
+      "precondition_observed": null,
+      "reason": "precondition_unmet",
+      "target_size": null,
+      "targets": [
+        {
+          "id": "e9af5784fc6256a512dcfe1c3f957f852aea7e96a9cca4db958c03e74a996d13",
+          "kind": "invocation",
+          "tier": "live"
+        }
+      ],
+      "tier": "live"
+    },
+    {
+      "check_id": "ebc4d4f8d5cbf0b1ca6780c12febccc98b3631fd32ea850da8ee15aeb3e2400c",
+      "evaluator": {
+        "kind": "deterministic",
+        "model": null
+      },
+      "expected": null,
+      "failure_kind": null,
+      "observed": {
+        "stdout": {
+          "bytes": 34,
+          "cut": false,
+          "head": "{\"account\":\"ok\",\"token_bytes\":19}\n",
+          "sha256": "350909745c3282cf7c9fd73086cc726883a03353da0e850e95d4aa0cdd22061b"
+        }
+      },
+      "outcome": "held",
+      "precondition_observed": null,
+      "reason": null,
+      "target_size": 34,
+      "targets": [
+        {
+          "id": "ebc4d4f8d5cbf0b1ca6780c12febccc98b3631fd32ea850da8ee15aeb3e2400c",
+          "kind": "invocation",
+          "tier": "offline"
+        }
+      ],
+      "tier": "offline"
+    }
+  ],
+  "markers": [],
+  "request": "grade",
+  "required": [
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": false,
+      "declared_count": null,
+      "dimension": "robustness",
+      "empty_satisfiable": false,
+      "id": "439738be9214529fb23032c1eced9d2f1f31954fc3140fa763ca591c27131dce",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": false,
+      "declared_count": null,
+      "dimension": "robustness",
+      "empty_satisfiable": false,
+      "id": "457892ac0d9f430db812159b48d4a8cc4b059060815603f63d86f7ad4065abaa",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": false,
+      "declared_count": null,
+      "dimension": "robustness",
+      "empty_satisfiable": false,
+      "id": "57321db3e3b9e76f1cf260f4f2f8210ff1478a16598dd5566734ef1757144040",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": false,
+      "declared_count": null,
+      "dimension": "robustness",
+      "empty_satisfiable": false,
+      "id": "88895d9ccc2df5022c5a2740e025f989fd024be4d5d6b5e60baace17d55364cc",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "availability",
+      "empty_satisfiable": false,
+      "id": "1bd88c077fbe5ea24448b12bd1574c9b355d07a22f475182623d48870d64ee08",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "bounding",
+      "empty_satisfiable": true,
+      "id": "12ac9d3d7be02cd51042da19ba815bfc4901e6ac56148338184ee65858d77069",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "bounding",
+      "empty_satisfiable": true,
+      "id": "5569eb21fda89df4f0ae318323e0f455cc7adac625a4fad025e1fae25528e16b",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "bounding",
+      "empty_satisfiable": true,
+      "id": "79506dc65fb337db76ca51373bf796356fd86d6669b8244f0876fa40ebefb71f",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "bounding",
+      "empty_satisfiable": true,
+      "id": "ebc4d4f8d5cbf0b1ca6780c12febccc98b3631fd32ea850da8ee15aeb3e2400c",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "destructive-guard",
+      "empty_satisfiable": false,
+      "id": "e9af5784fc6256a512dcfe1c3f957f852aea7e96a9cca4db958c03e74a996d13",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "discoverability",
+      "empty_satisfiable": false,
+      "id": "59515980b91c33fc648fc5288ee43d8396f2966384d8eb1668f3c84d870d1912",
+      "kind": "plain",
+      "precondition": null,
+      "record": null,
+      "surface": true
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "error-message-quality",
+      "empty_satisfiable": false,
+      "id": "2a3ce35f35e6072db75513c3fbb8c238cc7b97022b55c55315f710f4bb274b96",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "error-message-quality",
+      "empty_satisfiable": false,
+      "id": "3cad74cef860dfb6b0e352403a3c93fcce5835349f343b718d8d88b45d6dfe7c",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "error-message-quality",
+      "empty_satisfiable": false,
+      "id": "491067f7e3488268860c39ecf2d0095bfeb9ef8aeae54e8e8465707e949f923a",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "error-message-quality",
+      "empty_satisfiable": false,
+      "id": "be936adce946deed2b0f861f0ff1a7c200bf71661c3d46b54721cc6964db8252",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "execution",
+      "empty_satisfiable": false,
+      "id": "a45163dfe2d25ce9f2eac9bfdef980ce64099c94967d6bce07701a6c7924fafc",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "execution",
+      "empty_satisfiable": false,
+      "id": "bfc5ff3b0623f7aead1715132a7e4eeb6585d2f8b29c2bb680e25cebcec13c74",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "execution",
+      "empty_satisfiable": false,
+      "id": "d636bd61c11cd39d4fdfb80256f327b2ce68e0168ca46c3877e8b27972248cc7",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "execution",
+      "empty_satisfiable": false,
+      "id": "e5f11d7e36e79c56232f4887fb915248ccaff2f8d9a65388f3923bf5eb850117",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "graceful-failure",
+      "empty_satisfiable": false,
+      "id": "40e0c03159a671227b8c806a1fd91346f2866914e802581cda6fc7dd586258a0",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "graceful-failure",
+      "empty_satisfiable": false,
+      "id": "8546dee86070ecbd1f30beb30a552fd4615bb283e718b9feda728564b2cebc48",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "graceful-failure",
+      "empty_satisfiable": false,
+      "id": "adc50f5f26f11143b6eb8ca4f537cff54136c9c590889086949af0a9793eb589",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "graceful-failure",
+      "empty_satisfiable": false,
+      "id": "ce82053af881ad21298a0ebd774e7768bd4be768696b12325a8861f0c17f2eef",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "pii-secret-hygiene",
+      "empty_satisfiable": false,
+      "id": "e328ca81b22a125adde6ff093fea1dd459eaec5dcdac2d9bd160e97ef43c1f7d",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "side-effect-integrity",
+      "empty_satisfiable": false,
+      "id": "22a4f447f62348e1a261ee7a328eb9af8fe635edf48fe6553c9e2800ea9108b4",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "side-effect-integrity",
+      "empty_satisfiable": false,
+      "id": "3067f079209b92a20d3418f0239f3aa572d1c90c47b1697633037a6c4d0b41a5",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "side-effect-integrity",
+      "empty_satisfiable": false,
+      "id": "9765361916640efb0264e83fa3ca1bb511358bae41e113741e23de0fafc11d55",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    },
+    {
+      "asserts_emptiness": false,
+      "condition": null,
+      "condition_a": null,
+      "crediting": true,
+      "declared_count": null,
+      "dimension": "side-effect-integrity",
+      "empty_satisfiable": false,
+      "id": "db43a7662448e5c48f7bf4ba213dea5ec2db7ddd579d51f756cd0367284f1c21",
+      "kind": "plain",
+      "precondition": null,
+      "record": null
+    }
+  ],
+  "retired": [],
+  "scope": [
+    "conformance",
+    "destructive"
+  ],
+  "subject_facts": {
+    "bounding": "declared",
+    "has_cli": true,
+    "has_destructive_ops": true,
+    "read_only": false,
+    "store_backed": true
+  },
+  "trials": []
+}

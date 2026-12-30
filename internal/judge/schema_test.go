@@ -46,8 +46,7 @@ func TestEverySchemaBoundary(t *testing.T) {
 		name, path string
 		input      *shape
 	}{
-		{"Judge10", "../../docs/specs/judge-1.0/schema/judge-input.schema.json", inputShape},
-		{"Judge11", "../../docs/specs/judge/schema/judge-input.schema.json", inputShape11},
+		{"Judge11", "../../docs/specs/judge/schema/judge-input.schema.json", inputShape},
 	} {
 		testSchemaBoundary(t, kit.name, kit.path, kit.input)
 	}

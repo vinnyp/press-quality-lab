@@ -14,8 +14,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 // These forms exercise the three shared runs of QP15 without confinement.
@@ -67,6 +65,7 @@ Flags:
 	for _, tag := range append(append([]string{}, additionalForms14...), offlineForms15...) {
 		tags["form_"+tag] = true
 	}
+	run := kitRunner(t, len(forms))
 	for _, form := range forms {
 		tags["form_"+form.tag] = true
 	}
@@ -104,11 +103,11 @@ Flags:
 			t.Errorf("missing form file for %s", tag)
 		}
 	}
-	seed := filepath.Join("../../" + kitpath.Active + "/subjects/known-good/seed")
+	seed := filepath.Join("../../" + kitpath.Certified + "/subjects/known-good/seed")
 	for _, form := range forms {
-		t.Run(form.tag, func(t *testing.T) {
+		run(form.tag, func(t *testing.T) {
 			binary := filepath.Join(t.TempDir(), "widgets")
-			suitebuild.Build(t, "testdata/collection-subject", "form_"+form.tag, binary)
+			kitBuildSubject(t, "testdata/collection-subject", "form_"+form.tag, binary)
 			long := strings.Repeat("a", 4096)
 			longResult := form.long
 			if longResult.code == 2 && longResult.err == "" {
@@ -154,7 +153,7 @@ Flags:
 				}{"offline_long", []string{"widgets", "count", long, "--offline", "--quiet"}, longResult},
 			)
 			for _, call := range calls {
-				t.Run(call.name, func(t *testing.T) {
+				kitRun(t, call.name, func(t *testing.T) {
 					home := t.TempDir()
 					subjectCopy(t, seed, home)
 					before := read(t, filepath.Join(home, "data.json"))

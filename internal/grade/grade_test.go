@@ -21,6 +21,8 @@ import (
 
 const validSubject = `{"subject_file_version":"1.0","binary":"bin/subject","facts":{"read_only":false,"has_destructive_ops":false,"store_backed":false,"has_cli":true,"bounding":"declared"},"commands":[{"words":[],"class":"safe","writes":false,"exit_codes":[0],"byte_bound":4096,"budget_seconds":10}],"declared_count":0,"seed":null,"store":null,"offline":[],"bookkeeping":[],"secret":null,"runbooks":[],"markers":[],"prompts":{"version":"none"}}`
 
+var localSubject = strings.Replace(strings.Replace(validSubject, `"subject_file_version":"1.0"`, `"subject_file_version":"1.5"`, 1), `"words":[],"class"`, `"words":[],"changes_remote":false,"class"`, 1)
+
 func fixture(t *testing.T) (Options, Dependencies, *store.Record) {
 	t.Helper()
 	return fixtureAt(t, t.TempDir())
@@ -35,11 +37,11 @@ func fixtureAt(t *testing.T, dir string) (Options, Dependencies, *store.Record) 
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "subject.json")
-	if err := os.WriteFile(path, []byte(validSubject), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(localSubject), 0600); err != nil {
 		t.Fatal(err)
 	}
 	saved := new(store.Record)
-	return Options{SubjectFile: path, Scope: []string{"conformance"}}, Dependencies{ReadStoreRoot: func() (string, error) { return filepath.Join(dir, "absent"), nil }, StoreRoot: func() (string, error) { return filepath.Join(dir, "durable-store"), nil }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+	return Options{SubjectFile: path, Scope: []string{"conformance"}}, Dependencies{OfflineApproval: func(Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return filepath.Join(dir, "absent"), nil }, StoreRoot: func() (string, error) { return filepath.Join(dir, "durable-store"), nil }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 		return refusingTestSource{}, func() error { return nil }, nil
 	}, Workspace: func() (*throwaway.Workspace, error) {
 		w, err := throwaway.BeginAt(filepath.Join(dir, "workspaces"))
@@ -290,7 +292,14 @@ func TestReleasedNoObserve(t *testing.T) {
 	}
 	for _, v := range evidence {
 		e, ok := v.(strictjson.Object)
-		if !ok || e["outcome"] != "not_observed" || e["reason"] != "network_unverifiable" {
+		want := "harness_fault"
+		switch subjectObject(e["observed"])["probe"] {
+		case "store_unchanged":
+			want = "harness_fault"
+		case "planted_secret":
+			want = "input_missing"
+		}
+		if !ok || e["outcome"] != "not_observed" || e["reason"] != want {
 			t.Fatal(v)
 		}
 	}

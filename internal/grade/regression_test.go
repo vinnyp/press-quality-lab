@@ -22,7 +22,7 @@ func TestStoredDigests(t *testing.T) {
 	for _, name := range []string{"Seed", "NoSeed"} {
 		t.Run(name, func(t *testing.T) {
 			o, d, _ := fixture(t)
-			data := []byte(validSubject)
+			data := []byte(localSubject)
 			var seed any
 			if name == "Seed" {
 				dir := filepath.Join(filepath.Dir(o.SubjectFile), "seed")
@@ -36,7 +36,7 @@ func TestStoredDigests(t *testing.T) {
 				// QE2: sorted [relative path, kind, content digest] entries, canonical JSON.
 				entries := fmt.Sprintf(`[["state","file","%x"]]`, sha256.Sum256(content))
 				seed = fmt.Sprintf("%x", sha256.Sum256([]byte(entries)))
-				data = []byte(strings.Replace(validSubject, `"seed":null`, `"seed":"seed"`, 1))
+				data = []byte(strings.Replace(localSubject, `"seed":null`, `"seed":"seed"`, 1))
 				if err := os.WriteFile(o.SubjectFile, data, 0600); err != nil {
 					t.Fatal(err)
 				}

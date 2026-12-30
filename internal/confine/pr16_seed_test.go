@@ -14,6 +14,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
+	"github.com/vinnyp/press-quality-lab/internal/subject"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
@@ -77,6 +78,15 @@ func TestPR16SeedRelink(t *testing.T) {
 			if !bytes.Contains(data, []byte(`"seed": "seed_alias"`)) {
 				t.Fatal("seed fixture replacement missed")
 			}
+			converted, parseErr := subject.Parse(data)
+			if parseErr != nil {
+				t.Fatal(parseErr)
+			}
+			converted["subject_file_version"] = "1.5"
+			for _, value := range requireFixtureType[strictjson.Array](t, converted["commands"]) {
+				requireFixtureType[strictjson.Object](t, value)["changes_remote"] = false
+			}
+			data = strictjson.Write(converted)
 			if err := os.WriteFile(file, data, 0600); err != nil {
 				t.Fatal(err)
 			}
@@ -86,7 +96,7 @@ func TestPR16SeedRelink(t *testing.T) {
 			}
 			witness := &seedWitness{t: t, want: want, stop: errors.New("seed witness complete")}
 			resolved := false
-			d := grade.Dependencies{ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, IDs: func() (int, int) { return 1000, 1000 }, Source: func(p grade.Planned, _ *throwaway.Workspace) (observe.Source, func() error, error) {
+			d := grade.Dependencies{OfflineApproval: func(grade.Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return t.TempDir() + "/absent", nil }, IDs: func() (int, int) { return 1000, 1000 }, Source: func(p grade.Planned, _ *throwaway.Workspace) (observe.Source, func() error, error) {
 				if p.SeedDirectory != canonicalSeed {
 					t.Fatalf("planned seed %q want %q", p.SeedDirectory, canonicalSeed)
 				}

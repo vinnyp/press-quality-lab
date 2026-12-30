@@ -1,0 +1,8 @@
+{
+  "name": "list",
+  "_meta": {
+    "anthropic/maxResultSizeChars": 65536
+  },
+  "inputSchema": {},
+  "annotations": {}
+}

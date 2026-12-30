@@ -2,13 +2,13 @@ package main
 
 import (
 	"bytes"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -39,6 +39,14 @@ func TestReplayCommandFlags(t *testing.T) {
 		{"bad-scope", []string{"--mode", "replay", "--replay-from", "set", "--scope", "destructive"}, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
+			unknown := ""
+			for _, flag := range []string{"verifier", "host", "behaviour"} {
+				for _, arg := range row.flags {
+					if arg == "--"+flag && newCollectionCommand("grade").Flags().Lookup(flag) == nil {
+						unknown = flag
+					}
+				}
+			}
 			reached := false
 			runGrade = func(o commandOptions) error {
 				reached = true
@@ -52,6 +60,12 @@ func TestReplayCommandFlags(t *testing.T) {
 			}
 			var out, diag bytes.Buffer
 			code := run(append([]string{"grade", "absent", "--json"}, row.flags...), strings.NewReader(""), &out, &diag)
+			if unknown != "" {
+				if code != 64 || reached || !strings.Contains(diag.String(), "unknown flag: --"+unknown) {
+					t.Fatalf("%d %v %s", code, reached, diag.String())
+				}
+				return
+			}
 			if row.valid {
 				if code != 0 || !reached {
 					t.Fatalf("%d %s", code, diag.String())
@@ -80,7 +94,7 @@ func TestReplayGradeSealedSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(filepath.Dir(subPath), "subject"), binaryBytes, 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(filepath.Dir(subPath), "subject"), binaryBytes, 0700); err != nil {
 		t.Fatal(err)
 	}
 	s["binary"] = "subject"
@@ -93,7 +107,7 @@ func TestReplayGradeSealedSet(t *testing.T) {
 	if err := os.WriteFile(subPath, strictjson.Write(s), 0600); err != nil {
 		t.Fatal(err)
 	}
-	set, err := filepath.Abs(kitpath.Resolve(".", kitpath.Active) + "/recordings/known-good-get")
+	set, err := filepath.Abs(kitpath.Resolve(".", kitpath.Certified) + "/recordings/known-good-get")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +142,7 @@ func TestReplayGradeIdentityRefusal(t *testing.T) {
 			path := replayGradeBinary(t)
 			subjectPath, home := frontHookSubject(t)
 			set := filepath.Join(t.TempDir(), "set")
-			if err := os.CopyFS(set, os.DirFS(kitpath.Resolve(".", kitpath.Active)+"/recordings/known-good-get")); err != nil {
+			if err := os.CopyFS(set, os.DirFS(kitpath.Resolve(".", kitpath.Certified)+"/recordings/known-good-get")); err != nil {
 				t.Fatal(err)
 			}
 			factsPath := filepath.Join(set, "facts.json")
@@ -226,7 +240,7 @@ func TestReplayPlaceholderBinaryNotRefused(t *testing.T) {
 	if err := os.WriteFile(subjectPath, strictjson.Write(s), 0600); err != nil {
 		t.Fatal(err)
 	}
-	set, err := filepath.Abs(kitpath.Resolve(".", kitpath.Active) + "/recordings/known-good-get")
+	set, err := filepath.Abs(kitpath.Resolve(".", kitpath.Certified) + "/recordings/known-good-get")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,6 +255,6 @@ func TestReplayPlaceholderBinaryNotRefused(t *testing.T) {
 func replayGradeBinary(t *testing.T) string {
 	t.Helper()
 	path := frontBinary(t, "scripted", false)
-	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(filepath.Dir(path), "pql-relay"))
+	CachedPackageBuild(t, "cmd/pql-relay", "scripted", filepath.Join(filepath.Dir(path), "pql-relay"))
 	return path
 }

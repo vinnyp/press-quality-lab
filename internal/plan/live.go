@@ -135,8 +135,8 @@ func buildLive(in Input) (Plan, error) {
 			return Plan{}, &Fault{"QL1", "unsupported live scope"}
 		}
 	}
-	if in.Subject["subject_file_version"] != "1.1" && in.Subject["subject_file_version"] != "1.2" && in.Subject["subject_file_version"] != "1.3" && in.Subject["subject_file_version"] != "1.4" {
-		return Plan{}, &Fault{"QL9", "live mode needs subject version 1.1, 1.2, 1.3 or 1.4"}
+	if !subject.VersionAtLeast(in.Subject["subject_file_version"], "1.1") || in.Subject["live"] == nil {
+		return Plan{}, &Fault{"QL9", "live mode needs live declarations"}
 	}
 	original := in
 	in = exclusionInput(in)

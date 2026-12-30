@@ -28,9 +28,9 @@ func inspectionFixture(t *testing.T, change string) (plan.Plan, []byte) {
 	if err := os.WriteFile(filepath.Join(dir, "seed", "data"), []byte("seed"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	sub := object{"subject_file_version": "1.3", "seed": "seed", "store": "data", "declared_count": number("2"), "runbooks": array{}, "commands": array{
-		object{"words": array{"delete"}, "class": "destructive", "writes": true, "budget_seconds": number("2"), "refusal": object{"args": array{"item"}, "confirm": object{"args": array{"--yes"}, "position": "end"}, "text": "confirmation required", "env": object{}, "read_back": object{"words": array{"list"}, "args": array{}}}},
-		object{"words": array{"list"}, "class": "safe", "writes": false, "budget_seconds": number("2")},
+	sub := object{"subject_file_version": "1.5", "seed": "seed", "store": "data", "declared_count": number("2"), "runbooks": array{}, "commands": array{
+		object{"words": array{"delete"}, "changes_remote": false, "class": "destructive", "writes": true, "budget_seconds": number("2"), "refusal": object{"args": array{"item"}, "confirm": object{"args": array{"--yes"}, "position": "end"}, "text": "confirmation required", "env": object{}, "read_back": object{"words": array{"list"}, "args": array{}}}},
+		object{"words": array{"list"}, "changes_remote": false, "class": "safe", "writes": false, "budget_seconds": number("2")},
 	}}
 	p, err := plan.Build(plan.Input{Subject: sub, SubjectDirectory: dir, Seed: []plan.Entry{{Path: "data", Data: []byte("seed")}}, Scopes: []rulebook.Scope{"conformance", "destructive"}})
 	if err != nil {
@@ -72,7 +72,7 @@ func inspectionFixture(t *testing.T, change string) (plan.Plan, []byte) {
 		if role == "confirmed" {
 			out = ""
 		}
-		if role == "read_refused" && change == "data" {
+		if role == "read_confirmed" || role == "read_refused" && change == "data" {
 			out = "different rows"
 		}
 		runs := array{}
@@ -80,13 +80,7 @@ func inspectionFixture(t *testing.T, change string) (plan.Plan, []byte) {
 			run := decode(t, template)
 			run["markers"] = object{"confinement": true, "could_not_start": false}
 			run["end"] = object{"kind": "exit", "code": code}
-			if role == "confirmed" {
-				run["end"] = object{"kind": "signal", "signal": "SIGKILL", "by": "confinement"}
-			}
-			if role == "unconfirmed" && change == "unconfined" {
-				run["markers"] = object{"confinement": false, "could_not_start": false}
-				run["end"] = object{"kind": "exit", "code": number("65")}
-			}
+
 			if role == "unconfirmed" && change == "start" {
 				run["markers"] = object{"confinement": true, "could_not_start": true}
 			}
@@ -94,9 +88,9 @@ func inspectionFixture(t *testing.T, change string) (plan.Plan, []byte) {
 				run[name] = object{"bytes": number(fmt.Sprint(len(value))), "sha256": fmt.Sprintf("%x", sha256.Sum256([]byte(value))), "cut": false, "head": value, "kept": base64.StdEncoding.EncodeToString([]byte(value))}
 			}
 			changes := array{}
-			if role == "unconfirmed" && (change == "other" || change == "data") {
+			if role == "confirmed" || role == "unconfirmed" && (change == "other" || change == "data") {
 				path, kind := "log", "created"
-				if change == "data" {
+				if role == "confirmed" || change == "data" {
 					path, kind = "data", "modified"
 				}
 				changes = append(changes, object{"path": path, "kind": "file", "change": kind, "sha256": digestOfOne})

@@ -205,7 +205,7 @@ func TestLiveGlobalAndGeneratedDependencies(t *testing.T) {
 }
 
 func TestPlacedLiveInvocationPlaceholder(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "cases/case-190/subject.json"))
+	data, err := os.ReadFile(filepath.Join("../..", kitpath.Current, "cases/case-190/subject.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

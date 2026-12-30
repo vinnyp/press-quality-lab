@@ -57,12 +57,17 @@ func TestLoop(t *testing.T) {
 		}
 	}
 	s := &fake{controls: observe.Controls{ConfinementApplied: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}}}
+	sub["subject_file_version"] = "1.5"
+	for _, v := range discoveryArray(sub["commands"]) {
+		discoveryObject(v)["changes_remote"] = false
+		discoveryObject(v)["takes_arguments"] = true
+	}
 	checks, err := Build(plan.Input{Subject: sub, Scopes: []rulebook.Scope{rulebook.ConformanceScope}, Files: files}, s)
 	if err != nil || len(checks) != 44 || s.calls != 1 || s.observations != 0 {
 		t.Fatalf("checks %d err %v source %+v", len(checks), err, s)
 	}
 	for _, ch := range checks {
-		if ch.Plan.ID == "" || ch.Result.Level != 1 || ch.Result.Outcome != "not_observed" || ch.Result.Reason != "network_unverifiable" {
+		if ch.Plan.ID == "" || ch.Result.Outcome != "not_observed" || !(ch.Result.Level == 5 && ch.Result.Reason == "harness_fault" || ch.Result.Level == 4 && ch.Result.Reason == "earlier_step_failed") {
 			t.Fatalf("%+v", ch)
 		}
 	}

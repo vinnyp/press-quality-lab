@@ -40,9 +40,9 @@ func discoveryCheck(commands ...string) plan.Check {
 		for _, word := range strings.Fields(s) {
 			w = append(w, word)
 		}
-		cs = append(cs, plan.Object{"words": w})
+		cs = append(cs, plan.Object{"words": w, "changes_remote": false})
 	}
-	return plan.Check{ID: "discovery", Subject: plan.Object{"commands": cs, "declared_count": strictjson.Number(fmt.Sprint(len(commands)))}, Preimage: plan.Object{"probe": "discovery", "dimension": "discoverability", "expected": nil, "earlier": plan.Array{}}, Keys: []plan.Object{plan.DiscoveryKey(plan.Array{})}}
+	return plan.Check{ID: "discovery", Subject: plan.Object{"subject_file_version": "1.5", "commands": cs, "declared_count": strictjson.Number(fmt.Sprint(len(commands)))}, Preimage: plan.Object{"probe": "discovery", "dimension": "discoverability", "expected": nil, "earlier": plan.Array{}}, Keys: []plan.Object{plan.DiscoveryKey(plan.Array{})}}
 }
 func resolveWalk(t *testing.T, ch plan.Check, serve func(plan.Array) observe.Run) (decide.Result, *decide.Discovery, *helpSource) {
 	t.Helper()
@@ -119,7 +119,7 @@ func TestDiscoveryOutcomeOrder(t *testing.T) {
 		want decide.Result
 	}{
 		{"Start", observe.Run{Markers: observe.Markers{Confinement: true, CouldNotStart: true}}, decide.Result{Level: 7, Outcome: decide.NotObserved, Reason: "could_not_start"}},
-		{"Confinement", observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9}}, decide.Result{Level: 7, Outcome: decide.NotObserved, Reason: "network_unverifiable"}},
+		{"Confinement", observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9}}, decide.Result{Level: 8, Outcome: decide.NotObserved, Reason: "precondition_unmet"}},
 		{"Budget", observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}}, decide.Result{Level: 7, Outcome: "not_held", FailureKind: "over_budget"}},
 	} {
 		for _, first := range []bool{false, true} {
@@ -154,7 +154,7 @@ func TestDiscoveryOutcomeOrder(t *testing.T) {
 			}
 			return observe.Run{}
 		})
-		if r.Level != 1 || r.Reason != "network_unverifiable" {
+		if r.Level != 2 || r.Reason != "placeholder_unfilled" {
 			t.Fatal(r)
 		}
 	})
@@ -316,7 +316,7 @@ func TestDiscoveryCountAndPriority(t *testing.T) {
 		ch := discoveryCheck()
 		ch.Subject["declared_count"] = plan.Object{"placeholder": "count"}
 		r, _, _ := resolveWalk(t, ch, func(plan.Array) observe.Run { return observe.Run{} })
-		if r.Level != 1 || r.Reason != "network_unverifiable" {
+		if r.Level != 2 || r.Reason != "placeholder_unfilled" {
 			t.Fatal(r)
 		}
 	})
@@ -359,7 +359,7 @@ func TestDuplicateDeclaredNameDoesNotOverride(t *testing.T) {
 
 func TestDiscoveryWalkSuppression(t *testing.T) {
 	// QD2, QE8, QO1, QH8, QS5: these conditions leave exactly one unserved bare target.
-	for _, name := range []string{"SelfTest", "SubjectVariant", "ComputationVariant", "ChangedCopy", "Binary"} {
+	for _, name := range []string{"ChangedCopy", "Binary"} {
 		t.Run(name, func(t *testing.T) {
 			ch := discoveryCheck()
 			c := goodControls()
@@ -452,7 +452,7 @@ func TestInvocationConfinementWalk(t *testing.T) {
 		t.Fatal(d, keys, err)
 	}
 	got := decide.Resolve(ch, c, decide.Evidence{Discovery: d, Invocations: d.Invocations})
-	if got.Outcome != "not_observed" || got.Reason != "network_unverifiable" {
+	if got.Outcome != "not_observed" || got.Reason != "precondition_unmet" {
 		t.Fatal(got)
 	}
 }

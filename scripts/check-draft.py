@@ -4,11 +4,16 @@ import json
 import os
 from pathlib import Path
 import shutil
+import shlex
 import subprocess
 import tempfile
 import sys
 
 scripts = Path(__file__).resolve().parent
+fixture_spec = importlib.util.spec_from_file_location("fixture_judge", scripts / "fixture_judge.py")
+fixture_judge = importlib.util.module_from_spec(fixture_spec)
+fixture_spec.loader.exec_module(fixture_judge)
+
 source = Path(__file__).resolve().parents[1] / "docs/specs/conformance-collection-1.0"
 check_script = (scripts.parent / "check.sh").read_text()
 sealed_checks = check_script.split("step collection-kit ", 1)[1].split("step collection-schemas ", 1)[0]
@@ -41,17 +46,28 @@ with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
     if result.returncode:
         raise RuntimeError("active integrity: " + result.stdout + result.stderr)
     draft = not (active / "KIT.sha256").exists() and not (active / "KIT.sha256").is_symlink()
-    if active.name.startswith("steering-collection-") and (active / "KIT.sha256").exists():
+    if (active.name == "steering" or active.name.startswith("steering-collection-")) and (active / "KIT.sha256").exists():
         print("active integrity passed; steering runner runs in the cases step")
     else:
-        runner_args = ["--draft"] if draft else ["--cases", "cases", "--judge", str(scripts.parent / "bin/pql") + " judge"]
+        judge = shlex.quote(str(scripts.parent / "bin/pql")) + " judge"
+        if not draft:
+            contract = json.loads((active / "schema/judge-output.schema.json").read_text())
+            current_contract = json.loads((scripts.parent / "docs/specs/judge/schema/judge-output.schema.json").read_text())
+            if contract['properties']['rulebook_version'] != current_contract['properties']['rulebook_version']:
+                # A sealed predecessor owns its old output contract. Freeze its
+                # published replies for runner controls; the active kit's cases
+                # are separately evaluated against the actual current judge.
+                replies = Path(temporary) / "replies.json"
+                fixture_judge.freeze(active / "cases", replies)
+                judge = shlex.join([sys.executable, "-I", "-B", str(scripts / "fixture_judge.py"), str(replies)])
+        runner_args = ["--draft"] if draft else ["--cases", "cases", "--judge", judge]
         result = subprocess.run(["uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "runner.py", *runner_args], cwd=active if draft else root,
                                 env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=900, check=False)
         if result.returncode:
             raise RuntimeError("active runner: " + result.stdout + result.stderr)
         print("active integrity and runner passed")
 
-if active.name.startswith("steering-collection-"):
+if (active.name == "steering" or active.name.startswith("steering-collection-")):
     sys.exit(0)
 
 # Refusal cases must keep an actual QL12 defect, even after the active kit seals.
@@ -254,9 +270,14 @@ with tempfile.TemporaryDirectory(prefix="pql-case-controls-") as temporary:
     def save_case():
         (directory / "case.json").write_text(json.dumps(case))
 
+    replies = Path(temporary) / "replies.json"
+    (directory / "case.json").write_text(json.dumps(case))
+    fixture_judge.freeze(cases, replies)
+    fixture_command = shlex.join([sys.executable, "-I", "-B", str(scripts / "fixture_judge.py"), str(replies)])
+
     def case_run(expected, message="", judge=None):
         result = subprocess.run(
-            ["uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", str(root / "runner.py"), "--unsealed", "--schema-root", str(root), "--cases", str(cases), "--judge", (judge or str(source.parents[2] / "bin/pql") + " judge")],
+            ["uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", str(root / "runner.py"), "--unsealed", "--schema-root", str(root), "--cases", str(cases), "--judge", (judge or fixture_command)],
             env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0"), capture_output=True, text=True, timeout=60, check=False,
         )
         if result.returncode != expected or message not in result.stdout + result.stderr:
@@ -507,7 +528,7 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
     for mode in ('live', 'replay'):
         # The exporter is under test, so live and replay cases come from the
         # active kit even when this run checks an older kit with none.
-        live_kit = scripts.parent / (scripts / 'kitpath.txt').read_text().strip()
+        live_kit = scripts.parent / (scripts / 'current-kitpath.txt').read_text().strip()
         path = next(p for p in sorted((live_kit / 'cases').glob('*/case.json')) if json.loads(p.read_text())['input'].get('mode') == mode)
         shutil.copytree(path.parent, scratch_cases / path.parent.name, symlinks=True)
         excluded_ids.append(json.loads(path.read_text())['id'])
@@ -628,12 +649,14 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
     export_run("--check", first, expected=1, message="form name in JSON")
     print("export control: original form in recording found")
 
-# Each mutation starts with a fresh copy of the active kit, whose QO1 the
-# outcome checker follows; production recordings stay untouched.
+# Offline outcome controls stay with the sealed offline cases and recordings.
+# Each mutation starts with a fresh copy; production recordings stay untouched.
+offline_source = scripts.parent / (scripts / "certified-kitpath.txt").read_text().strip()
+outcome_source = offline_source if active.name == "conformance" else active
 with tempfile.TemporaryDirectory(prefix="pql-outcome-controls-") as temporary:
     for label in ("unchanged", "store", "failure-kind", "signal"):
         root = Path(temporary) / label
-        shutil.copytree(active, root, symlinks=True)
+        shutil.copytree(outcome_source, root, symlinks=True)
         expected = 0
         message = "0 outcome disagreements"
         if label == "store":

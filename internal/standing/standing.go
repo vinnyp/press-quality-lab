@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"github.com/vinnyp/press-quality-lab/internal/ruleset"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
@@ -174,19 +175,7 @@ func (l List) Match(kind string, version *string) (string, []PromotionRef) {
 
 // BinaryCommit applies QR4 to supplied build information without querying it.
 func BinaryCommit(info debug.BuildInfo) string {
-	revision, modified := "", ""
-	for _, s := range info.Settings {
-		switch s.Key {
-		case "vcs.revision":
-			revision = s.Value
-		case "vcs.modified":
-			modified = s.Value
-		}
-	}
-	if fieldPatterns["tested_commit"].MatchString(revision) && modified == "false" {
-		return revision
-	}
-	return "unknown"
+	return ruleset.BinaryCommit(info)
 }
 
 // BaselineStanding is the stored subset needed for QR8's withdrawal note.
@@ -237,5 +226,5 @@ func (l List) WithdrawalNote(entries map[string]BaselineStanding) []string {
 
 // matchesVersion applies QR2's active version and manifest requirements.
 func matchesVersion(e Entry) bool {
-	return e.SpecVersion == kitpath.Version && e.ManifestSHA256 == ActiveManifestSHA256
+	return e.SpecVersion == kitpath.CertifiedVersion && e.ManifestSHA256 == ActiveManifestSHA256
 }

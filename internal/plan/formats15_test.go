@@ -11,7 +11,7 @@ import (
 func TestSubjectVersionStableID(t *testing.T) {
 	s := Object{"commands": Array{Object{"words": Array{"list"}, "class": "safe", "writes": false, "exit_codes": nil, "byte_bound": strictjson.Number("65536"), "budget_seconds": strictjson.Number("30")}}, "offline": Array{Object{"applies_to": Array{Array{"list"}}, "args": Array{"--offline"}, "env": Object{}}}, "store": "data.json", "bookkeeping": Array{".local/state/widgets"}, "seed": "seed", "secret": nil, "declared_count": strictjson.Number("1"), "runbooks": Array{}}
 	for name, value := range subject.Create("bin/synthetic") {
-		if _, present := s[name]; !present {
+		if _, present := s[name]; !present && name != "comment" {
 			s[name] = value
 		}
 	}

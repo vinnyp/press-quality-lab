@@ -4,11 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vinnyp/press-quality-lab/internal/collect"
-	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
-	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
 
@@ -69,26 +66,7 @@ func TestProofBothVariantsBeforeChecks(t *testing.T) {
 					t.Fatalf("lost rejection %+v", c)
 				}
 			}
-			source := &proofSource{controls: c}
-			// Include an invocation-free required check as well as subject and computation keys.
-			p := plan.Plan{Checks: []plan.Check{
-				{Subject: plan.Object{"commands": plan.Array{}, "runbooks": plan.Array{}}, Preimage: plan.Object{"probe": "byte_bound"}, Keys: []plan.Object{{"computation": nil, "words": plan.Array{}}}},
-				{Preimage: plan.Object{"probe": "byte_bound"}, Keys: []plan.Object{{"computation": plan.Array{"/usr/bin/true"}, "home": "scratch"}}},
-				{Preimage: plan.Object{"probe": "byte_bound"}},
-			}}
-			if reject >= 0 {
-				checks, e := collect.Collect(p, source, collect.Options{RunDirectory: t.TempDir()})
-				if e != nil || len(checks) != 3 || source.subject != 0 || source.computation != 0 {
-					t.Fatalf("checks %v err %v calls %d/%d", checks, e, source.subject, source.computation)
-				}
-				for _, check := range checks {
-					if check.Result != (decide.Result{Level: 1, Outcome: decide.NotObserved, Reason: decide.NetworkUnverifiable}) {
-						t.Fatalf("result %+v", check.Result)
-					}
-				}
-			} else if !controlsPermitObservation(c) {
-				t.Fatal("positive proof refused")
-			}
+
 		})
 	}
 }
@@ -124,14 +102,7 @@ func TestProofUnsupportedArchitecture(t *testing.T) {
 	if err != nil || c.SelfTestPassed || controlsPermitObservation(c) {
 		t.Fatalf("unsupported %+v error %v", c, err)
 	}
-	source := &proofSource{controls: c}
-	checks, err := collect.Collect(plan.Plan{Checks: []plan.Check{{Preimage: plan.Object{"probe": "byte_bound"}}}}, source, collect.Options{RunDirectory: t.TempDir()})
-	if err != nil || len(checks) != 1 || source.subject != 0 || source.computation != 0 {
-		t.Fatalf("checks %v error %v source %+v", checks, err, source)
-	}
-	if checks[0].Result != (decide.Result{Level: 1, Outcome: decide.NotObserved, Reason: decide.NetworkUnverifiable}) {
-		t.Fatal(checks[0].Result)
-	}
+
 }
 
 func TestVariantProbeExitOrder(t *testing.T) {

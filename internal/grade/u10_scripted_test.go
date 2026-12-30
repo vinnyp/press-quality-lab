@@ -3,7 +3,6 @@
 package grade
 
 import (
-	"bytes"
 	"io"
 	"testing"
 
@@ -12,7 +11,8 @@ import (
 )
 
 func TestU10LegacyAutoSelection(t *testing.T) {
-	// QL6, QL4: an offline 1.2 grade auto-selects the owner's 1.1 anchor, Same.
+	// QE4, QR22: the latest 1.1 anchor is selected, refused by a grade,
+	// and ignored by a new anchor. No older baseline is tried instead.
 	o, d, root := scriptedAnchorFixture(t)
 	if code, e := Run(o, d, io.Discard); code != 0 || e != nil {
 		t.Fatal(code, e)
@@ -27,32 +27,30 @@ func TestU10LegacyAutoSelection(t *testing.T) {
 	}
 	earlierProbeBaseline(doc)
 	doc["baseline_version"], doc["spec_version"], doc["created_at"] = "1.1", "1.1", "2099-01-01T00:00:00Z"
+	delete(doc, "rules")
 	delete(doc, "lane")
 	delete(doc, "live_preimages")
+	standings := subjectObject(baselineFixture(t)["standings"])
+	if standings == nil {
+		standings = strictjson.Object{}
+	}
+	for _, value := range subjectArray(subjectObject(doc["baseline"])["entries"]) {
+		standings[stringValue(subjectObject(value)["check_id"])] = "made_under_1_0"
+	}
+	doc["standings"] = standings
 	storeFixture(t, root, canonical, doc)
 	chosen, e := store.ReadBaseline(root, canonical)
 	if e != nil || chosen["baseline_version"] != "1.1" {
 		t.Fatal(chosen, e)
 	}
 	o.Anchor = false
-	o.JSON = true
-	var output bytes.Buffer
-	code, e := Run(o, d, &output)
-	if e != nil || code == 70 {
-		t.Fatal(code, e)
-	}
-	v, ok := strictjson.Read(output.Bytes(), strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 4096, ExponentDigits: 4}, nil)
-	comparison := subjectObject(subjectObject(v)["comparison"])
-	if !ok || comparison["result"] != "not_regressed" {
-		t.Fatal(subjectObject(v)["comparison"])
-	}
-	entries := subjectArray(comparison["entries"])
-	if len(entries) == 0 {
-		t.Fatal("comparison has no entries")
-	}
-	for _, entry := range entries {
-		if subjectObject(entry)["class"] != "same" {
-			t.Fatal(entry)
-		}
+	code, e := Run(o, d, io.Discard)
+	assertFailure(t, code, e, 2, "QR22", "baseline_confined")
+	o.Anchor = true
+	var result Result
+	d.Result = &result
+	code, e = Run(o, d, io.Discard)
+	if code != 0 || e != nil || result.ForeignBaseline != "baseline_confined" {
+		t.Fatal(code, e, result)
 	}
 }

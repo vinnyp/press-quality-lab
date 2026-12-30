@@ -1,4 +1,4 @@
-"""Report collection 1.2 live coverage; informational unless --strict."""
+"""Report current conformance coverage; --strict enforces completeness."""
 import argparse
 import ast
 import json
@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 # U5 approach steps 3, 5 and 7, plan lines 911, 913-918 and 920-925:
 # docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md
 PLAN_ITEMS = (
@@ -39,7 +39,7 @@ def names_test(entry):
                              capture_output=True, check=True).stdout.decode().split('\0')
     go_names = set()
     for name in tracked:
-        if name.endswith('_test.go'):
+        if name.endswith('_test.go') and (ROOT / name).is_file():
             go_names.update(re.findall(r'(?m)^func\s+(Test[A-Za-z0-9_]+)\s*\(', (ROOT / name).read_text()))
     for name in names:
         if not name.startswith('scripts/'):
@@ -115,7 +115,20 @@ def uncovered(kit=KIT, specs=ROOT / 'scripts/live-cases'):
             'refusals': sorted(t for t in missing if t.startswith('refusal:')),
             'terms': sorted(t for t in missing if t.startswith('term:')),
             'plan_items': [item for item in PLAN_ITEMS if item not in tags],
-            'exemptions': untested}
+            'exemptions': untested, 'offline_fields': offline_missing_fields(cases)}
+
+
+def offline_missing_fields(cases):
+    """QE28/QR22 witnesses must contain the fields, beyond citing the rule."""
+    offline = [c for c in cases if c.get('input', {}).get('mode') == 'offline']
+    if not offline:
+        return []
+    reports = [c.get('expect', {}).get('report', {}).get('offline') or {} for c in offline]
+    return [name for name, present in (
+        ('left_out.checks', any((r.get('left_out') or {}).get('checks') for r in reports)),
+        ('unstated_calls', any(r.get('unstated_calls') for r in reports)),
+        ('foreign_baseline', any(r.get('foreign_baseline') is not None for r in reports)),
+    ) if not present]
 
 
 def term_information(kit=KIT):

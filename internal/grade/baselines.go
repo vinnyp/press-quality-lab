@@ -11,6 +11,7 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
+	"github.com/vinnyp/press-quality-lab/internal/ruleset"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
@@ -94,7 +95,7 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 		}
 		preimages[id] = pre
 	}
-	doc := strictjson.Object{"baseline_version": "1.5", "spec_version": "1.5", "lane": "offline", "live_preimages": strictjson.Object{}, "rulebook_version": output["rulebook_version"], "subject_file_path": path, "subject_file_digest": digest, "created_at": timestamp.Format("2006-01-02T15:04:05Z"), "preimages": preimages, "baseline": subjectObject(output["anchor"])["baseline"]}
+	doc := strictjson.Object{"baseline_version": "2.0", "spec_version": "2.0", "lane": "offline", "live_preimages": strictjson.Object{}, "rulebook_version": output["rulebook_version"], "subject_file_path": path, "subject_file_digest": digest, "created_at": timestamp.Format("2006-01-02T15:04:05Z"), "preimages": preimages, "baseline": subjectObject(output["anchor"])["baseline"]}
 	if liveMode {
 		lane := "live"
 		if result.Mode == "replay" {
@@ -118,13 +119,21 @@ func buildBaseline(old strictjson.Object, p plan.Plan, output strictjson.Object,
 		id := stringValue(subjectObject(v)["check_id"])
 		if measured[id] {
 			standings[id] = result.entryStanding()
-		} else if old["baseline_version"] == "1.1" || old["baseline_version"] == "1.2" || old["baseline_version"] == "1.3" || old["baseline_version"] == "1.4" || old["baseline_version"] == "1.5" {
+		} else if old["baseline_version"] == "1.1" || old["baseline_version"] == "1.2" || old["baseline_version"] == "1.3" || old["baseline_version"] == "1.4" || old["baseline_version"] == "1.5" || old["baseline_version"] == "2.0" {
 			standings[id] = subjectObject(old["standings"])[id]
 		} else {
 			standings[id] = "made_under_1_0"
 		}
 	}
-	doc["standings"] = standings
+	if liveMode {
+		doc["standings"] = standings
+	} else {
+		var approved any
+		if result.Rules.Name != nil {
+			approved = *result.Rules.Name
+		}
+		doc["rules"] = strictjson.Object{"judge": result.Rules.Judge.Digest, "conformance": result.Rules.Conformance.Digest, "approved": approved}
+	}
 	if _, rule := store.ParseBaseline(strictjson.Write(doc)); rule != "" {
 		return nil, fmt.Errorf("new baseline invalid: %s", rule)
 	}
@@ -136,12 +145,25 @@ type missingID struct{ id, cause string }
 func missingIDs(old strictjson.Object, p plan.Plan, s subject.File) []missingID {
 	required := map[string]bool{}
 	for _, c := range p.Checks {
-		required[c.ID] = true
+		required[c.ID] = !c.Remote.LeftOut
 	}
 	var missing []missingID
 	for _, v := range subjectArray(subjectObject(old["baseline"])["entries"]) {
 		id := stringValue(subjectObject(v)["check_id"])
 		if required[id] {
+			continue
+		}
+		for _, check := range p.Checks {
+			if check.ID == id && check.Remote.LeftOut {
+				for _, reason := range check.Remote.Reasons {
+					if reason.Statement == subject.Remote {
+						missing = append(missing, missingID{id, "the command " + strings.TrimSpace(string(strictjson.Write(reason.Command))) + " is declared remote"})
+						break
+					}
+				}
+			}
+		}
+		if len(missing) > 0 && missing[len(missing)-1].id == id {
 			continue
 		}
 		field := "preimages"
@@ -312,4 +334,31 @@ func baselineStanding(doc strictjson.Object) string {
 		return "named"
 	}
 	return "made_under_1_0"
+}
+
+// foreignBaseline is independent of the current build's approval status.
+func foreignBaseline(doc strictjson.Object, current ruleset.Result) (string, error) {
+	if store.BaselineLane(doc) != "offline" {
+		return "", nil
+	}
+	if doc["baseline_version"] != "2.0" {
+		return "baseline_confined", nil
+	}
+	rules := subjectObject(doc["rules"])
+	accepted, err := ruleset.AcceptsBaseline(current, stringValue(rules["judge"]), stringValue(rules["conformance"]))
+	if err != nil {
+		return "", err
+	}
+	if !accepted {
+		return "baseline_other_rules", nil
+	}
+	return "", nil
+}
+
+// foreignBaselineNote is the scorecard's line for an anchor that did not use one (QR22).
+func foreignBaselineNote(reason string) string {
+	if reason == "baseline_confined" {
+		return "The baseline found for this anchor was not used: it was made under confinement."
+	}
+	return "The baseline found for this anchor was not used: it was made under rules this build does not accept."
 }

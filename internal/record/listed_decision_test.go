@@ -18,7 +18,7 @@ type listedBlockedSource struct{ t *testing.T }
 
 func (s listedBlockedSource) Controls() (observe.Controls, error) { return observe.Controls{}, nil }
 func (s listedBlockedSource) Observe(observe.Key, observe.Spec) (observe.Run, error) {
-	s.t.Fatal("failed gate launched a run")
+	s.t.Fatal("a check without a statement launched a run")
 	return observe.Run{}, nil
 }
 
@@ -37,18 +37,20 @@ func TestListedRefusalEarlyDecision(t *testing.T) {
 		{"null", nil, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			sub := Object{"store": "data", "bookkeeping": Array{"log"}, "commands": Array{Object{"words": Array{"erase"}, "class": "destructive", "refusal": Object{"args": Array{}, "env": Object{}}}}}
+			sub := Object{"runbooks": Array{}, "store": "data", "bookkeeping": Array{"log"}, "commands": Array{Object{"words": Array{"erase"}, "class": "destructive", "refusal": Object{"args": Array{}, "env": Object{}}}}}
 			p := plan.Plan{Scopes: []rulebook.Scope{"destructive"}, Checks: []plan.Check{
-				{ID: "z", Subject: sub, Seed: row.seed, Preimage: Object{"probe": "refusal", "words": Array{"erase"}}},
-				{ID: "a", Subject: sub, Seed: row.seed, Preimage: Object{"probe": "refusal", "words": Array{"erase"}}},
+				{ID: "z", Subject: sub, Seed: row.seed, Keys: []plan.Object{plan.RefusalKey(Array{"erase"}, Array{"erase"}, "refusal", Object{})}, Preimage: Object{"probe": "refusal", "words": Array{"erase"}}},
+				{ID: "a", Subject: sub, Seed: row.seed, Keys: []plan.Object{plan.RefusalKey(Array{"erase"}, Array{"erase"}, "refusal", Object{})}, Preimage: Object{"probe": "refusal", "words": Array{"erase"}}},
 			}}
+			// QO8: a command without a statement decides the check before any call.
+			plan.MarkOfflineCalls(&p)
 			checks, err := collect.Collect(p, listedBlockedSource{t}, collect.Options{RunDirectory: t.TempDir()})
 			if err != nil {
 				t.Fatal(err)
 			}
 			results := map[string]Resolution{}
 			for _, ch := range checks {
-				if ch.Result.Reason != decide.NetworkUnverifiable || len(ch.Invocations) != 0 {
+				if ch.Result.Reason != "input_missing" || ch.Result.Cause != "remote_effect_unstated" || len(ch.Invocations) != 0 {
 					t.Fatal(ch)
 				}
 				results[ch.Plan.ID] = Resolution{Result: ch.Result}

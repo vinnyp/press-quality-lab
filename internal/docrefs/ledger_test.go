@@ -31,7 +31,7 @@ type ruleProof struct {
 // Definitions are the active Markdown's bullet followed by a bold id and dot,
 // never an inline citation. collectionDefinition is shared with root-doc checks.
 func ledgerRules(root string) (map[string]bool, error) {
-	return kitLedgerRules(root, kitpath.Active, collectionDefinition, `\*\*(Q[A-Z]+[0-9]+)\b`)
+	return kitLedgerRules(root, kitpath.Current, collectionDefinition, `\*\*(Q[A-Z]+[0-9]+)\b`)
 }
 
 func kitLedgerRules(root, kit string, definition *regexp.Regexp, loosePattern string) (map[string]bool, error) {
@@ -188,7 +188,7 @@ func proofExists(root, cases, id string, p ruleProof) bool {
 		if !regexp.MustCompile(`^case-[0-9]{3,}$`).MatchString(p.Case) {
 			return false
 		}
-		kits := []string{kitpath.Active}
+		kits := []string{kitpath.Current}
 		if strings.HasPrefix(id, "LS") {
 			kits = []string{kitpath.Steering}
 		}
@@ -243,7 +243,7 @@ func proofExists(root, cases, id string, p ruleProof) bool {
 	}
 	if p.Kind == "test" {
 		builds := false
-		for _, tags := range [][]string{nil, {"scripted"}} {
+		for _, tags := range [][]string{nil, {"scripted"}, {"real_cases"}} {
 			ctx := build.Default
 			ctx.GOOS = "linux"
 			ctx.GOARCH = "amd64"
@@ -352,6 +352,11 @@ func proofExists(root, cases, id string, p ruleProof) bool {
 }
 
 func ledgerProblems(root, cases string, rules map[string]bool, mapping map[string][]ruleProof, pending map[string]bool) []string {
+	return ledgerProblemsWithPolicy(root, cases, rules, mapping, pending, false)
+}
+
+// portable applies only to the current collection; sealed evidence policy stays intact.
+func ledgerProblemsWithPolicy(root, cases string, rules map[string]bool, mapping map[string][]ruleProof, pending map[string]bool, portable bool) []string {
 	var problems []string
 	gr15 := gr15Rules(cases)
 	for id := range rules {
@@ -363,12 +368,16 @@ func ledgerProblems(root, cases string, rules map[string]bool, mapping map[strin
 			problems = append(problems, id+": mapped and listed")
 		}
 		if gr15[id] && !pending[id] {
+			kind := "macos_evidence"
+			if portable && (id == "QH12" || id == "QH13" || id == "QE18") {
+				kind = "test"
+			}
 			evidence := false
 			for _, p := range proofs {
-				evidence = evidence || (p.Kind == "macos_evidence" && proofExists(root, cases, id, p))
+				evidence = evidence || (p.Kind == kind && proofExists(root, cases, id, p))
 			}
 			if !evidence {
-				problems = append(problems, id+": macos_evidence required")
+				problems = append(problems, id+": "+kind+" required")
 			}
 		}
 		for _, p := range proofs {
@@ -425,7 +434,7 @@ func TestRuleLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	pending := listEntries(string(data))
-	cases, err := os.ReadFile(filepath.Join(root, kitpath.Active+"/CASES.md"))
+	cases, err := os.ReadFile(filepath.Join(root, kitpath.Certified+"/CASES.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -440,7 +449,7 @@ func TestRuleLedger(t *testing.T) {
 	if len(pending)+len(ledger.Rules) != len(rules) {
 		t.Fatal("ledger must account for every active rule")
 	}
-	if ps := ledgerProblems(root, string(cases), rules, ledger.Rules, pending); len(ps) != 0 {
+	if ps := ledgerProblemsWithPolicy(root, string(cases), rules, ledger.Rules, pending, true); len(ps) != 0 {
 		t.Fatalf("%v", ps)
 	}
 }
@@ -556,14 +565,14 @@ func TestListGrammar(t *testing.T) {
 func TestRuleExtractionControls(t *testing.T) {
 	for _, definition := range []string{"- **QS1. Rule.** body", "* **QS1. Rule.** body"} {
 		root := t.TempDir()
-		directory := filepath.Join(root, kitpath.Active)
+		directory := filepath.Join(root, kitpath.Current)
 		if err := os.MkdirAll(directory, 0700); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(directory, "rules.md"), []byte(definition), 0600); err != nil {
 			t.Fatal(err)
 		}
-		draft := filepath.Join(root, kitpath.Active)
+		draft := filepath.Join(root, kitpath.Current)
 		if err := os.MkdirAll(draft, 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -635,7 +644,7 @@ func TestScriptLedgerControls(t *testing.T) {
 // QT6: a ledger case must exist and cite the exact clause it proves.
 func TestLedgerCaseProof(t *testing.T) {
 	root := t.TempDir()
-	directory := filepath.Join(root, kitpath.Active+"/cases/case-999")
+	directory := filepath.Join(root, kitpath.Current+"/cases/case-999")
 	if err := os.MkdirAll(directory, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -750,5 +759,28 @@ func TestSteeringLedgerRules(t *testing.T) {
 	}
 	if proofExists(root, "", "QH8", proof) {
 		t.Fatal("steering case satisfied conformance proof")
+	}
+}
+
+// QH12 QH13: portable current proofs do not relax the sealed evidence policy.
+func TestCurrentPortableProofPolicy(t *testing.T) {
+	root := t.TempDir()
+	for _, id := range []string{"QH12", "QH13"} {
+		source := "package fixture\nimport \"testing\"\n// " + id + "\nfunc TestProof(t *testing.T) {}\n"
+		if err := os.WriteFile(filepath.Join(root, "proof_test.go"), []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cases := "and the cases do not cite them:\n\n- " + id + ": rule\n"
+		rules := map[string]bool{id: true}
+		mapping := map[string][]ruleProof{id: {{Kind: "test", File: "proof_test.go", Function: "TestProof"}}}
+		if got := ledgerProblemsWithPolicy(root, cases, rules, mapping, nil, true); len(got) != 0 {
+			t.Fatal(got)
+		}
+		if got := ledgerProblems(root, cases, rules, mapping, nil); !reflect.DeepEqual(got, []string{id + ": macos_evidence required"}) {
+			t.Fatal(got)
+		}
+		if got := ledgerProblemsWithPolicy(root, cases, rules, nil, nil, true); !reflect.DeepEqual(got, []string{id + ": neither mapped nor listed", id + ": test required"}) {
+			t.Fatal(got)
+		}
 	}
 }

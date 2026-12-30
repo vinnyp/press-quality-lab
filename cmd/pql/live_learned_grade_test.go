@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"os"
 	"path/filepath"
@@ -45,7 +46,7 @@ func TestGradeRealLearnedEnd(t *testing.T) {
 	for _, wrapped := range []bool{false, true} {
 		t.Run(fmt.Sprint(wrapped), func(t *testing.T) {
 			dir := t.TempDir()
-			raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-190/subject.json")
+			raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -61,7 +62,7 @@ func TestGradeRealLearnedEnd(t *testing.T) {
 			if err := os.WriteFile(path, strictjson.Write(sf), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(dir, "subject"), []byte("synthetic executable bytes"), 0700); err != nil {
+			if err := testexecfile.WriteFile(filepath.Join(dir, "subject"), []byte("synthetic executable bytes"), 0700); err != nil {
 				t.Fatal(err)
 			}
 			root := filepath.Join(dir, "store")

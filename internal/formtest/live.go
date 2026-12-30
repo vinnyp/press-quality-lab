@@ -13,7 +13,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
-var liveManifestPath = kitpath.Active + "/subjects/live-forms.json"
+var liveManifestPath = kitpath.Certified + "/subjects/live-forms.json"
 
 // BuildLive builds exactly one sealed synthetic live form after checking its
 // sources against the sealed form manifest.

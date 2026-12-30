@@ -1,6 +1,7 @@
 package grade
 
 import (
+	"github.com/vinnyp/press-quality-lab/internal/ruleset"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
@@ -16,6 +17,9 @@ type Standing struct {
 
 // Result retains the immutable grade-time facts and compared baseline metadata.
 type Result struct {
+	Rules             *ruleset.Result
+	Offline           strictjson.Object
+	ForeignBaseline   string
 	Listed            strictjson.Object
 	recovery          store.Recovery
 	Steering          strictjson.Object

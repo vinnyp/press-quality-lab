@@ -15,6 +15,8 @@ import (
 )
 
 func TestReportListedSchema(t *testing.T) {
+	// QE23
+
 	for _, mode := range []plan.Mode{plan.OfflineMode, plan.LiveMode, plan.ReplayMode} {
 		t.Run(string(mode), func(t *testing.T) {
 			declaration := strictjson.Object{"words": strictjson.Array{"erase"}, "class": "destructive", "refusal": strictjson.Object{"args": strictjson.Array{}, "confirm": strictjson.Object{"args": strictjson.Array{"--yes"}, "position": "end"}, "text": "confirmation required"}}

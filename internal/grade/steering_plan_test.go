@@ -19,7 +19,7 @@ func TestSteeringCapApprovalBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	template, err := subject.Parse(mustReadSteeringPlan(t, "../../"+kitpath.Active+"/cases/case-718/subject.json"))
+	template, err := subject.Parse(mustReadSteeringPlan(t, "../../"+kitpath.Current+"/cases/case-718/subject.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

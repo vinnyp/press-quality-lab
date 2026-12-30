@@ -73,8 +73,8 @@ func TestDestructiveServeRefusal(t *testing.T) {
 	for _, name := range []string{"Allowed", "Refused"} {
 		t.Run(name, func(t *testing.T) {
 			o, d, _ := fixture(t)
-			input := strings.Replace(validSubject, `"runbooks":[]`, `"runbooks":[{"name":"book","steps":[{"name":"first","words":["remove"],"budget_seconds":1,"checks":[{"dimension":"response-correctness","predicate":"stdout_equals","path":null,"expected":{"literal":"value"},"precondition":null,"exit_codes":null}]}]}]`, 1)
-			input = strings.Replace(input, `"commands":[`, `"commands":[{"words":["remove"],"class":"safe","writes":true,"exit_codes":null,"byte_bound":null,"budget_seconds":10},`, 1)
+			input := strings.Replace(localSubject, `"runbooks":[]`, `"runbooks":[{"name":"book","steps":[{"name":"first","words":["remove"],"budget_seconds":1,"checks":[{"dimension":"response-correctness","predicate":"stdout_equals","path":null,"expected":{"literal":"value"},"precondition":null,"exit_codes":null}]}]}]`, 1)
+			input = strings.Replace(input, `"commands":[`, `"commands":[{"words":["remove"],"changes_remote":false,"class":"safe","writes":true,"exit_codes":null,"byte_bound":null,"budget_seconds":10},`, 1)
 			if err := os.WriteFile(o.SubjectFile, []byte(input), 0600); err != nil {
 				t.Fatal(err)
 			}

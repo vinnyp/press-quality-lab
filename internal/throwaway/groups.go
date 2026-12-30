@@ -18,8 +18,23 @@ type lookupFailure struct{ error }
 func (e *lookupFailure) Unwrap() error { return e.error }
 
 type SweepOptions struct {
+	device deviceReader
 	End    func(int) error
 	Report io.Writer
+}
+
+// PrepareStart verifies publication before the first program starts. Once a
+// group has been recorded, QE20 permits failed writes and memory is sufficient.
+func (w *Workspace) PrepareStart() error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.closing {
+		return errors.New("workspace is ending its groups")
+	}
+	if w.started {
+		return nil
+	}
+	return w.publish(w.owner, w.groups)
 }
 
 // RecordGroup atomically records a live leader before handing an invocation to
@@ -39,11 +54,14 @@ func (w *Workspace) RecordGroup(p Process) error {
 			return errors.New("group already recorded")
 		}
 	}
+	// Once Publish succeeded, QE20 keeps bookkeeping failures in memory.
+	// Every change still attempts publication so a transient lock can recover.
 	groups := append(append([]Process(nil), w.groups...), p)
-	if err := w.publish(w.owner, groups); err != nil {
+	if err := w.publish(w.owner, groups); err != nil && w.owner.PID == 0 {
 		return err
 	}
 	w.groups = groups
+	w.started = true
 	return nil
 }
 
@@ -57,7 +75,7 @@ func (w *Workspace) ForgetGroup(pid int) error {
 			groups = append(groups, g)
 		}
 	}
-	if err := w.publish(w.owner, groups); err != nil {
+	if err := w.publish(w.owner, groups); err != nil && w.owner.PID == 0 {
 		return err
 	}
 	w.groups = groups

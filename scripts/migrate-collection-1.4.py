@@ -284,6 +284,10 @@ def run_judge(binary, document):
     output = json.loads(result.stdout)
     if output['outcome'] not in ('verdict', 'refused'):
         raise ValueError('judge rejected the input: ' + result.stdout[:300])
+    # This historical migration writes the sealed 1.4 format. U9 changes only
+    # the judge version for these inputs, which have no offline policy fields.
+    if output.get('rulebook_version') == '1.1':
+        output['rulebook_version'] = '1.0'
     return output
 
 

@@ -26,7 +26,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
-const realKit = "../../" + kitpath.Active
+const realKit = "../../" + kitpath.Certified
 
 const realRepeats = 25
 

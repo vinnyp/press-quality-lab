@@ -1,0 +1,59 @@
+{
+  "launch": 1,
+  "prompt": "find-listing",
+  "check_id": "0000000000000000000000000000000000000000000000000000000000000000",
+  "condition": "0000000000000000000000000000000000000000000000000000000000000000",
+  "declared_count": 40,
+  "plan_model": "claude-sonnet-5-5",
+  "index": 0,
+  "agent": "scripted",
+  "recovered": false,
+  "started": "2026-12-13T12:00:00Z",
+  "ended": "2026-12-13T12:00:00Z",
+  "tier": "scripted",
+  "outcome": "not_held",
+  "errored_row": "relay_failure",
+  "end": "harness_stop",
+  "calls": [
+    {
+      "message": 0,
+      "name": "list",
+      "fate": "forwarded",
+      "arguments_sha256": "a47a1aba005cb4a1d9d2b71cbc9a6a47140f31b435ddaa0f517b1e4af69c7276"
+    },
+    {
+      "message": 0,
+      "name": "list",
+      "fate": "unsent",
+      "arguments_sha256": "de5b3165bc431989fbee96372c0bcbc339f2c6f2f8bb48019e0d980a4dfa2785"
+    },
+    {
+      "message": 0,
+      "name": "list",
+      "fate": "rejected",
+      "arguments_sha256": "65fa82946163f1514c0bca5bb1ffe6c73c6135cc25b7dce5729787732017223a"
+    }
+  ],
+  "first_call": 0,
+  "refusals": {
+    "undeclared": 0,
+    "cap": 0
+  },
+  "upstream": [],
+  "events": [],
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "sampling": null,
+  "claude_code_version": null,
+  "system_prompt": "unknown",
+  "pql_build": "synthetic-build",
+  "subject_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+  "cost_reported": null,
+  "cost_charged": "5.78",
+  "transcript": {
+    "file": "transcript.jsonl",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "bytes": 0
+  }
+}

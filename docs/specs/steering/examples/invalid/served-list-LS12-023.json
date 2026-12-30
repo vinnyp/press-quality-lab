@@ -1,0 +1,23 @@
+{
+  "instructions": null,
+  "tools": [
+    {
+      "name": "z",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    },
+    {
+      "name": "a",
+      "_meta": {
+        "anthropic/maxResultSizeChars": 65536
+      },
+      "description": "List synthetic items.",
+      "inputSchema": {},
+      "annotations": {}
+    }
+  ]
+}

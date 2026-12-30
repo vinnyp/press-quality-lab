@@ -3,8 +3,6 @@
 package main
 
 import (
-	"errors"
-	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -16,30 +14,25 @@ import (
 
 func liveApprovalTerminal(f *os.File) bool { return liveTerminal(f) }
 
-func addTestEntryFlags(command *cobra.Command, options *commandOptions) {
-	command.Flags().StringVar(&options.Verifier, "verifier", "real", "Network verifier")
-	command.Flags().StringVar(&options.Host, "host", "", "Test host file")
-	command.Flags().StringVar(&options.Behaviour, "behaviour", "", "Test recording file")
-}
+func addTestEntryFlags(_ *cobra.Command, options *commandOptions) { options.Verifier = "real" }
 
-func validateTestEntry(command *cobra.Command, options commandOptions) error {
-	if options.Verifier != "real" && options.Verifier != "scripted" {
-		return &usageError{errors.New("unknown verifier")}
-	}
-	if options.Verifier == "scripted" || command.Flags().Changed("host") || command.Flags().Changed("behaviour") {
-		return &rejectionError{2, "QT1", "test entry unavailable"}
-	}
-	return nil
-}
+func validateTestEntry(_ *cobra.Command, _ commandOptions) error { return nil }
 
-func buildGradeSource(_ commandOptions, p grade.Planned, w *throwaway.Workspace, builder grade.Builder) (observe.Source, func() error, error) {
-	source, err := confine.NewSource(p, p.Host, w, p.Launcher, builder)
+func buildGradeSource(_ commandOptions, p grade.Planned, w *throwaway.Workspace, _ grade.Builder) (observe.Source, func() error, error) {
+	source, err := newOfflineSource(p, w)
 	return source, func() error { return nil }, err
 }
 
-// setProductionBuilder is called only by main.
-func setProductionBuilder() { productionBuilder = confine.ProductionBuilder() }
+// The released offline source needs no confinement builder.
+func setProductionBuilder() {}
 
-func prepareGradeDependencies(_ commandOptions, d *grade.Dependencies) { d.BinaryCommit = binaryCommit }
+func prepareGradeDependencies(o commandOptions, d *grade.Dependencies) {
+	d.BinaryCommit = binaryCommit
+	if o.Mode == "offline" || o.Mode == "" {
+		d.OfflineApproval = func(p grade.Planned) error { return approveOffline(o, p) }
+	}
+}
+
+func useNamedStanding(o commandOptions) bool { return o.Mode == "live" || o.Mode == "replay" }
 
 func selectedNamedList() []byte { return named.Bytes() }

@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-const kit = "../../" + kitpath.Active
+const offlineKit = "../../" + kitpath.Certified
 
 func object(v any) map[string]any {
 	m, ok := v.(map[string]any)
@@ -153,6 +153,7 @@ type trace struct {
 }
 
 type result struct {
+	RuleFacts        map[string]any
 	Stderr           string
 	Stdout           []byte
 	RecordBytes      []byte
@@ -167,43 +168,31 @@ type result struct {
 	Trace            trace
 }
 
-func compareResult(c caseassembly.Case, want map[string]any, r result) error {
+func completeMachineFacts(c caseassembly.Case, r result) (caseassembly.Case, error) {
 	if c.Expect["machine_facts"] == true {
 		raw, err := json.Marshal(c.Expect)
 		if err != nil {
-			return err
+			return c, err
 		}
 		decoder := json.NewDecoder(bytes.NewReader(raw))
 		decoder.UseNumber()
 		var expected map[string]any
 		if err := decoder.Decode(&expected); err != nil {
-			return err
+			return c, err
 		}
 		c.Expect = expected
 		if r.MachineHost == nil || r.BinaryCommit == "" {
-			return errors.New("machine facts missing")
+			return c, errors.New("machine facts missing")
 		}
 		c.Expect["host"] = r.MachineHost
 		object(c.Expect["report"])["host"] = r.MachineHost
-		object(object(c.Expect["report"])["standing"])["binary_commit"] = r.BinaryCommit
-		object(c.Expect["standing"])["binary_commit"] = r.BinaryCommit
-		entries := object(object(c.Expect["baseline_standing"])["entries"])
-		for _, v := range list(object(c.Expect["judge_output"])["checks"]) {
-			ch := object(v)
-			switch ch["result"] {
-			case "held_crediting", "held_non_crediting", "failed", "failed_expected":
-			default:
-				continue
-			}
-			entry := object(entries[stringField(ch["id"])])
-			if entry != nil {
-				for k, v := range r.MachineHost {
-					entry[k] = v
-				}
-			}
-		}
+
 	}
 
+	return c, nil
+}
+
+func compareSealedResult(c caseassembly.Case, want map[string]any, r result) error {
 	n, ok := c.Expect["exit_code"].(json.Number)
 	expected, err := n.Int64()
 	if !ok || err != nil || int64(r.Exit) != expected {
@@ -248,7 +237,11 @@ func compareResult(c caseassembly.Case, want map[string]any, r result) error {
 	if !present || !expectedPresent || !reflect.DeepEqual(output, expectedOutput) {
 		return errors.New("judge output differs")
 	}
-	for _, field := range []string{"host", "standing"} {
+	fields := []string{"host", "standing"}
+	if c.Input.Mode == "offline" {
+		fields = []string{"host"}
+	}
+	for _, field := range fields {
 		got, ok := r.Record[field]
 		expected, present := c.Expect[field]
 		if !ok || !present || !reflect.DeepEqual(got, expected) {
@@ -278,7 +271,7 @@ func compareOfflineCauses(expect, record map[string]any) error {
 		entry := object(value)
 		want[stringField(entry["check_id"])] = stringField(entry["cause"])
 	}
-	generated := strings.Fields("ordinary_run_failed rejection_is_success flag_check_not_held stream_cut change_not_detectable home_not_inspected read_back_missing read_back_unusable refusal_not_shown flag_control_inconclusive confirmation_not_shown rows_cut rows_unreadable zero_rows listing_incomplete no_credit_left")
+	generated := strings.Fields("ordinary_run_failed rejection_is_success flag_check_not_held stream_cut change_not_detectable home_not_inspected read_back_missing read_back_unusable refusal_not_shown flag_control_inconclusive confirmation_not_shown rows_cut rows_unreadable zero_rows listing_incomplete no_credit_left remote_effect_unstated real_home_changed")
 	for _, value := range list(record["next_actions"]) {
 		entry := object(value)
 		id, cause := stringField(entry["check_id"]), stringField(entry["cause"])

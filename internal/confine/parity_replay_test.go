@@ -37,7 +37,7 @@ func parityPhysical(t *testing.T, path string) string {
 
 func parityLoadPlan(t *testing.T, root, form string) plan.Plan {
 	t.Helper()
-	return parityLoadSubjectPlan(t, filepath.Join(root, kitpath.Active+"/subjects", form))
+	return parityLoadSubjectPlan(t, filepath.Join(root, kitpath.Certified+"/subjects", form))
 }
 
 func parityLoadSubjectPlan(t *testing.T, source string) plan.Plan {
@@ -186,7 +186,7 @@ func TestParitySubjectPlanWithoutSeed(t *testing.T) {
 	if len(canonical.Checks) == 0 || canonical.Checks[0].Subject["subject_file_version"] != "1.3" {
 		t.Fatal("active subject declaration was not loaded")
 	}
-	source := filepath.Join(root, kitpath.Active, "subjects/remove-checks-key")
+	source := filepath.Join(root, kitpath.Certified, "subjects/remove-checks-key")
 	s, err := subject.Parse(parityRead(t, filepath.Join(source, "subject.json")))
 	if err != nil {
 		t.Fatal(err)

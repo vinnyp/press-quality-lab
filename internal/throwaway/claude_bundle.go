@@ -59,7 +59,7 @@ func (w *Workspace) stageClaudeWithDirectoryOpen(executable string, beforeOpen, 
 		return c, "", fmt.Errorf("%w: %w", ErrClaudeExecutableMissing, statErr)
 	}
 	defer func() { err = classifyClaudeCopyError(executable, err) }()
-	directory, err := os.MkdirTemp(w.path, "staging-claude-")
+	directory, err := w.temporaryDirectory()
 	if err != nil {
 		return c, "", err
 	}
@@ -186,6 +186,9 @@ func copyClaudeEntry(bundleRoot, parent *os.Root, name, destination, relative st
 	if !actual.Mode().IsRegular() {
 		return reject("opened file is not regular")
 	}
+	// Keep concurrent forks from inheriting a writable executable descriptor.
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
 	out, err := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err

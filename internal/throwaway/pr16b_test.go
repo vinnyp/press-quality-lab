@@ -33,12 +33,12 @@ func TestPR16ScanEdges(t *testing.T) {
 					control = append([]byte(nil), data[1:]...)
 					want = ScanResult{Leaks: []ScanLeak{{Place: "stdout", Encoding: "literal"}}}
 				}
-				got, err := ScanHome(t.TempDir(), "", []ScanForm{{Name: "literal", Text: value}}, control, nil, false)
+				got, err := ScanHomeStandalone(t.TempDir(), "", []ScanForm{{Name: "literal", Text: value}}, control, nil, false)
 				if err != nil || !reflect.DeepEqual(got, want) {
 					t.Fatalf("control %+v err=%v want=%+v", got, err, want)
 				}
 			}
-			got, err := ScanHome(t.TempDir(), "", []ScanForm{{Name: "literal", Text: value}}, data, nil, row.cut)
+			got, err := ScanHomeStandalone(t.TempDir(), "", []ScanForm{{Name: "literal", Text: value}}, data, nil, row.cut)
 			if err != nil || !reflect.DeepEqual(got, row.want) {
 				t.Fatalf("scan %+v err=%v want=%+v", got, err, row.want)
 			}
@@ -50,14 +50,14 @@ func TestPR16ScanEdges(t *testing.T) {
 		if err := os.WriteFile(path, []byte("clean"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		got, err := ScanHome(home, "", []ScanForm{{Name: "literal", Text: value}}, nil, nil, false)
+		got, err := ScanHomeStandalone(home, "", []ScanForm{{Name: "literal", Text: value}}, nil, nil, false)
 		if err != nil || !reflect.DeepEqual(got, ScanResult{}) {
 			t.Fatalf("control %+v %v", got, err)
 		}
 		if err := os.Truncate(path, (16<<20)+1); err != nil {
 			t.Fatal(err)
 		}
-		got, err = ScanHome(home, "", []ScanForm{{Name: "literal", Text: value}}, nil, nil, false)
+		got, err = ScanHomeStandalone(home, "", []ScanForm{{Name: "literal", Text: value}}, nil, nil, false)
 		if err != nil || !reflect.DeepEqual(got, ScanResult{BoundReached: true}) {
 			t.Fatalf("scan %+v %v", got, err)
 		}
@@ -79,7 +79,7 @@ func TestPR16StoreTargetContinues(t *testing.T) {
 func TestEmptyHomePrivateTemp(t *testing.T) {
 	// QH12: a new home's private temporary directory exists and is empty.
 	home := filepath.Join(t.TempDir(), "home")
-	if err := EmptyHome(home); err != nil {
+	if err := EmptyHomeStandalone(home); err != nil {
 		t.Fatal(err)
 	}
 	entries, err := os.ReadDir(filepath.Join(home, ".pql-tmp"))

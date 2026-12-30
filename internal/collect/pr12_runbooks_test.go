@@ -28,7 +28,7 @@ func loopStep(name string, checks ...plan.Object) plan.Object {
 }
 func loopPlan(t *testing.T, steps plan.Array, offline ...plan.Object) plan.Plan {
 	t.Helper()
-	s := plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{}, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}}}, "runbooks": plan.Array{plan.Object{"name": "book", "steps": steps}}, "offline": plan.Array{}}
+	s := plan.Object{"subject_file_version": "1.5", "commands": plan.Array{plan.Object{"words": plan.Array{}, "changes_remote": false, "takes_arguments": true, "class": "safe", "writes": false, "exit_codes": plan.Array{strictjson.Number("0")}}}, "runbooks": plan.Array{plan.Object{"name": "book", "steps": steps}}, "offline": plan.Array{}}
 	for _, setting := range offline {
 		s["offline"] = append(discoveryArray(s["offline"]), setting)
 	}
@@ -122,7 +122,12 @@ func TestRunbookStops(t *testing.T) {
 			if name == "LevelTwo" {
 				want = nil
 			}
-			if err != nil || len(got) != 2 || got[1].Result.Level != 4 || got[1].Result.Reason != "earlier_step_failed" || !reflect.DeepEqual(stepsServed(source), want) {
+			wantLevel, wantReason := 4, "earlier_step_failed"
+			// QO8: a placeholder decides the whole tail before earlier-step failure.
+			if name == "LevelTwo" {
+				wantLevel, wantReason = 2, "placeholder_unfilled"
+			}
+			if err != nil || len(got) != 2 || got[1].Result.Level != wantLevel || string(got[1].Result.Reason) != wantReason || !reflect.DeepEqual(stepsServed(source), want) {
 				t.Fatal(got, err, stepsServed(source))
 			}
 		})
@@ -198,19 +203,16 @@ func TestOutsideStepRuns(t *testing.T) {
 				source.controls.ConfinementApplied = false
 			case "SelfTest":
 				source.controls.SelfTestPassed = false
-				want = nil
 			case "SubjectVariant":
 				source.controls.SubjectVariant.Applied = false
-				want = nil
 			case "ComputationVariant":
 				source.controls.ComputationVariant.Applied = false
-				want = nil
 			case "Copy":
 				source.controls.PrivateCopyUnchanged = false
 				want = nil
 			case "Placeholder":
 				p.Checks[0].Subject["commands"] = append(discoveryArray(p.Checks[0].Subject["commands"]), plan.Object{"words": plan.Array{"outside"}, "writes": plan.Object{"placeholder": "supply writes"}})
-				want = []any{"first", "last"}
+				want = []any{"first"} // QO8: unchecked placeholder blocks the tail.
 			case "Destructive":
 				discoveryObject(discoveryArray(p.Checks[0].Subject["commands"])[0])["class"] = "destructive"
 				want = nil
@@ -353,20 +355,18 @@ func TestCaptureOwnRuns(t *testing.T) {
 			reason := "harness_fault"
 			runs := 1
 			switch name {
-			case "CapturedWrongExit":
+			case "CapturedWrongExit", "CapturedUnconfined":
 				level = 8
 				outcome = "held"
 				reason = ""
 				runs = 2
-			case "CutUnconfined", "CapturedUnconfined":
-				level = 1
-				reason = "network_unverifiable"
+			case "CutUnconfined":
+				level = 6
+				reason = "harness_fault"
 			case "OwnCopyChanged":
 				level = 5
 			}
-			if name == "CapturedUnconfined" {
-				runs = 0
-			}
+
 			if err != nil || len(got) != 1 || got[0].Result.Level != level || string(got[0].Result.Outcome) != outcome || string(got[0].Result.Reason) != reason || len(got[0].Invocations) != runs {
 				t.Fatal(got, err)
 			}
@@ -416,7 +416,7 @@ func TestNamedCaptureScopeLoop(t *testing.T) {
 			wantSteps := []any{"first", "last"}
 			if name == "C" {
 				wantSteps = []any{"first"}
-				if len(got) != 2 || got[0].Result.Level != 1 || got[0].Result.Reason != "network_unverifiable" || lastResult.Level != 4 || lastResult.Reason != "earlier_step_failed" {
+				if len(got) != 2 || got[0].Result.Level != 8 || got[0].Result.Reason != "harness_fault" || lastResult.Level != 4 || lastResult.Reason != "earlier_step_failed" {
 					t.Fatal(got)
 				}
 			} else {
@@ -451,7 +451,7 @@ func TestOverridesDoNotStopRunbook(t *testing.T) {
 }
 
 func TestSharedStepBeforeComputations(t *testing.T) {
-	// QA7, QO1, QS5, E-51: every check judges its shared invocation, including a sibling blocked before serving.
+	// QO8: all sibling checks depend on the unchecked placeholder setup.
 	outside := loopCheck()
 	outside["dimension"] = "destructive-guard"
 	capture := loopCheck()
@@ -467,11 +467,11 @@ func TestSharedStepBeforeComputations(t *testing.T) {
 		return observe.Run{}
 	})
 	got, err := Collect(p, source, Options{RunDirectory: t.TempDir()})
-	if err != nil || len(got) != 2 || len(source.keys) != 1 {
+	if err != nil || len(got) != 2 || len(source.keys) != 0 {
 		t.Fatal(got, err, source.keys)
 	}
 	for _, ch := range got {
-		if ch.Result.Level != 1 || ch.Result.Reason != "network_unverifiable" || len(ch.Invocations) != 1 {
+		if ch.Result.Level != 2 || ch.Result.Reason != "placeholder_unfilled" || len(ch.Invocations) != 0 {
 			t.Fatal(ch)
 		}
 	}

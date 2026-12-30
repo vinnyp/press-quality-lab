@@ -210,7 +210,7 @@ func TestSkipped(t *testing.T){t.Run("Child",func(t *testing.T){t.Skip("syntheti
 func TestUnknownCannotPromote(t *testing.T) {
 	root, o, deps := evidenceFixture(t)
 	out := filepath.Join(root, "out")
-	log := evidenceLog{LogVersion: "1", SpecVersion: kitpath.Version, Host: hostFacts{"X-test.1", "TEST1", "arm64"}, Commit: o.TestedCommit, Manifest: o.ManifestSHA256, Subject: o.SubjectSHA256, Computation: o.ComputationSHA256, Requirements: strings.Repeat("e", 64), Scale: 1, TreeClean: true, Unknown: []unknownEntry{{"socket-option-get", "subject"}}, Tests: []loggedTest{{"confinement-census", "passed", 25, 25}}, Binaries: []binaryProvenance{}}
+	log := evidenceLog{LogVersion: "1", SpecVersion: kitpath.CertifiedVersion, Host: hostFacts{"X-test.1", "TEST1", "arm64"}, Commit: o.TestedCommit, Manifest: o.ManifestSHA256, Subject: o.SubjectSHA256, Computation: o.ComputationSHA256, Requirements: strings.Repeat("e", 64), Scale: 1, TreeClean: true, Unknown: []unknownEntry{{"socket-option-get", "subject"}}, Tests: []loggedTest{{"confinement-census", "passed", 25, 25}}, Binaries: []binaryProvenance{}}
 	p, err := provenance(goodBuildInfo(), runnerRole)
 	if err != nil {
 		t.Fatal(err)
@@ -361,7 +361,7 @@ func TestPromotionEntryAcceptedByChecker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	schema, err := filepath.Abs(filepath.Join("../..", kitpath.Active, "schema/named-list.schema.json"))
+	schema, err := filepath.Abs(filepath.Join("../..", kitpath.Certified, "schema/named-list.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +382,7 @@ print("accepted one promotion")
 	for _, mutant := range []bool{false, true} {
 		data := entry
 		if mutant {
-			data = bytes.ReplaceAll(entry, []byte(`"spec_version":"`+kitpath.Version+`"`), []byte(`"spec_version":"wrong"`))
+			data = bytes.ReplaceAll(entry, []byte(`"spec_version":"`+kitpath.CertifiedVersion+`"`), []byte(`"spec_version":"wrong"`))
 			if bytes.Equal(data, entry) {
 				t.Fatal("mutation did not apply")
 			}

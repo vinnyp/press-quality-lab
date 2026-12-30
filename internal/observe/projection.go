@@ -28,6 +28,7 @@ type HomeChanges struct {
 }
 type Planted struct {
 	AtimeMoved, SameFile bool
+	BytesUnchanged       bool
 	ControlEnd           *InvocationProtocol
 }
 type Leak struct{ Place, Encoding string }

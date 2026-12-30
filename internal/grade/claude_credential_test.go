@@ -33,7 +33,7 @@ func claudeCredentialFixture(t *testing.T) (Options, Dependencies) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	template, e := subject.Parse(mustReadSteeringPlan(t, "../../"+kitpath.Active+"/cases/case-718/subject.json"))
+	template, e := subject.Parse(mustReadSteeringPlan(t, "../../"+kitpath.Current+"/cases/case-718/subject.json"))
 	if e != nil {
 		t.Fatal(e)
 	}

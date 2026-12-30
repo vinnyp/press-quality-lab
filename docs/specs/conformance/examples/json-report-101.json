@@ -1,0 +1,157 @@
+{
+  "report_version": "6",
+  "host": {
+    "os_version": "A-test.1",
+    "os_build": "TEST1",
+    "arch": "arm64"
+  },
+  "mode": "offline",
+  "live": null,
+  "refusal": null,
+  "listed": {
+    "probes": null,
+    "refusals": null,
+    "rows": {
+      "unproven": [
+        {
+          "tool": "list_rows"
+        }
+      ],
+      "none": [
+        {
+          "tool": "purge_rows"
+        }
+      ],
+      "may_be_empty": [
+        {
+          "entry": {
+            "tool": "list_rows"
+          },
+          "description": "live",
+          "reason": "No rows have been seeded.",
+          "inherited": true
+        }
+      ],
+      "locations": [
+        {
+          "entry": {
+            "tool": "list_rows"
+          },
+          "description": "live",
+          "location": {
+            "format": "json",
+            "pointer": "/items",
+            "source": "structured"
+          },
+          "counts": [
+            {
+              "check_id": "9f515966d31505fe9538dfbdc479c455749bd03eaddb2e41e9dbad4b49690ab1",
+              "run": 1,
+              "rows": "unreadable"
+            }
+          ]
+        },
+        {
+          "entry": {
+            "tool": "list_rows"
+          },
+          "description": "live",
+          "location": {
+            "format": "ndjson",
+            "pointer": "",
+            "source": "text"
+          },
+          "counts": [
+            {
+              "check_id": "9f515966d31505fe9538dfbdc479c455749bd03eaddb2e41e9dbad4b49690ab1",
+              "run": 1,
+              "rows": 0
+            }
+          ]
+        }
+      ],
+      "read": 2,
+      "unused": []
+    },
+    "hints": {
+      "writers_compared": 1,
+      "destructive_compared": 1,
+      "tools": [
+        {
+          "tool": "purge_rows",
+          "remote_effect": "writes",
+          "destructive": true,
+          "read_only_hint": false,
+          "destructive_hint": true,
+          "contradicts": false
+        },
+        {
+          "tool": "pending",
+          "remote_effect": "placeholder",
+          "destructive": null,
+          "read_only_hint": "missing",
+          "destructive_hint": "malformed",
+          "contradicts": false
+        }
+      ]
+    },
+    "exclusions": {
+      "declared": 3,
+      "ran": 2,
+      "entries": [
+        {
+          "entry": {
+            "tool": "archived_rows"
+          },
+          "reason": "The archive is offline.",
+          "checks": [
+            {
+              "family": "mcp",
+              "probe": "call",
+              "dimension": "execution"
+            },
+            {
+              "family": "determinism",
+              "probe": null,
+              "dimension": "determinism"
+            }
+          ],
+          "runbooks": [
+            "archive-read"
+          ]
+        }
+      ],
+      "gaps": [
+        "determinism"
+      ],
+      "destructive_tools": []
+    },
+    "masks": null,
+    "stdin": null
+  },
+  "rules": {
+    "approved": null,
+    "reason": "unknown_commit",
+    "commit": "unknown",
+    "judge": {
+      "version": "1.1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "conformance": {
+      "version": "2.0",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "steering": {
+      "version": "1.3",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "offline": {
+    "statements": [],
+    "left_out": null,
+    "unstated": [],
+    "unstated_calls": [],
+    "compared": [],
+    "foreign_baseline": null
+  }
+}

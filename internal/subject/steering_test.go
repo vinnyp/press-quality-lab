@@ -56,7 +56,7 @@ func TestSteeringExamples(t *testing.T) {
 }
 
 func TestSteeringSubjectVersions(t *testing.T) {
-	data, err := os.ReadFile("../../" + kitpath.Active + "/examples/subject-file-80.json")
+	data, err := os.ReadFile("../../" + kitpath.Current + "/examples/subject-file-80.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestSteeringSubjectVersions(t *testing.T) {
 }
 
 func TestSteeringSubjectRuleOrder(t *testing.T) {
-	data, err := os.ReadFile("../../" + kitpath.Active + "/examples/subject-file-80.json")
+	data, err := os.ReadFile("../../" + kitpath.Current + "/examples/subject-file-80.json")
 	if err != nil {
 		t.Fatal(err)
 	}

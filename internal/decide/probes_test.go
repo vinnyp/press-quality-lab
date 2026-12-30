@@ -69,11 +69,11 @@ func TestProbeRunPrecedence(t *testing.T) {
 				reason         Reason
 				failure, cause string
 			}{
-				{"kill", observe.Run{Markers: good.Markers, End: observe.End{Signal: 9}}, NotObserved, NetworkUnverifiable, "", "confined_kill"},
+				{"kill", observe.Run{Markers: good.Markers, End: observe.End{Signal: 9}}, "not_held", "", "crashed", ""},
 				{"budget", observe.Run{Markers: good.Markers, End: observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}}, "not_held", "", "over_budget", ""},
 				{"fault", observe.Run{Markers: good.Markers, End: observe.End{Signal: 9, EngineKilled: true}}, NotObserved, "harness_fault", "", ""},
 				{"start", observe.Run{Markers: observe.Markers{Confinement: true, CouldNotStart: true}}, NotObserved, "could_not_start", "", ""},
-				{"unconfined", observe.Run{}, NotObserved, NetworkUnverifiable, "", ""},
+				{"unconfined", observe.Run{}, "held", "", "", ""},
 				{"cut_stdout", observe.Run{Markers: good.Markers, StdoutCut: true}, "held", "", "", ""},
 				{"cut_stderr", observe.Run{Markers: good.Markers, StderrCut: true}, "held", "", "", ""},
 				{"crash_code", observe.Run{Markers: good.Markers, End: observe.End{Code: 3}, Stderr: []byte("panic: bad\ngoroutine 1 [running]:\n")}, "not_held", "", "crashed", ""},
@@ -86,19 +86,19 @@ func TestProbeRunPrecedence(t *testing.T) {
 					runs := []observe.Invocation{{Run: good}, {Run: target}}
 					runs[position].Run = row.run
 					wantOutcome, wantReason, wantFailure, wantCause := row.outcome, row.reason, row.failure, row.cause
-					if position == 0 && (row.name == "budget" || row.name == "crash_code" || row.name == "signal") {
+					if position == 0 && (row.name == "budget" || row.name == "crash_code" || row.name == "signal" || row.name == "kill") {
 						wantOutcome = NotObserved
 						wantReason = "precondition_unmet"
 						wantFailure = ""
 						wantCause = "ordinary_run_failed"
 					}
-					if position == 1 && probe == "flag_named" && (row.name == "budget" || row.name == "crash_code" || row.name == "signal" || row.name == "cut_stdout" || row.name == "cut_stderr") {
+					if position == 1 && probe == "flag_named" && (row.name == "budget" || row.name == "crash_code" || row.name == "signal" || row.name == "kill" || row.name == "unconfined" || row.name == "cut_stdout" || row.name == "cut_stderr") {
 						wantOutcome = NotObserved
 						wantReason = "precondition_unmet"
 						wantFailure = ""
 						wantCause = "flag_check_not_held"
 					}
-					if position == 1 && probe == "unknown_flag" && (row.name == "cut_stdout" || row.name == "cut_stderr") {
+					if position == 1 && probe == "unknown_flag" && (row.name == "cut_stdout" || row.name == "cut_stderr" || row.name == "unconfined") {
 						wantOutcome = "not_held"
 						wantFailure = "wrong_exit"
 					}
@@ -155,7 +155,7 @@ func TestProbeUnconfinedTargetPrecedesFailedControl(t *testing.T) {
 	for _, probe := range []string{"unknown_flag", "flag_named", "long_argument"} {
 		ch := plan.Check{Preimage: plan.Object{"probe": probe}}
 		got := level7(ch, passing(), Evidence{Invocations: []observe.Invocation{{Run: observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: 2}}}, {Run: observe.Run{}}}})
-		if got.Outcome != NotObserved || got.Reason != NetworkUnverifiable || got.Level != 1 {
+		if got.Outcome != NotObserved || got.Reason != "precondition_unmet" || got.Cause != "ordinary_run_failed" {
 			t.Fatalf("%s: %+v", probe, got)
 		}
 	}

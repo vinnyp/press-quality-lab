@@ -71,7 +71,7 @@ func (s *liveSource) Observe(key observe.Key, spec observe.Spec) (observe.Run, e
 	}); ok && key["kind"] != "enumeration" {
 		scanner.CaptureKeyLeakInvocation(key, spec, in, run)
 	}
-	if !run.CopyChanged && run.Live == nil {
+	if !run.CopyChanged && !run.HomeUnavailable && run.Live == nil {
 		return observe.Run{}, &plan.Fault{Rule: "QL8", Cause: "live source omitted final facts"}
 	}
 	return run, nil

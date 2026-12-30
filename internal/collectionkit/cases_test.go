@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -34,7 +35,7 @@ func scratchCorpus(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	for _, name := range []string{"collection-rules.md", "collection-contract.md", "credit-and-routes.md", "confinement.md", "release-gate.md"} {
-		if err := os.WriteFile(filepath.Join(root, name), read(t, filepath.Join(kit, name)), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(root, name), read(t, filepath.Join(offlineKit, name)), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -131,7 +132,7 @@ func TestCorpusControls(t *testing.T) {
 		}},
 	}
 	for _, control := range controls {
-		t.Run(control.name, func(t *testing.T) {
+		kitRun(t, control.name, func(t *testing.T) {
 			root := scratchCorpus(t)
 			if failures, _ := checkCorpus(root); len(failures) != 0 {
 				t.Fatal(failures)
@@ -148,7 +149,7 @@ func TestCorpusControls(t *testing.T) {
 }
 
 func TestCollectionCorpus(t *testing.T) {
-	failures, logs := checkCorpus(kit)
+	failures, logs := checkCorpus(offlineKit)
 	for _, message := range logs {
 		t.Log(message)
 	}
@@ -375,6 +376,26 @@ func corpusHelp(recording map[string]any, generator string) bool {
 	return false
 }
 
+// QT6: offline completeness and twins still use the sealed rules and recordings;
+// current live/replay cases keep their existing coverage checks during migration.
+func corpusCurrentLivePaths() (map[string]string, error) {
+	files, err := formtest.CaseFiles(".")
+	if err != nil {
+		return nil, err
+	}
+	paths := map[string]string{}
+	for _, path := range files {
+		var c corpusCase
+		if err := corpusJSON(path, &c); err != nil {
+			return nil, err
+		}
+		if c.Input["mode"] == "live" || c.Input["mode"] == "replay" {
+			paths[c.ID] = filepath.Dir(path)
+		}
+	}
+	return paths, nil
+}
+
 func checkCorpus(root string) ([]string, []string) {
 	var failures, logs []string
 	fail := func(format string, args ...any) { failures = append(failures, fmt.Sprintf(format, args...)) }
@@ -470,12 +491,24 @@ func checkCorpus(root string) ([]string, []string) {
 	}
 	cases := map[string]*corpusCase{}
 	directories := map[string]string{}
+	selected := map[string]string{}
+	if filepath.Clean(root) == filepath.Clean(offlineKit) {
+		var err error
+		selected, err = corpusCurrentLivePaths()
+		if err != nil {
+			return []string{err.Error()}, nil
+		}
+	}
+	// QT6: converted offline inputs cannot be compared with sealed twins.
 	entries, err := os.ReadDir(filepath.Join(root, "cases"))
 	if err != nil && !os.IsNotExist(err) {
 		fail("read cases: %v", err)
 	}
 	for _, entry := range entries {
 		path := filepath.Join(root, "cases", entry.Name())
+		if selected[entry.Name()] != "" {
+			path = selected[entry.Name()]
+		}
 		var c corpusCase
 		if !entry.IsDir() {
 			fail("unexpected case file %s", entry.Name())
@@ -816,7 +849,7 @@ func corpusString(value any) string {
 
 func TestCorpusTwinSelectors(t *testing.T) {
 	for _, result := range []string{"held_crediting", "held_non_crediting", "unobserved", "failed"} {
-		t.Run(result, func(t *testing.T) {
+		kitRun(t, result, func(t *testing.T) {
 			root := scratchCorpus(t)
 			var twin map[string]any
 			decode(t, read(t, filepath.Join(root, "cases/case-001/case.json")), &twin)
@@ -851,7 +884,7 @@ func TestCorpusTwinSelectors(t *testing.T) {
 
 func TestCorpusOrderTags(t *testing.T) {
 	// QT6: contract order tags name every required precedence pair.
-	tags := corpusTags("", "", string(read(t, filepath.Join(kit, "collection-contract.md"))))
+	tags := corpusTags("", "", string(read(t, filepath.Join(offlineKit, "collection-contract.md"))))
 	want := map[string]bool{}
 	for _, pair := range []string{"QO1>QS5", "QO1>QA7", "QS5>QD4", "QS5>QA7", "QA7>QH8", "QH8>QA6"} {
 		want["order:"+pair] = true
@@ -876,7 +909,7 @@ func TestCorpusTwinChains(t *testing.T) {
 		{"ended", "unobserved", "case-003: twin counterpart c must be held and crediting", false, false, false},
 		{"cycle", "unobserved", "case-001: twin chain cycles at case-001", true, false, false},
 	} {
-		t.Run(test.name, func(t *testing.T) {
+		kitRun(t, test.name, func(t *testing.T) {
 			root := scratchCorpus(t)
 			count := 3
 			if test.cycle {
@@ -936,7 +969,7 @@ func TestCorpusNotExpressible(t *testing.T) {
 		{"empty reason", "- QH3: ", "CASES.md: malformed entry - QH3: "},
 		{"duplicate", "- QH3: Host state\n- QH3: Host state", "CASES.md: QH3 listed twice"},
 	} {
-		t.Run(test.name, func(t *testing.T) {
+		kitRun(t, test.name, func(t *testing.T) {
 			root := scratchCorpus(t)
 			put := func(body string) {
 				t.Helper()
@@ -982,7 +1015,7 @@ func TestCorpusExtendedControls(t *testing.T) {
 		{"partial QL21", "- QL21: A changed private copy is a case: environment is not", "live", "QL21", "", nil},
 		{"uncited paragraph", "These rules govern real runs, and the cases do not cite them:\n\n- QP3: Requires host", "live", "QP3", "", []string{"CASES.md: QP3 is listed and covered by case-001"}},
 	} {
-		t.Run(test.name, func(t *testing.T) {
+		kitRun(t, test.name, func(t *testing.T) {
 			root := scratchCorpus(t)
 			if err := os.WriteFile(filepath.Join(root, "live-and-replay.md"), []byte("**QL21.** Copy\n**QL59.** Refusal\n**QL58.** Engine\n"), 0600); err != nil {
 				t.Fatal(err)
@@ -1022,7 +1055,7 @@ func TestCorpusNamedAndEmptyTargetControls(t *testing.T) {
 		{"command", "unobserved", "empty_target", []string{"list"}, false, false, true},
 		{"another reason", "unobserved", "input_missing", nil, false, false, true},
 	} {
-		t.Run(test.name, func(t *testing.T) {
+		kitRun(t, test.name, func(t *testing.T) {
 			root := scratchCorpus(t)
 			mutateCorpus(t, root, "cases/case-001/case.json", func(v map[string]any) {
 				checks := []any{map[string]any{"id": "a", "result": test.result}}

@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
@@ -18,7 +17,7 @@ import (
 
 func TestSteeringKilledTrialRecovery(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "recovery")
-	suitebuild.Build(t, "cmd/pql/testdata/steering-recovery", "", binary)
+	CachedPackageBuild(t, "cmd/pql/testdata/steering-recovery", "", binary)
 	for _, phase := range []string{"before_process", "after_process", "after_prompt", "after_result", "after_observation"} {
 		for _, identity := range []string{"matching", "reused"} {
 			for _, recoveryPath := range []string{"workspace", "process_record"} {

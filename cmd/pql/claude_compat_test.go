@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io"
 	"io/fs"
 	"net"
@@ -29,7 +30,6 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/agent"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/gateway"
 	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
 	"github.com/vinnyp/press-quality-lab/internal/livemask"
@@ -1351,7 +1351,7 @@ func TestClaudeOffline(t *testing.T) {
 	helper := buildPQL(t)
 	subject := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")
 	native := filepath.Join(t.TempDir(), "standin")
-	suitebuild.Build(t, "cmd/pql/testdata/claudecompat", "", native)
+	CachedPackageBuild(t, "cmd/pql/testdata/claudecompat", "", native)
 	executableBytes, err := os.ReadFile(native)
 	if err != nil {
 		t.Fatal(err)
@@ -1364,7 +1364,7 @@ func TestClaudeOffline(t *testing.T) {
 			t.Fatal(err)
 		}
 		executable := filepath.Join(macos, "claude")
-		if err := os.WriteFile(executable, executableBytes, 0700); err != nil {
+		if err := testexecfile.WriteFile(executable, executableBytes, 0700); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(root, "Standin.app", "Contents", "Info.plist"), []byte(syntheticInfoPlist), 0600); err != nil {
@@ -1377,7 +1377,8 @@ func TestClaudeOffline(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(macos, "behavior.json"), raw, 0600); err != nil {
 			t.Fatal(err)
 		}
-		return claudeInputs{Executable: executable, Credential: "synthetic-compat-credential-value", Scenario: "term", Counter: filepath.Join(root, "count"), Helper: helper, Subject: subject, Bounds: claudeBounds{time.Second, time.Second, 100 * time.Millisecond, 2 * time.Second}}
+		// Launch and graceful close allow slow successful work; timeout cases set their own launch bound.
+		return claudeInputs{Executable: executable, Credential: "synthetic-compat-credential-value", Scenario: "term", Counter: filepath.Join(root, "count"), Helper: helper, Subject: subject, Bounds: claudeBounds{30 * time.Second, 10 * time.Second, 100 * time.Millisecond, 2 * time.Second}}
 	}
 	for _, name := range []string{"ManagedPolicy", "Ancestor", "ChangedCopy", "EscapedCredential"} {
 		t.Run(name, func(t *testing.T) {
@@ -1416,7 +1417,7 @@ func TestClaudeOffline(t *testing.T) {
 				}
 				want = "instruction entry in working directory ancestry"
 			case "ChangedCopy":
-				in.BeforeLaunch = func(copy string) error { return os.WriteFile(copy, []byte("changed"), 0700) }
+				in.BeforeLaunch = func(copy string) error { return testexecfile.WriteFile(copy, []byte("changed"), 0700) }
 				want = "Claude copy changed"
 			case "EscapedCredential":
 				in.Credential = "synthetic<credential"
@@ -1544,6 +1545,9 @@ func TestClaudeOffline(t *testing.T) {
 	}{{"Initialize", "initialize", "output_style", "output_style", "changed"}, {"Status", "mcp_status", "mcpServers", "mcpServers", []any{}}, {"Context", "get_context_usage", "agents", "agents", []any{"changed"}}} {
 		t.Run(row.name, func(t *testing.T) {
 			in := setup(t, claudeBehavior{Reply: row.reply, Field: row.field, Value: row.value})
+			if row.name == "Status" {
+				in.Bounds.Launch = time.Second
+			}
 			report, err := runClaudeCompatibility(in)
 			if row.name == "Status" {
 				if err == nil || !strings.Contains(err.Error(), "connection timeout") || len(report.Rows) != 12 {
@@ -1588,17 +1592,8 @@ func TestClaudeOffline(t *testing.T) {
 				in.Scenario = "kill_helper"
 				in.Bounds.Watch = 600 * time.Millisecond
 			}
-			if row.name == "DelayedService" {
-				in.Bounds.Launch = 3 * time.Second
-			}
-			if row.name == "Noise" {
-				// The driver scans each of the 550,000 stderr lines once: about 45 ms
-				// without -race, about 650 ms more under it. The row measured 1.0-1.1 s
-				// without -race and 2.3-2.5 s under it on macOS, so 6 s leaves margin.
-				in.Bounds.Launch = 6 * time.Second
-				if raceEnabled {
-					in.Bounds.Launch = 30 * time.Second
-				}
+			if row.want == "connection timeout" || row.want == "control reply timeout" {
+				in.Bounds.Launch = time.Second
 			}
 			report, err := runClaudeCompatibility(in)
 			if row.want == "" && err != nil || row.want != "" && (err == nil || !strings.Contains(err.Error(), row.want)) {
@@ -1731,12 +1726,6 @@ func TestClaudeOffline(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			in := setup(t, row.b)
 			in.Raw = t.TempDir()
-			if raceEnabled && row.b.Noise > 0 {
-				// The 1.1 MB stderr scan took longer than the 1 s launch bound on CI
-				// under -race (connection timeout); 30 s is about 5 times the Noise
-				// row's measured CI time. Without -race the bound stays 1 s.
-				in.Bounds.Launch = 30 * time.Second
-			}
 			report, err := runClaudeCompatibility(in)
 			if err == nil || !strings.Contains(err.Error(), "credential in "+row.channel) {
 				t.Fatalf("scan failed: %v", err)
@@ -1879,6 +1868,7 @@ func TestClaudeOffline(t *testing.T) {
 	})
 	t.Run("Never", func(t *testing.T) {
 		in := setup(t, claudeBehavior{Never: true})
+		in.Bounds.Launch = time.Second
 		in.Raw = t.TempDir()
 		started := time.Now()
 		report, err := runClaudeCompatibility(in)

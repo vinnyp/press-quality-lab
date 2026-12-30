@@ -13,9 +13,9 @@ import (
 )
 
 type refusalState struct {
-	blocked bool
-	homes   map[string]string
-	facts   observe.RefusalFacts
+	homes       map[string]string
+	unavailable map[string]bool
+	facts       observe.RefusalFacts
 }
 
 func (s *homeSource) refusalState(id string) *refusalState {
@@ -24,13 +24,10 @@ func (s *homeSource) refusalState(id string) *refusalState {
 	}
 	state := s.refusals[id]
 	if state == nil {
-		state = &refusalState{homes: map[string]string{}}
+		state = &refusalState{homes: map[string]string{}, unavailable: map[string]bool{}}
 		s.refusals[id] = state
 	}
 	return state
-}
-func (s *homeSource) refusalBlocked(id string) bool {
-	return !s.controls.GatePassed() || s.refusalState(id).blocked
 }
 
 func refusalRole(key observe.Key) string { return homeText(discoveryObject(key["refusal"])["role"]) }
@@ -56,14 +53,14 @@ func (s *homeSource) refusalControl(ch plan.Check, before observe.HomeSnapshot) 
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, s.removeHome(home)) }()
-	initial, err := throwaway.SnapshotHome(home)
+	initial, err := throwaway.SnapshotHome(home, s.workspace)
 	if err != nil {
 		return nil, err
 	}
-	if err := throwaway.AppendStoreControl(home, target); err != nil {
+	if err := throwaway.AppendStoreControl(home, target, s.workspace); err != nil {
 		return nil, err
 	}
-	after, err := throwaway.SnapshotHome(home)
+	after, err := throwaway.SnapshotHome(home, s.workspace)
 	if err != nil {
 		return nil, err
 	}
@@ -85,10 +82,6 @@ func (s *homeSource) observeRefusal(ch plan.Check, key observe.Key, spec observe
 	}
 	state := s.refusalState(ch.ID)
 	role := refusalRole(key)
-	// QO1 is a launch brake here, independently of the collection loop.
-	if (role == "confirmed" || role == "read_confirmed") && s.refusalBlocked(ch.ID) {
-		return run, &plan.Fault{Rule: "QO1", Cause: "refusal confirmation blocked after confinement failure"}
-	}
 	parent := ""
 	switch role {
 	case "read_refused":
@@ -109,30 +102,34 @@ func (s *homeSource) observeRefusal(ch plan.Check, key observe.Key, spec observe
 		}
 	} else {
 		home, err = s.fresh(ch, "seed", true)
+		if errors.Is(err, throwaway.ErrWorkspaceUnavailable) {
+			spec.HomeUnavailable = true
+			home = filepath.Join(s.workspace.Path(), "unavailable-"+role, "home")
+			state.unavailable[home] = true
+			err = nil
+		}
 		if err != nil {
 			return run, err
 		}
 		state.homes[role] = home
 	}
+	spec.HomeUnavailable = spec.HomeUnavailable || state.unavailable[home]
 	workspace := s.homes[home]
-	if workspace == nil || filepath.Join(workspace.Path(), "home") != home {
+	if !spec.HomeUnavailable && (workspace == nil || filepath.Join(workspace.Path(), "home") != home) {
 		return run, &plan.Fault{Rule: "QH14", Cause: "refusal home was not made by engine"}
 	}
-	private, err := throwaway.IsDirectory(home)
-	if err != nil {
-		return run, err
-	}
-	if !private {
-		return run, &plan.Fault{Rule: "QH14", Cause: "refusal home is not a private directory"}
-	}
 	spec.HomePath, spec.HomeKind = home, "seed"
-	spec.Before, err = throwaway.SnapshotHome(home)
+	spec.Before, err = throwaway.SnapshotHome(home, s.workspace)
 	if err != nil {
 		return run, err
 	}
-	if role == "unconfirmed" || role == "confirmed" {
+	if (role == "unconfirmed" || role == "confirmed") && !spec.HomeUnavailable {
 		state.facts.SeedHasContent = observe.RefusalSeedFile(spec.Before, homeText(ch.Subject["store"]), refusalBooks(ch)) != ""
 		spec.StoreControl, err = s.refusalControl(ch, spec.Before)
+		if errors.Is(err, throwaway.ErrWorkspaceUnavailable) {
+			spec.HomeUnavailable = true
+			err = nil
+		}
 		if err != nil {
 			return run, err
 		}
@@ -140,15 +137,9 @@ func (s *homeSource) observeRefusal(ch plan.Check, key observe.Key, spec observe
 	// The resolver uses the declaration for the environment and the exact role's
 	// command for its budget. Offline settings never enter a refusal invocation.
 	spec.BudgetSeconds = refusalBudget(ch, key)
-	if (role == "confirmed" || role == "read_confirmed") && s.refusalBlocked(ch.ID) {
-		return run, &plan.Fault{Rule: "QO1", Cause: "refusal confirmation blocked at launch"}
-	}
 	run, err = s.source.Observe(key, spec)
 	if err != nil {
 		return run, err
-	}
-	if !run.Markers.Confinement {
-		state.blocked = true
 	}
 	if err := afterObserve(s.options, key, spec, run); err != nil {
 		return run, err

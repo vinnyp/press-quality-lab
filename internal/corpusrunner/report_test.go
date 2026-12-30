@@ -28,23 +28,28 @@ func TestReportComparison(t *testing.T) {
 				text = row.report
 			}
 			r := result{Exit: expectedExit(t, c), Stderr: text, ReportExpected: true, Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": c.Expect["host"], "standing": c.Expect["standing"]}}
+			fillOfflineRecordFixture(c, r.Record)
 			assertError(t, compareResult(c, in, r), row.want)
 		})
 	}
 }
 
 func TestReportMachineFactsSubstitution(t *testing.T) {
+	// QE19
+
 	for _, field := range []string{"host", "binary_commit"} {
 		t.Run(field, func(t *testing.T) {
 			c, in, _, _ := fixture(t, "case-069")
 			host := map[string]any{"os_version": "independent", "os_build": nil, "arch": nil}
-			recorded := clone(t, object(c.Expect["standing"]))
+			recorded := clone(t, object(c.Expect["rules"]))
 			commit := strings.Repeat("a", 40)
-			recorded["binary_commit"] = commit
+			recorded["commit"], recorded["reason"] = commit, "no_match"
 			report := clone(t, object(c.Expect["report"]))
 			report["host"] = host
-			object(report["standing"])["binary_commit"] = commit
-			r := result{Exit: expectedExit(t, c), MachineHost: host, BinaryCommit: commit, ReportExpected: true, Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": host, "standing": recorded}}
+			report["rules"] = clone(t, recorded)
+			r := result{Exit: expectedExit(t, c), MachineHost: host, BinaryCommit: commit, RuleFacts: recorded, ReportExpected: true, Record: map[string]any{"judge_input": in, "judge_output": c.Expect["judge_output"], "judge_rejected": false, "host": host, "standing": recorded}}
+			fillOfflineRecordFixture(c, r.Record)
+			r.Record["rules"] = recorded
 			raw, err := json.Marshal(report)
 			if err != nil {
 				t.Fatal(err)
@@ -54,7 +59,7 @@ func TestReportMachineFactsSubstitution(t *testing.T) {
 			if field == "host" {
 				report["host"] = map[string]any{"os_version": "wrong", "os_build": nil, "arch": nil}
 			} else {
-				object(report["standing"])["binary_commit"] = "wrong"
+				object(report["rules"])["commit"] = "wrong"
 			}
 			raw, err = json.Marshal(report)
 			if err != nil {

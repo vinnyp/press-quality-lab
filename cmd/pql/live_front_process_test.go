@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -14,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
@@ -37,9 +37,9 @@ func frontBinary(t *testing.T, tags string, relay bool) string {
 	t.Setenv("CGO_ENABLED", "0")
 	dir := t.TempDir()
 	p := filepath.Join(dir, "pql")
-	suitebuild.Build(t, "cmd/pql", tags, p)
+	CachedPackageBuild(t, "cmd/pql", tags, p)
 	if relay {
-		suitebuild.Build(t, "cmd/pql-relay", tags, filepath.Join(dir, "pql-relay"))
+		CachedPackageBuild(t, "cmd/pql-relay", tags, filepath.Join(dir, "pql-relay"))
 	}
 	return p
 }
@@ -96,10 +96,10 @@ func TestLiveFrontProcessCensus(t *testing.T) {
 	binary := filepath.Join(dir, "subject")
 	// A started subject leaves a durable witness even between census samples.
 	script := fmt.Sprintf("#!/bin/sh\nprintf started > '%s'\nif [ \"$1\" = census-control ]; then exec sleep 20; fi\n", marker)
-	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
+	if err := testexecfile.WriteFile(binary, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-190/subject.json")
+	raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,10 +240,10 @@ func frontHookSubject(t *testing.T) (string, string) {
 		}
 	}
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "subject"), []byte("#!/bin/sh\nprintf observed\n"), 0700); err != nil {
+	if err := testexecfile.WriteFile(filepath.Join(dir, "subject"), []byte("#!/bin/sh\nprintf observed\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-190/subject.json")
+	raw, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-190/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}

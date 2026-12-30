@@ -14,7 +14,7 @@ from unittest.mock import patch
 import jsonschema
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / ((ROOT / 'scripts/kitpath.txt').read_text().strip())
+KIT = ROOT / ((ROOT / 'scripts/certified-kitpath.txt').read_text().strip())
 VERSION = KIT.name.rsplit('-', 1)[1]
 FIXTURES = KIT / 'promotions'
 SCRIPT = ROOT / 'scripts/check-promotion.py'
@@ -294,7 +294,7 @@ class PromotionTests(unittest.TestCase):
 
     def test_shared_schema_bytes(self):
         for tree in (FIXTURES / 'trees/base', FIXTURES / 'provenance-tag-order/base'):
-            folder = tree / ((ROOT / 'scripts/kitpath.txt').read_text().strip())
+            folder = tree / ((ROOT / 'scripts/certified-kitpath.txt').read_text().strip())
             for source in (KIT / 'schema').glob('*.json'):
                 self.assertEqual((folder / 'schema' / source.name).read_bytes(), source.read_bytes())
             expected = ''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.relative_to(folder).as_posix() + '\n'
@@ -348,7 +348,7 @@ class PromotionTests(unittest.TestCase):
                                (['macos_evidence', 'necessity_test'], ['QR14:provenance']),
                                (['necessity_test', 'macos_evidence', 'macos_evidence'], ['QR14:provenance'])]:
             def change(commit, files, tags=tags):
-                path = ((ROOT / 'scripts/kitpath.txt').read_text().strip() + '/suite/manifest.json')
+                path = ((ROOT / 'scripts/certified-kitpath.txt').read_text().strip() + '/suite/manifest.json')
                 old_digest = hashlib.sha256(files[path][1]).hexdigest().encode()
                 manifest = json.loads(files[path][1])
                 manifest['roles'][1]['tag_sets'] = [['necessity_test', 'macos_evidence']]
@@ -406,7 +406,7 @@ class PromotionTests(unittest.TestCase):
 
     def test_unknown_schema_keyword(self):
         def change(_, files):
-            path = ((ROOT / 'scripts/kitpath.txt').read_text().strip() + '/schema/named-list.schema.json')
+            path = ((ROOT / 'scripts/certified-kitpath.txt').read_text().strip() + '/schema/named-list.schema.json')
             schema = json.loads(files[path][1])
             schema['oneOf'][0]['unevaluatedProperties'] = False
             files[path] = ('100644', json.dumps(schema).encode())
@@ -416,7 +416,7 @@ class PromotionTests(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout), (2, ''))
         self.assertIn('unmodeled schema keywords: unevaluatedProperties', result.stderr)
         mutant = self.repo() / 'validator.py'
-        source = SCRIPT.read_text().replace("Path(__file__).with_name('kitpath.txt')", "Path(" + repr(str(ROOT / 'scripts/kitpath.txt')) + ")")
+        source = SCRIPT.read_text().replace("Path(__file__).with_name('certified-kitpath.txt')", "Path(" + repr(str(ROOT / 'scripts/certified-kitpath.txt')) + ")")
         self.assertIn('check_keywords(schemas[name])', source)
         mutant.write_text(source.replace('check_keywords(schemas[name])', 'pass'))
         unguarded = run(repo, desc, commits, mutant)
@@ -672,7 +672,7 @@ class PromotionTests(unittest.TestCase):
             build(self.repo(), fixture)
 
     def test_semantic_removals(self):
-        source = SCRIPT.read_text().replace("Path(__file__).with_name('kitpath.txt')", "Path(" + repr(str(ROOT / 'scripts/kitpath.txt')) + ")")
+        source = SCRIPT.read_text().replace("Path(__file__).with_name('certified-kitpath.txt')", "Path(" + repr(str(ROOT / 'scripts/certified-kitpath.txt')) + ")")
         rows = [
             ('surrogate', '0xd800 <= ord(c) <= 0xdfff', 'False', 'test_raw_load'),
             ('noncharacter', 'ord(c) & 0xffff in (0xfffe, 0xffff)', 'False', 'test_raw_load'),
@@ -727,7 +727,7 @@ class PromotionTests(unittest.TestCase):
     def test_guard_removals(self):
         # Mutate a scratch copy, never the validator being shipped. Each change
         # disables one decision while leaving its diagnostics and all peers intact.
-        source = SCRIPT.read_text().replace("Path(__file__).with_name('kitpath.txt')", "Path(" + repr(str(ROOT / 'scripts/kitpath.txt')) + ")")
+        source = SCRIPT.read_text().replace("Path(__file__).with_name('certified-kitpath.txt')", "Path(" + repr(str(ROOT / 'scripts/certified-kitpath.txt')) + ")")
         codes = {n.args[0].value for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'refuse'}
         self.assertEqual(codes, set(MUTATIONS))
         rows = list(MUTATIONS.items())

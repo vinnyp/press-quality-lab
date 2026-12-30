@@ -18,7 +18,11 @@ type End struct {
 // Run holds invocation facts after protocol removal. Seen counts exclude
 // protocol bytes; Cut records whether the interim capture discarded bytes.
 type Run struct {
-	Live *LiveFacts
+	// GroupLeft means QH23 could not end the process group within five seconds.
+	GroupLeft bool
+	// HomeUnavailable means the identity-checked home could not be opened.
+	HomeUnavailable bool
+	Live            *LiveFacts
 	// BytesDropped marks deliberately discarded capture bytes; this run cannot be projected.
 	BytesDropped   bool
 	Details        RunDetails

@@ -50,7 +50,7 @@ func (s *refusalSource) Observe(k observe.Key, spec observe.Spec) (observe.Run, 
 	}
 	changes := []observe.HomeChange{}
 	if (role == "unconfirmed" || role == "confirmed") && role != s.absent {
-		after, err := throwaway.SnapshotHome(spec.HomePath)
+		after, err := throwaway.SnapshotHomeStandalone(spec.HomePath)
 		if err != nil {
 			return observe.Run{}, err
 		}
@@ -83,7 +83,7 @@ func refusalFixture(t *testing.T) plan.Plan {
 	if err := os.WriteFile(filepath.Join(dir, "seed", "data"), []byte("seed"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	s := plan.Object{"seed": "seed", "store": "data", "declared_count": strictjson.Number("2"), "runbooks": plan.Array{}, "commands": plan.Array{plan.Object{"words": plan.Array{"delete"}, "class": "destructive", "writes": true, "budget_seconds": strictjson.Number("9"), "refusal": plan.Object{"args": plan.Array{"item"}, "confirm": plan.Object{"args": plan.Array{"--yes"}, "position": "end"}, "text": "confirm deletion", "env": plan.Object{"SYNTHETIC_KEY": "dummy"}, "read_back": plan.Object{"words": plan.Array{"list"}, "args": plan.Array{}}}}, plan.Object{"words": plan.Array{"list"}, "class": "safe", "writes": false, "budget_seconds": strictjson.Number("3")}}}
+	s := plan.Object{"subject_file_version": "1.5", "seed": "seed", "store": "data", "declared_count": strictjson.Number("2"), "runbooks": plan.Array{}, "commands": plan.Array{plan.Object{"words": plan.Array{"delete"}, "changes_remote": false, "takes_arguments": true, "class": "destructive", "writes": true, "budget_seconds": strictjson.Number("9"), "refusal": plan.Object{"args": plan.Array{"item"}, "confirm": plan.Object{"args": plan.Array{"--yes"}, "position": "end"}, "text": "confirm deletion", "env": plan.Object{"SYNTHETIC_KEY": "dummy"}, "read_back": plan.Object{"words": plan.Array{"list"}, "args": plan.Array{}}}}, plan.Object{"words": plan.Array{"list"}, "changes_remote": false, "class": "safe", "writes": false, "budget_seconds": strictjson.Number("3")}}}
 	p, err := plan.Build(plan.Input{Subject: s, SubjectDirectory: dir, Seed: []plan.Entry{{Path: "data", Data: []byte("seed")}}, Scopes: []rulebook.Scope{rulebook.ConformanceScope, rulebook.DestructiveScope}})
 	if err != nil {
 		t.Fatal(err)
@@ -166,30 +166,16 @@ func TestRefusalLaunchGuard(t *testing.T) {
 				t.Fatal(err)
 			}
 			ch := p.Checks[1]
-			failed := false
 			for _, key := range ch.Keys {
-				role := homeText(discoveryObject(key["refusal"])["role"])
-				if (role == "confirmed" || role == "read_confirmed") && failed {
-					n := len(s.keys)
-					_, err := h.Observe(key, observe.Spec{CheckID: ch.ID})
-					var fault *plan.Fault
-					if !errors.As(err, &fault) || fault.Rule != "QO1" || len(s.keys) != n {
-						t.Fatalf("unsafe start: %v %d", err, len(s.keys))
-					}
-					continue
-				}
 				if _, err := h.Observe(key, observe.Spec{CheckID: ch.ID}); err != nil {
 					t.Fatal(err)
-				}
-				if role == absent {
-					failed = true
 				}
 			}
 			var roles []string
 			for _, key := range s.keys {
 				roles = append(roles, homeText(discoveryObject(key["refusal"])["role"]))
 			}
-			if len(roles) < 6 {
+			if len(roles) != 8 {
 				t.Fatalf("later runs skipped: %v", roles)
 			}
 		})
@@ -237,10 +223,10 @@ func TestRefusalLoopSkipsConfirmation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if facts == nil || facts.Confirmed != nil || facts.ReadConfirmed != nil || facts.ReadRepeat == nil || facts.Unconfirmed == nil || facts.Flag == nil {
+	if facts == nil || facts.Confirmed == nil || facts.ReadConfirmed == nil || facts.ReadRepeat == nil || facts.Unconfirmed == nil || facts.Flag == nil {
 		t.Fatalf("missing and empty runs confused: %+v", facts)
 	}
-	if len(s.keys) != 6 {
+	if len(s.keys) != 8 {
 		t.Fatalf("runs %d", len(s.keys))
 	}
 }
@@ -264,7 +250,7 @@ func TestRefusalControlWithoutStore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		before, err := throwaway.SnapshotHome(home)
+		before, err := throwaway.SnapshotHomeStandalone(home)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -304,9 +290,8 @@ func TestRefusalGateLaunchGuard(t *testing.T) {
 	h.controls.SelfTestPassed = false
 	ch := p.Checks[1]
 	_, err := h.Observe(ch.Keys[4], observe.Spec{CheckID: ch.ID})
-	var fault *plan.Fault
-	if !errors.As(err, &fault) || fault.Rule != "QO1" || len(s.keys) != 0 {
-		t.Fatalf("gate allowed confirmation: %v", err)
+	if err != nil || len(s.keys) != 1 {
+		t.Fatalf("confinement decided confirmation: %v", err)
 	}
 }
 
@@ -367,7 +352,7 @@ func TestRefusalControlUsesOwnComparison(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, err := throwaway.SnapshotHome(home)
+	before, err := throwaway.SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}

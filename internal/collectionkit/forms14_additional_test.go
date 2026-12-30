@@ -36,7 +36,7 @@ func additionalRun14(t *testing.T, binary string, args []string, empty bool) add
 			t.Fatal(err)
 		}
 	} else {
-		subjectCopy(t, "../../"+kitpath.Active+"/subjects/known-good/seed", home)
+		subjectCopy(t, "../../"+kitpath.Certified+"/subjects/known-good/seed", home)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
@@ -91,7 +91,7 @@ func additionalBuild14(t *testing.T, tag string) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "widgets")
 	if !strings.HasPrefix(tag, "remove_") {
-		suitebuild.Build(t, "testdata/collection-subject", "form_"+tag, binary)
+		kitBuildSubject(t, "testdata/collection-subject", "form_"+tag, binary)
 		return binary
 	}
 	// Replace only the dial boundary through the shared build helper.
@@ -124,7 +124,7 @@ func additionalBuild14(t *testing.T, tag string) string {
 
 func TestAdditionalForms14(t *testing.T) {
 	good := filepath.Join(t.TempDir(), "widgets")
-	suitebuild.Build(t, "testdata/collection-subject", "form_known_good", good)
+	kitBuildSubject(t, "testdata/collection-subject", "form_known_good", good)
 	long := strings.Repeat("a", 4096)
 	calls := [][]string{nil, {"--help"}, {"count"}, {"count", refusalFlag14}, {"count", long}, {"count", strings.Repeat("a", 4095)}, {"count", "--tag", long}, {"list"}, {"list", "--json"}, {"list", "--json", "--limit", "1"}, {"list", refusalFlag14}, {"account"}, {"account", refusalFlag14}, {"add", "bolt"}, {"remove", "gear"}, {"remove", refusalFlag14, "gear"}, {"remove", "gear", "--confirm"}, {"remove", refusalFlag14, "gear", "--confirm"}, {"widgets", "count", refusalFlag14, "--offline", "--quiet"}, {"widgets", "count", long, "--offline", "--quiet"}}
 	for _, command := range []string{"account", "add", "count", "list", "remove"} {
@@ -134,11 +134,12 @@ func TestAdditionalForms14(t *testing.T) {
 	for i, args := range calls {
 		controls[i] = additionalRun14(t, good, args, false)
 	}
+	run := kitRunner(t, len(additionalForms14))
 	for _, tag := range additionalForms14 {
-		t.Run(tag, func(t *testing.T) {
+		run(tag, func(t *testing.T) {
 			binary := additionalBuild14(t, tag)
 			for i, args := range calls {
-				t.Run(fmt.Sprintf("call_%02d", i), func(t *testing.T) {
+				kitRun(t, fmt.Sprintf("call_%02d", i), func(t *testing.T) {
 					want := controls[i]
 					want.files = cloneFiles14(want.files)
 					words := args

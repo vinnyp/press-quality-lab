@@ -38,6 +38,15 @@ func TestLiveModeFlags(t *testing.T) {
 		{"replay-unimplemented", []string{"--mode", "replay"}, 2, ""},
 	} {
 		t.Run(row.name, func(t *testing.T) {
+			unknown := ""
+			for _, flag := range []string{"verifier", "host", "behaviour", "named-list"} {
+				for _, arg := range row.flags {
+					if arg == "--"+flag && newCollectionCommand("grade").Flags().Lookup(flag) == nil {
+						unknown = flag
+						row.code = 64
+					}
+				}
+			}
 			reached := false
 			runGrade = func(o commandOptions) error {
 				reached = true
@@ -51,6 +60,12 @@ func TestLiveModeFlags(t *testing.T) {
 			code := run(args, strings.NewReader(""), &out, &diagnostic)
 			if code != row.code || reached != (row.code == 0) {
 				t.Fatalf("code %d reached %v: %s", code, reached, diagnostic.String())
+			}
+			if unknown != "" {
+				if !strings.Contains(diagnostic.String(), "unknown flag: --"+unknown) {
+					t.Fatal(diagnostic.String())
+				}
+				return
 			}
 			if row.code != 0 {
 				cause := "mode_usage"

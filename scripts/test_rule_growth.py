@@ -61,6 +61,10 @@ class GrowthTest(unittest.TestCase):
             git('commit', '-qm', 'test: synthetic base')
             base = git('rev-parse', 'HEAD')
             env = dict(os.environ, CI='true', RULE_EVENT='pull_request', RULE_PR_BASE=base)
+            result = subprocess.run([sys.executable, '-I', '-B', str(script)],
+                                    cwd=root, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
             for path, original, added, shrunk, message in [
                 (growth.LIST, 'QH1\nQH2\n', 'QH3\n', 'QH1\n', 'unmapped rule added: QH3'),
                 (growth.PENDING, 'case-001\ncase-002\n', 'case-003\n', 'case-001\n', 'pending case added: case-003'),

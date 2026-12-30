@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -57,7 +58,7 @@ func liveWalkingCase(t *testing.T, form, caseID string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(dir, "live-subject"), b, 0700); err != nil {
+	if err = testexecfile.WriteFile(filepath.Join(dir, "live-subject"), b, 0700); err != nil {
 		t.Fatal(err)
 	}
 	read := func(name string) strictjson.Object {
@@ -72,7 +73,7 @@ func liveWalkingCase(t *testing.T, form, caseID string) {
 		}
 		return walkingObject(v)
 	}
-	caseDir := filepath.Join("../../", kitpath.Active, "cases", caseID)
+	caseDir := filepath.Join("../../", kitpath.Current, "cases", caseID)
 	subjectDoc := read(filepath.Join(caseDir, "subject.json"))
 	subjectDoc["binary"] = "live-subject"
 	subjectPath := filepath.Join(dir, "subject.json")
@@ -167,7 +168,7 @@ func liveWalkingCase(t *testing.T, form, caseID string) {
 		if repeat == 0 && form == "known_good" {
 			t.Run("recorded_replay", func(t *testing.T) {
 				twin := walkingString(walkingObject(walkingObject(read(filepath.Join(caseDir, "case.json"))["input"])["live"])["replay_twin"])
-				want := walkingObject(walkingObject(read(filepath.Join("../../", kitpath.Active, "cases", twin, "case.json"))["expect"])["judge_output"])
+				want := walkingObject(walkingObject(read(filepath.Join("../../", kitpath.Current, "cases", twin, "case.json"))["expect"])["judge_output"])
 				t.Setenv("LIVE_SUBJECT_API_KEY", "")
 				code, out, diagnostic := corpusLiveProcess(t, engine, "grade", subjectPath, "--mode", "replay", "--replay-from", recordPath, "--json", "--seam", "account-home="+account)
 				if fmt.Sprint(code) != wantCode {

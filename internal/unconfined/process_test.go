@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"os"
 	"path/filepath"
@@ -92,7 +93,7 @@ exit 0`
 	if err != nil || string(got.Stdout) != "from-engine" {
 		t.Fatalf("MCP input: %+v %v", got, err)
 	}
-	if err := os.WriteFile(c.Path, []byte("changed"), 0700); err != nil {
+	if err := testexecfile.WriteFile(c.Path, []byte("changed"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	got, err = s.Observe(inv)
@@ -180,7 +181,7 @@ func TestSeedAndCopies(t *testing.T) {
 func shellFixture(t *testing.T) string {
 	t.Helper()
 	name := filepath.Join(t.TempDir(), "synthetic-shell")
-	if err := os.WriteFile(name, []byte("#!/bin/sh\nexec /bin/sh \"$@\"\n"), 0700); err != nil {
+	if err := testexecfile.WriteFile(name, []byte("#!/bin/sh\nexec /bin/sh \"$@\"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	return name

@@ -32,6 +32,7 @@ type commandOptions struct {
 	PlanOnly                           bool
 	Approve                            string
 	ApproveSet                         bool
+	ApproveUnconfined                  bool
 	Seams                              []string
 	Input                              io.Reader
 	JSON                               bool
@@ -76,16 +77,19 @@ func (e *collectionExit) Error() string {
 var productionBuilder grade.Builder
 
 var collectionDependencies = func(o commandOptions) grade.Dependencies {
-	list, listErr := standing.Parse(selectedNamedList())
-	d := grade.Dependencies{WithdrawalNote: func(doc strictjson.Object) []string { return baselineWithdrawal(list, doc) }, ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder}
+	d := grade.Dependencies{ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder}
 	d.Source = func(p grade.Planned, w *throwaway.Workspace) (source observe.Source, close func() error, err error) {
 		return buildGradeSource(o, p, w, d.Builder)
 	}
-	d.Standing = func() (func(grade.Host, observe.Controls) grade.Standing, error) {
-		if listErr != nil {
-			return nil, listErr
+	if useNamedStanding(o) {
+		list, listErr := standing.Parse(selectedNamedList())
+		d.WithdrawalNote = func(doc strictjson.Object) []string { return baselineWithdrawal(list, doc) }
+		d.Standing = func() (func(grade.Host, observe.Controls) grade.Standing, error) {
+			if listErr != nil {
+				return nil, listErr
+			}
+			return standingDecision(list), nil
 		}
-		return standingDecision(list), nil
 	}
 	prepareGradeDependencies(o, &d)
 	prepareLiveDependencies(o, &d)
@@ -119,6 +123,14 @@ func executeCollection(o commandOptions, anchor bool) error {
 		}
 	}
 	d := collectionDependencies(o)
+	d.OfflineForeignBaseline = func(p grade.Planned) error {
+		diagnostic := o.Diagnostic
+		if diagnostic == nil {
+			diagnostic = io.Discard
+		}
+		_, err := io.WriteString(diagnostic, offlineForeignBaselineMessage(offlineEdits(p))+"\n")
+		return err
+	}
 	if o.Result != nil {
 		d.Result = o.Result
 	}
@@ -168,7 +180,7 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 	command := &cobra.Command{
 		Use:   name + " <subject-file>",
 		Short: "Collect evidence for " + name,
-		Long:  "Collect evidence for " + name + ". The text output is not a stable interface; use --json for scripts and agents.\n\n" + grade.ComputationWarning + "\n\n" + grade.LiveWarning + "\n\n" + grade.ReplayWarning,
+		Long:  "Collect evidence for " + name + ". The text output is not a stable interface; use --json for scripts and agents.\n\n" + grade.ComputationWarning + "\n\nOffline, live and replay run with your privileges, without confinement.\n\n" + grade.LiveWarning + "\n\n" + grade.ReplayWarning,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return &usageError{errors.New("exactly one subject-file is required")}
@@ -220,6 +232,8 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 	command.Flags().StringVar(&options.Mode, "mode", "offline", "Collection mode")
 	command.Flags().BoolVar(&options.PlanOnly, "plan-only", false, "State the live plan without starting processes")
 	command.Flags().StringVar(&options.Approve, "approve", "", "Approve digest:calls:cost:nonce")
+	command.Flags().Var(&offlineApprovalFlag{approved: &options.ApproveUnconfined}, "approve-unconfined", "Approve running offline with your privileges")
+	command.Flags().Lookup("approve-unconfined").NoOptDefVal = "true"
 	command.Flags().StringVar(&options.ReplayFrom, "replay-from", "", "Read a recording set for replay")
 	command.Flags().StringVar(&options.RecordTo, "record-to", "", "Write a live recording set")
 	addLiveSeamFlag(command, &options)
@@ -227,7 +241,6 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 	command.Flags().StringVar(&options.AgentScript, "agent-script", "", "Scripted agent input (test builds only)")
 	command.Flags().StringVar(&options.TrialStore, "trial-store", "", "Scripted trial store (test builds only)")
 	command.Flags().StringVar(&options.SteeringCap, "steering-cap", "", "Dollar cap on steering trials")
-	command.Flags().StringVar(&options.NamedList, "named-list", "", "Named list override (refused)")
 	command.Flags().StringVar(&scope, "scope", "conformance", "Comma-separated scope tokens offline; plus-separated tokens in live and replay")
 	if name == "grade" {
 		command.Flags().StringVar(&options.Baseline, "baseline", "", "Baseline file")

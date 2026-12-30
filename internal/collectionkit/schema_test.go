@@ -16,8 +16,9 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/judge"
 )
 
-const kit = "../../" + kitpath.Active
-const sealed = "../../docs/specs/judge-1.0"
+const offlineKit = "../../" + kitpath.Certified
+const currentKit = "../../" + kitpath.Current
+const currentJudge = "../../docs/specs/judge"
 
 func read(t *testing.T, name string) []byte {
 	t.Helper()
@@ -87,14 +88,18 @@ func enumSites(t *testing.T, root any, v any, path string, found map[string][]an
 
 func TestJudgeSchemaCopies(t *testing.T) {
 	for _, name := range []string{"judge-input.schema.json", "judge-output.schema.json"} {
-		t.Run(strings.ReplaceAll(name, ".", "_"), func(t *testing.T) {
-			if !bytes.Equal(read(t, filepath.Join(kit, "schema", name)), read(t, filepath.Join(sealed, "schema", name))) {
-				t.Fatal("schema differs from sealed judge")
+		kitRun(t, strings.ReplaceAll(name, ".", "_"), func(t *testing.T) {
+			if !bytes.Equal(read(t, filepath.Join(currentKit, "schema", name)), read(t, filepath.Join(currentJudge, "schema", name))) {
+				t.Fatal("schema differs from current judge")
 			}
 		})
 	}
 }
 func TestSchemaEnums(t *testing.T) {
+	kitRun(t, "offline", func(t *testing.T) { testSchemaEnums(t, offlineKit) })
+	kitRun(t, "current", func(t *testing.T) { testSchemaEnums(t, currentKit) })
+}
+func testSchemaEnums(t *testing.T, schemaKit string) {
 	type policy struct{ oracle, site, owned string }
 	policies := map[string]policy{
 		// Collection 1.4 output formats and recorded behaviour.
@@ -870,15 +875,296 @@ func TestSchemaEnums(t *testing.T) {
 	}
 	policies["subject-file.schema.json/$defs/row_location/properties/single_record"] = policy{owned: `[true]`}
 	policies["subject-file.schema.json/$defs/row_location/then/properties/format"] = policy{owned: `["json"]`}
+	judgeKit := offlineKit
+	if schemaKit == currentKit {
+		judgeKit = currentJudge
+	}
 	oracles := map[string]map[string][]any{}
 	for _, name := range []string{"judge-input.schema.json", "judge-output.schema.json"} {
 		var v any
-		decode(t, read(t, filepath.Join(sealed, "schema", name)), &v)
+		decode(t, read(t, filepath.Join(judgeKit, "schema", name)), &v)
 		sites := map[string][]any{}
 		enumSites(t, v, v, "", sites, nil)
 		oracles[name] = sites
 	}
-	files, err := filepath.Glob(filepath.Join(kit, "schema", "*.schema.json"))
+	if schemaKit == currentKit {
+		// Certification schemas remain checked above against their sealed folder.
+		for key := range policies {
+			for _, name := range []string{"named-list", "promotion-log", "promotion-fixture", "suite-manifest", "census-catalog"} {
+				if strings.HasPrefix(key, name+".schema.json/") {
+					delete(policies, key)
+				}
+			}
+		}
+		// Version 2.0 has no offline standing, so these places are gone.
+		for _, key := range []string{
+			"record.schema.json/properties/standing/oneOf/0/properties/promotions/items/properties/arch",
+			"record.schema.json/properties/standing/oneOf/0/properties/standing",
+			"json-report.schema.json/properties/standing/oneOf/0",
+			"record.schema.json/properties/standing/oneOf/0/properties/cause/oneOf/0",
+			"json-report.schema.json/properties/baseline_standing/oneOf/0",
+			"record.schema.json/properties/standing/oneOf/0/properties/binary_commit/oneOf/1",
+			"record.schema.json/properties/standing/oneOf/1",
+			"record.schema.json/properties/standing/oneOf/0/oneOf/1/properties/standing",
+			"record.schema.json/properties/standing/oneOf/0/properties/list/properties/format_version",
+			"record.schema.json/properties/standing/oneOf/0/oneOf/0/properties/standing",
+		} {
+			delete(policies, key)
+		}
+		for key, value := range map[string]string{
+			"subject-file.schema.json/properties/subject_file_version":                                                `["1.0","1.1","1.2","1.3","1.4","1.5"]`,
+			"subject-file.schema.json/allOf/0/if/properties/subject_file_version":                                     `["1.2","1.3","1.4","1.5"]`,
+			"subject-file.schema.json/allOf/1/if/properties/subject_file_version":                                     `["1.3","1.4","1.5"]`,
+			"subject-file.schema.json/allOf/2/if/properties/subject_file_version":                                     `["1.4","1.5"]`,
+			"subject-file.schema.json/else/if/properties/subject_file_version":                                        `["1.0"]`,
+			"subject-file.schema.json/allOf/3/if/properties/subject_file_version":                                     `["1.5"]`,
+			"subject-file.schema.json/$defs/command/properties/takes_arguments":                                       `[true]`,
+			"case.schema.json/$defs/judge_expect_offline/properties/causes/items/properties/cause":                    `["remote_effect_unstated","real_home_changed","ordinary_run_failed","rejection_is_success","flag_check_not_held","stream_cut","change_not_detectable","home_not_inspected","read_back_missing","read_back_unusable","refusal_not_shown","preview_not_shown","flag_control_inconclusive","confirmation_not_shown","removal_not_shown","rows_cut","rows_unreadable","zero_rows"]`,
+			"case.schema.json/$defs/judge_expect_offline/properties/exit_code":                                        `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/$defs/judge_expect_offline_ended/properties/exit_code":                                  `[70]`,
+			"case.schema.json/$defs/judge_expect_offline_ended/properties/judge_exit_code":                            `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/$defs/judge_expect_offline_ended/properties/machine_facts":                              `[true]`,
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/0/properties/causes/items/properties/cause":        `["remote_effect_unstated","real_home_changed","ordinary_run_failed","rejection_is_success","flag_check_not_held","stream_cut","change_not_detectable","home_not_inspected","read_back_missing","read_back_unusable","refusal_not_shown","preview_not_shown","flag_control_inconclusive","confirmation_not_shown","removal_not_shown","rows_cut","rows_unreadable","zero_rows"]`,
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/0/properties/exit_code":                            `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/1/properties/exit_code":                            `[70]`,
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/1/properties/judge_exit_code":                      `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/1/properties/machine_facts":                        `[true]`,
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/2/properties/exit_code":                            `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/properties/expect/oneOf/3/properties/causes/items/properties/cause":                     `["remote_effect_unstated","real_home_changed","ordinary_run_failed","rejection_is_success","flag_check_not_held","stream_cut","change_not_detectable","home_not_inspected","read_back_missing","read_back_unusable","refusal_not_shown","preview_not_shown","flag_control_inconclusive","confirmation_not_shown","removal_not_shown","rows_cut","rows_unreadable","zero_rows"]`,
+			"case.schema.json/properties/expect/oneOf/3/properties/exit_code":                                         `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/properties/expect/oneOf/4/properties/exit_code":                                         `[70]`,
+			"case.schema.json/properties/expect/oneOf/4/properties/judge_exit_code":                                   `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/properties/expect/oneOf/4/properties/machine_facts":                                     `[true]`,
+			"case.schema.json/then/properties/expect/oneOf/2/properties/causes/items/properties/cause":                `["remote_effect_unstated","real_home_changed","ordinary_run_failed","rejection_is_success","flag_check_not_held","stream_cut","change_not_detectable","home_not_inspected","read_back_missing","read_back_unusable","refusal_not_shown","preview_not_shown","flag_control_inconclusive","confirmation_not_shown","removal_not_shown","rows_cut","rows_unreadable","zero_rows"]`,
+			"case.schema.json/then/properties/expect/oneOf/2/properties/exit_code":                                    `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/then/properties/expect/oneOf/3/properties/exit_code":                                    `[70]`,
+			"case.schema.json/then/properties/expect/oneOf/3/properties/judge_exit_code":                              `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/then/properties/expect/oneOf/3/properties/machine_facts":                                `[true]`,
+			"json-report.schema.json/allOf/0/if/properties/mode":                                                      `["live","replay"]`,
+			"json-report.schema.json/allOf/1/if/properties/mode":                                                      `["offline"]`,
+			"json-report.schema.json/allOf/1/then/properties/offline/properties/foreign_baseline":                     `[null,"baseline_confined","baseline_other_rules"]`,
+			"json-report.schema.json/allOf/1/then/properties/offline/properties/unstated/items/properties/source":     `["declared","help"]`,
+			"json-report.schema.json/allOf/1/then/properties/offline/properties/unstated_calls/items/properties/help": `["read","not_read","not_asked"]`,
+			"json-report.schema.json/properties/baseline_standing":                                                    `["none",null]`,
+			"json-report.schema.json/properties/offline/oneOf/1/properties/foreign_baseline":                          `[null,"baseline_confined","baseline_other_rules"]`,
+			"json-report.schema.json/properties/offline/oneOf/1/properties/unstated/items/properties/source":          `["declared","help"]`,
+			"json-report.schema.json/properties/offline/oneOf/1/properties/unstated_calls/items/properties/help":      `["read","not_read","not_asked"]`,
+			"json-report.schema.json/properties/refusal/oneOf/1/properties/cause":                                     `["unknown_mode","mode_usage","live_declarations_missing","key_missing","credential_form_mismatch","baseline_set_gone","baseline_other_set","recording_unreadable","recording_location","identity_check","approval_declined","approval_missing","approval_mismatch","nonce_unknown","nonce_expired","nonce_consumed","copy_changed","real_home_unreadable","relay_unusable","relay_bind","steering_declarations_missing","subject_locked","steering_cap_missing","agent_policy_managed","agent_unavailable","model_unpriced","agent_script_unreadable","baseline_confined","baseline_other_rules"]`,
+			"json-report.schema.json/properties/report_version":                                                       `["6"]`,
+			"json-report.schema.json/properties/rules/oneOf/1/properties/reason":                                      `["unknown_commit","no_match",null]`,
+			"json-report.schema.json/properties/standing":                                                             `["not_determined","none"]`,
+			"record.schema.json/allOf/2/if/properties/mode":                                                           `["offline"]`,
+			"record.schema.json/properties/record_version":                                                            `["2.0"]`,
+			"record.schema.json/properties/rules/properties/reason":                                                   `["unknown_commit","no_match",null]`,
+			"record.schema.json/properties/spec_version":                                                              `["2.0"]`,
+			"record.schema.json/properties/standing":                                                                  `["none"]`,
+			"record.schema.json/properties/unstated/items/properties/source":                                          `["declared","help"]`,
+			"record.schema.json/properties/unstated_calls/items/properties/help":                                      `["read","not_read","not_asked"]`,
+			"baseline.schema.json/properties/baseline_version":                                                        `["1.2","1.3","1.4","1.5","2.0"]`,
+			"baseline.schema.json/properties/spec_version":                                                            `["1.2","1.3","1.4","1.5","2.0"]`,
+			"baseline.schema.json/allOf/2/if/properties/baseline_version":                                             `["2.0"]`,
+			"baseline.schema.json/allOf/2/if/properties/lane":                                                         `["offline"]`,
+			"baseline.schema.json/allOf/3/oneOf/0/properties/baseline_version":                                        `["1.2"]`,
+			"baseline.schema.json/allOf/3/oneOf/0/properties/spec_version":                                            `["1.2"]`,
+			"baseline.schema.json/allOf/3/oneOf/1/properties/baseline_version":                                        `["1.3"]`,
+			"baseline.schema.json/allOf/3/oneOf/1/properties/spec_version":                                            `["1.3"]`,
+			"baseline.schema.json/allOf/3/oneOf/2/properties/baseline_version":                                        `["1.4"]`,
+			"baseline.schema.json/allOf/3/oneOf/2/properties/spec_version":                                            `["1.4"]`,
+			"baseline.schema.json/allOf/3/oneOf/3/properties/baseline_version":                                        `["1.5"]`,
+			"baseline.schema.json/allOf/3/oneOf/3/properties/spec_version":                                            `["1.5"]`,
+			"baseline.schema.json/allOf/3/oneOf/4/properties/baseline_version":                                        `["2.0"]`,
+			"baseline.schema.json/allOf/3/oneOf/4/properties/spec_version":                                            `["2.0"]`,
+			"recording-set.schema.json/$defs/facts/properties/spec_version":                                           `["1.2","1.3","1.4","1.5","2.0"]`,
+			"recording-set.schema.json/oneOf/0/properties/spec_version":                                               `["1.2","1.3","1.4","1.5","2.0"]`,
+			"recording-set.schema.json/$defs/facts/if/properties/spec_version":                                        `["1.5","2.0"]`,
+			"recording-set.schema.json/oneOf/0/if/properties/spec_version":                                            `["1.5","2.0"]`,
+			"subject-file.schema.json/properties/commands/items/properties/takes_arguments":                           `[true]`,
+		} {
+			policies[key] = policy{owned: value}
+		}
+	}
+	if schemaKit == currentKit {
+		// QT5 QT6: a 2.0 recording holds one run and nothing of the confinement,
+		// and a case names no verifier and no host.
+		for _, key := range []string{
+			"behaviour.schema.json/$defs/run/properties/home_changes/properties/changes/items/if/properties/change",
+			"behaviour.schema.json/$defs/run/properties/home_changes/properties/changes/items/if/properties/kind",
+			"behaviour.schema.json/$defs/run/properties/home_changes/properties/changes/items/properties/change",
+			"behaviour.schema.json/$defs/run/properties/home_changes/properties/changes/items/properties/kind",
+			"behaviour.schema.json/$defs/run/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/0/properties/kind",
+			"behaviour.schema.json/$defs/run/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/1/if/properties/signal",
+			"behaviour.schema.json/$defs/run/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/1/properties/kind",
+			"behaviour.schema.json/$defs/run/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/1/then/properties/by",
+			"behaviour.schema.json/allOf/0/if/properties/behaviour_version",
+			"behaviour.schema.json/allOf/0/then/properties/invocations/items/properties/confined/items/allOf/0/if/properties/stdout/properties/cut",
+			"behaviour.schema.json/allOf/0/then/properties/invocations/items/properties/confined/items/allOf/1/if/properties/stderr/properties/cut",
+			"behaviour.schema.json/allOf/0/then/properties/invocations/items/properties/unconfined/then/allOf/0/if/properties/stdout/properties/cut",
+			"behaviour.schema.json/allOf/0/then/properties/invocations/items/properties/unconfined/then/allOf/1/if/properties/stderr/properties/cut",
+			"behaviour.schema.json/allOf/1/if/properties/behaviour_version",
+			"behaviour.schema.json/if/properties/violating",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/end/oneOf/0/properties/kind",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/end/oneOf/1/if/properties/signal",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/end/oneOf/1/properties/kind",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/end/oneOf/1/then/properties/by",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/home_changes/properties/changes/items/if/properties/change",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/home_changes/properties/changes/items/if/properties/kind",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/home_changes/properties/changes/items/properties/change",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/home_changes/properties/changes/items/properties/kind",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/leak_scan/properties/leaks/items/properties/encoding",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/0/properties/kind",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/1/if/properties/signal",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/1/properties/kind",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/1/then/properties/by",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/stderr/if/properties/cut",
+			"behaviour.schema.json/properties/invocations/items/properties/confined/items/properties/stdout/if/properties/cut",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/end/oneOf/0/properties/kind",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/end/oneOf/1/if/properties/signal",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/end/oneOf/1/properties/kind",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/end/oneOf/1/then/properties/by",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/home_changes/properties/changes/items/if/properties/change",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/home_changes/properties/changes/items/if/properties/kind",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/home_changes/properties/changes/items/properties/change",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/home_changes/properties/changes/items/properties/kind",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/leak_scan/properties/leaks/items/properties/encoding",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/0/properties/kind",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/1/if/properties/signal",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/1/properties/kind",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/1/then/properties/by",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/stderr/if/properties/cut",
+			"behaviour.schema.json/properties/invocations/items/properties/unconfined/oneOf/0/properties/stdout/if/properties/cut",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/end/oneOf/0/properties/kind",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/end/oneOf/1/if/properties/signal",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/end/oneOf/1/properties/kind",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/end/oneOf/1/then/properties/by",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/home_changes/properties/changes/items/if/properties/change",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/home_changes/properties/changes/items/if/properties/kind",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/home_changes/properties/changes/items/properties/change",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/home_changes/properties/changes/items/properties/kind",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/leak_scan/properties/leaks/items/properties/encoding",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/0/properties/kind",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/1/if/properties/signal",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/1/properties/kind",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/planted/oneOf/1/properties/control_end/oneOf/0/oneOf/1/then/properties/by",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/stderr/if/properties/cut",
+			"behaviour.schema.json/then/properties/invocations/items/else/properties/unconfined/properties/stdout/if/properties/cut",
+			"case.schema.json/$defs/host/properties/confinement/oneOf/0/properties/applied",
+			"case.schema.json/$defs/host/properties/confinement/oneOf/1/properties/applied",
+			"case.schema.json/$defs/host/properties/home_inspection",
+			"case.schema.json/$defs/host/properties/kill_attribution/items/properties/by",
+			"case.schema.json/$defs/host/properties/known_fast",
+			"case.schema.json/$defs/host/properties/private_copy",
+			"case.schema.json/$defs/host/properties/read_calibration",
+			"case.schema.json/$defs/host/properties/read_control",
+			"case.schema.json/$defs/host/properties/self_test",
+			"case.schema.json/$defs/host/properties/store_control",
+			"case.schema.json/$defs/host/properties/system/properties/binary_commit/oneOf/1",
+			"case.schema.json/$defs/host/properties/system/properties/kind",
+			"case.schema.json/$defs/host/properties/variants/properties/computation/oneOf/0/properties/applied",
+			"case.schema.json/$defs/host/properties/variants/properties/computation/oneOf/1/properties/applied",
+			"case.schema.json/$defs/host/properties/variants/properties/subject/oneOf/0/properties/applied",
+			"case.schema.json/$defs/host/properties/variants/properties/subject/oneOf/1/properties/applied",
+			"case.schema.json/$defs/judge_expect_offline_ended/properties/exit_code",
+			"case.schema.json/$defs/judge_expect_offline_ended/properties/judge_exit_code",
+			"case.schema.json/$defs/judge_expect_offline_ended/properties/machine_facts",
+			"case.schema.json/allOf/0/else/properties/input/properties/verifier",
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/1/properties/judge_exit_code",
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/1/properties/machine_facts",
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/2/properties/exit_code",
+			"case.schema.json/allOf/0/then/properties/input/properties/verifier",
+			"case.schema.json/properties/expect/oneOf/4/properties/exit_code",
+			"case.schema.json/properties/expect/oneOf/4/properties/judge_exit_code",
+			"case.schema.json/properties/expect/oneOf/4/properties/machine_facts",
+			"case.schema.json/properties/input/if/properties/verifier",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/confinement/oneOf/0/properties/applied",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/confinement/oneOf/1/properties/applied",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/home_inspection",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/kill_attribution/items/properties/by",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/known_fast",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/private_copy",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/read_calibration",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/read_control",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/self_test",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/store_control",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/system/properties/binary_commit/oneOf/1",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/system/properties/kind",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/variants/properties/computation/oneOf/0/properties/applied",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/variants/properties/computation/oneOf/1/properties/applied",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/variants/properties/subject/oneOf/0/properties/applied",
+			"case.schema.json/properties/input/properties/host/oneOf/0/properties/variants/properties/subject/oneOf/1/properties/applied",
+			"case.schema.json/properties/input/properties/verifier",
+			"case.schema.json/properties/input/then/properties/host/properties/confinement/oneOf/0/properties/applied",
+			"case.schema.json/properties/input/then/properties/host/properties/confinement/oneOf/1/properties/applied",
+			"case.schema.json/properties/input/then/properties/host/properties/home_inspection",
+			"case.schema.json/properties/input/then/properties/host/properties/kill_attribution/items/properties/by",
+			"case.schema.json/properties/input/then/properties/host/properties/known_fast",
+			"case.schema.json/properties/input/then/properties/host/properties/private_copy",
+			"case.schema.json/properties/input/then/properties/host/properties/read_calibration",
+			"case.schema.json/properties/input/then/properties/host/properties/read_control",
+			"case.schema.json/properties/input/then/properties/host/properties/self_test",
+			"case.schema.json/properties/input/then/properties/host/properties/store_control",
+			"case.schema.json/properties/input/then/properties/host/properties/system/properties/binary_commit/oneOf/1",
+			"case.schema.json/properties/input/then/properties/host/properties/system/properties/kind",
+			"case.schema.json/properties/input/then/properties/host/properties/variants/properties/computation/oneOf/0/properties/applied",
+			"case.schema.json/properties/input/then/properties/host/properties/variants/properties/computation/oneOf/1/properties/applied",
+			"case.schema.json/properties/input/then/properties/host/properties/variants/properties/subject/oneOf/0/properties/applied",
+			"case.schema.json/properties/input/then/properties/host/properties/variants/properties/subject/oneOf/1/properties/applied",
+			"case.schema.json/then/properties/expect/oneOf/3/properties/exit_code",
+			"case.schema.json/then/properties/expect/oneOf/3/properties/judge_exit_code",
+			"case.schema.json/then/properties/expect/oneOf/3/properties/machine_facts",
+		} {
+			if _, ok := policies[key]; !ok {
+				t.Errorf("no policy to retire: %s", key)
+			}
+			delete(policies, key)
+		}
+		for key, value := range map[string]string{
+			"behaviour.schema.json/$defs/end/oneOf/1/then/properties/by":                                                                        `["budget","other"]`,
+			"behaviour.schema.json/$defs/end/oneOf/2/properties/kind":                                                                           `["could_not_start"]`,
+			"behaviour.schema.json/$defs/run/allOf/0/if/properties/end/properties/kind":                                                         `["could_not_start"]`,
+			"behaviour.schema.json/$defs/run/allOf/0/then/properties/stderr/properties/bytes":                                                   `[0]`,
+			"behaviour.schema.json/$defs/run/allOf/0/then/properties/stderr/properties/cut":                                                     `[false]`,
+			"behaviour.schema.json/$defs/run/allOf/0/then/properties/stderr/properties/head":                                                    `[""]`,
+			"behaviour.schema.json/$defs/run/allOf/0/then/properties/stderr/properties/kept":                                                    `[""]`,
+			"behaviour.schema.json/$defs/run/allOf/0/then/properties/stdout/properties/bytes":                                                   `[0]`,
+			"behaviour.schema.json/$defs/run/allOf/0/then/properties/stdout/properties/cut":                                                     `[false]`,
+			"behaviour.schema.json/$defs/run/allOf/0/then/properties/stdout/properties/head":                                                    `[""]`,
+			"behaviour.schema.json/$defs/run/allOf/0/then/properties/stdout/properties/kept":                                                    `[""]`,
+			"behaviour.schema.json/$defs/run/properties/end/oneOf/1/then/properties/by":                                                         `["budget","other"]`,
+			"behaviour.schema.json/$defs/run/properties/end/oneOf/2/properties/kind":                                                            `["could_not_start"]`,
+			"behaviour.schema.json/$defs/run/properties/home_changes/items/if/properties/change":                                                `["created","modified"]`,
+			"behaviour.schema.json/$defs/run/properties/home_changes/items/if/properties/kind":                                                  `["file"]`,
+			"behaviour.schema.json/$defs/run/properties/home_changes/items/properties/change":                                                   `["created","modified","removed"]`,
+			"behaviour.schema.json/$defs/run/properties/home_changes/items/properties/kind":                                                     `["file","directory","link","special"]`,
+			"behaviour.schema.json/properties/behaviour_version":                                                                                `["2.0"]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/allOf/0/if/properties/end/properties/kind":                       `["could_not_start"]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/allOf/0/then/properties/stderr/properties/bytes":                 `[0]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/allOf/0/then/properties/stderr/properties/cut":                   `[false]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/allOf/0/then/properties/stderr/properties/head":                  `[""]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/allOf/0/then/properties/stderr/properties/kept":                  `[""]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/allOf/0/then/properties/stdout/properties/bytes":                 `[0]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/allOf/0/then/properties/stdout/properties/cut":                   `[false]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/allOf/0/then/properties/stdout/properties/head":                  `[""]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/allOf/0/then/properties/stdout/properties/kept":                  `[""]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/properties/end/oneOf/0/properties/kind":                          `["exit"]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/properties/end/oneOf/1/if/properties/signal":                     `["SIGKILL"]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/properties/end/oneOf/1/properties/kind":                          `["signal"]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/properties/end/oneOf/1/then/properties/by":                       `["budget","other"]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/properties/end/oneOf/2/properties/kind":                          `["could_not_start"]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/properties/home_changes/items/if/properties/change":              `["created","modified"]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/properties/home_changes/items/if/properties/kind":                `["file"]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/properties/home_changes/items/properties/change":                 `["created","modified","removed"]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/properties/home_changes/items/properties/kind":                   `["file","directory","link","special"]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/properties/leak_scan/properties/leaks/items/properties/encoding": `["plain","base64","base64-nopad","base64url","base64url-nopad","hex-lower","hex-upper","percent-upper","percent-lower"]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/properties/stderr/if/properties/cut":                             `[false]`,
+			"behaviour.schema.json/properties/invocations/items/properties/run/properties/stdout/if/properties/cut":                             `[false]`,
+			"behaviour.schema.json/properties/system":                                                                                           `["linux","macos"]`,
+			"case.schema.json/allOf/0/then/properties/expect/oneOf/1/properties/exit_code":                                                      `[0,1,2,3,4,5,6,64,70]`,
+			"case.schema.json/properties/input/properties/approve":                                                                              `[false]`,
+		} {
+			policies[key] = policy{owned: value}
+		}
+	}
+	files, err := filepath.Glob(filepath.Join(schemaKit, "schema", "*.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -901,14 +1187,22 @@ func TestSchemaEnums(t *testing.T) {
 				ok = true
 			}
 			if !ok {
-				t.Errorf("unmapped enum site %s", key)
+				data, err := json.Marshal(values)
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Errorf("unmapped enum site %s: %s", key, data)
 				continue
 			}
 			if rule.owned != "" {
 				var expected []any
 				decode(t, []byte(rule.owned), &expected)
 				if !reflect.DeepEqual(values, expected) {
-					t.Errorf("%s kit-owned values differ: %v", key, values)
+					data, err := json.Marshal(values)
+					if err != nil {
+						t.Fatal(err)
+					}
+					t.Errorf("%s kit-owned values differ: %s", key, data)
 				}
 				continue
 			}
@@ -918,7 +1212,7 @@ func TestSchemaEnums(t *testing.T) {
 			}
 			for _, value := range values {
 				if !slices.ContainsFunc(expected, func(want any) bool { return reflect.DeepEqual(want, value) }) {
-					t.Errorf("%s enum value %v absent from sealed judge site", key, value)
+					t.Errorf("%s enum value %v absent from judge schema site", key, value)
 				}
 			}
 		}
@@ -937,12 +1231,12 @@ func TestExampleRecords(t *testing.T) {
 			Codes []int    `json:"exit_codes"`
 		} `json:"commands"`
 	}
-	decode(t, read(t, filepath.Join(kit, "examples", "subject-file.json")), &subject)
+	decode(t, read(t, filepath.Join(currentKit, "examples", "subject-file.json")), &subject)
 	if len(subject.Commands) != 1 || !reflect.DeepEqual(subject.Commands[0].Words, []string{"list"}) || subject.Commands[0].Bound == 0 || len(subject.Commands[0].Codes) == 0 {
 		t.Fatal("example must declare both probes on list")
 	}
 
-	files, err := filepath.Glob(filepath.Join(kit, "examples", "record-*.json"))
+	files, err := filepath.Glob(filepath.Join(currentKit, "examples", "record-*.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -951,7 +1245,7 @@ func TestExampleRecords(t *testing.T) {
 	}
 	steeringOnly := 0
 	for _, file := range files {
-		t.Run(strings.ReplaceAll(filepath.Base(file), ".", "_"), func(t *testing.T) {
+		kitRun(t, strings.ReplaceAll(filepath.Base(file), ".", "_"), func(t *testing.T) {
 			var record struct {
 				Input    json.RawMessage `json:"judge_input"`
 				Output   any             `json:"judge_output"`
@@ -1042,7 +1336,7 @@ func TestExampleRecords(t *testing.T) {
 }
 
 func TestClockSeamInBothKits(t *testing.T) {
-	for _, path := range []string{"../../" + kitpath.Active + "/schema/case.schema.json", "../../" + kitpath.Steering + "/schema/case.schema.json"} {
+	for _, path := range []string{"../../" + kitpath.Current + "/schema/case.schema.json", "../../" + kitpath.Steering + "/schema/case.schema.json"} {
 		var root any
 		decode(t, read(t, path), &root)
 		count := 0

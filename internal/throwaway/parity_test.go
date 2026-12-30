@@ -75,7 +75,7 @@ func TestParityHomeDigest(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, "debug.log"), raw, 0600); err != nil {
 		t.Fatal(err)
 	}
-	digests, counts, err := ParityHomeDigests(home, canary)
+	digests, counts, err := ParityHomeDigestsStandalone(home, canary)
 	if err != nil || digests["debug.log"] != "fb7fa26d1ebec45ee334b14ac904776774390563783b91ee3eb050d40c0322f4" || counts["debug.log"] != 1 {
 		t.Fatalf("digests %v counts %v err %v", digests, counts, err)
 	}

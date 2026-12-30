@@ -28,9 +28,9 @@ func TestScriptedHostFileFacts(t *testing.T) {
 	if err := os.WriteFile(host, []byte(scriptedHost11), 0600); err != nil {
 		t.Fatal(err)
 	}
-	options := commandOptions{Verifier: "scripted", Host: host, Behaviour: "../../" + kitpath.Collection10 + "/examples/behaviour-01.json"}
+	options := commandOptions{ApproveUnconfined: true, Verifier: "scripted", Host: host, Behaviour: "../../" + kitpath.Collection10 + "/examples/behaviour-01.json"}
 
-	kit := "../../" + kitpath.Active
+	kit := "../../" + kitpath.Certified
 	caseDir := filepath.Join(kit, "cases/case-001")
 	var c caseassembly.Case
 	if err := caseassembly.Read(filepath.Join(caseDir, "case.json"), &c); err != nil {

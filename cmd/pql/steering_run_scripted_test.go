@@ -8,7 +8,9 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,7 +24,6 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/jcs"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
@@ -75,7 +76,7 @@ func newSteeringRunFixture(t *testing.T, engine, binary string, counts []int, er
 	if e = os.MkdirAll(filepath.Join(dir, "bin"), 0700); e != nil {
 		t.Fatal(e)
 	}
-	if e = os.WriteFile(filepath.Join(dir, "bin", "subject"), raw, 0700); e != nil {
+	if e = testexecfile.WriteFile(filepath.Join(dir, "bin", "subject"), raw, 0700); e != nil {
 		t.Fatal(e)
 	}
 	caseDir := "../../" + kitpath.Steering + "/cases/case-018"
@@ -906,7 +907,7 @@ func TestSteeringRunMixedCases(t *testing.T) {
 	for _, name := range []string{"case_719", "case_720"} {
 		t.Run(name, func(t *testing.T) {
 			f := newSteeringRunFixture(t, engine, binary, []int{0}, 0, false)
-			caseDir := "../../" + kitpath.Active + "/cases/" + strings.ReplaceAll(name, "_", "-")
+			caseDir := "../../" + kitpath.Current + "/cases/" + strings.ReplaceAll(name, "_", "-")
 			meta := steeringRead(t, filepath.Join(caseDir, "case.json"))
 			input := liveObject(meta["input"])
 			raw, err := os.ReadFile(filepath.Join(caseDir, "subject.json"))
@@ -1104,7 +1105,7 @@ func TestSteeringLiveDescription(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := suitebuild.CompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
+	if err := pql.CachedCompileTest(root, "cmd/pql", "scripted", engine, nil); err != nil {
 		t.Fatal(err)
 	}
 	binary := formtest.BuildLiveFromManifest(t, kitpath.Steering+"/subjects/steer-forms.json", "steering")

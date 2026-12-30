@@ -46,7 +46,7 @@ func TestU19gDeletedReplayBaseline(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, "bin/subject"), []byte("synthetic"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/cases/case-190/subject.json")
+			raw, err := os.ReadFile(kitpath.Resolve(".", kitpath.Current) + "/cases/case-190/subject.json")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -54,7 +54,7 @@ func TestU19gDeletedReplayBaseline(t *testing.T) {
 			if err := os.WriteFile(path, raw, 0600); err != nil {
 				t.Fatal(err)
 			}
-			raw, err = os.ReadFile(kitpath.Resolve(".", kitpath.Active) + "/examples/baseline-01.json")
+			raw, err = os.ReadFile(kitpath.Resolve(".", kitpath.Current) + "/examples/baseline-01.json")
 			if err != nil {
 				t.Fatal(err)
 			}

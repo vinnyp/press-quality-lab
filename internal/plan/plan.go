@@ -56,6 +56,7 @@ type Input struct {
 // Check holds a required entry, its preimage and subject invocation keys.
 // Keys include subject and computation invocations.
 type Check struct {
+	Remote     CallMark
 	Rows       *RowPolicy
 	Behaviour  string
 	Qualifying bool
@@ -74,6 +75,7 @@ type Check struct {
 
 // Step retains scheduling context even when every check is outside the scope.
 type Step struct {
+	Remote        CallMark
 	BudgetSeconds any
 	OfflineArgs   Array
 	Env           Object
@@ -510,6 +512,7 @@ func Build(in Input) (Plan, error) {
 			p.Runbooks = append(p.Runbooks, bookPlan)
 		}
 	}
+	MarkOfflineCalls(&p)
 	return p, nil
 }
 func credits(s, r, st, ch Object) bool {

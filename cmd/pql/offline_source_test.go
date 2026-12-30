@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,7 +27,7 @@ func offlineTestSourceMode(t *testing.T, script, input string, mode os.FileMode)
 	t.Helper()
 	dir := t.TempDir()
 	tool := filepath.Join(dir, "tool")
-	if err := os.WriteFile(tool, []byte("#!/bin/sh\n"+script), mode); err != nil {
+	if err := testexecfile.WriteFile(tool, []byte("#!/bin/sh\n"+script), mode); err != nil {
 		t.Fatal(err)
 	}
 	parent := t.TempDir()
@@ -49,7 +50,7 @@ func offlineTestSourceMode(t *testing.T, script, input string, mode os.FileMode)
 			t.Error(err)
 		}
 	})
-	p := grade.Planned{Binary: grade.Executable{Path: tool, Digest: fmt.Sprintf("%x", sha256.Sum256([]byte("#!/bin/sh\n"+script)))}, Subject: subject.File{"commands": plan.Array{plan.Object{"words": plan.Array{"run"}}}, "offline": plan.Array{plan.Object{"applies_to": plan.Array{plan.Array{"run"}}, "stdin": input}}}}
+	p := grade.Planned{Binary: grade.Executable{Path: tool, Digest: fmt.Sprintf("%x", sha256.Sum256([]byte("#!/bin/sh\n"+script)))}, Subject: subject.File{"subject_file_version": "1.5", "commands": plan.Array{plan.Object{"words": plan.Array{"run"}, "changes_remote": false, "takes_arguments": true}}, "offline": plan.Array{plan.Object{"applies_to": plan.Array{plan.Array{"run"}}, "stdin": input}}}}
 	s, err := newOfflineSource(p, w)
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +59,7 @@ func offlineTestSourceMode(t *testing.T, script, input string, mode os.FileMode)
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, err := throwaway.SnapshotHome(home)
+	before, err := throwaway.SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,6 +142,8 @@ child=$!; while test ! -f ../ready; do sleep 0.01; done; echo "$child"; exit 0`,
 		t.Fatalf("late write: %v", err)
 	}
 }
+
+// QH12: portable offline process boundary.
 func TestOfflineSourceEnvironment(t *testing.T) {
 	t.Setenv("SYNTH_FOREIGN_OFFLINE", "private")
 	t.Setenv("XDG_SYNTH_FOREIGN", "private")
@@ -200,7 +203,7 @@ func TestOfflineSourcePlantedAndLeaks(t *testing.T) {
 }
 func offlineTestSnapshot(t *testing.T, home string) observe.HomeSnapshot {
 	t.Helper()
-	v, err := throwaway.SnapshotHome(home)
+	v, err := throwaway.SnapshotHomeStandalone(home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +250,7 @@ func TestOfflineSourceRefusal(t *testing.T) {
 	for _, role := range []string{"read_first", "read_refused", "read_confirmed", "read_last", "read_repeat", "unconfirmed", "confirmed", "flag"} {
 		t.Run(role, func(t *testing.T) {
 			s, key, spec := offlineTestSource(t, `test "$REFUSAL_MODE" = synthetic || exit 23; printf changed > changed`, "")
-			s.resolver.Planned.Subject["commands"] = plan.Array{plan.Object{"words": plan.Array{"run"}, "refusal": plan.Object{"env": plan.Object{"REFUSAL_MODE": "synthetic"}}}}
+			s.resolver.Planned.Subject["commands"] = plan.Array{plan.Object{"words": plan.Array{"run"}, "changes_remote": false, "refusal": plan.Object{"env": plan.Object{"REFUSAL_MODE": "synthetic"}}}}
 			key["refusal"] = plan.Object{"command": plan.Array{"run"}, "role": role, "env": plan.Object{"REFUSAL_MODE": fmt.Sprintf("%x", sha256.Sum256([]byte("synthetic")))}}
 			offlineTestControls(t, s)
 			got := offlineTestRun(t, s, key, spec)
@@ -261,7 +264,7 @@ func TestOfflineSourceRefusal(t *testing.T) {
 		})
 	}
 	s, key, spec := offlineTestSource(t, "touch started", "")
-	s.resolver.Planned.Subject["commands"] = plan.Array{plan.Object{"words": plan.Array{"run"}, "refusal": plan.Object{"env": plan.Object{"MODE": "synthetic"}}}}
+	s.resolver.Planned.Subject["commands"] = plan.Array{plan.Object{"words": plan.Array{"run"}, "changes_remote": false, "refusal": plan.Object{"env": plan.Object{"MODE": "synthetic"}}}}
 	key["refusal"] = plan.Object{"command": plan.Array{"run"}, "role": "flag", "env": plan.Object{"MODE": "wrong"}}
 	offlineTestControls(t, s)
 	_, err := s.Observe(key, spec)
@@ -285,7 +288,7 @@ func TestOfflineSourceComputation(t *testing.T) {
 			if executable == "script" {
 				path := filepath.Join(t.TempDir(), "compute")
 				data := []byte("#!/bin/sh\n" + script)
-				if err := os.WriteFile(path, data, 0700); err != nil {
+				if err := testexecfile.WriteFile(path, data, 0700); err != nil {
 					t.Fatal(err)
 				}
 				p := s.resolver.Planned
@@ -334,7 +337,7 @@ func TestOfflineSourceChangedCopy(t *testing.T) {
 			var err error
 			switch change {
 			case "content":
-				err = os.WriteFile(c.Path, []byte("#!/bin/sh\nexit 7\n"), 0700)
+				err = testexecfile.WriteFile(c.Path, []byte("#!/bin/sh\nexit 7\n"), 0700)
 			case "mode":
 				err = os.Chmod(c.Path, 0500)
 			case "directory":
@@ -401,7 +404,7 @@ func TestOfflineSourceHomeControl(t *testing.T) {
 			control := true
 			spec.StoreControl = &control
 			if role != "ordinary" {
-				s.resolver.Planned.Subject["commands"] = plan.Array{plan.Object{"words": plan.Array{"run"}, "refusal": plan.Object{"env": plan.Object{}}}}
+				s.resolver.Planned.Subject["commands"] = plan.Array{plan.Object{"words": plan.Array{"run"}, "changes_remote": false, "refusal": plan.Object{"env": plan.Object{}}}}
 				key["refusal"] = plan.Object{"command": plan.Array{"run"}, "role": role, "env": plan.Object{}}
 			}
 			offlineTestControls(t, s)
@@ -417,6 +420,7 @@ func TestOfflineSourceHomeControl(t *testing.T) {
 	}
 }
 
+// QH25: an unfinished earlier inspection cannot prove a new path was created.
 func TestOfflineSourceRefusalIncomplete(t *testing.T) {
 	for _, role := range []string{"unconfirmed", "confirmed", "flag"} {
 		t.Run(role, func(t *testing.T) {
@@ -426,10 +430,7 @@ func TestOfflineSourceRefusalIncomplete(t *testing.T) {
 			if err != nil || !got.Incomplete || !got.Unreadable {
 				t.Fatalf("incomplete %+v %v", got, err)
 			}
-			want := 1
-			if role == "flag" {
-				want = 0
-			}
+			want := 0
 			if len(got.Changes) != want {
 				t.Fatalf("role %s changes %+v want %d", role, got.Changes, want)
 			}
@@ -437,8 +438,9 @@ func TestOfflineSourceRefusalIncomplete(t *testing.T) {
 	}
 }
 
-func TestOfflineSourceHomeUnreadable(t *testing.T) {
-	s, key, spec := offlineTestSource(t, "mkdir locked; chmod 000 locked", "")
+// QH25: a locked child is readable after the parent-relative mode reset.
+func TestOfflineSourceModeReset(t *testing.T) {
+	s, key, spec := offlineTestSource(t, "mkdir locked; printf value > locked/data; chmod 000 locked", "")
 	t.Cleanup(func() {
 		if err := os.Chmod(filepath.Join(spec.HomePath, "locked"), 0700); err != nil {
 			t.Error(err)
@@ -446,15 +448,15 @@ func TestOfflineSourceHomeUnreadable(t *testing.T) {
 	})
 	offlineTestControls(t, s)
 	got := offlineTestRun(t, s, key, spec)
-	if !got.Details.Home.Unreadable {
-		t.Fatalf("unreadable %+v", got.Details.Home)
+	if got.Details.Home.Unreadable || len(got.Details.Home.Changes) != 2 || got.Details.Home.Changes[1].Path != "locked/data" || got.Details.Home.Changes[1].Change != "created" {
+		t.Fatalf("mode reset %+v", got.Details.Home)
 	}
 }
 
 func TestOfflineSourceControlsChangedBeforeFirstCall(t *testing.T) {
 	s, _, _ := offlineTestSource(t, "exit 0", "")
 	c := s.copies[s.resolver.Planned.Binary.Path]
-	if err := os.WriteFile(c.Path, []byte("changed"), 0700); err != nil {
+	if err := testexecfile.WriteFile(c.Path, []byte("changed"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.Controls()

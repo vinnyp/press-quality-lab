@@ -90,7 +90,7 @@ func BuildDarwinSource(p grade.Planned, host grade.Host, w *throwaway.Workspace,
 	if host.Arch != nil {
 		arch = *host.Arch
 	}
-	return &Source{workspace: w, copies: copies, controlCopies: controls, subject: base(false, controls), computation: base(true, controls), resolve: resolver.Resolve, arch: arch, product: host.ProductVersion, build: host.Build, diagnostic: p.Diagnostic}, nil
+	return &Source{callGuard: observe.OfflineCallGuard{Subject: p.Subject}, workspace: w, copies: copies, controlCopies: controls, subject: base(false, controls), computation: base(true, controls), resolve: resolver.Resolve, arch: arch, product: host.ProductVersion, build: host.Build, diagnostic: p.Diagnostic}, nil
 }
 
 func recordCopies(w *throwaway.Workspace, c *Copies) {

@@ -1,0 +1,170 @@
+{
+  "steering_version": "1.0",
+  "model": "claude-sonnet-5-5",
+  "credential": {
+    "env": "SYNTHETIC_SUBSCRIPTION",
+    "kind": "subscription"
+  },
+  "estimate": "0.1",
+  "live_safe": [
+    {
+      "tool": "list",
+      "destructive": false
+    }
+  ],
+  "prompts": [
+    {
+      "name": "prompt000",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt001",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt002",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt003",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt004",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt005",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt006",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt007",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt008",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt009",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt010",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt011",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt012",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt013",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt014",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt015",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    },
+    {
+      "name": "prompt016",
+      "text": "List synthetic items.",
+      "acceptable": [
+        "list"
+      ],
+      "forbidden": [],
+      "declared_count": 40
+    }
+  ]
+}

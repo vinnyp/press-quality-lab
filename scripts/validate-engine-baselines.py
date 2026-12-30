@@ -25,7 +25,9 @@ def validate_one(kit, baseline):
     schema = json.loads((kit / 'schema/baseline.schema.json').read_text())
     validator = jsonschema.Draft202012Validator(schema, registry=registry)
     document = json.loads(baseline.read_bytes())
-    if set(document.get('standings', {})) != {e['check_id'] for e in document['baseline']['entries']}:
+    # QR22: only current offline baselines omit standings and carry rules instead.
+    offline_current = document.get('baseline_version') == '2.0' and document.get('lane') == 'offline'
+    if not offline_current and set(document.get('standings', {})) != {e['check_id'] for e in document['baseline']['entries']}:
         raise jsonschema.ValidationError('QR5 standings key set differs')
     validator.validate(document)
 

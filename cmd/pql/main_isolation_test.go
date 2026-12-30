@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -36,6 +37,11 @@ func TestMain(m *testing.M) {
 		}
 		if os.TempDir() != isolated || os.TempDir() == original {
 			fmt.Fprintln(os.Stderr, "test TMPDIR isolation failed")
+			return 1
+		}
+		packageBuildRoot = filepath.Join(isolated, "package-builds")
+		if err := os.Mkdir(packageBuildRoot, 0700); err != nil {
+			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
 		return m.Run()

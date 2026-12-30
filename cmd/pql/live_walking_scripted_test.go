@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	pql "github.com/vinnyp/press-quality-lab/cmd/pql"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -20,7 +22,6 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/fakeapi"
 	"github.com/vinnyp/press-quality-lab/internal/formtest"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/recording"
@@ -47,7 +48,7 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(dir, "live-subject"), b, 0700); err != nil {
+	if err = testexecfile.WriteFile(filepath.Join(dir, "live-subject"), b, 0700); err != nil {
 		t.Fatal(err)
 	}
 	read := func(name string) strictjson.Object {
@@ -62,7 +63,7 @@ func testLiveWalkingScorecard(t *testing.T, form string) {
 		}
 		return liveObject(v)
 	}
-	caseDir := filepath.Join("../../", kitpath.Active, "cases/case-182")
+	caseDir := filepath.Join("../../", kitpath.Current, "cases/case-182")
 	subject := read(filepath.Join(caseDir, "subject.json"))
 	subject["binary"] = "live-subject"
 	subjectPath := filepath.Join(dir, "subject.json")
@@ -357,8 +358,8 @@ func walkingBinary(t *testing.T) string {
 	t.Setenv("CGO_ENABLED", "0")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "pql")
-	suitebuild.Build(t, "cmd/pql", "scripted", path)
-	suitebuild.Build(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
+	pql.CachedPackageBuild(t, "cmd/pql", "scripted", path)
+	pql.CachedPackageBuild(t, "cmd/pql-relay", "scripted", filepath.Join(dir, "pql-relay"))
 	return path
 }
 func walkingProcess(t *testing.T, path string, args ...string) (int, []byte, []byte) {
@@ -397,10 +398,10 @@ func TestLiveWalkingRelayStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.WriteFile(filepath.Join(dir, "live-subject"), b, 0700); err != nil {
+	if err = testexecfile.WriteFile(filepath.Join(dir, "live-subject"), b, 0700); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join("../../", kitpath.Active, "cases/case-182/subject.json"))
+	raw, err := os.ReadFile(filepath.Join("../../", kitpath.Current, "cases/case-182/subject.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

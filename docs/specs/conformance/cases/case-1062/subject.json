@@ -1,0 +1,153 @@
+{
+  "binary": "bin/subject",
+  "bookkeeping": [
+    ".local/state/widgets"
+  ],
+  "commands": [
+    {
+      "budget_seconds": 10,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [
+        "account"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": null,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": null,
+      "words": [
+        "add"
+      ],
+      "writes": true
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 4096,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [
+        "count"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": 65536,
+      "changes_remote": false,
+      "class": "safe",
+      "exit_codes": [
+        0
+      ],
+      "words": [
+        "list"
+      ],
+      "writes": false
+    },
+    {
+      "budget_seconds": 30,
+      "byte_bound": null,
+      "changes_remote": false,
+      "class": "destructive",
+      "exit_codes": [
+        0
+      ],
+      "refusal": {
+        "args": [],
+        "confirm": {
+          "args": [
+            "--yes"
+          ],
+          "position": "end"
+        },
+        "preview": "would delete gear",
+        "read_back": {
+          "args": [
+            "--json"
+          ],
+          "words": [
+            "list"
+          ]
+        }
+      },
+      "takes_arguments": true,
+      "words": [
+        "remove"
+      ],
+      "writes": true
+    }
+  ],
+  "declared_count": 5,
+  "facts": {
+    "bounding": "declared",
+    "has_cli": true,
+    "has_destructive_ops": true,
+    "read_only": false,
+    "store_backed": true
+  },
+  "markers": [],
+  "offline": [
+    {
+      "applies_to": [
+        [
+          "account"
+        ],
+        [
+          "add"
+        ],
+        [
+          "count"
+        ],
+        [
+          "list"
+        ],
+        [
+          "remove"
+        ]
+      ],
+      "args": [
+        "--offline"
+      ],
+      "env": {}
+    }
+  ],
+  "prompts": {
+    "version": "none"
+  },
+  "runbooks": [],
+  "secret": {
+    "commands": [
+      [
+        "account"
+      ]
+    ],
+    "kind": "credential",
+    "path": ".config/widgets/token",
+    "reason": null,
+    "token": "PLANTED-TOKEN-0001"
+  },
+  "seed": "seed",
+  "store": "data.json",
+  "subject_file_version": "1.5"
+}

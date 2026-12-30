@@ -15,7 +15,7 @@ import (
 func TestListedSchemaLeavesHaveLines(t *testing.T) {
 	roots := map[string]object{}
 	for _, file := range []string{"record.schema.json", "subject-file.schema.json"} {
-		raw, err := os.ReadFile(filepath.Join("../..", kitpath.Active, "schema", file))
+		raw, err := os.ReadFile(filepath.Join("../..", kitpath.Current, "schema", file))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -124,16 +124,21 @@ func schemaObject(v any) object {
 
 // QE25: assertions below cover the rules named in the proof ledger.
 func TestListedVerdictAndSentences(t *testing.T) {
-	listed := object{"rows": object{"read": 3, "unproven": array{object{"words": array{"read"}}}}, "refusals": object{"checks": array{object{"words": array{"erase"}, "remote_effect_not_seen": true, "read_back": object{"words": array{"read"}}, "seed_has_content": false}}}}
+	listed := object{"rows": object{"read": 3, "unproven": array{object{"words": array{"read"}}}}, "refusals": object{"checks": array{object{"words": array{"erase"}, "read_back": object{"words": array{"read"}}, "seed_has_content": false}}}}
 	var out bytes.Buffer
 	if err := Render(&out, object{"request": "grade", "judge_output": object{}, "listed": listed}, nil, func(s string) string { return s }, nil); err != nil {
 		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"killed", "held on the kill alone", "The remote effect was not seen.", "The read-back (read) was not shown"} {
+		if strings.Contains(out.String(), forbidden) {
+			t.Fatal("obsolete kill sign", out.String())
+		}
 	}
 	first := strings.SplitN(out.String(), "\n", 2)[0]
 	if !strings.Contains(first, "rows unproven: 1 of 3") {
 		t.Fatal(out.String())
 	}
-	for _, want := range []string{"The remote effect was not seen.", "The read-back (read) was not shown to see what the delete removes.", "No local comparison was made.", "read"} {
+	for _, want := range []string{"No local comparison was made.", "read"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatal(want, out.String())
 		}

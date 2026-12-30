@@ -7,9 +7,7 @@ import (
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/confine"
-	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
-	"github.com/vinnyp/press-quality-lab/internal/plan"
 )
 
 func fastFixture() []confine.ControlRun {
@@ -237,7 +235,7 @@ func TestSelfTestResults(t *testing.T) {
 }
 
 func TestControlResultsMapping(t *testing.T) {
-	// QH9, QH24, QH26: map facts onto Controls without losing unrelated facts.
+	// QO1, QH9, QH24, QH26: retain historical confinement control facts and map facts onto Controls without losing unrelated facts.
 	before := time.Unix(100, 0)
 	base := observe.Controls{SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, ConfinementApplied: true, PrivateCopyUnchanged: true, StoreControlDetected: true}
 	want := base
@@ -251,13 +249,5 @@ func TestControlResultsMapping(t *testing.T) {
 	got = confine.ApplyControlResults(got, nil, selfTestFixture(true), nil, before, before, true)
 	if !reflect.DeepEqual(got, base) {
 		t.Fatalf("failure mapping got %+v want %+v", got, base)
-	}
-	// QO1, erratum E-15: failed self-test reaches the existing level-1 path,
-	// including checks whose preimage contains no command.
-	for _, probe := range []string{"store_unchanged", "byte_bound", "planted_secret"} {
-		r := decide.Resolve(plan.Check{Preimage: plan.Object{"probe": probe}, Required: plan.Object{}}, got, decide.Evidence{})
-		if r != (decide.Result{Outcome: "not_observed", Reason: "network_unverifiable", Level: 1}) {
-			t.Fatalf("%s: %+v", probe, r)
-		}
 	}
 }

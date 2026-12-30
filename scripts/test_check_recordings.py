@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+KIT = ROOT / (Path(__file__).with_name('certified-kitpath.txt').read_text().strip())
 CHECK = runpy.run_path(str(ROOT / 'scripts/check-recordings.py'))
 
 
@@ -59,7 +59,7 @@ class CheckRecordingsTest(unittest.TestCase):
         source = KIT / 'recordings/known-good-get'
         passing = json.loads(next((source / 'exchanges').glob('*.jsonl')).read_text())
         from jsonschema import Draft202012Validator
-        validator = Draft202012Validator(json.loads((KIT / 'schema/recording-set.schema.json').read_text()))
+        validator = Draft202012Validator(json.loads((ROOT / Path(__file__).with_name('current-kitpath.txt').read_text().strip() / 'schema/recording-set.schema.json').read_text()))
         self.assertEqual(CHECK['check_document'](passing, validator), [])
         value = 'pql-synthetic-fixture-key'
         for text in (value, value.encode().hex(), base64.b64encode(value.encode()).decode(),
@@ -73,7 +73,7 @@ class CheckRecordingsTest(unittest.TestCase):
         source = KIT / 'recordings/known-good-get'
         passing = json.loads(next((source / 'exchanges').glob('*.jsonl')).read_text())
         from jsonschema import Draft202012Validator
-        validator = Draft202012Validator(json.loads((KIT / 'schema/recording-set.schema.json').read_text()))
+        validator = Draft202012Validator(json.loads((ROOT / Path(__file__).with_name('current-kitpath.txt').read_text().strip() / 'schema/recording-set.schema.json').read_text()))
         self.assertEqual(CHECK['check_document'](passing, validator), [])
         for text in ('a' + '@' + 'example.invalid', 'noreply' + '@' + 'anthropic.com', 'x' + '@' + 'users.noreply.github.com'):
             for location in ('body', 'header', 'binary'):

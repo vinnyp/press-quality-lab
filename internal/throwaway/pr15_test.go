@@ -13,10 +13,10 @@ import (
 func TestPlantedSnapshotOrder(t *testing.T) {
 	// QH27: the supplied planting digest avoids a content read after backdating.
 	home := t.TempDir()
-	if err := WriteHomeFiles(home, []NamedFile{{Name: "token", Data: []byte("secret-token")}}); err != nil {
+	if err := WriteHomeFilesStandalone(home, []NamedFile{{Name: "token", Data: []byte("secret-token")}}); err != nil {
 		t.Fatal(err)
 	}
-	digest, err := PlantGivenCanary(home, "token", "secret-token", "pqlcanary11111111111111111111111111111111")
+	digest, err := PlantGivenCanaryStandalone(home, "token", "secret-token", "pqlcanary11111111111111111111111111111111")
 	if err == nil && digest != "2fcbcf78534527eae8ae92604f3c71049f723091a0e0148b457ed6f6ec523ebc" {
 		t.Fatalf("planted bytes digest %s", digest)
 	}
@@ -39,7 +39,7 @@ func TestPlantedSnapshotOrder(t *testing.T) {
 	if err != nil || snap.Unreadable || len(snap.Entries) != 1 || snap.Entries[0].Digest != digest || reads != 0 {
 		t.Fatalf("snapshot %+v reads %d error %v", snap, reads, err)
 	}
-	before, err := BackdatePlanted(home, "token")
+	before, err := BackdatePlantedStandalone(home, "token")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestPlantedSnapshotOrder(t *testing.T) {
 func TestSwappedPlantedFile(t *testing.T) {
 	// QH27: a byte-identical replacement fails identity, beside its unchanged twin.
 	home := t.TempDir()
-	if err := WriteHomeFiles(home, []NamedFile{{Name: "token", Data: []byte("same")}, {Name: "replacement", Data: []byte("same")}}); err != nil {
+	if err := WriteHomeFilesStandalone(home, []NamedFile{{Name: "token", Data: []byte("same")}, {Name: "replacement", Data: []byte("same")}}); err != nil {
 		t.Fatal(err)
 	}
 	name := filepath.Join(home, "token")
@@ -92,19 +92,19 @@ func TestStoreCopyControl(t *testing.T) {
 	// QP9: comparator control detects the append and rejects a no-append twin.
 	for _, appendByte := range []bool{true, false} {
 		home := t.TempDir()
-		if err := WriteHomeFiles(home, []NamedFile{{Name: "store", Data: []byte("x")}}); err != nil {
+		if err := WriteHomeFilesStandalone(home, []NamedFile{{Name: "store", Data: []byte("x")}}); err != nil {
 			t.Fatal(err)
 		}
-		before, err := SnapshotHome(home)
+		before, err := SnapshotHomeStandalone(home)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if appendByte {
-			if err := AppendStoreControl(home, "store"); err != nil {
+			if err := AppendStoreControlStandalone(home, "store"); err != nil {
 				t.Fatal(err)
 			}
 		}
-		after, err := SnapshotHome(home)
+		after, err := SnapshotHomeStandalone(home)
 		if err != nil {
 			t.Fatal(err)
 		}

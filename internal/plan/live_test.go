@@ -2,6 +2,7 @@ package plan
 
 import (
 	"fmt"
+	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"os"
 	"path/filepath"
@@ -50,7 +51,7 @@ func liveInput(t *testing.T, source string, meta Object) Input {
 	}
 	root := "../../testdata/live-subject/assets"
 	if !in.Mode.IsLive() {
-		root = filepath.Join("../../", kitpath.Active, "subjects", text(obj(meta["input"])["form"]))
+		root = filepath.Join("../../", kitpath.Current, "subjects", text(obj(meta["input"])["form"]))
 	}
 	if seed, ok := s["seed"].(string); ok {
 		base := filepath.Join(root, seed)
@@ -101,7 +102,7 @@ func liveInput(t *testing.T, source string, meta Object) Input {
 // QT6 supplies independent preimages, required entries and QL26 documents. This
 // test exercises declaration placement, rather than rehashing expected preimages.
 func TestLiveCorpus(t *testing.T) {
-	paths, e := filepath.Glob(filepath.Join("../../", kitpath.Active, "cases/*/case.json"))
+	paths, e := formtest.CaseFiles(".")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -296,7 +297,7 @@ func liveDiff(t *testing.T, path string, got, want any) {
 
 func liveFixture(t *testing.T, id string) Input {
 	t.Helper()
-	source := filepath.Join("../../", kitpath.Active, "cases", id)
+	source := filepath.Join("../../", kitpath.Current, "cases", id)
 	return liveInput(t, source, liveJSON(t, filepath.Join(source, "case.json")))
 }
 func mustLive(t *testing.T, in Input) Plan {

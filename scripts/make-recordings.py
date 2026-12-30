@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, quote, quote_plus, unquote, urlsplit
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / (Path(__file__).with_name('kitpath.txt').read_text().strip())
+KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 IDENTITY_PATH = '/.well-known/pql-fake-api-identity'
 IDENTITY = 'pql-fake-api-identity-1'
 

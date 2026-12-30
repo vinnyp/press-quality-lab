@@ -14,6 +14,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
+	"github.com/vinnyp/press-quality-lab/internal/testexecfile"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 	"io"
@@ -45,7 +46,7 @@ func TestLiveMCPScenario(t *testing.T) {
 	binary := os.Getenv("PQL_MCP_SUBJECT")
 	if os.Getenv("PQL_MCP_FORM") == "CLIWriter" {
 		binary = filepath.Join(t.TempDir(), "writer")
-		if err := os.WriteFile(binary, []byte("#!/bin/sh\nprintf '%s' \"$2\"\n"), 0700); err != nil {
+		if err := testexecfile.WriteFile(binary, []byte("#!/bin/sh\nprintf '%s' \"$2\"\n"), 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -382,7 +383,7 @@ func u15gServerScript(t *testing.T, variant string) string {
 		script += "read opening\nprintf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"" + revision + "\"}}'\nread listing\nprintf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[" + tool + "]}}'\nread teardown\n"
 	}
 	path := filepath.Join(t.TempDir(), "server")
-	if err := os.WriteFile(path, []byte(script), 0700); err != nil {
+	if err := testexecfile.WriteFile(path, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
 	return path

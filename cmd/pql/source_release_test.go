@@ -22,13 +22,13 @@ import (
 )
 
 func TestDarwinSourceReleaseBoundary(t *testing.T) {
-	// QH8, KTD21: the Darwin release links the real builder without test-only constructors.
+	// QH8, KTD21: the Darwin release links the offline source without test-only constructors.
 	_, err := refusingCLI(t).Observe(nil, observe.Spec{})
 	var refused *grade.Error
 	if !errors.As(err, &refused) || refused.Code != 70 || refused.Rule != "QO1" || refused.Cause != "real source must never observe without verified confinement" {
 		t.Fatalf("released refusal %v", err)
 	}
-	for _, name := range []string{"main.newOfflineSource", "main.(*offlineSource).Observe", "main.(*offlineSource).Controls", "example/internal/confine.NewSourceForTest", "example/internal/confine.SourceControlsForTest", "example/internal/collect.Serve", "example/internal/collect.CollectWithOptions", "example/internal/relay.NewHandlerForTest", "example/internal/unconfined.NewSourceForTest"} {
+	for _, name := range []string{"example/internal/confine.NewSourceForTest", "example/internal/confine.SourceControlsForTest", "example/internal/collect.Serve", "example/internal/collect.CollectWithOptions", "example/internal/relay.NewHandlerForTest", "example/internal/unconfined.NewSourceForTest"} {
 		if !sourceReleaseSymbol(name) {
 			t.Fatalf("planted source symbol allowed: %s", name)
 		}
@@ -43,7 +43,7 @@ func TestDarwinSourceReleaseBoundary(t *testing.T) {
 				t.Setenv("GOOS", "darwin")
 				t.Setenv("GOARCH", arch)
 				t.Setenv("CGO_ENABLED", "0")
-				suitebuild.Build(t, "cmd/pql", tags, path)
+				CachedPackageBuild(t, "cmd/pql", tags, path)
 				inspectSourceRelease(t, path)
 			})
 		}
@@ -65,7 +65,7 @@ func inspectSourceRelease(t *testing.T, path string) {
 		t.Fatal("missing release symbols")
 	}
 	foundMain := false
-	required := map[string]bool{"confine.BuildDarwinSource": false, "confine.(*Source).Controls": false, "confine.(*Source).Observe": false}
+	required := map[string]bool{"main.newOfflineSource": false, "main.(*offlineSource).Controls": false, "main.(*offlineSource).Observe": false}
 	for _, sym := range f.Symtab.Syms {
 		foundMain = foundMain || sym.Name == "main.main"
 		for name := range required {
@@ -73,7 +73,7 @@ func inspectSourceRelease(t *testing.T, path string) {
 				required[name] = true
 			}
 		}
-		if sourceReleaseSymbol(sym.Name) {
+		if sourceReleaseSymbol(sym.Name) || strings.Contains(sym.Name, "confine.BuildDarwinSource") || strings.Contains(sym.Name, "confine.(*Source).") {
 			t.Errorf("released source symbol %s", sym.Name)
 		}
 	}
@@ -88,7 +88,7 @@ func inspectSourceRelease(t *testing.T, path string) {
 }
 
 func sourceReleaseSymbol(name string) bool {
-	return strings.Contains(name, "main.newOfflineSource") || strings.Contains(name, "main.(*offlineSource).") || ((strings.Contains(name, "/relay.") || strings.Contains(name, "/unconfined.")) && strings.Contains(name, "ForTest")) || strings.Contains(name, "confine.NewSourceForTest") || strings.Contains(name, "confine.SourceControlsForTest") || strings.Contains(name, "collect.Serve") || strings.Contains(name, "collect.CollectWithOptions")
+	return ((strings.Contains(name, "/relay.") || strings.Contains(name, "/unconfined.")) && strings.Contains(name, "ForTest")) || strings.Contains(name, "confine.NewSourceForTest") || strings.Contains(name, "confine.SourceControlsForTest") || strings.Contains(name, "collect.Serve") || strings.Contains(name, "collect.CollectWithOptions")
 }
 
 func TestCollectionTestAPIBoundary(t *testing.T) {

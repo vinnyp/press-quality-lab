@@ -13,6 +13,9 @@ import (
 // liveRun preserves launch and measurement facts without deciding an outcome.
 // Copy changes have no launch facts, as the collection copy guard requires.
 func liveRun(r unconfined.Result) (observe.Run, error) {
+	if r.HomeUnavailable {
+		return unreadableHomeRun(observe.Spec{}), nil
+	}
 	if r.CopyChanged {
 		return observe.Run{CopyChanged: true}, nil
 	}

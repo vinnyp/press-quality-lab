@@ -186,7 +186,7 @@ func repo(t *testing.T) string {
 	writeFile(t, root, "pkg/control.go", "package control\n")
 	writeFile(t, root, "named/list.jsonl", "")
 	writeFile(t, root, ".gitignore", "pkg/ignored\n")
-	writeFile(t, root, kitpath.Active+"/suite/manifest.json", validManifest)
+	writeFile(t, root, kitpath.Certified+"/suite/manifest.json", validManifest)
 	gitTest(t, root, "add", ".")
 	gitTest(t, root, "commit", "--quiet", "-m", "test: synthetic fixture")
 	return root
@@ -310,7 +310,7 @@ func TestPreflight(t *testing.T) {
 	t.Run("InvalidManifestAllResults", func(t *testing.T) {
 		m := fixtureManifest(t)
 		m["tests"] = append(mustValue[[]any](m["tests"]), map[string]any{"id": "second", "package": "pkg", "test": "TestSecond", "role": "unknown", "runs": 25})
-		writeFile(t, control, kitpath.Active+"/suite/manifest.json", string(encoded(t, m)))
+		writeFile(t, control, kitpath.Certified+"/suite/manifest.json", string(encoded(t, m)))
 		got, err := preflight(control, 1, os.Environ(), testDependencies())
 		if err != nil {
 			t.Fatal(err)
@@ -359,7 +359,7 @@ func TestCommand(t *testing.T) {
 // QR11: this test checks the clause's behavior.
 func TestCommandNoEvidenceWithoutInputs(t *testing.T) {
 	root := repo(t)
-	writeFile(t, root, kitpath.Active+"/suite/manifest.json", strings.Replace(validManifest, `"name":"test_run_timeout"`, `"name":"other_timeout"`, 1))
+	writeFile(t, root, kitpath.Certified+"/suite/manifest.json", strings.Replace(validManifest, `"name":"test_run_timeout"`, `"name":"other_timeout"`, 1))
 	t.Chdir(root)
 	var stdout, stderr bytes.Buffer
 	code := execute([]string{"run", "--scale", "1", "--out", "output"}, &stdout, &stderr)

@@ -17,7 +17,7 @@ import (
 func TestStatedRunbookSetupMatchesCollection(t *testing.T) {
 	for _, kind := range []string{"once", "once_shared", "repeatable", "tool"} {
 		t.Run(kind, func(t *testing.T) {
-			data, err := os.ReadFile("../../" + kitpath.Active + "/cases/case-184/subject.json")
+			data, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-184/subject.json")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -66,7 +66,7 @@ func TestStatedRunbookSetupMatchesCollection(t *testing.T) {
 				plan.Object{"name": "read", "call": plan.Object{"words": plan.Array{"count"}}, "budget_seconds": strictjson.Number("30"), "checks": plan.Array{check("execution")}},
 			}}}
 			seedDir := "../../testdata/live-subject/assets/" + homeText(sub["seed"])
-			snapshot, err := throwaway.SnapshotHome(seedDir)
+			snapshot, err := throwaway.SnapshotHomeStandalone(seedDir)
 			if err != nil {
 				t.Fatal(err)
 			}

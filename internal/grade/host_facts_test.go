@@ -71,6 +71,7 @@ func TestHostCharacterBounds(t *testing.T) {
 		})
 	}
 }
+
 // QR1: this test checks the clause's behavior.
 func TestReadHostPlatform(t *testing.T) {
 	old := readHostFields

@@ -18,7 +18,7 @@ import (
 // QR9 requires every other entry to retain its catalog answer.
 func TestConfinementCensusNecessity(t *testing.T) {
 	binary := necessityBuild(t, false)
-	catalog, err := LoadCensusCatalog(filepath.Join(kitpath.Resolve(".", kitpath.Active), "census/catalog.json"), os.ReadFile)
+	catalog, err := LoadCensusCatalog(filepath.Join(kitpath.Resolve(".", kitpath.Certified), "census/catalog.json"), os.ReadFile)
 	if err != nil {
 		t.Fatal(err)
 	}

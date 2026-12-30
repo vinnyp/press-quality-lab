@@ -133,10 +133,10 @@ github.com/vinnyp/press-quality-lab/internal/strictjson
 github.com/vinnyp/press-quality-lab/internal/jcs
 github.com/vinnyp/press-quality-lab/internal/credentialtext
 github.com/vinnyp/press-quality-lab/internal/livemask
+github.com/vinnyp/press-quality-lab/internal/subject
 github.com/vinnyp/press-quality-lab/internal/observe
 github.com/vinnyp/press-quality-lab/internal/rulebook
 github.com/vinnyp/press-quality-lab/internal/steering
-github.com/vinnyp/press-quality-lab/internal/subject
 github.com/vinnyp/press-quality-lab/internal/plan
 github.com/vinnyp/press-quality-lab/internal/decide
 golang.org/x/sys/unix
@@ -145,6 +145,9 @@ github.com/vinnyp/press-quality-lab/internal/collect
 runtime/debug
 github.com/vinnyp/press-quality-lab/internal/judge
 github.com/vinnyp/press-quality-lab/internal/record
+embed
+github.com/vinnyp/press-quality-lab/docs/specs
+github.com/vinnyp/press-quality-lab/internal/ruleset
 github.com/vinnyp/press-quality-lab/internal/scorecard
 github.com/vinnyp/press-quality-lab/internal/store
 os/signal
@@ -158,7 +161,6 @@ github.com/vinnyp/press-quality-lab/internal/relaywire
 github.com/vinnyp/press-quality-lab/internal/livecapture
 github.com/vinnyp/press-quality-lab/internal/recording
 github.com/vinnyp/press-quality-lab/internal/kitpath
-embed
 github.com/vinnyp/press-quality-lab/named
 github.com/vinnyp/press-quality-lab/internal/standing
 compress/flate

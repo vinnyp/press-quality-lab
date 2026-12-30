@@ -16,7 +16,7 @@ import (
 // fresh-home setup or per-observation assertions requires revisiting QR9.
 func TestSingleRunWitnesses(t *testing.T) {
 	root := "../.."
-	data, err := os.ReadFile(filepath.Join(root, kitpath.Active, "suite/manifest.json"))
+	data, err := os.ReadFile(filepath.Join(root, kitpath.Certified, "suite/manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

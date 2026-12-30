@@ -28,7 +28,7 @@ import (
 
 func scriptedAnchorFixture(t *testing.T) (Options, Dependencies, string) {
 	t.Helper()
-	const kit = "../../" + kitpath.Active
+	const kit = "../../" + kitpath.Certified
 	directory := filepath.Join(kit, "cases/case-069")
 	var c caseassembly.Case
 	if err := caseassembly.Read(filepath.Join(directory, "case.json"), &c); err != nil {
@@ -38,7 +38,7 @@ func scriptedAnchorFixture(t *testing.T) (Options, Dependencies, string) {
 	host := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
 	recording := passingKnownGood(t, filepath.Join(layout.Subject, c.Input.SubjectFile))
 	root := filepath.Join(t.TempDir(), "store")
-	deps := Dependencies{ReadStoreRoot: func() (string, error) { return root, nil }, StoreRoot: func() (string, error) { return root, nil }, Now: func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) }, IDs: func() (int, int) { return 1000, 1000 }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
+	deps := Dependencies{OfflineApproval: func(Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return root, nil }, StoreRoot: func() (string, error) { return root, nil }, Now: func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) }, IDs: func() (int, int) { return 1000, 1000 }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 		source, err := scripted.Read(host, recording, &bytes.Buffer{})
 		return source, func() error { return nil }, err
 	}}
@@ -60,7 +60,7 @@ func TestPR17Anchor(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if doc["created_at"] != stamp || doc["baseline_version"] != kitpath.Version || doc["spec_version"] != kitpath.Version || doc["rulebook_version"] != "1.0" {
+		if doc["created_at"] != stamp || doc["baseline_version"] != "2.0" || doc["spec_version"] != "2.0" || doc["rulebook_version"] != "1.1" {
 			t.Fatal(doc)
 		}
 		subjectBytes, err := os.ReadFile(o.SubjectFile)
@@ -130,7 +130,7 @@ f259f4c9580e40cc67ca178dfac8b46dfd9129147146a6c684bdb8cb656c3ea8
 f7992bad9ba0ee8ec2ae7eb3661b49e4c9e0607323993aa79c2431f965e2a80c`, "changed: seed"},
 	}
 	for _, row := range rows {
-		root := filepath.Join("../../"+kitpath.Active+"/cases", row.name)
+		root := filepath.Join("../../"+kitpath.Certified+"/cases", row.name)
 		read := func(name string) strictjson.Object {
 			data, err := os.ReadFile(filepath.Join(root, name))
 			if err != nil {

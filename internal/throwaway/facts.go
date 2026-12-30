@@ -1,8 +1,10 @@
 package throwaway
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"reflect"
 	"time"
 )
@@ -50,4 +52,25 @@ func unsignedStatField(field reflect.Value) (uint64, bool) {
 		return uint64(field.Int()), true
 	}
 	return 0, false
+}
+
+// InspectHomeFile reads a temporary home's metadata through its pinned ancestors.
+func InspectHomeFile(home, name string, workspace *Workspace) (facts FileFacts, err error) {
+	root, err := openTemporaryHome(home, workspace)
+	if err != nil {
+		return facts, err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	err = withParent(root, filepath.ToSlash(name), func(parent *os.Root, leaf string) error {
+		if err := checkHomeDevice(parent, leaf, nil); err != nil {
+			return err
+		}
+		info, e := parent.Lstat(leaf)
+		if e != nil {
+			return e
+		}
+		facts, e = nativeFileFacts(info.Sys(), info.ModTime())
+		return e
+	})
+	return facts, err
 }
