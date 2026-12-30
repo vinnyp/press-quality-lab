@@ -132,7 +132,7 @@ func TestCorpusControls(t *testing.T) {
 		}},
 	}
 	for _, control := range controls {
-		t.Run(control.name, func(t *testing.T) {
+		kitRun(t, control.name, func(t *testing.T) {
 			root := scratchCorpus(t)
 			if failures, _ := checkCorpus(root); len(failures) != 0 {
 				t.Fatal(failures)
@@ -849,7 +849,7 @@ func corpusString(value any) string {
 
 func TestCorpusTwinSelectors(t *testing.T) {
 	for _, result := range []string{"held_crediting", "held_non_crediting", "unobserved", "failed"} {
-		t.Run(result, func(t *testing.T) {
+		kitRun(t, result, func(t *testing.T) {
 			root := scratchCorpus(t)
 			var twin map[string]any
 			decode(t, read(t, filepath.Join(root, "cases/case-001/case.json")), &twin)
@@ -909,7 +909,7 @@ func TestCorpusTwinChains(t *testing.T) {
 		{"ended", "unobserved", "case-003: twin counterpart c must be held and crediting", false, false, false},
 		{"cycle", "unobserved", "case-001: twin chain cycles at case-001", true, false, false},
 	} {
-		t.Run(test.name, func(t *testing.T) {
+		kitRun(t, test.name, func(t *testing.T) {
 			root := scratchCorpus(t)
 			count := 3
 			if test.cycle {
@@ -969,7 +969,7 @@ func TestCorpusNotExpressible(t *testing.T) {
 		{"empty reason", "- QH3: ", "CASES.md: malformed entry - QH3: "},
 		{"duplicate", "- QH3: Host state\n- QH3: Host state", "CASES.md: QH3 listed twice"},
 	} {
-		t.Run(test.name, func(t *testing.T) {
+		kitRun(t, test.name, func(t *testing.T) {
 			root := scratchCorpus(t)
 			put := func(body string) {
 				t.Helper()
@@ -1015,7 +1015,7 @@ func TestCorpusExtendedControls(t *testing.T) {
 		{"partial QL21", "- QL21: A changed private copy is a case: environment is not", "live", "QL21", "", nil},
 		{"uncited paragraph", "These rules govern real runs, and the cases do not cite them:\n\n- QP3: Requires host", "live", "QP3", "", []string{"CASES.md: QP3 is listed and covered by case-001"}},
 	} {
-		t.Run(test.name, func(t *testing.T) {
+		kitRun(t, test.name, func(t *testing.T) {
 			root := scratchCorpus(t)
 			if err := os.WriteFile(filepath.Join(root, "live-and-replay.md"), []byte("**QL21.** Copy\n**QL59.** Refusal\n**QL58.** Engine\n"), 0600); err != nil {
 				t.Fatal(err)
@@ -1055,7 +1055,7 @@ func TestCorpusNamedAndEmptyTargetControls(t *testing.T) {
 		{"command", "unobserved", "empty_target", []string{"list"}, false, false, true},
 		{"another reason", "unobserved", "input_missing", nil, false, false, true},
 	} {
-		t.Run(test.name, func(t *testing.T) {
+		kitRun(t, test.name, func(t *testing.T) {
 			root := scratchCorpus(t)
 			mutateCorpus(t, root, "cases/case-001/case.json", func(v map[string]any) {
 				checks := []any{map[string]any{"id": "a", "result": test.result}}

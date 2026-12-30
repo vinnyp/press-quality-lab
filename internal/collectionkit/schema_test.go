@@ -88,7 +88,7 @@ func enumSites(t *testing.T, root any, v any, path string, found map[string][]an
 
 func TestJudgeSchemaCopies(t *testing.T) {
 	for _, name := range []string{"judge-input.schema.json", "judge-output.schema.json"} {
-		t.Run(strings.ReplaceAll(name, ".", "_"), func(t *testing.T) {
+		kitRun(t, strings.ReplaceAll(name, ".", "_"), func(t *testing.T) {
 			if !bytes.Equal(read(t, filepath.Join(currentKit, "schema", name)), read(t, filepath.Join(currentJudge, "schema", name))) {
 				t.Fatal("schema differs from current judge")
 			}
@@ -96,8 +96,8 @@ func TestJudgeSchemaCopies(t *testing.T) {
 	}
 }
 func TestSchemaEnums(t *testing.T) {
-	t.Run("offline", func(t *testing.T) { testSchemaEnums(t, offlineKit) })
-	t.Run("current", func(t *testing.T) { testSchemaEnums(t, currentKit) })
+	kitRun(t, "offline", func(t *testing.T) { testSchemaEnums(t, offlineKit) })
+	kitRun(t, "current", func(t *testing.T) { testSchemaEnums(t, currentKit) })
 }
 func testSchemaEnums(t *testing.T, schemaKit string) {
 	type policy struct{ oracle, site, owned string }
@@ -1245,7 +1245,7 @@ func TestExampleRecords(t *testing.T) {
 	}
 	steeringOnly := 0
 	for _, file := range files {
-		t.Run(strings.ReplaceAll(filepath.Base(file), ".", "_"), func(t *testing.T) {
+		kitRun(t, strings.ReplaceAll(filepath.Base(file), ".", "_"), func(t *testing.T) {
 			var record struct {
 				Input    json.RawMessage `json:"judge_input"`
 				Output   any             `json:"judge_output"`

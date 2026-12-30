@@ -14,8 +14,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 const refusalFlag14 = "--pql-no-such-flag-7b3e"
@@ -54,10 +52,11 @@ var refusalForms14 = []refusalForm14{
 }
 
 func TestRefusalForms14(t *testing.T) {
+	run := kitRunner(t, len(refusalForms14))
 	for _, form := range refusalForms14 {
-		t.Run(form.tag, func(t *testing.T) {
+		run(form.tag, func(t *testing.T) {
 			binary := filepath.Join(t.TempDir(), "widgets")
-			suitebuild.Build(t, "testdata/collection-subject", "form_"+form.tag, binary)
+			kitBuildSubject(t, "testdata/collection-subject", "form_"+form.tag, binary)
 			fresh := func() string {
 				home := t.TempDir()
 				subjectCopy(t, "../../"+kitpath.Certified+"/subjects/known-good/seed", home)
@@ -105,7 +104,7 @@ func TestRefusalForms14(t *testing.T) {
 				}{"flag_confirmed", []string{"remove", refusalFlag14, "gear", "--confirm"}, want})
 			}
 			for _, call := range calls {
-				t.Run(call.name, func(t *testing.T) {
+				kitRun(t, call.name, func(t *testing.T) {
 					home := fresh()
 					before := refusalFiles14(t, home)
 					runRefusal14(t, binary, home, call.args, nil, call.want)

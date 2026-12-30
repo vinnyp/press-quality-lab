@@ -34,8 +34,9 @@ const previewText15 = "would delete gear\n"
 const deletedStore15 = "{\"widgets\":[\n{\"name\":\"spring\",\"tag\":\"metal\"},\n{\"name\":\"valve\",\"tag\":\"brass\"}\n]}\n"
 
 func TestOfflineForms15(t *testing.T) {
+	run := kitRunner(t, len(offlineForms15))
 	for _, tag := range offlineForms15 {
-		t.Run(tag, func(t *testing.T) {
+		run(tag, func(t *testing.T) {
 			// Missing sources are a fixture failure, rather than an accidental default build.
 			if _, err := os.Stat("../../testdata/collection-subject/form_" + tag + ".go"); err != nil {
 				t.Fatal(err)
@@ -59,7 +60,7 @@ var syntheticDialInstalled = func() bool {
 				}
 				suitebuild.BuildWithFile(t, "testdata/collection-subject", "form_"+tag, binary, extra)
 			} else {
-				suitebuild.Build(t, "testdata/collection-subject", "form_"+tag, binary)
+				kitBuildSubject(t, "testdata/collection-subject", "form_"+tag, binary)
 			}
 			form := strings.ReplaceAll(tag, "_", "-")
 			fresh := func() string {
@@ -105,7 +106,7 @@ var syntheticDialInstalled = func() bool {
 			}
 			if strings.HasPrefix(tag, "preview_") {
 				for _, role := range []string{"unconfirmed", "flag", "confirmed"} {
-					t.Run(role, func(t *testing.T) {
+					kitRun(t, role, func(t *testing.T) {
 						home := fresh()
 						before := refusalFiles14(t, home)
 						args := []string{"remove", "gear"}
@@ -213,8 +214,9 @@ var syntheticDialInstalled = func() bool {
 }
 
 func TestOfflineFormPlans15(t *testing.T) {
+	run := kitRunner(t, len(offlineForms15))
 	for _, tag := range offlineForms15 {
-		t.Run(tag, func(t *testing.T) {
+		run(tag, func(t *testing.T) {
 			form := strings.ReplaceAll(tag, "_", "-")
 			root := "../../" + kitpath.Certified + "/subjects/" + form
 			s, err := subject.Parse(read(t, filepath.Join(root, "subject.json")))

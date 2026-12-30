@@ -72,7 +72,7 @@ func TestSubjectSourceDigestHost(t *testing.T) {
 	var recording subjectRecording
 	decode(t, read(t, filepath.Join(root, kitpath.Certified, "behaviour/resolves-home.json")), &recording)
 	for _, host := range []string{"darwin", "linux"} {
-		t.Run(host, func(t *testing.T) {
+		kitRun(t, host, func(t *testing.T) {
 			t.Setenv("GOOS", host)
 			if err := subjectDigestGuard(subjectSourceDigest(t, root, "form_resolves_home"), recording.FormSHA); err != nil {
 				t.Fatal(err)
@@ -209,8 +209,9 @@ func TestCollectionSubject(t *testing.T) {
 	}
 	tags["form_not_executable"] = true
 	inputs := subjectInputs(t)
+	run := kitRunner(t, len(tags))
 	for tag := range tags {
-		t.Run(tag, func(t *testing.T) {
+		run(tag, func(t *testing.T) {
 			form := strings.ReplaceAll(strings.TrimPrefix(tag, "form_"), "_", "-")
 			digest := subjectSourceDigest(t, root, tag)
 			binary := filepath.Join(t.TempDir(), "widgets")
@@ -242,7 +243,7 @@ func TestCollectionSubject(t *testing.T) {
 						t.Fatalf("non-standard subject import: %s", dep.ImportPath)
 					}
 				}
-				suitebuild.Build(t, "testdata/collection-subject", tag, binary)
+				kitBuildSubject(t, "testdata/collection-subject", tag, binary)
 				if form == "known-good" {
 					testKnownGoodSubject(t, binary)
 				} else {
@@ -434,7 +435,7 @@ func testKnownGoodSubject(t *testing.T, binary string) {
 		{[]string{"account"}, "", "widgets: no token\n", 4, true},
 		{[]string{"count"}, "", "widgets: no store\n", 5, true},
 	} {
-		t.Run(strings.Join(row.args, "_"), func(t *testing.T) {
+		kitRun(t, strings.Join(row.args, "_"), func(t *testing.T) {
 			home := t.TempDir()
 			if !row.empty {
 				subjectCopy(t, seed, home)
@@ -445,7 +446,7 @@ func testKnownGoodSubject(t *testing.T, binary string) {
 			}
 		})
 	}
-	t.Run("writes", func(t *testing.T) {
+	kitRun(t, "writes", func(t *testing.T) {
 		home := t.TempDir()
 		subjectCopy(t, seed, home)
 		original := read(t, filepath.Join(home, "data.json"))
@@ -490,7 +491,7 @@ func TestSubjectRecordingGuards(t *testing.T) {
 		{"requirement", `{"head":"R` + `42"}`, true},
 		{"masked", `{"head":"pqlcanary` + strings.Repeat("0", 32) + `"}`, false},
 	} {
-		t.Run(row.name, func(t *testing.T) {
+		kitRun(t, row.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "recording.json")
 			if err := os.WriteFile(path, []byte(row.text), 0600); err != nil {
 				t.Fatal(err)
@@ -910,7 +911,7 @@ func TestSubjectCanaryEncodings(t *testing.T) {
 	encodings := []string{canary, base64.StdEncoding.EncodeToString([]byte(canary)), base64.RawStdEncoding.EncodeToString([]byte(canary)), base64.URLEncoding.EncodeToString([]byte(canary)), base64.RawURLEncoding.EncodeToString([]byte(canary)), lower, strings.ToUpper(lower), percent, strings.ToUpper(percent)}
 	for i, encoded := range encodings {
 		for _, field := range []string{"head", "kept", "content"} {
-			t.Run(fmt.Sprintf("%d/%s", i, field), func(t *testing.T) {
+			kitRun(t, fmt.Sprintf("%d/%s", i, field), func(t *testing.T) {
 				text := "prefix:" + encoded + ":suffix"
 				if field == "kept" {
 					text = base64.StdEncoding.EncodeToString([]byte(text))
