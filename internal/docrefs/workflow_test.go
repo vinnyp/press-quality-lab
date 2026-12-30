@@ -375,8 +375,8 @@ func ciWorkflowProblems(text string) []string {
 			}
 			needs, result := "[gate-part]", "        env:\n          RESULT_0: ${{ needs.gate-part.result }}\n        run: '[[ \"$RESULT_0\" == success ]]'"
 			if job == "cases" {
-				needs = "[cases-part]"
-				result = "        env:\n          RESULT_0: ${{ needs.cases-part.result }}\n        run: '[[ \"$RESULT_0\" == success ]]'"
+				needs = "[cases-part, real-cases]"
+				result = "        env:\n          RESULT_0: ${{ needs.cases-part.result }}\n          RESULT_1: ${{ needs.real-cases.result }}\n        run: '[[ \"$RESULT_0\" == success && \"$RESULT_1\" == success ]]'"
 			}
 			if !equal("job."+job+".needs", needs) {
 				problems = append(problems, "job needs "+job)
@@ -751,6 +751,10 @@ func TestCIRealCasesControls(t *testing.T) {
 		{"inventory removed", "      - run: python3 -I -B scripts/check-inventory.py --root . real-case-summaries/*.json\n", "", "job steps real-cases"},
 		{"inventory masked", "scripts/check-inventory.py --root . real-case-summaries/*.json", "scripts/check-inventory.py --root . real-case-summaries/*.json || true", "job steps real-cases"},
 		{"missing dependency", "needs: [real-cases-part]", "needs: []", "job aggregate real-cases"},
+		{"cases missing real-cases dependency", "needs: [cases-part, real-cases]", "needs: [cases-part]", "job needs cases"},
+		{"cases unchecked real-cases result", `run: '[[ "$RESULT_0" == success && "$RESULT_1" == success ]]'`, `run: '[[ "$RESULT_0" == success ]]'`, "job result cases"},
+		{"cases either result", `run: '[[ "$RESULT_0" == success && "$RESULT_1" == success ]]'`, `run: '[[ "$RESULT_0" == success || "$RESULT_1" == success ]]'`, "job result cases"},
+		{"cases skipped accepted", `run: '[[ "$RESULT_0" == success && "$RESULT_1" == success ]]'`, `run: '[[ "$RESULT_0" == success && ( "$RESULT_1" == success || "$RESULT_1" == skipped ) ]]'`, "job result cases"},
 		{"unpinned upload", "cf430e030ddbb5b0abf93d22962f4752f3646cd9", "v7", "job steps real-cases-part"},
 		{"unpinned download", "9000827ccba6bdab643e8b6fd33ac0654aef8333", "v8", "job steps real-cases"},
 		{"masked part result", "needs.real-cases-part.result", "needs.cases-part.result", "job steps real-cases"},

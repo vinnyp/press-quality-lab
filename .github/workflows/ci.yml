@@ -86,7 +86,7 @@ jobs:
           RESULT_0: ${{ needs.gate-part.result }}
         run: '[[ "$RESULT_0" == success ]]'
   cases:
-    needs: [cases-part]
+    needs: [cases-part, real-cases]
     if: always()
     timeout-minutes: 60
     runs-on: ubuntu-24.04
@@ -99,7 +99,8 @@ jobs:
       - name: Require every part to succeed
         env:
           RESULT_0: ${{ needs.cases-part.result }}
-        run: '[[ "$RESULT_0" == success ]]'
+          RESULT_1: ${{ needs.real-cases.result }}
+        run: '[[ "$RESULT_0" == success && "$RESULT_1" == success ]]'
   race:
     timeout-minutes: 60
     strategy:
