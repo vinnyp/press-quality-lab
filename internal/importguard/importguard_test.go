@@ -141,7 +141,7 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 			// go list -test also emits augmented packages whose Imports and
 			// Deps include test files. Only the original package selects the
 			// binary's source; all other rules still inspect test variants.
-			if p.ImportPath == name && (dep == module+"/internal/scripted" || dep == module+"/internal/confine" || dep == module+"/internal/unconfined") && name != module+"/cmd/pql" && !(name == module+"/cmd/pql-suite" && dep == module+"/internal/confine") && name != dep && name != dep+".test" && !strings.HasSuffix(name, "_test") {
+			if p.ImportPath == name && (dep == module+"/internal/scripted" || dep == module+"/internal/confine" || dep == module+"/internal/unconfined") && name != module+"/cmd/pql" && name != dep && name != dep+".test" && !strings.HasSuffix(name, "_test") {
 				problems = append(problems, name+": source selected outside cmd/pql")
 			}
 		}
@@ -411,9 +411,6 @@ func sourceProblems(root string) ([]string, error) {
 			if err != nil {
 				return err
 			}
-			if filepath.ToSlash(filepath.Dir(rel)) == "cmd/pql-suite" && dep == module+"/internal/confine" && !suiteUtilityOnly(file, imp) {
-				problems = append(problems, filepath.ToSlash(rel)+": source selected outside cmd/pql")
-			}
 			if dep == "C" {
 				problems = append(problems, filepath.ToSlash(rel)+": import C")
 			}
@@ -431,28 +428,6 @@ func sourceProblems(root string) ([]string, error) {
 	}
 	slices.Sort(problems)
 	return problems, err
-}
-
-// The suite reads confinement metadata; it never selects a subject source.
-func suiteUtilityOnly(file *ast.File, imp *ast.ImportSpec) bool {
-	name := "confine"
-	if imp.Name != nil {
-		name = imp.Name.Name
-	}
-	if name == "." || name == "_" {
-		return false
-	}
-	allowed := map[string]bool{"Paths": true, "Arguments": true, "LoadCensusCatalog": true}
-	valid := true
-	ast.Inspect(file, func(n ast.Node) bool {
-		if sel, ok := n.(*ast.SelectorExpr); ok {
-			if id, ok := sel.X.(*ast.Ident); ok && id.Name == name && !allowed[sel.Sel.Name] {
-				valid = false
-			}
-		}
-		return true
-	})
-	return valid
 }
 
 // hiddenOnly exempts uses by identifier, independent of the file name.
@@ -1058,33 +1033,6 @@ func TestFootprintDependencyRules(t *testing.T) {
 				t.Fatalf("got %v want %v", got, want)
 			}
 		}
-	}
-}
-
-func TestSuiteUtilitySelection(t *testing.T) {
-	for _, member := range []string{"Paths", "Arguments", "LoadCensusCatalog", "NewSource", "ProductionBuilder"} {
-		t.Run(member, func(t *testing.T) {
-			root := t.TempDir()
-			dir := filepath.Join(root, "cmd/pql-suite")
-			if err := os.MkdirAll(dir, 0700); err != nil {
-				t.Fatal(err)
-			}
-			source := "package main\nimport c \"" + module + "/internal/confine\"\nvar _ = c." + member + "\n"
-			if err := os.WriteFile(filepath.Join(dir, "probe.go"), []byte(source), 0600); err != nil {
-				t.Fatal(err)
-			}
-			got, err := sourceProblems(root)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var want []string
-			if member == "NewSource" || member == "ProductionBuilder" {
-				want = []string{"cmd/pql-suite/probe.go: source selected outside cmd/pql"}
-			}
-			if !reflect.DeepEqual(got, want) {
-				t.Fatalf("got %v want %v", got, want)
-			}
-		})
 	}
 }
 

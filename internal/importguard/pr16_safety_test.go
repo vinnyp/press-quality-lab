@@ -297,7 +297,6 @@ func TestPR16AliasTagTwins(t *testing.T) {
 // syscall.Exec are pinned for review. This inventory does not find every way
 // to start a process. Untagged grades use runner_test.go's --verifier scripted;
 // cmd/pql's process tests run hidden modes, judge, create, help or invalid input.
-// cmd/pql-suite's process tests run git fixtures and the Go pin query.
 // macos_evidence is excluded: those tests explicitly authorize the real builder.
 var reviewedProcessTests = map[string]string{
 	"internal/throwaway/run_directory_cleanup_darwin_test.go": "1fee303e40a0a2a7a880ab0ccb365f4099011258c035f4ca584a2b2210807b11",
@@ -424,11 +423,9 @@ var reviewedProcessTests = map[string]string{
 	"internal/livesubjecttest/forms_test.go":           "0dacd9f33b360bbbe01eb63e3ffed32d2e2a9f18672d4dc884fdd6357ac61ec4",
 	"internal/livesubjecttest/live_test.go":            "56d804d7cc21f11d360a59b68980bbf486e346fc41abee6e1adc00d42f7ac9de",
 	"cmd/pql-relay/certificates_test.go":               "8cf0b6523bb9a8932e054833a4ddd7accea50542f8230f2020f26a8dffef5767",
-	"internal/formtest/suitebuild/build_test.go":       "fc86311cc093a3c78cf90765672a1179ea7e10b4d4fd226fb375a3d9afaa75aa",
+	"internal/formtest/suitebuild/build_test.go":       "fdf5c526b659d15b601a9a33e04810814e06cc3b640d391b5526cab4cfe90321",
 	"internal/corpusrunner/main_test.go":               "465c4ce60aece6daf21dfda7ae5de2e429c282a6a863e93e285d178ee6aed231",
 	"cmd/pql/main_isolation_test.go":                   "d0d3ea0ab45d084e11094b63f3419376f12a240ec92dba3ec5ebc0d2f634729a",
-	"cmd/pql-suite/review_test.go":                     "083f1ae6084bd6d3f7919b3a53a9dd3ac4ce208de76f4a5e97230fed954f0f68",
-	"cmd/pql-suite/checks_test.go":                     "1eaf9d728a025f2229f3dc033fa8d37083d392fc5bb4a953c71c660b4d7cf1fe",
 	"internal/importguard/outcomes_test.go":            "76d61f37e5ad5b849651e8141a48691bcd0568dbdd228946a963e55bfc7196af",
 	"cmd/pql/source_release_test.go":                   "d623912d69d2c97d2e60020ec03414fd219bb70654876e1d0fecedbf9f2717de",
 	"cmd/pql/initlist_test.go":                         "3319cf326d8c44eb9270b8b72c507ea55c47f657f6523597ef5ed78fc225a36a",
@@ -448,7 +445,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/docrefs/ledger_test.go":                  "2161823b4583e92f1980cd7cf2d820fc1ca4147e148b02c6b64847f0fc04f8f1",
 	"internal/formtest/form_test.go":                   "f454bd1565f446b428f340fa11dd9eab00efd3900622ac1c5a8fa4c497c6e2de",
 	"internal/importguard/gate_test.go":                "a54047988fb63eada0ea1e6085ebbb5398cf9a316af397cd1d558ff3d46022c4",
-	"internal/importguard/importguard_test.go":         "ecaaecd6772d1f25db1dd27ecf076644565892c19bb563f56b63144fc48bd77e",
+	"internal/importguard/importguard_test.go":         "4dbc0a9b65162c1cf8a25a1a6901c36e9f6276e63b631a3e9a85bb9937e8e533",
 	"internal/judge/review_round3_test.go":             "d797481a7e9cba8096944408c1e67a008026a4bfecbff702caac90d390635e7e",
 	"internal/confine/fix1_darwin_arm64_test.go":       "ac8f1f7174ec8a72ed8a70cf33d79fa6009a0cf804df2cc438e1408ed7e499de",
 	"internal/confine/necessity_build_darwin_test.go":  "b4823e2dbfdc97e6c0c306f80328b13e2a6015e77f7bf108921fd4cb859e503a",

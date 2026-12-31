@@ -1,4 +1,4 @@
-package main
+package importguard
 
 import (
 	"go/ast"
@@ -8,22 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
-// Keep these witnesses tied to the published tests: changing their repetition,
-// fresh-home setup or per-observation assertions requires revisiting QR9.
+// Keep the existing repetition and fresh-home assertions while these evidence
+// tests remain in the tree. No certification manifest selects the witnesses.
 func TestSingleRunWitnesses(t *testing.T) {
-	root := "../.."
-	data, err := os.ReadFile(filepath.Join(root, kitpath.Certified, "suite/manifest.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := parseManifest(data, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := moduleRoot(t)
 	witnesses := map[string]struct {
 		file      string
 		fragments []string
@@ -40,24 +30,16 @@ func TestSingleRunWitnesses(t *testing.T) {
 			"if homes[l.Home] {", "homes[l.Home] = true", "if passed != 25 {", "passed++",
 		}},
 	}
-	seen := map[string]bool{}
-	for _, test := range m.Tests {
-		if test.Runs != 1 {
-			continue
-		}
-		w, ok := witnesses[test.Test]
-		if !ok || test.Package != filepath.ToSlash(filepath.Dir(w.file)) {
-			t.Fatalf("no repetition witness for %s", test.ID)
-		}
+	for test, w := range witnesses {
 		source, err := os.ReadFile(filepath.Join(root, w.file))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if missing := missingRepetitionWitnesses(t, w.file, source, test.Test, w.fragments); len(missing) != 0 {
-			t.Fatalf("%s missing %q", test.ID, missing)
+		if missing := missingRepetitionWitnesses(t, w.file, source, test, w.fragments); len(missing) != 0 {
+			t.Fatalf("%s missing %q", test, missing)
 		}
 		mutations := [][2]string{{"for repeat := range 25 {", "for repeat := range 1 {"}, {"s.files = files", "s.files = s.files"}, {"if err != nil || !slices.Equal(problems, grant.programs)", "if false"}}
-		if test.Test == "TestMacOSRealCorpus_QH2_QE9_QE19" {
+		if test == "TestMacOSRealCorpus_QH2_QE9_QE19" {
 			mutations = [][2]string{{"for repeat := range realRepeats {", "for repeat := range 1 {"}, {"if homes[l.Home] {", "if false {"}, {"if passed != 25 {", "if false {"}}
 		}
 		for _, mutation := range mutations {
@@ -65,19 +47,14 @@ func TestSingleRunWitnesses(t *testing.T) {
 			if mutant == string(source) {
 				t.Fatalf("mutation target missing: %q", mutation[0])
 			}
-			if missing := missingRepetitionWitnesses(t, w.file, []byte(mutant), test.Test, w.fragments); len(missing) == 0 {
-				t.Fatalf("%s accepted mutation %q", test.ID, mutation)
+			if missing := missingRepetitionWitnesses(t, w.file, []byte(mutant), test, w.fragments); len(missing) == 0 {
+				t.Fatalf("%s accepted mutation %q", test, mutation)
 			}
 		}
 		loggingOnly := strings.ReplaceAll(strings.ReplaceAll(string(source), "t.Fatalf(", "t.Logf("), "t.Fatal(", "t.Log(")
-		if missing := missingRepetitionWitnesses(t, w.file, []byte(loggingOnly), test.Test, w.fragments); len(missing) == 0 {
-			t.Fatalf("%s accepted assertions that only log", test.ID)
+		if missing := missingRepetitionWitnesses(t, w.file, []byte(loggingOnly), test, w.fragments); len(missing) == 0 {
+			t.Fatalf("%s accepted assertions that only log", test)
 		}
-
-		seen[test.Test] = true
-	}
-	if len(seen) != len(witnesses) {
-		t.Fatalf("single-run tests=%v", seen)
 	}
 }
 

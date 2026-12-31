@@ -13,7 +13,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 )
 
 func repository() (string, error) {
@@ -301,7 +300,6 @@ func runProgram(root string, env []string, name string, args ...string) (data []
 }
 
 // CompileTest builds one package's test binary through the shared Go boundary.
-// The runner checks the package against the manifest's tested paths first.
 func CompileTest(root, pkgDir, tags, out string, env []string) error {
 	root, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -313,33 +311,6 @@ func CompileTest(root, pkgDir, tags, out string, env []string) error {
 	}
 	_, err = runGo(root, env, "test", "-c", "-tags", tags, "-o", out, pkg)
 	return err
-}
-
-// TestJSON executes exactly one top-level test and returns its test2json stream.
-// An execution failure can still return events that explain a test failure.
-func TestJSON(root, binary, pkg, test string, env []string) ([]byte, error) {
-	return TestJSONTimeout(root, binary, pkg, test, env, 30*time.Minute)
-}
-
-// TestJSONTimeout runs the trusted tool directly so Go does not augment the test environment.
-func TestJSONTimeout(root, binary, pkg, test string, env []string, timeout time.Duration) ([]byte, error) {
-	toolDir, err := runGo(root, env, "env", "GOTOOLDIR")
-	if err != nil {
-		return nil, err
-	}
-	tool := filepath.Join(strings.TrimSpace(string(toolDir)), "test2json")
-	if _, err := os.Stat(tool); os.IsNotExist(err) {
-		// Go may lazily build standard tools into its trusted build cache.
-		resolved, err := runGo(root, env, "tool", "-n", "test2json")
-		if err != nil {
-			return nil, err
-		}
-		tool = strings.TrimSpace(string(resolved))
-		if !filepath.IsAbs(tool) {
-			return nil, fmt.Errorf("test2json path is not absolute")
-		}
-	}
-	return runProgram(filepath.Join(root, pkg), env, tool, "-t", "-p", pkg, binary, "-test.run", "^"+test+"$", "-test.v=test2json", "-test.timeout", timeout.String())
 }
 
 // dedupEnv keeps the last entry for each key in original relative order.

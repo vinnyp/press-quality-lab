@@ -1,8 +1,7 @@
 package importguard
 
 import (
-	"encoding/json"
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
+	"fmt"
 	"go/ast"
 	"go/build"
 	"go/parser"
@@ -17,12 +16,10 @@ import (
 	"testing"
 )
 
-// These engine controls are not evidence a manifest may use to promote a
-// release. The runner pin query reads GOVERSION without building a binary.
+// These controls deliberately bypass the shared build boundary to exercise faults.
 var suiteBuildExemptions = map[string]string{
 	"internal/importguard/TestToolMutations":                  "Linux gate control compiles deliberately invalid throwaway modules.",
 	"cmd/pql/TestSteeringRunRequestBound":                     "Engine control lowers the relay request limit; it is not release evidence.",
-	"cmd/pql-suite/goVersion":                                 "Runner pin query reads go env GOVERSION without building.",
 	"internal/confine/TestMacOSEnvironmentDescriptorProbe":    "Engine knockout overlays the descriptor environment probe.",
 	"internal/confine/TestMacOSSelfTestWrongOutput":           "Engine knockout overlays a self-test's output.",
 	"internal/confine/TestMacOSProductionSelfTestFailure_QH1": "Engine knockout overlays a production self-test failure.",
@@ -181,18 +178,11 @@ func suiteGoProblems(data []byte) ([]string, error) {
 	return problems, nil
 }
 
-// QR10: this test checks the clause's behavior.
 func TestSuiteBuildBoundary(t *testing.T) {
 	root := moduleRoot(t)
-	data, err := os.ReadFile(filepath.Join(root, kitpath.Certified+"/suite/manifest.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	tagSets, err := manifestRoleTagSets(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
+	// Cover the supported test builds without consulting a certification kit.
+	tagSets := [][]string{{}, {"scripted"}, {"necessity_test"}, {"scripted", "necessity_test"}, {"macos_evidence", "necessity_test"}, {"real_cases"}, {"race"}, {"offline_form_test"}, {"netform_steering"}}
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -255,31 +245,11 @@ func TestSuiteBuildBoundary(t *testing.T) {
 	}
 }
 
-func manifestExemptionProblems(data []byte) ([]string, error) {
-	var manifest struct {
-		Tests []struct{ Package, Test string }
-	}
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		return nil, err
-	}
-	var problems []string
-	for _, test := range manifest.Tests {
-		key := strings.TrimPrefix(strings.TrimSuffix(test.Package, "/"), "./") + "/" + test.Test
-		if reason, ok := suiteBuildExemptions[key]; ok {
-			problems = append(problems, key+": "+reason)
-		}
-	}
-	sort.Strings(problems)
-	return problems, nil
-}
-
-func TestSuiteBuildExemptionsOutsideManifest(t *testing.T) {
-	// Literal oracle: removing or adding an exemption must not shrink or expand
-	// this control's coverage along with the implementation table.
+func TestSuiteBuildExemptions(t *testing.T) {
+	// Keep the allowed bypasses independent of the implementation table.
 	expected := map[string]string{
 		"internal/importguard/TestToolMutations":                  "Linux gate control compiles deliberately invalid throwaway modules.",
 		"cmd/pql/TestSteeringRunRequestBound":                     "Engine control lowers the relay request limit; it is not release evidence.",
-		"cmd/pql-suite/goVersion":                                 "Runner pin query reads go env GOVERSION without building.",
 		"internal/confine/TestMacOSEnvironmentDescriptorProbe":    "Engine knockout overlays the descriptor environment probe.",
 		"internal/confine/TestMacOSSelfTestWrongOutput":           "Engine knockout overlays a self-test's output.",
 		"internal/confine/TestMacOSProductionSelfTestFailure_QH1": "Engine knockout overlays a production self-test failure.",
@@ -287,31 +257,8 @@ func TestSuiteBuildExemptionsOutsideManifest(t *testing.T) {
 	if !reflect.DeepEqual(suiteBuildExemptions, expected) {
 		t.Fatalf("exemptions=%v want=%v", suiteBuildExemptions, expected)
 	}
-
-	data, err := os.ReadFile("../../" + kitpath.Certified + "/suite/manifest.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := manifestExemptionProblems(data)
-	if err != nil || len(got) != 0 {
-		t.Fatalf("problems=%v err=%v", got, err)
-	}
-	for key, reason := range expected {
-		pkg := filepath.ToSlash(filepath.Dir(key))
-		name := filepath.Base(key)
-		data, err := json.Marshal(map[string]any{"tests": []map[string]string{{"package": pkg, "test": name}}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := manifestExemptionProblems(data)
-		want := []string{key + ": " + reason}
-		if err != nil || !reflect.DeepEqual(got, want) {
-			t.Fatalf("got=%v want=%v err=%v", got, want, err)
-		}
-	}
 }
 
-// QR10: this test checks the clause's behavior.
 func TestSuiteBuildBoundaryControls(t *testing.T) {
 	for _, row := range []struct {
 		name, source string
@@ -342,27 +289,81 @@ func TestSuiteBuildBoundaryControls(t *testing.T) {
 	}
 }
 
-func manifestRoleTagSets(data []byte) ([][]string, error) {
-	var manifest struct {
-		Roles []struct {
-			TagSets [][]string `json:"tag_sets"`
-		}
-	}
-	if err := json.Unmarshal(data, &manifest); err != nil {
+func provenanceReadProblems(data []byte) ([]string, error) {
+	f, err := parser.ParseFile(token.NewFileSet(), "source.go", data, 0)
+	if err != nil {
 		return nil, err
 	}
-	tagSets := [][]string{}
-	for _, role := range manifest.Roles {
-		tagSets = append(tagSets, role.TagSets...)
-	}
-	return tagSets, nil
+	names := importAliases(f, "os", "os")
+	var problems []string
+	ast.Inspect(f, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok {
+			if fn, ok := call.Fun.(*ast.SelectorExpr); ok {
+				if id, ok := fn.X.(*ast.Ident); ok && names[id.Name] && (fn.Sel.Name == "Getenv" || fn.Sel.Name == "LookupEnv") {
+					for _, arg := range call.Args {
+						if lit, ok := arg.(*ast.BasicLit); ok {
+							value, err := strconv.Unquote(lit.Value)
+							if err != nil {
+								return true
+							}
+							if value == "PQL_SUITE_PROVENANCE_DIR" {
+								problems = append(problems, "provenance environment read")
+							}
+						}
+					}
+				}
+			}
+		}
+		return true
+	})
+	return problems, nil
 }
 
-// QR9: this test checks the clause's behavior.
-func TestManifestRoleTagSets(t *testing.T) {
-	got, err := manifestRoleTagSets([]byte(`{"roles":[{"tag_sets":[[],["custom_tag"]]},{"tag_sets":[["other_tag","necessity_test"]]}]}`))
-	want := [][]string{{}, {"custom_tag"}, {"other_tag", "necessity_test"}}
-	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("tags=%v want=%v err=%v", got, want, err)
+func TestSuiteProvenanceReadBoundary(t *testing.T) {
+	root := moduleRoot(t)
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		if filepath.ToSlash(rel) == "internal/formtest/suitebuild/build.go" {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		problems, err := provenanceReadProblems(data)
+		if err != nil {
+			return err
+		}
+		if len(problems) > 0 {
+			return fmt.Errorf("%s: %v", rel, problems)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []struct {
+		source string
+		want   []string
+	}{{`package p;import "os";func f(){os.Getenv("OTHER")}`, nil}, {`package p;import "os";func f(){os.Getenv("PQL_SUITE_PROVENANCE_DIR")}`, []string{"provenance environment read"}}, {`package p;import o "os";func f(){o.LookupEnv("PQL_SUITE_PROVENANCE_DIR")}`, []string{"provenance environment read"}}} {
+		got, err := provenanceReadProblems([]byte(row.source))
+		if err != nil || !reflect.DeepEqual(got, row.want) {
+			t.Fatalf("got=%v want=%v err=%v", got, row.want, err)
+		}
 	}
 }

@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -157,7 +159,7 @@ func TestAllowanceProbeReleaseBoundary(t *testing.T) {
 	}
 }
 
-func TestCompileTestAndEvents(t *testing.T) {
+func TestCompileTestAndEnvironment(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module synthetic.invalid/suite\n\ngo 1.27.4\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -166,28 +168,33 @@ func TestCompileTestAndEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	const source = `package pkg
-import ("testing";"os")
-func TestControl(t *testing.T) {if _,err:=os.ReadFile("relative.txt");err!=nil{t.Fatal(err)}}
-func TestSkipped(t *testing.T) {t.Run("Child",func(t *testing.T){t.Skip("synthetic")})}
+import ("testing";"os";"encoding/json";"sort";"reflect")
+func TestControl(t *testing.T) {
+ data,err:=os.ReadFile("environment.json");if err!=nil{t.Fatal(err)}
+ var want []string;if err:=json.Unmarshal(data,&want);err!=nil{t.Fatal(err)}
+ got:=os.Environ();sort.Strings(got);if !reflect.DeepEqual(got,want){t.Fatal("child environment differs")}
+}
 `
 	if err := os.WriteFile(filepath.Join(root, "pkg/control_test.go"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "pkg/relative.txt"), []byte("value"), 0600); err != nil {
+	binary := filepath.Join(root, "pkg.test")
+	env := pinnedEnv("GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off", "GOPROXY=off", "GOFLAGS=-mod=readonly -buildvcs=true", "CGO_ENABLED=0", "PQL_SUITE_PROVENANCE_DIR=", "PLANTED=synthetic")
+	expected := append([]string(nil), env...)
+	sort.Strings(expected)
+	data, err := json.Marshal(expected)
+	if err != nil {
 		t.Fatal(err)
 	}
-	binary := filepath.Join(root, "pkg.test")
-	env := pinnedEnv("GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off", "GOPROXY=off", "GOFLAGS=-mod=readonly -buildvcs=true", "CGO_ENABLED=0")
+	if err := os.WriteFile(filepath.Join(root, "pkg/environment.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
 	if err := CompileTest(root, "pkg", "", binary, env); err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range []struct{ name, event string }{{"TestControl", `"Action":"pass","Package":"pkg","Test":"TestControl"`}, {"TestSkipped", `"Action":"skip","Package":"pkg","Test":"TestSkipped/Child"`}, {"TestMissing", `"Action":"pass","Package":"pkg"`}} {
-		t.Run(row.name, func(t *testing.T) {
-			data, err := TestJSON(root, binary, "pkg", row.name, env)
-			if err != nil || !bytes.Contains(data, []byte(row.event)) {
-				t.Fatalf("events=%s err=%v", data, err)
-			}
-		})
+	output, err := runProgram(filepath.Join(root, "pkg"), env, binary, "-test.run", "^TestControl$", "-test.v")
+	if err != nil || !bytes.Contains(output, []byte("--- PASS: TestControl")) {
+		t.Fatalf("output=%s err=%v", output, err)
 	}
 }
 
@@ -286,13 +293,16 @@ func TestSuiteScaleReleaseBoundary(t *testing.T) {
 	if err := CompileTest(root, "internal/confine", "", testBinary, env); err != nil {
 		t.Fatal(err)
 	}
-	good, err := TestJSON(root, testBinary, "internal/confine", "TestBudgetScale", env)
-	if err != nil || !bytes.Contains(good, []byte(`"Action":"pass","Package":"internal/confine","Test":"TestBudgetScale"`)) {
+	good, err := runProgram(filepath.Join(root, "internal/confine"), env, testBinary, "-test.run", "^TestBudgetScale$", "-test.v")
+	if err != nil || !bytes.Contains(good, []byte("--- PASS: TestBudgetScale")) {
 		t.Fatalf("positive control: %s %v", good, err)
 	}
 	env = pinnedEnv("PQL_SUITE_SCALE=invalid")
-	bad, err := TestJSON(root, testBinary, "internal/confine", "TestBudgetScale", env)
-	if err == nil || !bytes.Contains(bad, []byte("suite budget: invalid scale")) || bytes.Contains(bad, []byte(`"Action":"run","Package":"internal/confine","Test":"TestBudgetScale"`)) {
+	badCommand := exec.Command(testBinary, "-test.run", "^TestBudgetScale$", "-test.v")
+	badCommand.Dir = filepath.Join(root, "internal/confine")
+	badCommand.Env = env
+	bad, err := badCommand.CombinedOutput()
+	if err == nil || !bytes.Contains(bad, []byte("suite budget: invalid scale")) || bytes.Contains(bad, []byte("=== RUN   TestBudgetScale")) {
 		t.Fatalf("invalid scale did not fail TestMain: %s %v", bad, err)
 	}
 }
