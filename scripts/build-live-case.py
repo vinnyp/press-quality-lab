@@ -201,21 +201,6 @@ def refusal_row(refusal):
     return matches[(occurrence or 1) - 1]
 
 
-def baseline_standing(entries, named_list):
-    """QL60: standing is none; preserve the historical withdrawal listing order."""
-    active = {r['evidence_sha256'] for r in named_list if r.get('kind') == 'promotion'}
-    active -= {r['evidence_sha256'] for r in named_list if r.get('kind') == 'withdrawal'}
-    withdrawn = []
-    for key in sorted(entries):
-        entry = entries[key]
-        if not isinstance(entry, dict) or entry['standing'] != 'named':
-            continue
-        promotions = [p['evidence_sha256'] for p in entry['promotions']]
-        if not any(p in active for p in promotions):
-            withdrawn.extend(p for p in promotions if p not in withdrawn)
-    return dict(entries=entries, overall='none', withdrawn=withdrawn)
-
-
 def recording_digest(name):
     if not name or name == 'twin' or Path(name).name != name:
         raise ValueError('baseline requires a set under recordings/, never twin')
@@ -1039,8 +1024,7 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
         live=dict(grade_id='0' * 32 if mode == 'live' and not spec['refusal'] else None, summary=summary), refusal=spec['refusal'])
     expect = dict(exit_code=output['exit_code'], judge_output=output, host=host, standing='none', baseline_standing=None, report=report, machine_facts=True)
     if baseline:
-        named_list = [json.loads(line) for line in (ROOT / 'named/list.jsonl').read_text().splitlines()][1:]
-        standings = baseline_standing(baseline['standings'], named_list)
+        standings = dict(entries=baseline['standings'], overall='none', withdrawn=[])
         expect['baseline_standing'] = standings
         report['baseline_standing'] = standings['overall'] if output['comparison']['result'] != 'none' else None
         report['withdrawn'] = standings['withdrawn']

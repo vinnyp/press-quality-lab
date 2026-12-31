@@ -79,13 +79,6 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 				}
 			}
 		}
-		if slices.Contains([]string{"collect", "observe", "confine", "decide", "record"}, strings.TrimPrefix(name, module+"/internal/")) {
-			for _, raw := range append(append([]string(nil), p.Imports...), p.Deps...) {
-				if dep := packageName(raw); dep == module+"/internal/standing" {
-					problems = append(problems, name+": forbidden standing dependency "+dep)
-				}
-			}
-		}
 		footprint := []string{"relay", "relaywire", "recording", "mcp", "unconfined"}
 		local := strings.TrimPrefix(name, module+"/internal/")
 		for _, raw := range append(append([]string(nil), p.Imports...), p.Deps...) {
@@ -97,14 +90,14 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 			if local == "agent" && !standard[dep] {
 				problems = append(problems, name+": nonstandard agent dependency "+dep)
 			}
-			if local == "gateway" && slices.Contains([]string{"unconfined", "relay", "confine", "judge", "store", "standing"}, d) {
+			if local == "gateway" && slices.Contains([]string{"unconfined", "relay", "confine", "judge", "store"}, d) {
 				problems = append(problems, name+": forbidden gateway dependency "+dep)
 			}
 			if local == "gatewaywire" && strings.HasPrefix(dep, module+"/") && dep != module+"/internal/strictjson" {
 				problems = append(problems, name+": forbidden gatewaywire dependency "+dep)
 			}
 			if (slices.Contains([]string{"confine", "grade", "decide", "collect", "observe"}, local) && slices.Contains(footprint, d)) ||
-				(slices.Contains(footprint, local) && slices.Contains([]string{"judge", "store", "standing"}, d)) {
+				(slices.Contains(footprint, local) && slices.Contains([]string{"judge", "store"}, d)) {
 				problems = append(problems, name+": forbidden footprint dependency "+dep)
 			}
 			if name == module+"/cmd/pql" && dep == module+"/internal/relay" {
@@ -969,7 +962,7 @@ func TestFootprintDependencyRules(t *testing.T) {
 	for _, source := range []string{"confine", "grade", "decide", "collect", "observe", "relay", "relaywire", "recording", "mcp", "unconfined"} {
 		targets := []string{"relay", "relaywire", "recording", "mcp", "unconfined"}
 		if slices.Contains([]string{"relay", "relaywire", "recording", "mcp", "unconfined"}, source) {
-			targets = []string{"judge", "store", "standing"}
+			targets = []string{"judge", "store"}
 		}
 		for _, target := range targets {
 			for _, transitive := range []bool{false, true} {
@@ -1075,7 +1068,7 @@ func TestRelayCommandBoundaries(t *testing.T) {
 
 func TestGatewayDependencies(t *testing.T) {
 	for _, local := range []string{"gateway", "gatewaywire"} {
-		denied := []string{"unconfined", "relay", "confine", "judge", "store", "standing"}
+		denied := []string{"unconfined", "relay", "confine", "judge", "store"}
 		if local == "gatewaywire" {
 			denied = append(denied, "gateway", "relaywire")
 		}

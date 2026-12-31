@@ -836,19 +836,6 @@ class BuilderTests(unittest.TestCase):
             self.build()
         self.assertIn('baseline.schema.json', [call.args[1] for call in validator.call_args_list])
 
-    def test_baseline_overall_and_withdrawal(self):
-        named = lambda *promotions: {'standing': 'named', 'promotions': [{'evidence_sha256': p} for p in promotions]}
-        for entries, overall in [({}, 'no_entries'), ({'a': named('a')}, 'named'),
-            ({'a': {'standing': 'none'}}, 'none'), ({'a': 'made_under_1_0'}, 'made_under_1_0'),
-            ({'a': named('a'), 'b': 'made_under_1_0'}, 'made_under_1_0'),
-            ({'a': named('a'), 'b': {'standing': 'flagged'}}, 'flagged')]:
-            self.assertEqual(builder.baseline_standing(entries, [])['overall'], 'none')
-        entries = {'z': named('x', 'b'), 'a': named('b', 'a'), 'c': named('active', 'missing')}
-        rows = [{'kind': 'promotion', 'evidence_sha256': 'active'},
-                {'kind': 'promotion', 'evidence_sha256': 'a'}, {'kind': 'withdrawal', 'evidence_sha256': 'a'}]
-        self.assertEqual(builder.baseline_standing(entries, rows),
-                         {'entries': entries, 'overall': 'none', 'withdrawn': ['b', 'a', 'x']})
-
     def test_ends_early_has_record_and_no_twin(self):
         live, twin = self.build()
         self.assertEqual(live['expect']['report']['live']['summary']['recording_digest'], '0' * 64)

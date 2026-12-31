@@ -36,11 +36,11 @@ These terms belong to the earlier confined grades. Grades under collection 2.0 o
 
 ### Named list
 
-The earlier append-only list of promotions and withdrawals at `named/list.jsonl`. It was compiled into `pql`. Defined by `docs/specs/conformance-collection-1.1/release-gate.md` QR6 and QR7.
+The removed append-only list of promotions and withdrawals. Earlier builds compiled it into `pql`. Defined by `docs/specs/conformance-collection-1.1/release-gate.md` QR6 and QR7.
 
 ### Promotion
 
-An earlier certification record: one appended line on the named list, with an evidence log under `named/`. It recorded a passing run of the published confinement suite on one macOS release. A later appended line could withdraw it. The repository no longer accepts promotions or runs a promotion check.
+An earlier certification record: one appended line on the named list, with an evidence log. It recorded a passing run of the published confinement suite on one macOS release. A later appended line could withdraw it. The repository no longer accepts promotions or runs a promotion check.
 
 ### Published confinement suite
 
