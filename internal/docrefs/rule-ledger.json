@@ -12,6 +12,11 @@
         "kind": "test",
         "file": "internal/grade/grade_test.go",
         "function": "TestPrecheckRows"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_test.go",
+        "function": "TestPR17UserX11"
       }
     ],
     "QH3": [
@@ -940,17 +945,17 @@
       },
       {
         "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "file": "internal/grade/pr17_acceptance_test.go",
         "function": "TestPR17AE19"
       },
       {
         "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "file": "internal/grade/pr17_acceptance_test.go",
         "function": "TestPR17AE33Lifecycle"
       },
       {
         "kind": "test",
-        "file": "internal/grade/pr17_acceptance_scripted_test.go",
+        "file": "internal/grade/pr17_acceptance_test.go",
         "function": "TestPR17UserX11"
       }
     ],
@@ -2767,6 +2772,11 @@
         "kind": "test",
         "file": "internal/grade/current_qs_test.go",
         "function": "TestCurrentHostFactsDoNotDecide"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline_standing_test.go",
+        "function": "TestHostFactsDoNotChangeEvidence"
       }
     ],
     "QR4": [
@@ -2796,6 +2806,11 @@
         "kind": "test",
         "file": "internal/store/baseline20_test.go",
         "function": "TestBaseline20LiveLane"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline_standing_test.go",
+        "function": "TestUnconfinedStandingModes"
       }
     ],
     "QR19": [
@@ -2918,6 +2933,11 @@
         "kind": "test",
         "file": "internal/grade/current_ql_test.go",
         "function": "TestCurrentQLCarriedStanding"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/baseline_standing_test.go",
+        "function": "TestUnconfinedStandingModes"
       }
     ],
     "QL5": [
@@ -3239,6 +3259,21 @@
         "kind": "test",
         "file": "internal/grade/baseline20_test.go",
         "function": "TestBaseline20RemoteMissing"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_anchor_test.go",
+        "function": "TestPR17Anchor"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_anchor_test.go",
+        "function": "TestPR17CaseCauses"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_acceptance_test.go",
+        "function": "TestPR17AE33Lifecycle"
       }
     ],
     "QE16": [
@@ -3286,6 +3321,11 @@
         "kind": "test",
         "file": "cmd/pql/create_grade_test.go",
         "function": "TestCreateThenGrade"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/required_trace_test.go",
+        "function": "TestScriptedRequiredFailure"
       }
     ],
     "QE17": [
@@ -3436,6 +3476,11 @@
         "kind": "script",
         "file": "scripts/test_record.py",
         "function": "test_could_not_start_and_shell_reserved_exit_codes"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/pr17_anchor_test.go",
+        "function": "TestPR17Anchor"
       }
     ],
     "QD6": [

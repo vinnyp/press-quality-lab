@@ -1,9 +1,6 @@
-//go:build scripted
-
 package grade
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
@@ -18,9 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
-	"github.com/vinnyp/press-quality-lab/internal/scripted"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -29,23 +24,16 @@ import (
 func scriptedAnchorFixture(t *testing.T) (Options, Dependencies, string) {
 	t.Helper()
 	const kit = "../../" + kitpath.Certified
-	directory := filepath.Join(kit, "cases/case-069")
-	var c caseassembly.Case
-	if err := caseassembly.Read(filepath.Join(directory, "case.json"), &c); err != nil {
-		t.Fatal(err)
-	}
-	layout := caseassembly.Assemble(t, kit, directory, c)
-	host := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
-	recording := passingKnownGood(t, filepath.Join(layout.Subject, c.Input.SubjectFile))
+	path := anchorSubject(t, kit, "case-069")
+	passingKnownGood(t, path)
 	root := filepath.Join(t.TempDir(), "store")
 	deps := Dependencies{OfflineApproval: func(Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return root, nil }, StoreRoot: func() (string, error) { return root, nil }, Now: func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) }, IDs: func() (int, int) { return 1000, 1000 }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
-		source, err := scripted.Read(host, recording, &bytes.Buffer{})
-		return source, func() error { return nil }, err
+		return statedAnchorSource(t, nil), func() error { return nil }, nil
 	}}
-	return Options{SubjectFile: filepath.Join(layout.Subject, c.Input.SubjectFile), Scope: []string{"conformance"}, Anchor: true}, deps, root
+	return Options{SubjectFile: path, Scope: []string{"conformance"}, Anchor: true}, deps, root
 }
 func TestPR17Anchor(t *testing.T) {
-	// QE4, QE1, QE5, QE17, N7: the real judge anchors real-tier evidence collected from a scripted source.
+	// QE4, QE1, QE5, QE17, N7: the real judge anchors real-tier evidence collected from stated observations.
 	o, d, root := scriptedAnchorFixture(t)
 	for _, stamp := range []string{"2026-11-29T12:00:00Z", "2026-11-29T12:00:01Z"} {
 		code, err := Run(o, d, io.Discard)

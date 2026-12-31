@@ -498,3 +498,26 @@ func TestCheckCurrentCaseModes(t *testing.T) {
 		t.Fatalf("current case modes: live=%d offline=%d: %s", live, offline, out)
 	}
 }
+
+// The export tests must compile in the released test build. This also pins the
+// exact population the independent validator requires, so a renamed test cannot
+// silently disappear from check.sh's export step.
+func TestCheckBaselineExportCommand(t *testing.T) {
+	data, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ` PQL_BASELINE_EXPORTS="$baseline_copies" go test ./internal/grade -run '^(TestPR17Anchor|TestPR17AE19|TestPR17AE31|TestPR17AE33Lifecycle|TestPR17OutsideScopeList|TestPR17AnchorFaultOutput)$' -count=1`
+	var got string
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.HasPrefix(line, ` PQL_BASELINE_EXPORTS=`) {
+			if got != "" {
+				t.Fatal("duplicate baseline export command")
+			}
+			got = line
+		}
+	}
+	if got != want {
+		t.Fatalf("baseline export command: %q; want %q", got, want)
+	}
+}

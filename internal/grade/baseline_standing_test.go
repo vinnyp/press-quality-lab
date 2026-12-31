@@ -145,3 +145,44 @@ func TestComparedBaselineStanding(t *testing.T) {
 		}
 	}
 }
+
+func TestHostFactsDoNotChangeEvidence(t *testing.T) {
+	// QR1: readable and unreadable host facts survive storage, with no effect on
+	// the judge input. Certification decisions and variant gates are retired.
+	var first any
+	for _, facts := range []strictjson.Object{
+		{"kind": "macos", "os_version": "X-test.1", "os_build": "synthetic", "arch": "arm64", "binary_commit": "unknown"},
+		{"kind": "macos", "os_version": "X-test.1.1", "os_build": "synthetic", "arch": "x86_64", "binary_commit": "unknown"},
+		{"kind": "other", "os_version": nil, "os_build": nil, "arch": nil, "binary_commit": "unknown"},
+	} {
+		o, d, saved := fixture(t)
+		d.Host = func() (Host, error) { return HostFromSystem(facts), nil }
+		if code, err := Run(o, d, io.Discard); err != nil || code == 70 {
+			t.Fatal(code, err)
+		}
+		want := strictjson.Object{"os_version": facts["os_version"], "os_build": facts["os_build"], "arch": facts["arch"]}
+		if !strictjson.EqualJSON(saved.Host, want) {
+			t.Fatalf("host %v want %v", saved.Host, want)
+		}
+		if first == nil {
+			first = saved.JudgeInput
+		} else if !strictjson.EqualJSON(saved.JudgeInput, first) {
+			t.Fatal("host changed judge input")
+		}
+	}
+}
+
+func TestUnconfinedStandingModes(t *testing.T) {
+	// QR5/QL4: live, replay and steering retain only the inert none spelling,
+	// even if a caller supplies a retired certification decision.
+	for _, row := range []struct {
+		mode     string
+		steering bool
+	}{{"live", false}, {"replay", false}, {"live", true}} {
+		r := Result{Mode: row.mode, SteeringRequested: row.steering, Standing: Standing{Standing: "flagged"}, BaselineStanding: "flagged"}
+		report := r.Report()
+		if report["standing"] != "none" || report["baseline_standing"] != "none" || r.entryStanding()["standing"] != "none" {
+			t.Fatalf("mode=%s steering=%t report=%v entry=%v", row.mode, row.steering, report, r.entryStanding())
+		}
+	}
+}

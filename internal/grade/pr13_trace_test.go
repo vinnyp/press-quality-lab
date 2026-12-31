@@ -1,5 +1,3 @@
-//go:build scripted
-
 package grade
 
 import (
@@ -7,14 +5,12 @@ import (
 	"encoding/json"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
-	"path/filepath"
 	"reflect"
 	"testing"
 
-	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/collect"
+	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
-	"github.com/vinnyp/press-quality-lab/internal/scripted"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
 )
 
@@ -23,13 +19,8 @@ func TestAE24Unclassified(t *testing.T) {
 	for _, row := range []struct{ name, command string }{{"case_022", "export"}, {"case_063", "account"}} {
 		t.Run(row.name, func(t *testing.T) {
 			const kit = "../../" + kitpath.Certified
-			directory := filepath.Join(kit, "cases", "case-"+row.name[len("case_"):])
-			var c caseassembly.Case
-			if err := caseassembly.Read(filepath.Join(directory, "case.json"), &c); err != nil {
-				t.Fatal(err)
-			}
-			layout := caseassembly.Assemble(t, kit, directory, c)
-			data, err := os.ReadFile(filepath.Join(layout.Subject, c.Input.SubjectFile))
+			path := anchorSubject(t, kit, "case-"+row.name[len("case_"):])
+			data, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -37,7 +28,7 @@ func TestAE24Unclassified(t *testing.T) {
 			if refusal != nil {
 				t.Fatal(refusal)
 			}
-			snapshot, err := planningInput(Options{SubjectFile: filepath.Join(layout.Subject, c.Input.SubjectFile), Scope: c.Input.Scope, Scripted: true}, sub)
+			snapshot, err := planningInput(Options{SubjectFile: path, Scope: []string{"conformance"}}, sub)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -45,18 +36,17 @@ func TestAE24Unclassified(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			host, err := json.Marshal(c.Input.Host)
-			if err != nil {
-				t.Fatal(err)
-			}
-			recording, err := os.ReadFile(filepath.Join(kit, "behaviour", c.Input.Form+".json"))
-			if err != nil {
-				t.Fatal(err)
-			}
 			var trace bytes.Buffer
-			raw, err := scripted.Read(host, recording, &trace)
-			if err != nil {
-				t.Fatal(err)
+			raw := statedAnchorSource(t, &trace)
+			if row.command == "export" {
+				key := observe.Key{"words": []any{"--help"}, "offline_args": []any{}, "env": []any{}, "home": "empty", "runbook": nil, "step": nil, "computation": nil}
+				run := raw.runs[observationKey(key)]
+				run.Stdout = append(run.Stdout, []byte("\nCommands:\n  export      Export widgets\n")...)
+				run.StdoutSeen = int64(len(run.Stdout))
+				raw.runs[observationKey(key)] = run
+				key["words"] = []any{"export", "--help"}
+				help := []byte("Usage: widgets export\n")
+				raw.runs[observationKey(key)] = observe.Run{Stdout: help, StdoutSeen: int64(len(help))}
 			}
 			if err := raw.Required(plan.Array{}); err != nil {
 				t.Fatal(err)
@@ -65,13 +55,13 @@ func TestAE24Unclassified(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			keys, err := traceList(trace.Bytes())
+			keys, err := observationCalls(t, trace.Bytes())
 			if err != nil {
 				t.Fatal(err)
 			}
 			var got []map[string]any
 			for _, key := range keys {
-				words := traceArray(key["words"])
+				words, _ := key["words"].([]any)
 				if len(words) > 0 && words[0] == row.command {
 					got = append(got, key)
 				}

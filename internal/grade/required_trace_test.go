@@ -1,18 +1,13 @@
-//go:build scripted
-
 package grade
 
 import (
 	"bytes"
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"io"
-	"os"
 	"testing"
 
 	"encoding/json"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
-	"github.com/vinnyp/press-quality-lab/internal/scripted"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"reflect"
 	"sort"
@@ -23,12 +18,7 @@ type failingTrace struct{}
 func (failingTrace) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
 
 func TestScriptedRequiredFailure(t *testing.T) {
-	// QT5, QE16: a real scripted source propagates a required-trace write failure.
-	recording, err := os.ReadFile("../../" + kitpath.Collection10 + "/examples/behaviour-01.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	host := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"failed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
+	// QT5, QE16: a stated observation source propagates a required-trace write failure.
 	for _, name := range []string{"Failure", "Control"} {
 		t.Run(name, func(t *testing.T) {
 			var trace bytes.Buffer
@@ -36,17 +26,12 @@ func TestScriptedRequiredFailure(t *testing.T) {
 			if name == "Failure" {
 				writer = failingTrace{}
 			}
-			src, err := scripted.Read(host, recording, writer)
-			if err != nil {
-				t.Fatal(err)
-			}
+			src := statedAnchorSource(t, writer)
 			o, d, saved := fixture(t)
-			// Required tracing precedes QS5's no-launch guard. The retired
-			// confinement self-test can no longer keep this trace-only control
-			// from asking the minimal recording for unrelated invocations.
+			// Required tracing precedes QS5's no-launch guard, keeping this
+			// control focused on the required event rather than invocation facts.
 			editAcceptanceSubject(t, o.SubjectFile, func(doc strictjson.Object) { doc["binary"] = strictjson.Object{"placeholder": "trace_only"} })
 
-			o.Scripted = true
 			d.Source = func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
 				return src, func() error { return nil }, nil
 			}

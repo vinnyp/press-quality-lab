@@ -1,5 +1,3 @@
-//go:build scripted
-
 package grade
 
 import (
@@ -15,11 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
 	"github.com/vinnyp/press-quality-lab/internal/judge"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/record"
-	"github.com/vinnyp/press-quality-lab/internal/scripted"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
@@ -28,26 +24,16 @@ import (
 func acceptanceFixture(t *testing.T, name, form string) (Options, Dependencies, string) {
 	t.Helper()
 	const kit = "../../" + kitpath.Certified
-	dir := filepath.Join(kit, "cases", name)
-	var c caseassembly.Case
-	if err := caseassembly.Read(filepath.Join(dir, "case.json"), &c); err != nil {
-		t.Fatal(err)
+	path := anchorSubject(t, kit, name)
+	if form != "known-good" {
+		t.Fatal("unstated form", form)
 	}
-	layout := caseassembly.Assemble(t, kit, dir, c)
-	recording, err := os.ReadFile(filepath.Join(kit, "behaviour", form+".json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if name == "case-069" && form == "known-good" {
-		recording = passingKnownGood(t, filepath.Join(layout.Subject, c.Input.SubjectFile))
-	}
-	host := []byte(`{"system":{"kind":"macos","os_version":"X-test.1","os_build":"synthetic","arch":"arm64","binary_commit":"unknown"},"variants":{"subject":{"applied":true,"sandbox_exec_exit":null},"computation":{"applied":true,"sandbox_exec_exit":null}},"confinement":{"applied":true,"sandbox_exec_exit":null},"self_test":"passed","known_fast":"within","read_calibration":"moved","store_control":"detected","read_control":"killed","private_copy":"unchanged","kill_attribution":[]}`)
+	passingKnownGood(t, path)
 	root := filepath.Join(t.TempDir(), "store")
 	deps := Dependencies{OfflineApproval: func(Planned) error { return nil }, ReadStoreRoot: func() (string, error) { return root, nil }, StoreRoot: func() (string, error) { return root, nil }, IDs: func() (int, int) { return 1000, 1000 }, Now: func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) }, Source: func(Planned, *throwaway.Workspace) (observe.Source, func() error, error) {
-		s, e := scripted.Read(host, recording, &bytes.Buffer{})
-		return s, func() error { return nil }, e
+		return statedAnchorSource(t, nil), func() error { return nil }, nil
 	}}
-	return Options{SubjectFile: filepath.Join(layout.Subject, c.Input.SubjectFile), Scope: []string{"conformance"}}, deps, root
+	return Options{SubjectFile: path, Scope: []string{"conformance"}}, deps, root
 }
 func editAcceptanceSubject(t *testing.T, path string, change func(strictjson.Object)) {
 	t.Helper()
