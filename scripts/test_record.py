@@ -425,7 +425,7 @@ for index, value in enumerate(forms):
         roles = ['unconfirmed', 'read_refused', 'confirmed', 'read_confirmed', 'read_last', 'read_repeat']
         self.plan['keys'] = []
         for role in roles:
-            invocation = key(words=[role])
+            invocation = key(words=['read_last' if role == 'read_repeat' else role])
             invocation['refusal'] = {'command': ['delete'], 'role': role, 'env': {}}
             self.plan['keys'].append({'key': invocation, 'budget_seconds': 3})
         self.assertEqual(self.record(), 0)
@@ -436,6 +436,75 @@ for index, value in enumerate(forms):
             if role.startswith('read_'):
                 self.assertEqual(run['home_changes'], [])
         self.assertEqual(C['check'](self.output), [])
+
+    def refusal_plan(self, entries):
+        self.plan['keys'] = []
+        for role, words in entries:
+            invocation = key(words=words)
+            invocation['refusal'] = {'command': ['delete'], 'role': role, 'env': {}}
+            self.plan['keys'].append({'key': invocation, 'budget_seconds': 3})
+
+    def test_refusal_distinct_calls_start_from_seed(self):
+        self.write("from pathlib import Path\nimport sys\np=Path('changed')\nprint(p.read_text())\nif sys.argv[1] == 'delete': p.write_text(' '.join(sys.argv[2:]))")
+        self.refusal_plan([
+            ('confirmed', ['delete', '--yes', 'first']),
+            ('read_confirmed', ['read', 'first']),
+            ('confirmed', ['delete', 'second', '--yes']),
+            ('read_confirmed', ['read', 'second'])])
+        self.assertEqual(self.record(), 0)
+        runs = [entry['run'] for entry in self.document()['invocations']]
+        self.assertEqual([run['stdout']['head'] for run in runs],
+                         ['before\n', '--yes first\n', 'before\n', 'second --yes\n'])
+        self.assertEqual([runs[i]['home_changes'] for i in (1, 3)], [[], []])
+        self.assertEqual(C['check'](self.output), [])
+
+    def test_refusal_orphan_read_back_is_refused(self):
+        for role in ('read_refused', 'read_confirmed', 'read_repeat'):
+            with self.subTest(role=role):
+                parent = {'read_refused': 'unconfirmed', 'read_confirmed': 'confirmed', 'read_repeat': 'read_last'}[role]
+                self.refusal_plan([(parent, ['read']), (role, ['read'])])
+                self.output = self.root / (role + '-control.json')
+                self.assertEqual(self.record(), 0)
+                self.output = self.root / (role + '-orphan.json')
+                self.refusal_plan([(role, ['read'])])
+                with self.assertRaisesRegex(ValueError, 'no matching earlier call'):
+                    self.record()
+                self.assertFalse(self.output.exists())
+                plan = self.root / 'orphan-plan.json'
+                plan.write_text(json.dumps(self.plan))
+                result = subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts/record.py'),
+                                         'example', '--plan', str(plan), '--seed', str(self.seed),
+                                         '--source', str(self.program), '--output', str(self.output)],
+                                        capture_output=True, text=True)
+                self.assertEqual((result.returncode, result.stdout, result.stderr),
+                                 (1, '', 'recording refused: refusal read-back has no matching earlier call\n'))
+                self.assertFalse(self.output.exists())
+
+    def test_refusal_ambiguous_read_back_is_refused(self):
+        self.refusal_plan([('confirmed', ['delete', '--yes', 'first']),
+                           ('read_confirmed', ['read'])])
+        self.assertEqual(self.record(), 0)
+        self.output = self.root / 'ambiguous.json'
+        self.refusal_plan([('confirmed', ['delete', '--yes', 'first']),
+                           ('confirmed', ['delete', 'second', '--yes']),
+                           ('read_confirmed', ['read'])])
+        with self.assertRaisesRegex(ValueError, 'ambiguous refusal read-back'):
+            self.record()
+        self.assertFalse(self.output.exists())
+
+    def test_refusal_multiple_read_backs_and_baselines(self):
+        self.write("from pathlib import Path\nimport sys\np=Path('changed')\nprint(p.read_text())\np.write_text(sys.argv[1])")
+        self.refusal_plan([('confirmed', ['delete']),
+                           ('read_confirmed', ['count']),
+                           ('read_confirmed', ['list']),
+                           ('read_last', ['count']),
+                           ('read_last', ['list']),
+                           ('read_repeat', ['count']),
+                           ('read_repeat', ['list'])])
+        self.assertEqual(self.record(), 0)
+        runs = [entry['run'] for entry in self.document()['invocations']]
+        self.assertEqual([r['stdout']['head'] for r in runs],
+                         ['before\n', 'delete\n', 'count\n', 'before\n', 'before\n', 'count\n', 'list\n'])
 
     def test_only_planted_invocations_are_scanned(self):
         self.write("import os\nfrom pathlib import Path\nos.write(1,b'x' * (1 << 20))\nPath('large').write_bytes(b'x' * (16 << 20))")
@@ -474,6 +543,12 @@ for index, value in enumerate(forms):
             ("return {'value': value}", "return None", 'test_computation_values_and_private_copy'),
             ("'\\ufffd' * (error.end - error.start)", "'\\ufffd'", 'test_utf8_head_replaces_each_bad_byte'),
             ("sha.update(masked(pending, canary))", "sha.update(pending)", 'test_file_masking_across_chunks_and_scan_bound'),
+            ("refusal_calls.setdefault(group, []).append(shared)", "shared = ('refusal',) + group; refusal_calls.setdefault(group, []).append(shared)", 'test_refusal_distinct_calls_start_from_seed'),
+            ("refusal_read.add(group)", "pass", 'test_refusal_distinct_calls_start_from_seed'),
+            ("group += (canonical(key['words']),)", "pass", 'test_refusal_multiple_read_backs_and_baselines'),
+            ("earlier = refusal_calls.get(group, [])", "earlier = refusal_calls.pop(group, [])", 'test_refusal_multiple_read_backs_and_baselines'),
+            ("if not earlier:", "if False:", 'test_refusal_orphan_read_back_is_refused'),
+            ("if len(earlier) != 1:", "if False:", 'test_refusal_ambiguous_read_back_is_refused'),
             ("'read_refused': 'unconfirmed'", "'read_refused': 'read_refused'", 'test_refusal_read_backs_share_homes_and_report_no_changes'),
             ("if path.stat().st_atime_ns == before:", "if False:", 'test_calibration_and_planted_replacement'),
             ("            calibrate(root)", "            pass", 'test_calibration_and_planted_replacement'),

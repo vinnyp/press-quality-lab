@@ -640,6 +640,10 @@ def differences(old, new, path='$'):
         yield path + ': value differs'
 
 
+class RefusalOrderError(ValueError):
+    """A plan cannot identify the call a refusal read-back follows."""
+
+
 def record(form, plan, seed, output, source=None, source_sha256=None, computation_root=None):
     if not re.fullmatch('[a-z0-9][a-z0-9_-]*', form):
         raise ValueError('invalid form name')
@@ -698,6 +702,8 @@ def record(form, plan, seed, output, source=None, source_sha256=None, computatio
                 copy.chmod(0o700)
                 computations[args[0]] = (copy, digest(data))
         homes, invocations, captured = {}, [], {}
+        refusal_calls = {}
+        refusal_read = set()
         if any(c['key']['home'] == 'planted' for c in calls):
             calibrate(root)
         for index, call in enumerate(calls):
@@ -716,7 +722,22 @@ def record(form, plan, seed, output, source=None, source_sha256=None, computatio
             if 'refusal' in key:
                 refusal = key['refusal']
                 role = {'read_refused': 'unconfirmed', 'read_confirmed': 'confirmed', 'read_repeat': 'read_last'}.get(refusal['role'], refusal['role'])
-                shared = ('refusal', canonical(refusal['command']), canonical(refusal['env']), role)
+                group = (canonical(refusal['command']), canonical(refusal['env']), role)
+                if role == 'read_last':
+                    group += (canonical(key['words']),)
+                if refusal['role'] in ('read_refused', 'read_confirmed', 'read_repeat'):
+                    earlier = refusal_calls.get(group, [])
+                    if not earlier:
+                        raise RefusalOrderError('refusal read-back has no matching earlier call')
+                    if len(earlier) != 1:
+                        raise RefusalOrderError('ambiguous refusal read-back: multiple earlier calls')
+                    shared = earlier[0]
+                    refusal_read.add(group)
+                else:
+                    if group in refusal_read:
+                        refusal_calls[group] = []
+                        refusal_read.remove(group)
+                    refusal_calls.setdefault(group, []).append(shared)
             if shared not in homes:
                 home = root / ('home-' + str(index))
                 home.mkdir(mode=0o700)
@@ -755,6 +776,9 @@ def main():
     args = parser.parse_args()
     try:
         return record(args.form, load(args.plan), args.seed, args.output, args.source, args.source_sha256, args.computation_root)
+    except RefusalOrderError as error:
+        print('recording refused: ' + str(error), file=sys.stderr)
+        return 1
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         # Do not include tool stderr, an executable's argv or a temporary path.
         print('recording refused: invalid input, run, build, or private text', file=sys.stderr)
