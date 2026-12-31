@@ -160,9 +160,6 @@ github.com/vinnyp/press-quality-lab/internal/gateway
 github.com/vinnyp/press-quality-lab/internal/relaywire
 github.com/vinnyp/press-quality-lab/internal/livecapture
 github.com/vinnyp/press-quality-lab/internal/recording
-github.com/vinnyp/press-quality-lab/internal/kitpath
-github.com/vinnyp/press-quality-lab/named
-github.com/vinnyp/press-quality-lab/internal/standing
 compress/flate
 hash/adler32
 compress/zlib

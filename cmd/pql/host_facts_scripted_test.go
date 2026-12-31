@@ -55,7 +55,7 @@ func TestScriptedHostFileFacts(t *testing.T) {
 	d.Result = &result
 	code, err := grade.Run(grade.Options{SubjectFile: subject, Scope: []string{"conformance"}, Scripted: true}, d, io.Discard)
 	h := result.Host
-	if err != nil || code == 70 || h.Kind != "macos" || h.OperatingSystem != "darwin" || h.OSVersion == nil || *h.OSVersion != "X-test.1" || h.OSBuild == nil || *h.OSBuild != "TEST1" || h.Arch == nil || *h.Arch != "arm64" || result.Standing.BinaryCommit != commit {
+	if err != nil || code == 70 || h.Kind != "macos" || h.OperatingSystem != "darwin" || h.OSVersion == nil || *h.OSVersion != "X-test.1" || h.OSBuild == nil || *h.OSBuild != "TEST1" || h.Arch == nil || *h.Arch != "arm64" || result.Host.BinaryCommit != commit {
 		t.Fatalf("%d host %+v result %+v error %v", code, h, result, err)
 	}
 

@@ -7,9 +7,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
 	"github.com/vinnyp/press-quality-lab/internal/recording"
-	"github.com/vinnyp/press-quality-lab/internal/standing"
 	"github.com/vinnyp/press-quality-lab/internal/store"
-	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 	"github.com/vinnyp/press-quality-lab/internal/unconfined"
 	"io"
@@ -80,16 +78,6 @@ var collectionDependencies = func(o commandOptions) grade.Dependencies {
 	d := grade.Dependencies{ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder}
 	d.Source = func(p grade.Planned, w *throwaway.Workspace) (source observe.Source, close func() error, err error) {
 		return buildGradeSource(o, p, w, d.Builder)
-	}
-	if useNamedStanding(o) {
-		list, listErr := standing.Parse(selectedNamedList())
-		d.WithdrawalNote = func(doc strictjson.Object) []string { return baselineWithdrawal(list, doc) }
-		d.Standing = func() (func(grade.Host, observe.Controls) grade.Standing, error) {
-			if listErr != nil {
-				return nil, listErr
-			}
-			return standingDecision(list), nil
-		}
 	}
 	prepareGradeDependencies(o, &d)
 	prepareLiveDependencies(o, &d)

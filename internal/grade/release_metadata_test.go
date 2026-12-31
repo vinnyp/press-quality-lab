@@ -75,18 +75,17 @@ func TestNoComparisonStanding(t *testing.T) {
 	o.Scope = []string{"steering"}
 	var result Result
 	d.Result = &result
-	d.WithdrawalNote = func(strictjson.Object) []string { t.Fatal("withdrawal queried without comparison"); return nil }
 	var out bytes.Buffer
 	if code, err := Run(o, d, &out); err != nil || code == 70 {
 		t.Fatal(code, err)
 	}
-	if result.Report()["baseline_standing"] != nil || len(result.WithdrawalNote) != 0 || strings.Contains(out.String(), "Baseline:") || strings.Contains(out.String(), "promotions since withdrawn") {
+	if result.Report()["baseline_standing"] != nil || strings.Contains(out.String(), "Baseline:") || strings.Contains(out.String(), "promotions since withdrawn") {
 		t.Fatal(result, out.String())
 	}
 }
 
 func TestGateFactsSurviveCollectionError(t *testing.T) {
-	// QR3/QE23: a collector fault or interrupt preserves a completed gate.
+	// QR1/QE23: a collector fault or interrupt preserves completed host/control facts.
 	for _, name := range []string{"Error", "Interrupt"} {
 		t.Run(name, func(t *testing.T) {
 			o, d, _ := fixture(t)
@@ -109,23 +108,13 @@ func TestGateFactsSurviveCollectionError(t *testing.T) {
 				}
 				return nil, errors.New("injected collection fault")
 			}
-			d.Standing = func() (func(Host, observe.Controls) Standing, error) {
-				return func(_ Host, c observe.Controls) Standing {
-					s := Standing{Standing: "flagged"}
-					if !c.GatePassed() {
-						v := "self_test_failed"
-						s.Cause = &v
-					}
-					return s
-				}, nil
-			}
 			var result Result
 			d.Result = &result
 			if code, err := Run(o, d, io.Discard); code != 70 || err == nil {
 				t.Fatal(code, err)
 			}
-			if result.Standing.Cause != nil {
-				t.Fatal(*result.Standing.Cause)
+			if result.Standing.Standing != "none" || result.Standing.Cause != nil || !result.Host.SubjectVariant.Applied || !result.Host.ComputationVariant.Applied {
+				t.Fatalf("lost host/control facts: %+v", result)
 			}
 		})
 	}

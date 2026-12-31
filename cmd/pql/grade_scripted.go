@@ -24,8 +24,6 @@ var liveTerminalCheck = liveTerminal
 
 func liveApprovalTerminal(f *os.File) bool { return liveTerminalCheck(f) }
 
-func useNamedStanding(commandOptions) bool { return true }
-
 func addTestEntryFlags(command *cobra.Command, options *commandOptions) {
 	command.Flags().StringVar(&options.NamedList, "named-list", "", "Named list override (refused)")
 	command.Flags().StringVar(&options.Verifier, "verifier", "real", "Network verifier")
@@ -143,8 +141,6 @@ func prepareGradeDependencies(o commandOptions, d *grade.Dependencies) {
 		return source, nil, nil
 	}
 }
-
-func selectedNamedList() []byte { return scripted.NamedListBytes() }
 
 func newSteeringAgent(data []byte) (steeringAgentDescription, error) {
 	s, err := scripted.ReadAgentScriptBytes(data)

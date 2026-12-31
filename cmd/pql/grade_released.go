@@ -6,7 +6,6 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
-	"github.com/vinnyp/press-quality-lab/named"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -32,7 +31,3 @@ func prepareGradeDependencies(o commandOptions, d *grade.Dependencies) {
 		d.OfflineApproval = func(p grade.Planned) error { return approveOffline(o, p) }
 	}
 }
-
-func useNamedStanding(o commandOptions) bool { return o.Mode == "live" || o.Mode == "replay" }
-
-func selectedNamedList() []byte { return named.Bytes() }

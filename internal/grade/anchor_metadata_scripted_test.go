@@ -115,7 +115,7 @@ func TestAnchorPublishedStanding(t *testing.T) {
 				if stage != "Refused" && (code != 70 || err == nil) {
 					t.Fatal(code, err)
 				}
-				if result.BaselineStanding != "" || result.Report()["baseline_standing"] != nil || len(result.WithdrawalNote) != 0 || strings.Contains(out.String(), "Baseline:") {
+				if result.BaselineStanding != "" || result.Report()["baseline_standing"] != nil || strings.Contains(out.String(), "Baseline:") {
 					t.Fatal(result, out.String())
 				}
 				// Verify no replacement baseline was published; the deliberate obstruction is a directory.

@@ -90,16 +90,13 @@ type Dependencies struct {
 	approvalNonce    string
 	ReadReplay       func(string, string, string) (*ReplaySet, error)
 	ReplaySetRemoved func(string) (bool, error)
-	// Standing prepares the immutable list before subject processing.
-	Standing     func() (func(Host, observe.Controls) Standing, error)
-	BinaryCommit func() string
-	// Prepare reads scripted inputs before the named list and subject (QE23).
-	Prepare        func() (func() error, error)
-	Result         *Result
-	WithdrawalNote func(strictjson.Object) []string
-	CollectorWait  time.Duration // Zero uses the five-second production bound.
-	EndGroups      func(*throwaway.Workspace, io.Writer) error
-	Remove         func(*throwaway.Workspace) error
+	BinaryCommit     func() string
+	// Prepare reads scripted inputs before the subject (QE23).
+	Prepare       func() (func() error, error)
+	Result        *Result
+	CollectorWait time.Duration // Zero uses the five-second production bound.
+	EndGroups     func(*throwaway.Workspace, io.Writer) error
+	Remove        func(*throwaway.Workspace) error
 	// Workspace is constructed after root refusal, inside the exit funnel.
 	Workspace func() (*throwaway.Workspace, error)
 	Host      func() (Host, error)
@@ -508,20 +505,6 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	if o.NamedListSet {
 		return 2, failure(2, "QR6", "named list override refused")
 	}
-	computeStanding := func(h Host, _ observe.Controls) Standing {
-		commit := h.BinaryCommit
-		if commit == "" {
-			commit = "unknown"
-		}
-		return Standing{Standing: "flagged", List: ListIdentity{"1", fmt.Sprintf("%x", sha256.Sum256([]byte("{\"format_version\":\"1\"}\n")))}, BinaryCommit: commit, Promotions: []PromotionRef{}}
-	}
-	var listErr error
-	if d.Standing != nil {
-		computeStanding, listErr = d.Standing()
-	}
-	if listErr != nil {
-		return 70, failure(70, "QR6", listErr.Error())
-	}
 	workspace, err = d.Workspace()
 	if err != nil {
 		return 70, err
@@ -728,10 +711,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		hostValue.BinaryCommit = d.BinaryCommit()
 	}
 	host := hostValue.recordFields()
-	result = Result{Rules: result.Rules, Offline: result.Offline, ForeignBaseline: result.ForeignBaseline, Listed: result.Listed, Mode: "offline", Host: hostValue, Standing: computeStanding(hostValue, observe.Controls{})}
+	result = Result{Rules: result.Rules, Offline: result.Offline, ForeignBaseline: result.ForeignBaseline, Listed: result.Listed, Mode: "offline", Host: hostValue, Standing: Standing{Standing: "none"}}
 	if o.Mode.IsLive() {
 		result.Mode = gradeMode(o.Mode)
-		result.Standing = Standing{Standing: "none"}
 	}
 	if o.Mode == plan.ReplayMode && replayReadErr != nil {
 		return 2, failure(2, "QL55", "recording_unreadable")
@@ -911,10 +893,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 		live := result.Live
 		recovery := result.recovery
-		result = Result{Rules: result.Rules, Offline: result.Offline, ForeignBaseline: result.ForeignBaseline, Listed: listedFacts(p, o.Mode, s, checks, d.Masker), Steering: result.Steering, recovery: recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
-		if o.Mode.IsLive() {
-			result.Standing.Standing = "none"
-		}
+		result = Result{Rules: result.Rules, Offline: result.Offline, ForeignBaseline: result.ForeignBaseline, Listed: listedFacts(p, o.Mode, s, checks, d.Masker), Steering: result.Steering, recovery: recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: Standing{Standing: "none"}}
 		results := map[string]record.Resolution{}
 		for _, ch := range checks {
 			resolution, resolutionErr := checkResolution(ch, d.Masker)
@@ -971,16 +950,9 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if err != nil {
 			return 70, err
 		}
-		result = Result{Rules: result.Rules, Offline: result.Offline, ForeignBaseline: result.ForeignBaseline, Listed: result.Listed, Steering: result.Steering, recovery: result.recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: computeStanding(hostValue, controls)}
-		if o.Mode.IsLive() {
-			result.Standing.Standing = "none"
-		}
-		result.WithdrawalNote = []string{}
+		result = Result{Rules: result.Rules, Offline: result.Offline, ForeignBaseline: result.ForeignBaseline, Listed: result.Listed, Steering: result.Steering, recovery: result.recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: Standing{Standing: "none"}}
 		if chosen != nil && !o.Anchor && subjectObject(output["comparison"])["result"] != nil && subjectObject(output["comparison"])["result"] != "none" {
 			result.BaselineStanding = baselineStanding(chosen)
-			if d.WithdrawalNote != nil {
-				result.WithdrawalNote = d.WithdrawalNote(chosen)
-			}
 		}
 		if finishRecording != nil {
 			complete := subjectObject(result.Live["summary"])["complete"] == true && !collectionFault && output["outcome"] != "rejected"
@@ -1093,9 +1065,6 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			fault("baseline publication failed", publishErr)
 			if baselineInUse {
 				result.BaselineStanding = baselineStanding(preparedDoc)
-				if d.WithdrawalNote != nil {
-					result.WithdrawalNote = d.WithdrawalNote(preparedDoc)
-				}
 			}
 		}
 		if len(writeFaults) > 0 {
@@ -1319,7 +1288,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 			result.Host = hostValue
 			if !o.Mode.IsLive() {
-				result.Standing = computeStanding(hostValue, controls)
+				result.Standing = Standing{Standing: "none"}
 			}
 		}
 	}

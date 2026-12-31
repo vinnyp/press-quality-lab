@@ -60,6 +60,9 @@ func TestRejectedJSONReport(t *testing.T) {
 			if err != nil {
 				t.Fatal(err, diagnostic.String())
 			}
+			if !strings.HasSuffix(diagnostic.String(), "\n") {
+				t.Fatal("report lacks terminal newline")
+			}
 			reportSchema(t, report)
 			wantMode := "not_determined"
 			if (row.name == "NamedList" && newCollectionCommand("grade").Flags().Lookup("named-list") != nil) || (row.name == "UnknownVerifier" && newCollectionCommand("grade").Flags().Lookup("verifier") != nil) {
