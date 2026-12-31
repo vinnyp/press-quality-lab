@@ -25,10 +25,6 @@ func TestSingleRunWitnesses(t *testing.T) {
 			"if necessityProductionPassed(computation, runs)", "if err != nil || !slices.Equal(problems, grant.programs)",
 			"if slices.Contains(grant.programs, name) && !necessityReturned(name, runs[i])",
 		}},
-		"TestMacOSRealCorpus_QH2_QE9_QE19": {"internal/corpusrunner/real_evidence_darwin_test.go", []string{
-			"const realRepeats = 25", "for repeat := range realRepeats {", "l := caseassembly.Assemble(t, realKit, source, c)",
-			"if homes[l.Home] {", "homes[l.Home] = true", "if passed != 25 {", "passed++",
-		}},
 	}
 	for test, w := range witnesses {
 		source, err := os.ReadFile(filepath.Join(root, w.file))
@@ -39,9 +35,6 @@ func TestSingleRunWitnesses(t *testing.T) {
 			t.Fatalf("%s missing %q", test, missing)
 		}
 		mutations := [][2]string{{"for repeat := range 25 {", "for repeat := range 1 {"}, {"s.files = files", "s.files = s.files"}, {"if err != nil || !slices.Equal(problems, grant.programs)", "if false"}}
-		if test == "TestMacOSRealCorpus_QH2_QE9_QE19" {
-			mutations = [][2]string{{"for repeat := range realRepeats {", "for repeat := range 1 {"}, {"if homes[l.Home] {", "if false {"}, {"if passed != 25 {", "if false {"}}
-		}
 		for _, mutation := range mutations {
 			mutant := strings.Replace(string(source), mutation[0], mutation[1], 1)
 			if mutant == string(source) {

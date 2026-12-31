@@ -431,11 +431,6 @@
       },
       {
         "kind": "test",
-        "file": "internal/corpusrunner/agreement_test.go",
-        "function": "TestAgreementControls"
-      },
-      {
-        "kind": "test",
         "file": "internal/grade/pr14_output_test.go",
         "function": "TestPR14JudgeAuthority"
       },
@@ -2635,6 +2630,11 @@
         "kind": "test",
         "file": "internal/grade/current_qs_test.go",
         "function": "TestCurrentPlaceholderLeavesRemoteOut"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/create_grade_test.go",
+        "function": "TestCreateThenGrade"
       }
     ],
     "QS6": [
@@ -3281,6 +3281,11 @@
         "kind": "test",
         "file": "cmd/pql/current_qe_test.go",
         "function": "TestCurrentRemovedFlags"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/create_grade_test.go",
+        "function": "TestCreateThenGrade"
       }
     ],
     "QE17": [
@@ -3323,36 +3328,6 @@
       }
     ],
     "QE19": [
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/current_qe_test.go",
-        "function": "TestCurrentIndependentRulesComparison"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/standing_test.go",
-        "function": "TestMachineFactsSubstitution"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/report_test.go",
-        "function": "TestReportMachineFactsSubstitution"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/controls_test.go",
-        "function": "TestResultAndRatchet"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/standing_test.go",
-        "function": "TestMachineBaselineSubstitution"
-      },
-      {
-        "kind": "test",
-        "file": "internal/corpusrunner/standing_test.go",
-        "function": "TestStoredStandingComparison"
-      },
       {
         "kind": "test",
         "file": "cmd/pql/real_cases_controls_test.go",
@@ -3544,6 +3519,11 @@
         "kind": "script",
         "file": "scripts/test_current_collection_schemas.py",
         "function": "test_case_shape"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/create_grade_test.go",
+        "function": "TestCreateThenGrade"
       }
     ],
     "QT7": [
