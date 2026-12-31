@@ -233,6 +233,7 @@ func TestOfflineSourceCopyDigest(t *testing.T) {
 	}
 }
 func TestOfflineSourceReadCalibration(t *testing.T) {
+	// QH26: a stationary read calibration is retained and measured once per grade.
 	s, _, _ := offlineTestSource(t, "exit 0", "")
 	calls := 0
 	s.readCalibration = func() (bool, error) { calls++; return false, nil }

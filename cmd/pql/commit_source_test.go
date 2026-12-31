@@ -11,7 +11,7 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
-	"github.com/vinnyp/press-quality-lab/internal/standing"
+	"github.com/vinnyp/press-quality-lab/internal/ruleset"
 	"github.com/vinnyp/press-quality-lab/internal/store"
 	"github.com/vinnyp/press-quality-lab/internal/throwaway"
 )
@@ -24,7 +24,7 @@ func TestReleasedCommitThroughRun(t *testing.T) {
 	}
 	want := "unknown"
 	if info, ok := debug.ReadBuildInfo(); ok {
-		want = standing.BinaryCommit(*info)
+		want = ruleset.BinaryCommit(*info)
 	}
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, "bin"), 0700); err != nil {

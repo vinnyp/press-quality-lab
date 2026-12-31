@@ -5,16 +5,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/standing"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
-	"runtime/debug"
 )
-
-func binaryCommit() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return "unknown"
-	}
-	return standing.BinaryCommit(*info)
-}
 
 func standingDecision(list standing.List) func(grade.Host, observe.Controls) grade.Standing {
 	return func(h grade.Host, c observe.Controls) grade.Standing {

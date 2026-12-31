@@ -18,8 +18,10 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/gatewaywire"
 )
 
+const hiddenPrefix = "__pql_"
+
 func hidden(args []string) (int, bool) {
-	if len(args) == 0 || !strings.HasPrefix(args[0], confine.HiddenPrefix) {
+	if len(args) == 0 || !strings.HasPrefix(args[0], hiddenPrefix) {
 		return 0, false
 	}
 	if args[0] == "__pql_gateway" {
@@ -38,7 +40,7 @@ func hidden(args []string) (int, bool) {
 	}
 	// The release binary exposes its own privacy settings so process tests can
 	// verify the protection applied at entry, before command dispatch.
-	if args[0] == confine.HiddenPrefix+"privacy" {
+	if args[0] == hiddenPrefix+"privacy" {
 		if len(args) != 1 {
 			return exitUsage, true
 		}
@@ -52,7 +54,7 @@ func hidden(args []string) (int, bool) {
 		}
 		return 0, true
 	}
-	if strings.TrimPrefix(args[0], confine.HiddenPrefix) == "census" {
+	if strings.TrimPrefix(args[0], hiddenPrefix) == "census" {
 		if len(args) != 2 || !confine.ValidCensusOperation(args[1]) {
 			return exitUsage, true
 		}

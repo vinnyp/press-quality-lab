@@ -369,7 +369,7 @@ func ledgerProblemsWithPolicy(root, cases string, rules map[string]bool, mapping
 		}
 		if gr15[id] && !pending[id] {
 			kind := "macos_evidence"
-			if portable && (id == "QH12" || id == "QH13" || id == "QE18") {
+			if portable && (id == "QH12" || id == "QH13" || id == "QH23" || id == "QE18") {
 				kind = "test"
 			}
 			evidence := false
@@ -762,10 +762,10 @@ func TestSteeringLedgerRules(t *testing.T) {
 	}
 }
 
-// QH12 QH13: portable current proofs do not relax the sealed evidence policy.
+// QH12 QH13 QH23: portable current proofs do not relax the sealed evidence policy.
 func TestCurrentPortableProofPolicy(t *testing.T) {
 	root := t.TempDir()
-	for _, id := range []string{"QH12", "QH13"} {
+	for _, id := range []string{"QH12", "QH13", "QH23"} {
 		source := "package fixture\nimport \"testing\"\n// " + id + "\nfunc TestProof(t *testing.T) {}\n"
 		if err := os.WriteFile(filepath.Join(root, "proof_test.go"), []byte(source), 0600); err != nil {
 			t.Fatal(err)

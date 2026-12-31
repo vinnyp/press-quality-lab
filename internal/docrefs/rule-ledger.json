@@ -509,6 +509,21 @@
         "kind": "macos_evidence",
         "file": "internal/confine/controls_evidence_darwin_test.go",
         "function": "TestMacOSCalibrationErrorClearsRead"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_source_test.go",
+        "function": "TestOfflineSourceReadCalibration"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/offline_faults_test.go",
+        "function": "TestOfflineFaults"
+      },
+      {
+        "kind": "test",
+        "file": "internal/throwaway/read_calibration_test.go",
+        "function": "TestPortableReadCalibration"
       }
     ],
     "QH25": [
@@ -3337,6 +3352,16 @@
         "kind": "test",
         "file": "internal/corpusrunner/standing_test.go",
         "function": "TestStoredStandingComparison"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/real_cases_controls_test.go",
+        "function": "TestRealCasesComparisonControls"
+      },
+      {
+        "kind": "test",
+        "file": "cmd/pql/real_cases_test.go",
+        "function": "TestRealCases"
       }
     ],
     "QE23": [

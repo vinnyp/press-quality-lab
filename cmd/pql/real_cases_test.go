@@ -1041,6 +1041,7 @@ func realCaseCompare(t *testing.T, c realCaseDocument, kit string, l realCaseLay
 
 // QT7: released CLI, released source, exact calls and independent disk inventory.
 func TestRealCases(t *testing.T) {
+	// QE19: compare every selected case against its independent expected artifacts.
 	start := time.Now()
 	root := kitpath.Resolve(".", ".")
 	kit := filepath.Join(root, "docs/specs/conformance")
