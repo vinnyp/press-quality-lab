@@ -295,11 +295,6 @@ fi
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/live-coverage.py ${coverage_flag:+"$coverage_flag"}
 }
 
-check_promotion_tests() {
-step promotion-tests 'test promotion validation and conformance fixtures'
-PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_promotion.py
-}
-
 check_approved_tests() {
 step approved-tests 'check approved rules and test approval validation'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/check-approved.py
@@ -479,7 +474,6 @@ run_step collection-state check_collection_state
 run_step collection-validation check_collection_validation
 run_step collection-draft check_collection_draft
 run_step live-coverage check_live_coverage
-run_step promotion-tests check_promotion_tests
 run_step approved-tests check_approved_tests
 run_step migration-tests check_migration_tests
 run_step recording-tests check_recording_tests

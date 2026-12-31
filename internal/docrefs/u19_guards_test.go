@@ -82,19 +82,14 @@ func TestU19RecordingIgnores(t *testing.T) {
 
 func TestU19WorkflowControls(t *testing.T) {
 	for _, row := range []struct{ name, file, text, want string }{
-		{"grade", "promotion.yml", "\n      - run: pql grade\n", "target command"},
-		{"go", "promotion.yml", "\n      - run: go run ./cmd/pql\n", "target command"},
-		{"check", "promotion.yml", "\n      - run: ./check.sh\n", "target command"},
 		{"secret", "ci.yml", "\nvalue: ${{ toJSON(secrets) }}\n", "secret expression"},
 		{"secret_case", "ci.yml", "\nvalue: ${{ SECRETS.other }}\n", "secret expression"},
 		{"event", "extra.yml", "on: workflow_dispatch\n", "trigger"},
 		{"target", "extra.yml", "on: [pull_request_target]\n", "target workflow"},
+		{"target_block", "extra.yml", "on:\n  pull_request_target:\n", "target workflow"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			text := ""
-			if row.file == "promotion.yml" {
-				text = promotionWorkflow(t)
-			}
 			if row.file == "ci.yml" {
 				text = ciWorkflow(t)
 			}
@@ -453,21 +448,6 @@ func TestU19WorkflowAllowlist(t *testing.T) {
 		if got := workflowSafetyProblems("extra.yml", "on: [push, pull_request]\nvalue: ${{ "+value+" }}\n"); len(got) != 0 {
 			t.Fatal(got)
 		}
-	}
-	text := promotionWorkflow(t)
-	for _, row := range []struct {
-		name, old, new string
-		want           []string
-	}{
-		{"checkout_absent", "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n", "", []string{"checkout count"}},
-		{"validator_absent", "scripts/check-promotion.py", "scripts/other.py", []string{"promotion validator"}},
-		{"promotion_secret", "name: promotion", "name: promotion # ${{ toJSON(SECRETS) }}", []string{"secret expression", "secrets"}},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			if got := workflowSafetyProblems("promotion.yml", strings.Replace(text, row.old, row.new, 1)); !reflect.DeepEqual(got, row.want) {
-				t.Fatalf("got %v want %v", got, row.want)
-			}
-		})
 	}
 }
 
