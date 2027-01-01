@@ -106,7 +106,6 @@ step errcheck errcheck -blank -asserts ./...
 # 1200 s on slower ones.
 step test go test -count=1 -timeout=30m ./...
 
-# KTD7's one-grant renderer is available only with necessity_test.
 # Keep readonly in every variant; never inherit a caller's tags or cgo setting.
 export CGO_ENABLED=0
 for tags in scripted necessity_test scripted,necessity_test; do

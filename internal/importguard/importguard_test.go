@@ -23,7 +23,7 @@ import (
 
 const module = "github.com/vinnyp/press-quality-lab"
 
-// necessity_test is KTD7's test-only renderer tag. Evidence is compiled, never run.
+// Keep the collection test variants. Evidence is compiled, never run.
 var tagSets = []string{"", "scripted", "necessity_test", "scripted,necessity_test", "macos_evidence", "scripted,macos_evidence", "necessity_test,macos_evidence", "scripted,necessity_test,macos_evidence"}
 
 type listedPackage struct {
@@ -65,6 +65,9 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 	}
 	for _, p := range packages {
 		name := packageName(p.ImportPath)
+		if name == module+"/internal/confine" || strings.HasPrefix(name, module+"/internal/confine/") || name == module+"/internal/confine.test" || name == module+"/internal/confine_test" {
+			problems = append(problems, name+": retired package")
+		}
 		if !strings.HasPrefix(name, module+"/") {
 			continue
 		}
@@ -84,24 +87,21 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 		for _, raw := range append(append([]string(nil), p.Imports...), p.Deps...) {
 			dep := packageName(raw)
 			d := strings.TrimPrefix(dep, module+"/internal/")
-			if local == "steering" && slices.Contains([]string{"mcp", "gateway", "relay", "relaywire", "unconfined", "confine"}, d) {
+			if local == "steering" && slices.Contains([]string{"mcp", "gateway", "relay", "relaywire", "unconfined"}, d) {
 				problems = append(problems, name+": forbidden steering dependency "+dep)
 			}
 			if local == "agent" && !standard[dep] {
 				problems = append(problems, name+": nonstandard agent dependency "+dep)
 			}
-			if local == "gateway" && slices.Contains([]string{"unconfined", "relay", "confine", "judge", "store"}, d) {
+			if local == "gateway" && slices.Contains([]string{"unconfined", "relay", "judge", "store"}, d) {
 				problems = append(problems, name+": forbidden gateway dependency "+dep)
 			}
 			if local == "gatewaywire" && strings.HasPrefix(dep, module+"/") && dep != module+"/internal/strictjson" {
 				problems = append(problems, name+": forbidden gatewaywire dependency "+dep)
 			}
-			if (slices.Contains([]string{"confine", "grade", "decide", "collect", "observe"}, local) && slices.Contains(footprint, d)) ||
+			if (slices.Contains([]string{"grade", "decide", "collect", "observe"}, local) && slices.Contains(footprint, d)) ||
 				(slices.Contains(footprint, local) && slices.Contains([]string{"judge", "store"}, d)) {
 				problems = append(problems, name+": forbidden footprint dependency "+dep)
-			}
-			if name == module+"/cmd/pql" && dep == module+"/internal/confine" {
-				problems = append(problems, name+": forbidden confinement dependency")
 			}
 			if name == module+"/cmd/pql" && dep == module+"/internal/relay" {
 				problems = append(problems, name+": forbidden relay dependency")
@@ -116,15 +116,12 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 			if p.ImportPath == name && !strings.HasSuffix(name, ".test") && !strings.HasSuffix(name, "_test") && dep == module+"/internal/fakeapi" {
 				problems = append(problems, name+": production fakeapi dependency")
 			}
-			if (local == "confine" || (name == module+"/cmd/pql" && target == "darwin")) && slices.Contains([]string{"crypto/tls", "crypto/x509", "net/http"}, dep) {
+			if (name == module+"/cmd/pql" && target == "darwin") && slices.Contains([]string{"crypto/tls", "crypto/x509", "net/http"}, dep) {
 				problems = append(problems, name+": forbidden TLS dependency "+dep)
 			}
 		}
 		for _, raw := range p.Imports {
 			dep := packageName(raw)
-			if name == module+"/internal/confine" && (dep == "net" || dep == "os/exec") {
-				problems = append(problems, name+": forbidden spawn dependency "+dep)
-			}
 			if strings.HasPrefix(dep, "github.com/spf13/") && !strings.HasPrefix(name, module+"/cmd/") {
 				problems = append(problems, name+": Cobra outside cmd")
 			}
@@ -137,16 +134,13 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 			// go list -test also emits augmented packages whose Imports and
 			// Deps include test files. Only the original package selects the
 			// binary's source; all other rules still inspect test variants.
-			if p.ImportPath == name && (dep == module+"/internal/scripted" || dep == module+"/internal/confine" || dep == module+"/internal/unconfined") && name != module+"/cmd/pql" && name != dep && name != dep+".test" && !strings.HasSuffix(name, "_test") {
+			if p.ImportPath == name && (dep == module+"/internal/scripted" || dep == module+"/internal/unconfined") && name != module+"/cmd/pql" && name != dep && name != dep+".test" && !strings.HasSuffix(name, "_test") {
 				problems = append(problems, name+": source selected outside cmd/pql")
 			}
 		}
 		for _, dep := range p.Deps {
 			if slices.Contains(p.Imports, dep) {
 				continue
-			}
-			if name == module+"/internal/confine" && (dep == "net" || dep == "os/exec") {
-				problems = append(problems, name+": forbidden spawn dependency "+dep)
 			}
 			if name == module+"/internal/collect" && (dep == module+"/internal/store" || dep == module+"/internal/judge") {
 				problems = append(problems, name+": forbidden dependency "+dep)
@@ -264,8 +258,7 @@ func TestCommandDependencies(t *testing.T) {
 			if !dependencyListMatches(want, plain) {
 				t.Error("darwin dependency list changed; review and update the dependency inventory")
 			}
-			confined := append(append([]string(nil), plain...), strings.Fields(string(goOutput(t, root, target, "", "0", "list", "-deps", "./internal/confine")))...)
-			if got := forbiddenDependencies(confined); len(got) != 0 {
+			if got := forbiddenDependencies(plain); len(got) != 0 {
 				t.Errorf("forbidden darwin dependencies: %v", got)
 			}
 		}
@@ -410,7 +403,7 @@ func sourceProblems(root string) ([]string, error) {
 			if dep == "C" {
 				problems = append(problems, filepath.ToSlash(rel)+": import C")
 			}
-			if dep == module+"/internal/scripted" || dep == module+"/internal/confine" {
+			if dep == module+"/internal/scripted" {
 				selects = true
 			}
 		}
@@ -441,14 +434,10 @@ func TestDependencyClassifier(t *testing.T) {
 		name, json, target string
 		want               []string
 	}{
-		{"transitive spawn", `{"ImportPath":"` + module + `/internal/confine","Deps":["os/exec","net"]}`, "darwin", []string{module + "/internal/confine: forbidden spawn dependency net", module + "/internal/confine: forbidden spawn dependency os/exec"}},
 		{"transitive collect", `{"ImportPath":"` + module + `/internal/collect","Deps":["` + module + `/internal/judge","` + module + `/internal/store"]}`, "darwin", []string{module + "/internal/collect: forbidden dependency " + module + "/internal/judge", module + "/internal/collect: forbidden dependency " + module + "/internal/store"}},
 		{"pflag", `{"ImportPath":"` + module + `/internal/a","Imports":["github.com/spf13/pflag"]}`, "darwin", []string{module + "/internal/a: Cobra outside cmd"}},
 		{"transitive pflag", `{"ImportPath":"` + module + `/internal/a","Deps":["github.com/spf13/pflag"]}`, "darwin", []string{module + "/internal/a: transitive Cobra outside cmd"}},
 		{"clean command", `{"ImportPath":"` + module + `/cmd/pql","Imports":["github.com/spf13/cobra"]}`, "linux", nil},
-		{"spawn exec", `{"ImportPath":"` + module + `/internal/confine","Imports":["os/exec"]}`, "darwin", []string{module + "/internal/confine: forbidden spawn dependency os/exec"}},
-		{"spawn net", `{"ImportPath":"` + module + `/internal/confine","Imports":["net"]}`, "darwin", []string{module + "/internal/confine: forbidden spawn dependency net"}},
-		{"darwin cobra", `{"ImportPath":"` + module + `/internal/confine","Imports":["github.com/spf13/cobra"]}`, "darwin", []string{module + "/internal/confine: Cobra outside cmd"}},
 		{"test variant cobra", `{"ImportPath":"` + module + `/internal/a [` + module + `/internal/a.test]","Imports":["github.com/spf13/cobra"]}`, "darwin", []string{module + "/internal/a: Cobra outside cmd"}},
 		{"transitive cobra", `{"ImportPath":"` + module + `/internal/a","Deps":["github.com/spf13/cobra"]}`, "linux", []string{module + "/internal/a: transitive Cobra outside cmd"}},
 		{"linux syscall", `{"ImportPath":"golang.org/x/sys/unix"}`, "linux", []string{"golang.org/x/sys/unix: x/sys outside darwin"}},
@@ -456,8 +445,7 @@ func TestDependencyClassifier(t *testing.T) {
 		{"collect store", `{"ImportPath":"` + module + `/internal/collect","Imports":["` + module + `/internal/store"]}`, "linux", []string{module + "/internal/collect: forbidden dependency " + module + "/internal/store"}},
 		{"collect judge", `{"ImportPath":"` + module + `/internal/collect","Imports":["` + module + `/internal/judge"]}`, "linux", []string{module + "/internal/collect: forbidden dependency " + module + "/internal/judge"}},
 		{"collect inputs", `{"ImportPath":"` + module + `/internal/collect","Imports":["` + module + `/internal/observe","` + module + `/internal/plan","` + module + `/internal/decide"]}`, "linux", nil},
-		{"confine test driver", `{"ImportPath":"` + module + `/internal/confine.test","Imports":["` + module + `/internal/confine"]}`, "darwin", nil},
-		{"source selection", `{"ImportPath":"` + module + `/internal/grade","Imports":["` + module + `/internal/confine"]}`, "darwin", []string{module + "/internal/grade: source selected outside cmd/pql"}},
+		{"source selection", `{"ImportPath":"` + module + `/internal/grade","Imports":["` + module + `/internal/scripted"]}`, "darwin", []string{module + "/internal/grade: source selected outside cmd/pql"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			packages, err := packagesFrom(strings.NewReader(tc.json))
@@ -558,7 +546,7 @@ func TestSourceMutations(t *testing.T) {
 			}
 			for i := 0; i < tc.files; i++ {
 				path := filepath.Join(dir, fmt.Sprintf("selector%d.go", i))
-				if err := os.WriteFile(path, []byte("package main\nimport _ \""+module+"/internal/confine\"\n"), 0600); err != nil {
+				if err := os.WriteFile(path, []byte("package main\nimport _ \""+module+"/internal/scripted\"\n"), 0600); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -630,7 +618,7 @@ func TestDependencyListMutations(t *testing.T) {
 		if got := forbiddenDependencies([]string{"fmt", dep}); !reflect.DeepEqual(got, []string{dep}) {
 			t.Fatal(got)
 		}
-		for _, name := range []string{module + "/internal/confine", module + "/cmd/pql"} {
+		for _, name := range []string{module + "/cmd/pql"} {
 			if got := dependencyProblems([]listedPackage{{ImportPath: name}}, "darwin"); len(got) != 0 {
 				t.Fatal(got)
 			}
@@ -886,48 +874,9 @@ func TestGateDarwinArchitectureControl(t *testing.T) {
 	}
 }
 
-func TestPR16HiddenSelector(t *testing.T) {
-	// KTD11: every confinement import counts as source selection.
-	for _, row := range []struct {
-		name, body string
-		want       int
-	}{
-		{"HiddenOnly", `var _ = c.Hidden`, 1},
-		{"Mixed", `var _ = c.Hidden; var _ = c.NewSource`, 1},
-		{"Builder", `var _ = c.Hidden; var _ = c.ProductionBuilder`, 1},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			root := t.TempDir()
-			dir := filepath.Join(root, "cmd/pql")
-			if err := os.MkdirAll(dir, 0700); err != nil {
-				t.Fatal(err)
-			}
-			for i := 0; i < 2; i++ {
-				if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("selector%d.go", i)), []byte("package main\nimport _ \""+module+"/internal/confine\"\n"), 0600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := os.WriteFile(filepath.Join(dir, "renamed.go"), []byte("package main\nimport c \""+module+"/internal/confine\"\n"+row.body), 0600); err != nil {
-				t.Fatal(err)
-			}
-			got, err := sourceProblems(root)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var want []string
-			if row.want == 1 {
-				want = []string{"cmd/pql: source selection in more than two files"}
-			}
-			if !reflect.DeepEqual(got, want) {
-				t.Fatalf("got %v want %v", got, want)
-			}
-		})
-	}
-}
-
 // Each row changes only the dependency named by its rule, beside a clean control.
 func TestFootprintDependencyRules(t *testing.T) {
-	for _, source := range []string{"confine", "grade", "decide", "collect", "observe", "relay", "relaywire", "recording", "mcp", "unconfined"} {
+	for _, source := range []string{"grade", "decide", "collect", "observe", "relay", "relaywire", "recording", "mcp", "unconfined"} {
 		targets := []string{"relay", "relaywire", "recording", "mcp", "unconfined"}
 		if slices.Contains([]string{"relay", "relaywire", "recording", "mcp", "unconfined"}, source) {
 			targets = []string{"judge", "store"}
@@ -959,12 +908,12 @@ func TestFootprintDependencyRules(t *testing.T) {
 		}
 	}
 	for _, target := range []string{"crypto/tls", "crypto/x509", "net/http"} {
-		p := listedPackage{ImportPath: module + "/internal/confine"}
+		p := listedPackage{ImportPath: module + "/cmd/pql"}
 		if got := dependencyProblems([]listedPackage{p}, "darwin"); len(got) != 0 {
 			t.Fatal(got)
 		}
 		p.Deps = []string{target}
-		want := []string{module + "/internal/confine: forbidden TLS dependency " + target}
+		want := []string{module + "/cmd/pql: forbidden TLS dependency " + target}
 		if got := dependencyProblems([]listedPackage{p}, "darwin"); !reflect.DeepEqual(got, want) {
 			t.Fatalf("got %v want %v", got, want)
 		}
@@ -983,15 +932,12 @@ func TestFootprintDependencyRules(t *testing.T) {
 			t.Fatalf("got %v want %v", got, want)
 		}
 	}
-	for _, target := range []string{"confine", "scripted", "unconfined"} {
+	for _, target := range []string{"scripted", "unconfined"} {
 		for _, name := range []string{module + "/cmd/pql", module + "/cmd/pql-other", module + "/internal/other"} {
 			p := listedPackage{ImportPath: name, Imports: []string{module + "/internal/" + target}}
 			var want []string
 			if name != module+"/cmd/pql" {
 				want = []string{name + ": source selected outside cmd/pql"}
-			}
-			if name == module+"/cmd/pql" && target == "confine" {
-				want = []string{name + ": forbidden confinement dependency"}
 			}
 			if got := dependencyProblems([]listedPackage{p}, "darwin"); !reflect.DeepEqual(got, want) {
 				t.Fatalf("got %v want %v", got, want)
@@ -1039,7 +985,7 @@ func TestRelayCommandBoundaries(t *testing.T) {
 
 func TestGatewayDependencies(t *testing.T) {
 	for _, local := range []string{"gateway", "gatewaywire"} {
-		denied := []string{"unconfined", "relay", "confine", "judge", "store"}
+		denied := []string{"unconfined", "relay", "judge", "store"}
 		if local == "gatewaywire" {
 			denied = append(denied, "gateway", "relaywire")
 		}
@@ -1053,7 +999,7 @@ func TestGatewayDependencies(t *testing.T) {
 					p.Imports = []string{path}
 				}
 				want := []string{p.ImportPath + ": forbidden " + local + " dependency " + path}
-				if !transitive && (dep == "unconfined" || dep == "confine") {
+				if !transitive && dep == "unconfined" {
 					want = append(want, p.ImportPath+": source selected outside cmd/pql")
 				}
 				slices.Sort(want)
@@ -1092,7 +1038,7 @@ func TestAgentDependencies(t *testing.T) {
 }
 
 func TestSteeringDependencies(t *testing.T) {
-	for _, dep := range []string{"mcp", "gateway", "relay", "relaywire", "unconfined", "confine", "jcs"} {
+	for _, dep := range []string{"mcp", "gateway", "relay", "relaywire", "unconfined", "jcs"} {
 		for _, transitive := range []bool{false, true} {
 			p := listedPackage{ImportPath: module + "/internal/steering"}
 			path := module + "/internal/" + dep
@@ -1105,7 +1051,7 @@ func TestSteeringDependencies(t *testing.T) {
 			if dep != "jcs" {
 				want = []string{p.ImportPath + ": forbidden steering dependency " + path}
 			}
-			if !transitive && (dep == "unconfined" || dep == "confine") {
+			if !transitive && dep == "unconfined" {
 				want = append(want, p.ImportPath+": source selected outside cmd/pql")
 			}
 			slices.Sort(want)
@@ -1116,23 +1062,19 @@ func TestSteeringDependencies(t *testing.T) {
 	}
 }
 
-func TestCommandConfinementDependencyControl(t *testing.T) {
-	for _, target := range []string{"darwin", "linux"} {
-		for _, transitive := range []bool{false, true} {
-			p := listedPackage{ImportPath: module + "/cmd/pql"}
-			if got := dependencyProblems([]listedPackage{p}, target); len(got) != 0 {
-				t.Fatal(got)
-			}
-			if transitive {
-				p.Deps = []string{module + "/internal/confine"}
-			} else {
-				p.Imports = []string{module + "/internal/confine"}
-			}
-			got := dependencyProblems([]listedPackage{p}, target)
-			want := []string{module + "/cmd/pql: forbidden confinement dependency"}
+// The deleted package must never return, including a package with no imports.
+func TestRetiredPackageControl(t *testing.T) {
+	for _, target := range []string{"linux", "darwin"} {
+		for _, suffix := range []string{"", "/helper", ".test", "_test", " [" + module + "/internal/confine.test]"} {
+			name := module + "/internal/confine" + suffix
+			got := dependencyProblems([]listedPackage{{ImportPath: name}}, target)
+			want := []string{packageName(name) + ": retired package"}
 			if !reflect.DeepEqual(got, want) {
-				t.Fatalf("%s transitive=%v: %v want %v", target, transitive, got, want)
+				t.Fatalf("got %v want %v", got, want)
 			}
+		}
+		if got := dependencyProblems([]listedPackage{{ImportPath: module + "/internal/unconfined"}}, target); len(got) != 0 {
+			t.Fatal(got)
 		}
 	}
 }

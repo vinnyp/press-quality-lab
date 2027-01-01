@@ -21,7 +21,7 @@ import (
 
 func TestDarwinSourceReleaseBoundary(t *testing.T) {
 	// QH8, KTD21: the Darwin release links the offline source without test-only constructors.
-	for _, name := range []string{"example/internal/confine.NewSourceForTest", "example/internal/confine.SourceControlsForTest", "example/internal/collect.Serve", "example/internal/collect.CollectWithOptions", "example/internal/relay.NewHandlerForTest", "example/internal/unconfined.NewSourceForTest"} {
+	for _, name := range []string{"example/internal/collect.Serve", "example/internal/collect.CollectWithOptions", "example/internal/relay.NewHandlerForTest", "example/internal/unconfined.NewSourceForTest"} {
 		if !sourceReleaseSymbol(name) {
 			t.Fatalf("planted source symbol allowed: %s", name)
 		}

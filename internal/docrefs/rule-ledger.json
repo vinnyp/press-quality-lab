@@ -482,34 +482,9 @@
         "kind": "test",
         "file": "internal/scripted/pr10_controls_test.go",
         "function": "TestProbeControlFacts"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/source_evidence_darwin_test.go",
-        "function": "TestSourceStoreControl"
       }
     ],
     "QH26": [
-      {
-        "kind": "test",
-        "file": "internal/confine/controls_test.go",
-        "function": "TestCalibrationMoved"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/controls_test.go",
-        "function": "TestCalibrationReadPassed"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/controls_evidence_darwin_test.go",
-        "function": "TestMacOSReadCalibration"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/controls_evidence_darwin_test.go",
-        "function": "TestMacOSCalibrationErrorClearsRead"
-      },
       {
         "kind": "test",
         "file": "cmd/pql/offline_source_test.go",
@@ -536,16 +511,6 @@
         "kind": "test",
         "file": "internal/throwaway/pr10_fix1_test.go",
         "function": "TestFix1Hardlinks"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/source_evidence_darwin_test.go",
-        "function": "TestSourceFIFO"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/source_evidence_darwin_test.go",
-        "function": "TestSourceLeafLink"
       },
       {
         "kind": "test",
@@ -644,29 +609,9 @@
         "kind": "test",
         "file": "internal/collect/u44_test.go",
         "function": "TestInvocationServing"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/round_a_evidence_darwin_test.go",
-        "function": "TestMacOSSystemPrintfInPlace"
       }
     ],
     "QA4": [
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_resolver_test.go",
-        "function": "TestPR16ResolverComputation"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_resolver_test.go",
-        "function": "TestPR16ResolverRescanCycle"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_seed_test.go",
-        "function": "TestPR16SeedRelink"
-      },
       {
         "kind": "test",
         "file": "internal/subject/pr16_test.go",
@@ -686,11 +631,6 @@
         "kind": "test",
         "file": "internal/decide/pr12_test.go",
         "function": "TestComputationGuards"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/pr16_evidence_darwin_test.go",
-        "function": "TestMacOSProductionSeedCapture_QH1"
       }
     ],
     "QE20": [
@@ -708,11 +648,6 @@
         "kind": "test",
         "file": "internal/grade/lifecycle_test.go",
         "function": "TestCleanupFailureIsNamedAndRetried"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/pr16_evidence_darwin_test.go",
-        "function": "TestMacOSProductionCleanup_QE18_QH1"
       }
     ],
     "QA1": [
@@ -732,11 +667,6 @@
         "kind": "test",
         "file": "internal/decide/pr12_test.go",
         "function": "TestComputationParserAndDepth"
-      },
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_builder_test.go",
-        "function": "TestSystemExecutableAbsent"
       }
     ],
     "QA7": [
@@ -783,11 +713,6 @@
         "function": "TestPR10StreamObjects"
       },
       {
-        "kind": "macos_evidence",
-        "file": "internal/confine/ends_evidence_darwin_test.go",
-        "function": "TestMacOSHugeOutputDrain"
-      },
-      {
         "kind": "test",
         "file": "internal/record/probes_test.go",
         "function": "TestProbeMaximum"
@@ -796,6 +721,11 @@
         "kind": "test",
         "file": "internal/grade/listed_test.go",
         "function": "TestListedPublishedOffline"
+      },
+      {
+        "kind": "test",
+        "file": "internal/unconfined/capture_drain_test.go",
+        "function": "TestOfflineCaptureDrain"
       }
     ],
     "QH23": [
@@ -803,28 +733,13 @@
         "kind": "test",
         "file": "internal/throwaway/review_test.go",
         "function": "TestEndGroupWaitsForMember"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/computation_evidence_darwin_test.go",
-        "function": "TestMacOSComputationGroupEnd"
       }
     ],
     "QH24": [
       {
         "kind": "test",
-        "file": "internal/confine/controls_test.go",
-        "function": "TestKnownFastWithin"
-      },
-      {
-        "kind": "test",
         "file": "internal/decide/u44_test.go",
         "function": "TestBudgetControl"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/controls_evidence_darwin_test.go",
-        "function": "TestMacOSKnownFastControl"
       }
     ],
     "QP6": [
@@ -881,11 +796,6 @@
         "kind": "test",
         "file": "internal/decide/pr10_b2_test.go",
         "function": "TestPlantedCombination"
-      },
-      {
-        "kind": "macos_evidence",
-        "file": "internal/confine/source_evidence_darwin_test.go",
-        "function": "TestSourceLeakScan"
       },
       {
         "kind": "test",
@@ -1644,11 +1554,6 @@
       }
     ],
     "QE9": [
-      {
-        "kind": "test",
-        "file": "internal/confine/pr16_tiers_scripted_test.go",
-        "function": "TestPR16RealTiers"
-      },
       {
         "kind": "test",
         "file": "internal/record/refusal_test.go",

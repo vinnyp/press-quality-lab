@@ -11,295 +11,17 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"sort"
 	"strings"
 	"testing"
 )
-
-func armingProblems(name string, data []byte, siblings ...*ast.File) ([]string, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), name, data, 0)
-	if err != nil {
-		return nil, err
-	}
-	var problems []string
-	aliases := importAliases(f, "github.com/vinnyp/press-quality-lab/internal/confine", "confine")
-	bare := aliases["."]
-	selector := name == "grade_released.go" || name == "grade_scripted.go"
-	for _, decl := range f.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		caller := ""
-		if ok {
-			caller = fn.Name.Name
-		}
-		ast.Inspect(decl, func(n ast.Node) bool {
-			if id, ok := n.(*ast.Ident); ok && bare && (id.Name == "ProductionBuilder" || id.Name == "BuildDarwinSource") && (!selector || caller != "setProductionBuilder" || fn.Recv != nil) {
-				problems = append(problems, "production selector outside arming function")
-			}
-			if sel, ok := n.(*ast.SelectorExpr); ok && builderSelector(sel, aliases) && (!selector || caller != "setProductionBuilder" || fn.Recv != nil) {
-				problems = append(problems, "production selector outside arming function")
-			}
-			if a, ok := n.(*ast.AssignStmt); ok {
-				for i, lhs := range a.Lhs {
-					if sel, ok := lhs.(*ast.SelectorExpr); ok && sel.Sel.Name == "Builder" {
-						if i >= len(a.Rhs) || !productionBuilderValue(a.Rhs[i]) {
-							problems = append(problems, "Builder field value")
-						}
-					}
-				}
-			}
-			if lit, ok := n.(*ast.CompositeLit); ok {
-				typ := literalType(f, lit, map[*ast.CompositeLit]bool{}, siblings...)
-				if pointer, ok := typ.(*ast.StarExpr); ok {
-					typ = pointer.X
-				}
-				dependencies := false
-				switch x := typ.(type) {
-				case *ast.Ident:
-					dependencies = x.Name == "Dependencies"
-				case *ast.SelectorExpr:
-					dependencies = x.Sel.Name == "Dependencies"
-				}
-				for _, e := range lit.Elts {
-					if _, keyed := e.(*ast.KeyValueExpr); dependencies && !keyed {
-						problems = append(problems, "positional Dependencies literal")
-					}
-					if kv, ok := e.(*ast.KeyValueExpr); ok {
-						if id, ok := kv.Key.(*ast.Ident); ok && id.Name == "Builder" && !productionBuilderValue(kv.Value) {
-							problems = append(problems, "Builder field value")
-						}
-					}
-				}
-			}
-			if id, ok := n.(*ast.Ident); ok && id.Name == "setProductionBuilder" {
-				if fn != nil && id == fn.Name {
-					return true
-				}
-				if caller != "main" || fn.Recv != nil {
-					problems = append(problems, "arming reference outside main")
-				}
-			}
-			if a, ok := n.(*ast.AssignStmt); ok {
-				for _, lhs := range a.Lhs {
-					if id, ok := lhs.(*ast.Ident); ok && id.Name == "productionBuilder" && (!selector || caller != "setProductionBuilder") {
-						problems = append(problems, "builder assignment outside selector")
-					}
-				}
-			}
-			if v, ok := n.(*ast.ValueSpec); ok && len(v.Values) > 0 {
-				for _, id := range v.Names {
-					if id.Name == "productionBuilder" {
-						problems = append(problems, "builder initializer")
-					}
-				}
-			}
-			return true
-		})
-	}
-	sort.Strings(problems)
-	return problems, nil
-}
-
-// literalType follows each enclosing container, including elided container types.
-func literalType(f *ast.File, lit *ast.CompositeLit, seen map[*ast.CompositeLit]bool, siblings ...*ast.File) ast.Expr {
-	if seen[lit] {
-		return nil
-	}
-	seen[lit] = true
-	typ := lit.Type
-	if typ == nil {
-		ast.Inspect(f, func(n ast.Node) bool {
-			parent, ok := n.(*ast.CompositeLit)
-			if !ok || parent == lit {
-				return true
-			}
-			for _, e := range parent.Elts {
-				value, key := e, ast.Expr(nil)
-				if kv, ok := e.(*ast.KeyValueExpr); ok {
-					key, value = kv.Key, kv.Value
-				}
-				if key != lit && value != lit {
-					continue
-				}
-				container := literalType(f, parent, seen, siblings...)
-				switch x := container.(type) {
-				case *ast.ArrayType:
-					typ = x.Elt
-				case *ast.MapType:
-					if key == lit {
-						typ = x.Key
-					} else {
-						typ = x.Value
-					}
-				}
-			}
-			return true
-		})
-	}
-	return resolveArmingType(typ, append([]*ast.File{f}, siblings...), map[string]bool{})
-}
-
-func resolveArmingType(typ ast.Expr, files []*ast.File, seen map[string]bool) ast.Expr {
-	if pointer, ok := typ.(*ast.StarExpr); ok {
-		return resolveArmingType(pointer.X, files, seen)
-	}
-	id, ok := typ.(*ast.Ident)
-	if !ok || seen[id.Name] {
-		return typ
-	}
-	branch := make(map[string]bool, len(seen)+1)
-	for name, visited := range seen {
-		branch[name] = visited
-	}
-	branch[id.Name] = true
-	var targets []ast.Expr
-	for _, source := range files {
-		ast.Inspect(source, func(n ast.Node) bool {
-			if spec, ok := n.(*ast.TypeSpec); ok && spec.Name.Name == id.Name {
-				targets = append(targets, spec.Type)
-			}
-			return true
-		})
-	}
-	result := typ
-	for _, target := range targets {
-		resolved := resolveArmingType(target, files, branch)
-		if sel, ok := resolved.(*ast.SelectorExpr); ok && sel.Sel.Name == "Dependencies" {
-			return resolved
-		}
-		if name, ok := resolved.(*ast.Ident); ok && name.Name == "Dependencies" {
-			return resolved
-		}
-		result = resolved
-	}
-	return result
-}
-
-func armingDirectoryProblems(dir string) ([]string, error) {
-	var problems []string
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	var files []*ast.File
-	for _, e := range entries {
-		if !strings.HasSuffix(e.Name(), ".go") {
-			continue
-		}
-		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, e.Name()), nil, 0)
-		if err != nil {
-			return nil, err
-		}
-		files = append(files, f)
-	}
-	for _, e := range entries {
-		if !strings.HasSuffix(e.Name(), ".go") {
-			continue
-		}
-		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
-		if err != nil {
-			return nil, err
-		}
-		p, err := armingProblems(e.Name(), data, files...)
-		if err != nil {
-			return nil, err
-		}
-		problems = append(problems, p...)
-	}
-	sort.Strings(problems)
-	return problems, nil
-}
-
-func TestPR16ArmingGuard(t *testing.T) {
-	// KTD19: only main arms the builder, and only the two selectors assign it.
-	got, err := armingDirectoryProblems("../../cmd/pql")
-	if err != nil || len(got) != 0 {
-		t.Fatalf("problems=%v err=%v", got, err)
-	}
-	for _, row := range []struct {
-		name, file, body string
-		want             []string
-	}{
-		{"Main", "main.go", "func main(){setProductionBuilder()}", nil},
-		{"Selector", "grade_released.go", "func setProductionBuilder(){productionBuilder=nil}", nil},
-		{"Reference", "other.go", "func run(){setProductionBuilder()}", []string{"arming reference outside main"}},
-		{"Assignment", "other.go", "func run(){productionBuilder=nil}", []string{"builder assignment outside selector"}},
-		{"Initializer", "grade.go", "var productionBuilder = builder", []string{"builder initializer"}},
-		{"MainMethod", "main.go", "func (x T) main(){setProductionBuilder()}", []string{"arming reference outside main"}},
-		{"ReleasedDirect", "grade_released.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func build(){c.NewSource(p,h,w,l,c.ProductionBuilder())}`, []string{"production selector outside arming function"}},
-		{"ScriptedDirect", "grade_scripted.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func build(){c.NewSource(p,h,w,l,c.BuildDarwinSource)}`, []string{"production selector outside arming function"}},
-		{"TestField", "arming_test.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func test(){d.Builder=c.ProductionBuilder()}`, []string{"Builder field value", "production selector outside arming function"}},
-		{"DefaultAlias", "other.go", `import "github.com/vinnyp/press-quality-lab/internal/confine"; var builder=confine.BuildDarwinSource`, []string{"production selector outside arming function"}},
-		{"Field", "other.go", `func build(){d.Builder=builder}`, []string{"Builder field value"}},
-		{"Literal", "other.go", `var d=grade.Dependencies{Builder: builder}`, []string{"Builder field value"}},
-		{"NestedElided", "other.go", `var d=[][]grade.Dependencies{{{builder}}}`, []string{"positional Dependencies literal"}},
-		{"MapKey", "other.go", `var d=map[grade.Dependencies]int{{builder}: 1}`, []string{"positional Dependencies literal"}},
-		{"TypeAlias", "other.go", `type D = grade.Dependencies; var d=D{builder}`, []string{"positional Dependencies literal"}},
-		{"PointerAlias", "other.go", `type D = grade.Dependencies; var d=[]*D{{builder}}`, []string{"positional Dependencies literal"}},
-		{"DefinedConversion", "other.go", `type D grade.Dependencies; var d=grade.Dependencies(D{builder})`, []string{"positional Dependencies literal"}},
-		{"SafeField", "other.go", `func build(){d.Builder=productionBuilder}`, nil},
-		{"SafeLiteral", "other.go", `var d=grade.Dependencies{Builder: productionBuilder}`, nil},
-		{"AliasedSelector", "grade_scripted.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func setProductionBuilder(){productionBuilder=c.ProductionBuilder()}`, nil},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			got, err := armingProblems(row.file, []byte("package main\n"+row.body))
-			if err != nil || !reflect.DeepEqual(got, row.want) {
-				t.Fatalf("%v %v", got, err)
-			}
-		})
-	}
-}
-
-func TestPR16CrossFileAlias(t *testing.T) {
-	// KTD19: a Dependencies type declared in another command file cannot hide positional arming.
-	for _, row := range []struct{ name, alias, use string }{
-		{"Pointer", "type D = grade.Dependencies", "var d = []*D{{builder}}"},
-		{"Container", "type L = []grade.Dependencies", "var d = L{{builder}}"},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			dir := t.TempDir()
-			for name, body := range map[string]string{"alias.go": row.alias, "use.go": row.use} {
-				if err := os.WriteFile(filepath.Join(dir, name), []byte("package main; "+body), 0600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			got, err := armingDirectoryProblems(dir)
-			if err != nil || !reflect.DeepEqual(got, []string{"positional Dependencies literal"}) {
-				t.Fatalf("got %v %v", got, err)
-			}
-		})
-	}
-}
-
-func TestPR16AliasTagTwins(t *testing.T) {
-	// KTD19: every tag twin of a type must be checked, regardless of file order.
-	for _, reverse := range []bool{false, true} {
-		t.Run(fmt.Sprintf("Reverse%t", reverse), func(t *testing.T) {
-			var files []*ast.File
-			for _, body := range []string{"type D = grade.Dependencies", "type D = int"} {
-				f, err := parser.ParseFile(token.NewFileSet(), "alias.go", "package main; "+body, 0)
-				if err != nil {
-					t.Fatal(err)
-				}
-				files = append(files, f)
-			}
-			if reverse {
-				files[0], files[1] = files[1], files[0]
-			}
-			got, err := armingProblems("use.go", []byte("package main; var d = D{builder}"), files...)
-			if err != nil || !reflect.DeepEqual(got, []string{"positional Dependencies literal"}) {
-				t.Fatalf("got %v %v", got, err)
-			}
-		})
-	}
-}
 
 // Files importing os/exec or suitebuild, or referencing os.StartProcess, syscall.ForkExec or
 // syscall.Exec are pinned for review. This inventory does not find every way
 // to start a process. Untagged grades use runner_test.go's --verifier scripted;
 // cmd/pql's process tests run hidden modes, judge, create, help or invalid input.
-// macos_evidence is excluded: those tests explicitly authorize the real builder.
+// macos_evidence is excluded: those tests explicitly authorize native process evidence.
 var reviewedProcessTests = map[string]string{
-	"cmd/pql/release_boundary_test.go":                        "4f2369f1a8156e9ed328e5adca8074e996c114e4044df5b93d815a30d1bad7ec",
+	"cmd/pql/release_boundary_test.go":                        "d071fb7867821b5242a736b5634dc9ed1a5e17b5d1ef058e708cfd290cfe1b27",
 	"internal/throwaway/run_directory_cleanup_darwin_test.go": "1fee303e40a0a2a7a880ab0ccb365f4099011258c035f4ca584a2b2210807b11",
 	"cmd/pql/run_directory_removed_scripted_test.go":          "ed728143ae09b5c4e2aafd998328d45e0f40e55a65b8a9a70beb15628572f8bb",
 	"cmd/pql/run_directory_removed_test.go":                   "610880929f3a87c6dddba49966cb5eeab13d07a412737595473ea41652135f94",
@@ -424,7 +146,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/livesubjecttest/forms_test.go":           "0dacd9f33b360bbbe01eb63e3ffed32d2e2a9f18672d4dc884fdd6357ac61ec4",
 	"internal/livesubjecttest/live_test.go":            "56d804d7cc21f11d360a59b68980bbf486e346fc41abee6e1adc00d42f7ac9de",
 	"cmd/pql-relay/certificates_test.go":               "8cf0b6523bb9a8932e054833a4ddd7accea50542f8230f2020f26a8dffef5767",
-	"internal/formtest/suitebuild/build_test.go":       "3fab12b62803410f506e50c50409cc51e63eeee8db3d72b37e0a7c6bfc3dea59",
+	"internal/formtest/suitebuild/build_test.go":       "f565919e16c6940292d0a38360edb6669eb785ebb00feea33f165041007d5df0",
 	"internal/corpusrunner/main_test.go":               "465c4ce60aece6daf21dfda7ae5de2e429c282a6a863e93e285d178ee6aed231",
 	"cmd/pql/main_isolation_test.go":                   "d0d3ea0ab45d084e11094b63f3419376f12a240ec92dba3ec5ebc0d2f634729a",
 	"internal/importguard/outcomes_test.go":            "76d61f37e5ad5b849651e8141a48691bcd0568dbdd228946a963e55bfc7196af",
@@ -441,16 +163,12 @@ var reviewedProcessTests = map[string]string{
 	"internal/docrefs/ledger_test.go":                  "2161823b4583e92f1980cd7cf2d820fc1ca4147e148b02c6b64847f0fc04f8f1",
 	"internal/formtest/form_test.go":                   "f454bd1565f446b428f340fa11dd9eab00efd3900622ac1c5a8fa4c497c6e2de",
 	"internal/importguard/gate_test.go":                "a54047988fb63eada0ea1e6085ebbb5398cf9a316af397cd1d558ff3d46022c4",
-	"internal/importguard/importguard_test.go":         "50f1a158c84a906a98ac9c6b72f751c5dda7a9ecb8da5055c77e164d4884d216",
+	"internal/importguard/importguard_test.go":         "216ed632df3b5fc76350fc9feed7b7a4a3f0d770fb59f43cf7045961cc25d895",
 	"internal/judge/review_round3_test.go":             "d797481a7e9cba8096944408c1e67a008026a4bfecbff702caac90d390635e7e",
-	"internal/confine/fix1_darwin_arm64_test.go":       "ac8f1f7174ec8a72ed8a70cf33d79fa6009a0cf804df2cc438e1408ed7e499de",
-	"internal/confine/necessity_build_darwin_test.go":  "b4823e2dbfdc97e6c0c306f80328b13e2a6015e77f7bf108921fd4cb859e503a",
-	"internal/confine/pr15b_test.go":                   "5931ca4ef0cb3f70c462a2179964da41c45929640a3c33b7d0f9c8bcebd40c75",
 	"internal/grade/lifecycle_test.go":                 "28b7230900ac617b7c3dcc066fc141006b44478057fbdbf8a72719fbfd0319da",
 	"internal/grade/signals_test.go":                   "437ca7799a79e1e9024f14f81538e406eaad7c52bccf809773714ecb9e4f1a53",
 	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
 	"internal/throwaway/races_test.go":                 "0993871355230184ab18f3816a179412e97f5524a4bdee0899583e07d43a2fec",
-	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
 	"cmd/pql/claude_compat_test.go":                    "3190d6951b120ddd2c09f337864547c9d5ffad3fc5c7ce5de3969f6c25da046a",
 	"internal/ruleset/ruleset_test.go":                 "80c63accd88a252f45c11558b59f1f14fff020e661ce4a7574d694f89260d878",
 
@@ -603,106 +321,4 @@ func importAliases(f *ast.File, path, defaultName string) map[string]bool {
 		}
 	}
 	return aliases
-}
-func productionBuilderValue(e ast.Expr) bool {
-	id, ok := e.(*ast.Ident)
-	return ok && id.Name == "productionBuilder"
-}
-func builderSelector(sel *ast.SelectorExpr, aliases map[string]bool) bool {
-	id, ok := sel.X.(*ast.Ident)
-	return ok && aliases[id.Name] && (sel.Sel.Name == "ProductionBuilder" || sel.Sel.Name == "BuildDarwinSource")
-}
-func testBuilderProblems(name string, data []byte) ([]string, error) {
-	if name == "internal/confine/pr16_builder_darwin_test.go" {
-		return nil, nil
-	}
-	f, err := parser.ParseFile(token.NewFileSet(), name, data, parser.ParseComments)
-	if err != nil {
-		return nil, err
-	}
-	for _, line := range strings.Split(string(data[:f.Package-1]), "\n") {
-		if strings.HasPrefix(line, "//go:build ") {
-			expr, err := constraint.Parse(line)
-			if err != nil {
-				return nil, err
-			}
-			if requiresMacOSEvidence(expr) {
-				return nil, nil
-			}
-		}
-	}
-	aliases := importAliases(f, "github.com/vinnyp/press-quality-lab/internal/confine", "confine")
-	var problems []string
-	bare := f.Name.Name == "confine" || aliases["."]
-	ast.Inspect(f, func(n ast.Node) bool {
-		if id, ok := n.(*ast.Ident); ok && bare && (id.Name == "ProductionBuilder" || id.Name == "BuildDarwinSource") {
-			problems = append(problems, "untagged production selector")
-		}
-		if sel, ok := n.(*ast.SelectorExpr); ok && builderSelector(sel, aliases) {
-			problems = append(problems, "untagged production selector")
-		}
-		return true
-	})
-	return problems, nil
-}
-func TestPR16RepositoryBuilderGuard(t *testing.T) {
-	// KTD19: only macos_evidence tests may reference the real builder, except the copy-only call-site test.
-	err := filepath.WalkDir("../..", func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if d.Name() == ".git" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		p, err := testBuilderProblems(filepath.ToSlash(strings.TrimPrefix(path, "../../")), data)
-		if err != nil {
-			return err
-		}
-		if len(p) > 0 {
-			t.Errorf("%s: %v", path, p)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestPR16RepositoryBuilderControl(t *testing.T) {
-	// KTD19: build constraints must require evidence, and the copy-only exception is exact.
-	body := `package p
-import c "github.com/vinnyp/press-quality-lab/internal/confine"
-var builder = c.ProductionBuilder
-`
-	for _, row := range []struct {
-		name, file, tag string
-		want            []string
-	}{
-		{"Untagged", "other_test.go", "", []string{"untagged production selector"}},
-		{"DarwinOnly", "other_test.go", "//go:build darwin\n\n", []string{"untagged production selector"}},
-		{"Evidence", "other_test.go", "//go:build darwin && macos_evidence\n\n", nil},
-		{"EvidenceAlternative", "other_test.go", "//go:build darwin || macos_evidence\n\n", []string{"untagged production selector"}},
-		{"CopyOnly", "internal/confine/pr16_builder_darwin_test.go", "", nil},
-		{"OtherCopy", "other/pr16_builder_darwin_test.go", "", []string{"untagged production selector"}},
-	} {
-		for _, selector := range []string{"ProductionBuilder", "BuildDarwinSource"} {
-			t.Run(row.name+"_"+selector, func(t *testing.T) {
-				data := row.tag + strings.ReplaceAll(body, "ProductionBuilder", selector)
-				got, err := testBuilderProblems(row.file, []byte(data))
-				if err != nil || !reflect.DeepEqual(got, row.want) {
-					t.Fatalf("%v %v", got, err)
-				}
-			})
-		}
-	}
 }

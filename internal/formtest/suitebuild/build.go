@@ -2,8 +2,6 @@
 package suitebuild
 
 import (
-	"crypto/sha256"
-	"debug/buildinfo"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -47,23 +45,10 @@ func packagePath(root, dir string) (string, error) {
 	if !info.IsDir() {
 		return "", fmt.Errorf("package directory is not a directory")
 	}
-	if os.Getenv("PQL_SUITE_PROVENANCE_DIR") != "" {
-		if os.Getenv("GOFLAGS") != "-mod=readonly -buildvcs=true" {
-			return "", fmt.Errorf("suite GOFLAGS mismatch")
-		}
-		data, err := runProgram(root, nil, "git", "-C", root, "ls-files", "-z", "--", filepath.ToSlash(rel)+"/*.go")
-		if err != nil {
-			return "", err
-		}
-		if len(data) == 0 {
-			return "", fmt.Errorf("package directory is not tracked")
-		}
-	}
 	return "./" + filepath.ToSlash(rel), nil
 }
 
 // Build builds one repository package, inheriting the calling process's environment.
-// When requested, its build information is recorded under its binary SHA-256.
 func Build(t testing.TB, pkgDir, tags, out string) {
 	t.Helper()
 	if err := build(pkgDir, tags, out); err != nil {
@@ -88,7 +73,7 @@ const OverlayName = "zz_runner_overlay.go"
 // through Go's build overlay. The file appears in the package directory under
 // OverlayName; nothing on disk in the package changes, so the package's own
 // sources are the ones any digest check read. A package that already has a file
-// of that name is refused. The build cannot supply release evidence.
+// of that name is refused.
 func BuildWithFile(t testing.TB, pkgDir, tags, out, extra string) {
 	t.Helper()
 	root, err := repository()
@@ -101,9 +86,6 @@ func BuildWithFile(t testing.TB, pkgDir, tags, out, extra string) {
 }
 
 func buildWithFile(root, pkgDir, tags, out, extra string) (resultErr error) {
-	if os.Getenv("PQL_SUITE_PROVENANCE_DIR") != "" {
-		return fmt.Errorf("overlay build cannot supply release evidence")
-	}
 	pkg, err := packagePath(root, pkgDir)
 	if err != nil {
 		return err
@@ -144,7 +126,7 @@ func buildWithFile(root, pkgDir, tags, out, extra string) (resultErr error) {
 	return err
 }
 
-// BuildAt builds and records provenance from an explicitly prepared repository.
+// BuildAt builds from an explicitly prepared repository.
 // Release tests use a clean, committed snapshot to exercise VCS release checks.
 func BuildAt(t testing.TB, root, pkgDir, tags, out string, env []string) {
 	t.Helper()
@@ -182,26 +164,7 @@ func buildAt(root, pkgDir, tags, out string, env []string) error {
 	if _, err := runGo(root, env, "build", "-tags", tags, "-o", out, pkg); err != nil {
 		return err
 	}
-	dir := os.Getenv("PQL_SUITE_PROVENANCE_DIR")
-	if dir == "" {
-		return nil
-	}
-	info, err := buildinfo.ReadFile(out)
-	if err != nil {
-		return err
-	}
-	data, err := json.Marshal(info)
-	if err != nil {
-		return err
-	}
-	binary, err := os.ReadFile(out)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(dir, fmt.Sprintf("%x.json", sha256.Sum256(binary))), data, 0600)
+	return nil
 }
 
 // RecordingEnv selects the sources of the build a behaviour recording was made
@@ -221,8 +184,6 @@ func List(t testing.TB, root string, env []string, args ...string) []byte {
 	return data
 }
 
-// StartProcess keeps this support usable by confinement's own package tests,
-// whose dependency guard forbids os/exec even through a test helper.
 // A Go child started this way keeps the first copy of each environment key;
 // resolve duplicates before checking flags, with the last copy winning.
 func runGo(root string, env []string, args ...string) (data []byte, resultErr error) {
@@ -230,18 +191,6 @@ func runGo(root string, env []string, args ...string) (data []byte, resultErr er
 		env = os.Environ()
 	}
 	env = dedupEnv(env)
-	suite, flags := false, ""
-	for _, entry := range env {
-		if strings.HasPrefix(entry, "PQL_SUITE_PROVENANCE_DIR=") && entry != "PQL_SUITE_PROVENANCE_DIR=" {
-			suite = true
-		}
-		if strings.HasPrefix(entry, "GOFLAGS=") {
-			flags = strings.TrimPrefix(entry, "GOFLAGS=")
-		}
-	}
-	if suite && flags != "-mod=readonly -buildvcs=true" {
-		return nil, fmt.Errorf("suite GOFLAGS mismatch")
-	}
 	return runProgram(root, env, "go", args...)
 }
 
@@ -342,7 +291,6 @@ func dedupEnv(env []string) []string {
 }
 
 // BuildSteeringCorpus builds the scripted corpus fixture without source overlays.
-// It cannot participate in a promotion suite or produce release provenance.
 func BuildSteeringCorpus(t testing.TB, out string) {
 	t.Helper()
 	if err := buildSteeringCorpus(t.TempDir(), out); err != nil {
@@ -351,9 +299,6 @@ func BuildSteeringCorpus(t testing.TB, out string) {
 }
 
 func buildSteeringCorpus(dir, out string) error {
-	if os.Getenv("PQL_SUITE_PROVENANCE_DIR") != "" {
-		return fmt.Errorf("steering corpus fixture cannot supply release evidence")
-	}
 	root, err := repository()
 	if err != nil {
 		return err

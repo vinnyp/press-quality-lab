@@ -99,7 +99,7 @@ func filesystemTreeProblems(base string) ([]string, error) {
 			return err
 		}
 		pkg := strings.Split(filepath.ToSlash(rel), "/")[0]
-		if filesystemAllowed[pkg] || filepath.ToSlash(rel) == "confine/process_darwin.go" || filepath.ToSlash(rel) == "confine/arguments.go" {
+		if filesystemAllowed[pkg] {
 			return nil
 		}
 		data, err := os.ReadFile(path)
@@ -128,7 +128,7 @@ func TestThrowawayFilesystemGuard(t *testing.T) {
 func TestThrowawayFilesystemTreeControl(t *testing.T) {
 	// KTD20: a planted collection call must fail the same traversal as production.
 	base := t.TempDir()
-	dir := filepath.Join(base, "confine")
+	dir := filepath.Join(base, "collect")
 	if err := os.Mkdir(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestThrowawayFilesystemTreeControl(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"confine/launcher_darwin.go: forbidden os.RemoveAll"}
+	want := []string{"collect/launcher_darwin.go: forbidden os.RemoveAll"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}

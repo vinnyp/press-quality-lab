@@ -48,7 +48,7 @@ The earlier tests listed in `docs/specs/conformance-collection-1.1/suite/manifes
 
 ### Budget scale
 
-The factor a contributor gives the published confinement suite so a slower machine gets more time. It multiplies every time budget the suite's manifest marks `scaled` and no other. A `fixed` budget, such as a bound a test asserts as a measured property or the limit on one run of a test, is the same at every scale, so a raised scale does not help a fixed budget that is too short. A released `pql` reads no scale. Defined by collection specification 1.1, `docs/specs/conformance-collection-1.1/release-gate.md` QR9.
+The factor a contributor gave the former published confinement suite so a slower machine gets more time. It multiplies every time budget the suite's manifest marks `scaled` and no other. A `fixed` budget, such as a bound a test asserts as a measured property or the limit on one run of a test, is the same at every scale, so a raised scale does not help a fixed budget that is too short. A released `pql` reads no scale. Defined by collection specification 1.1, `docs/specs/conformance-collection-1.1/release-gate.md` QR9.
 
 ### Private half
 
@@ -58,7 +58,7 @@ The part of a collection specification's corpus that stays outside every reposit
 
 ### Witness
 
-A small program the confinement evidence runs to observe the sandbox's decision on one operation. It prints an attempt line, then performs exactly the operation a clause names, and its output and end show whether the sandbox let it return or killed it. A refused-operation witness pairs with a control that shows the same call returns when nothing refuses it.
+A small program the former confinement evidence ran to observe the sandbox's decision on one operation. It prints an attempt line, then performs exactly the operation a clause names, and its output and end show whether the sandbox let it return or killed it. A refused-operation witness pairs with a control that shows the same call returns when nothing refuses it.
 
 ### Coverage floor
 
@@ -78,7 +78,7 @@ An authored check on a dimension that only a generated probe can credit, such as
 
 ### Refusal check
 
-The offline check that a `destructive` command changes nothing without its confirmation: it refuses, or, from collection 1.5, it only shows a preview. A preview holds only when the confirmed call is seen to remove or change data; a kill is not enough. It runs the declared call without the confirmation, a call with a made-up flag, and the declared call with the confirmation, under the confinement and with no offline setting, and holds when the first prints the declared refusal text and changes nothing, and the confirmed call is seen to act. It never runs in a live or replay grade, and it is red when the unconfirmed call changed something or crashed. Defined by collection specification 1.4 and extended by 1.5, `docs/specs/conformance-collection-1.5/collection-rules.md` QP20 and QP21. The user guide is `docs/offline-checks.md`.
+The offline check that a `destructive` command changes nothing without its confirmation: it refuses, or, from collection 1.5, it only shows a preview. A preview holds only when the confirmed call is seen to remove or change data; a kill is not enough. It runs the declared call without the confirmation, a call with a made-up flag, and the declared call with the confirmation, with the user's privileges and with no offline setting, and holds when the first prints the declared refusal text and changes nothing, and the confirmed call is seen to act. It never runs in a live or replay grade, and it is red when the unconfirmed call changed something or crashed. Defined by collection specification 1.4 and extended by 1.5, `docs/specs/conformance-collection-1.5/collection-rules.md` QP20 and QP21. The user guide is `docs/offline-checks.md`.
 
 ### Read-back
 

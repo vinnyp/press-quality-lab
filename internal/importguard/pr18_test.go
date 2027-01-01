@@ -77,7 +77,7 @@ func TestNoUnbuiltLevels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"../../internal/decide/level3.go", "../../internal/confine/service_darwin.go"} {
+	for _, path := range []string{"../../internal/decide/level3.go"} {
 		if !visited[path] {
 			t.Errorf("production walk missed %s", path)
 		}

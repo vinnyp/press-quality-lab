@@ -1,7 +1,6 @@
 package importguard
 
 import (
-	"fmt"
 	"go/ast"
 	"go/build"
 	"go/parser"
@@ -18,11 +17,8 @@ import (
 
 // These controls deliberately bypass the shared build boundary to exercise faults.
 var suiteBuildExemptions = map[string]string{
-	"internal/importguard/TestToolMutations":                  "Linux gate control compiles deliberately invalid throwaway modules.",
-	"cmd/pql/TestSteeringRunRequestBound":                     "Engine control lowers the relay request limit; it is not release evidence.",
-	"internal/confine/TestMacOSEnvironmentDescriptorProbe":    "Engine knockout overlays the descriptor environment probe.",
-	"internal/confine/TestMacOSSelfTestWrongOutput":           "Engine knockout overlays a self-test's output.",
-	"internal/confine/TestMacOSProductionSelfTestFailure_QH1": "Engine knockout overlays a production self-test failure.",
+	"internal/importguard/TestToolMutations": "Linux gate control compiles deliberately invalid throwaway modules.",
+	"cmd/pql/TestSteeringRunRequestBound":    "Engine control lowers the relay request limit; it is not release evidence.",
 }
 
 func suiteGoProblems(data []byte) ([]string, error) {
@@ -248,11 +244,8 @@ func TestSuiteBuildBoundary(t *testing.T) {
 func TestSuiteBuildExemptions(t *testing.T) {
 	// Keep the allowed bypasses independent of the implementation table.
 	expected := map[string]string{
-		"internal/importguard/TestToolMutations":                  "Linux gate control compiles deliberately invalid throwaway modules.",
-		"cmd/pql/TestSteeringRunRequestBound":                     "Engine control lowers the relay request limit; it is not release evidence.",
-		"internal/confine/TestMacOSEnvironmentDescriptorProbe":    "Engine knockout overlays the descriptor environment probe.",
-		"internal/confine/TestMacOSSelfTestWrongOutput":           "Engine knockout overlays a self-test's output.",
-		"internal/confine/TestMacOSProductionSelfTestFailure_QH1": "Engine knockout overlays a production self-test failure.",
+		"internal/importguard/TestToolMutations": "Linux gate control compiles deliberately invalid throwaway modules.",
+		"cmd/pql/TestSteeringRunRequestBound":    "Engine control lowers the relay request limit; it is not release evidence.",
 	}
 	if !reflect.DeepEqual(suiteBuildExemptions, expected) {
 		t.Fatalf("exemptions=%v want=%v", suiteBuildExemptions, expected)
@@ -286,84 +279,5 @@ func TestSuiteBuildBoundaryControls(t *testing.T) {
 				t.Fatalf("got=%v want=%v err=%v", got, row.want, err)
 			}
 		})
-	}
-}
-
-func provenanceReadProblems(data []byte) ([]string, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), "source.go", data, 0)
-	if err != nil {
-		return nil, err
-	}
-	names := importAliases(f, "os", "os")
-	var problems []string
-	ast.Inspect(f, func(n ast.Node) bool {
-		if call, ok := n.(*ast.CallExpr); ok {
-			if fn, ok := call.Fun.(*ast.SelectorExpr); ok {
-				if id, ok := fn.X.(*ast.Ident); ok && names[id.Name] && (fn.Sel.Name == "Getenv" || fn.Sel.Name == "LookupEnv") {
-					for _, arg := range call.Args {
-						if lit, ok := arg.(*ast.BasicLit); ok {
-							value, err := strconv.Unquote(lit.Value)
-							if err != nil {
-								return true
-							}
-							if value == "PQL_SUITE_PROVENANCE_DIR" {
-								problems = append(problems, "provenance environment read")
-							}
-						}
-					}
-				}
-			}
-		}
-		return true
-	})
-	return problems, nil
-}
-
-func TestSuiteProvenanceReadBoundary(t *testing.T) {
-	root := moduleRoot(t)
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if d.Name() == ".git" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		if filepath.ToSlash(rel) == "internal/formtest/suitebuild/build.go" {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		problems, err := provenanceReadProblems(data)
-		if err != nil {
-			return err
-		}
-		if len(problems) > 0 {
-			return fmt.Errorf("%s: %v", rel, problems)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, row := range []struct {
-		source string
-		want   []string
-	}{{`package p;import "os";func f(){os.Getenv("OTHER")}`, nil}, {`package p;import "os";func f(){os.Getenv("PQL_SUITE_PROVENANCE_DIR")}`, []string{"provenance environment read"}}, {`package p;import o "os";func f(){o.LookupEnv("PQL_SUITE_PROVENANCE_DIR")}`, []string{"provenance environment read"}}} {
-		got, err := provenanceReadProblems([]byte(row.source))
-		if err != nil || !reflect.DeepEqual(got, row.want) {
-			t.Fatalf("got=%v want=%v err=%v", got, row.want, err)
-		}
 	}
 }

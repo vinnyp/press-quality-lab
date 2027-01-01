@@ -1,1 +1,0 @@
-package confine_test
