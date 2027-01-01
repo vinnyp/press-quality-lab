@@ -829,7 +829,7 @@ def derive_case(case, subject, preimages, recording, kit, check_ids):
 def twin_problems(cases, specs):
     """QT6 and §12: compare non-exempt expectations, never collector output."""
     rulebook = (Path(__file__).resolve().parents[1] /
-                'docs/specs/judge-1.0/rulebook.md').read_text()
+                'docs/specs/judge/rulebook.md').read_text()
     steering_row = next(line for line in rulebook.splitlines()
                         if re.match(r'\s*\| Steering \|', line))
     steering_dimensions = set(re.findall(r'`([^`]+)`', steering_row))

@@ -77,7 +77,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'scripts/compare-steering-grade.py'
 FIXTURE = ROOT / 'scripts/testdata/compare-steering-grade'
-KIT = ROOT / 'docs/specs/steering-collection-1.0'
+KIT = ROOT / 'docs/specs/steering'
 # A time before every launch of the fixture store: a run's started time that every launch of the store confirms.
 SINCE = '2026-12-01T00:00:00Z'
 # When the recovery pass of the tests wrote its records: after the fixture's trials ended, before the next run began.

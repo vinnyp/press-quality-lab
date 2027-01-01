@@ -32,7 +32,7 @@ def module(name):
 
 required = module('live_required')
 plans = module('stated_plan')
-collection = module('migrate-collection-1.5')
+collection = module('report-listings')
 ids = required.ids
 
 

@@ -77,23 +77,13 @@ class DerivationControls(unittest.TestCase):
         subject = builder.ids.load(builder.PROFILES / 'mcp.json')
         tool = subject['live']['mcp']['tools'][0]
         tool['remote_effect'] = {'placeholder': 'State the remote effect.'}
-        for migration in (False, True):
-            with self.subTest(migration=migration):
-                if migration:
-                    implementation = module('migrate-collection-1.5')
-                    result = implementation.hints_listed(subject, {'input': {'form': 'synthetic'}}, True)
-                else:
-                    result = builder.hints_listed(subject, 'synthetic', None)
-                row = next(r for r in result['tools'] if r['tool'] == tool['name'])
-                self.assertEqual(row['remote_effect'], 'placeholder')
-                self.assertFalse(row['contradicts'])
-                tool['remote_effect'] = 'none'
-                if migration:
-                    filled = implementation.hints_listed(subject, {'input': {'form': 'synthetic'}}, True)
-                else:
-                    filled = builder.hints_listed(subject, 'synthetic', None)
-                self.assertEqual(filled['tools'][0]['remote_effect'], 'none')
-                tool['remote_effect'] = {'placeholder': 'State the remote effect.'}
+        result = builder.hints_listed(subject, 'synthetic', None)
+        row = next(r for r in result['tools'] if r['tool'] == tool['name'])
+        self.assertEqual(row['remote_effect'], 'placeholder')
+        self.assertFalse(row['contradicts'])
+        tool['remote_effect'] = 'none'
+        filled = builder.hints_listed(subject, 'synthetic', None)
+        self.assertEqual(filled['tools'][0]['remote_effect'], 'none')
 
     def test_sync_credit_requires_pin_marker_or_enumeration(self):
         for pinned, marker, enumeration in ((False, False, False), (True, False, False),

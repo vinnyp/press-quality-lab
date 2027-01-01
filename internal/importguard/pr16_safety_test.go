@@ -97,7 +97,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/gateway/server_process_test.go":          "5d86e5e4d5826e1e221b28c09a3a836627518a92770ede1e46a4d83a3549a714",
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
 	"internal/docrefs/u19_guards_test.go":              "6675fb28bbb18ebbba5385d5e9fb0e83a101d11947aa8b8d3e8c0e69686a63ac",
-	"internal/docrefs/parts_test.go":                   "185ea2ab2f070f6ed8b1414187a1af0b26b00c4b87c0b67b444892ce6260dd1a",
+	"internal/docrefs/parts_test.go":                   "5d5eb038011a5fba04913b1390db2beb91e1a0c994c816674633508fe66e0d8c",
 	"cmd/pql/u19h_test.go":                             "ea3a1a19866c7ac1e2afaa52154cd733939e7e0df10c5fd264c71683f2872a04",
 	"internal/corpusrunner/u19_execution_test.go":      "3c8d45a86d3796b45f8a2ea91541e777307935210b25a201232df0f93053146b",
 	"cmd/pql/u18_release_fixture_test.go":              "20fcffb9cb4126b806121627358f4fc8ef474dbb4ddcc6f85a63de4c17794279",

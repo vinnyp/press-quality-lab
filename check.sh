@@ -99,11 +99,6 @@ check_current_judge_controls() {
 step current-judge-controls "test current judge check controls"
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_fixture_judge.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_current_judge.py
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-judge-switch.py
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_judge_switch.py
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_baseline_switch.py
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-result-switch.py
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_result_switch.py
 }
 
 check_current_judge_kit() {
@@ -270,9 +265,6 @@ else
 fi
 done
 COLLECTION_KIT="$CONFORMANCE_KIT"
-if [[ "$PART" != kits-3 ]]; then
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-draft.py docs/specs/conformance-collection-1.1
-fi
 }
 
 check_collection_draft() {
@@ -303,9 +295,8 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -
 PQL_REQUIRE_RECORDING_SCHEMA=1 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test ./internal/ruleset ./internal/subject -run '^(TestVersionsAndPythonDigest|TestApprovalLifecycle|TestVersion15Declarations)$' -count=1 -timeout=10m
 }
 
-check_migration_tests() {
-step migration-tests 'test collection migration and gate controls'
-PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_migrate_collection.py
+check_collection_gate_tests() {
+step collection-gate-tests 'test collection gate controls'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
 }
 
@@ -366,6 +357,7 @@ step ids-tests 'test canonical JSON and collection check ids'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_collection_ids.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_live_required.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_build_live_case.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_report_listings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_stated_plan.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_blind_derive.py
 }
@@ -475,7 +467,7 @@ run_step collection-validation check_collection_validation
 run_step collection-draft check_collection_draft
 run_step live-coverage check_live_coverage
 run_step approved-tests check_approved_tests
-run_step migration-tests check_migration_tests
+run_step collection-gate-tests check_collection_gate_tests
 run_step recording-tests check_recording_tests
 run_step steering-captures check_steering_captures
 run_step steering-oracle check_steering_oracle

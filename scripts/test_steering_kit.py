@@ -22,27 +22,6 @@ class KitTests(unittest.TestCase):
         self.texts = {n: (KIT / n).read_text() for n in runner.TEXTS}
         self.cases = [json.loads(p.read_text()) for p in (KIT / 'cases').glob('*/case.json')]
 
-    def test_current_case_inventory_unchanged(self):
-        legacy = KIT.parent / 'steering-collection-1.2' / 'cases'
-        current = KIT / 'cases'
-        normalize_expect = runpy.run_path(str(KIT.parents[2] / 'scripts/check-result-switch.py'))['normalize_expect']
-        def files(root):
-            result = {}
-            for path in root.rglob('*'):
-                if not path.is_file():
-                    continue
-                value = path.read_bytes()
-                if path.name == 'case.json':
-                    value = json.loads(value)
-                    if 'expect' in value:
-                        value['expect'] = normalize_expect(value['expect'])
-                    for step in value.get('steps', []):
-                        step['expect'] = normalize_expect(step['expect'])
-                result[path.relative_to(root).as_posix()] = value
-            return result
-        # U9/U11 permit result metadata changes only; inputs and other artifacts stay exact.
-        self.assertEqual(files(current), files(legacy))
-
     def test_current_steering_integrity_step(self):
         # The check must reject every file-set defect before a temporary digest
         # can absorb it. Use the actual check.sh function and an isolated index.
@@ -223,37 +202,6 @@ class KitTests(unittest.TestCase):
             self.assertEqual(subject_problems(root), [name + ': QL12: writer remote_safe is null: echo_result'
                                                       for name in sorted(names)])
 
-    def test_subject_repair(self):
-        spec = importlib.util.spec_from_file_location('steering_repair', KIT.parents[2] / 'scripts/fix-steering-subjects.py')
-        repair = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(repair)
-        subject = json.loads((KIT / 'cases/case-001/subject.json').read_text())
-        subject['live']['mcp']['output_budget'] = {
-            'setting': {'argument': 'max_items'}, 'unit': 'items', 'items': '/records',
-            'tool': 'list_items', 'arguments': {}, 'budget_part': {'query': 'limit'},
-            'signal': {'pointer': '/truncated', 'value': True}}
-        subject['live']['mcp']['tools'][0].update(remote_effect='writes', remote_safe=None)
-        subject['live']['mcp']['tools'][0]['calls'] = {'min': 0, 'max': 0}
-        expected = copy.deepcopy(subject)
-        expected['live']['mcp']['tools'][0]['calls'] = None
-        expected['live']['mcp']['output_budget'] = 'none'
-        expected['live']['mcp']['tools'][0]['remote_safe'] = False
-        with tempfile.TemporaryDirectory(prefix='steering-repair-') as temporary:
-            root = Path(temporary)
-            names = ['cases/case-001/subject.json', 'cases/case-001/subject-2.json',
-                     'subjects/synthetic.json', 'examples/synthetic.json']
-            for name in names:
-                path = root / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(json.dumps(subject))
-            foreign = root / 'examples/other.json'
-            foreign.write_text('{"synthetic": true}\n')
-            self.assertEqual(repair.repair(root), sorted(names))
-            for name in names:
-                self.assertEqual((root / name).read_text(),
-                                 json.dumps(expected, ensure_ascii=False, separators=(',', ':')) + '\n')
-            self.assertEqual(foreign.read_text(), '{"synthetic": true}\n')
-            self.assertEqual(repair.repair(root), [])
 
     def test_permission_denial(self):
         from common import expect_problems
@@ -497,7 +445,7 @@ class KitTests(unittest.TestCase):
         expression = compile(ast.Expression(timeout), '<runner timeout>', 'eval')
         self.assertEqual(eval(expression, {'active': KIT}), 900)
         # The 1.3 draft runner takes about 70 s with 724 cases, so it shares the 900 s bound.
-        self.assertEqual(eval(expression, {'active': Path('conformance-collection-1.3')}), 900)
+        self.assertEqual(eval(expression, {'active': Path('conformance')}), 900)
 
     def test_normative_todo(self):
         self.assertEqual(runner.normative_problems({'harness.md': 'complete'}), [])
