@@ -14,7 +14,7 @@ import (
 func TestStandingSentenceContract(t *testing.T) {
 	for _, mode := range []string{"", "offline"} {
 		for _, status := range []string{"", "named", "flagged"} {
-			r := Result{Mode: mode, Standing: Standing{Standing: status}, BaselineStanding: "named", WithdrawalNote: []string{"synthetic"}}
+			r := Result{Mode: mode, Standing: Standing{Standing: status}, BaselineStanding: "named"}
 			if len(r.standingNotes()) != 0 || len(r.rejectionNotes()) != 0 {
 				t.Fatal(r.standingNotes(), r.rejectionNotes())
 			}

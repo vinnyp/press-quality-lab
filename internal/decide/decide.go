@@ -55,7 +55,7 @@ type Evidence struct {
 }
 type level func(plan.Check, observe.Controls, Evidence) Result
 
-var levels = [...]level{level1, level2, level3, level4, level5, level6, level7, level8}
+var levels = [...]level{level2, level3, level4, level5, level6, level7, level8}
 
 // Resolve tries every level in specification order until one decides.
 func Resolve(ch plan.Check, controls observe.Controls, facts Evidence) Result {
@@ -140,7 +140,11 @@ func BeforeInvocationsWithEvidence(ch plan.Check, c observe.Controls, e Evidence
 	}
 	ch = CommonCheck(ch)
 	table := modeLevels(ch.Mode)
-	for _, step := range table[:5] {
+	beforeComputations := 4
+	if ch.Mode.IsLive() {
+		beforeComputations = 5
+	}
+	for _, step := range table[:beforeComputations] {
 		if r := step(ch, c, e); r.Level != 0 {
 			return r
 		}
@@ -166,8 +170,7 @@ func BeforeRunbookInvocation(ch plan.Check, c observe.Controls, e Evidence) Resu
 	return Result{}
 }
 
-// modeLevels preserves the offline precedence table verbatim. Live readings
-// replace confinement proof, copy standing and invocation attribution.
+// modeLevels selects the current offline or live precedence table.
 func modeLevels(mode plan.Mode) []level {
 	if mode.IsLive() {
 		return []level{liveLevel1, level2, level3, level4, liveLevel5, liveLevel6, liveLevel7, liveLevel8}

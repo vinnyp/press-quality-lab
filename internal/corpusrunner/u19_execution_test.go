@@ -44,6 +44,7 @@ func TestLiveReplayCorpus(t *testing.T) {
 	if len(entries) == 0 {
 		t.Fatal("empty live/replay corpus")
 	}
+	count := 0
 	for _, entry := range entries {
 		source := filepath.Join(liveKit, "cases", entry.Name())
 		c := u19Read(t, filepath.Join(source, "case.json"))
@@ -56,6 +57,7 @@ func TestLiveReplayCorpus(t *testing.T) {
 		if mode == "replay" && live["recording"] == "twin" {
 			continue
 		}
+		count++
 		t.Run(strings.ReplaceAll(entry.Name(), "-", "_"), func(t *testing.T) {
 			form := stringField(input["form"])
 			binary := formtest.BuildLive(t, form)
@@ -63,6 +65,9 @@ func TestLiveReplayCorpus(t *testing.T) {
 			// compilation, but no path owned by a finished subtest is retained.
 			u19Case(t, engine, binary, source, "", "", nil)
 		})
+	}
+	if count == 0 {
+		t.Fatal("no live/replay cases evaluated")
 	}
 }
 
@@ -283,7 +288,7 @@ func u19Case(t *testing.T, engine, binary, source, set, account string, inherite
 	}
 	if mode == "replay" {
 		if live["recording"] != "twin" {
-			set = filepath.Join("../../"+kitpath.Certified, "recordings", stringField(live["recording"]))
+			set = filepath.Join("../../"+kitpath.Current, "recordings", stringField(live["recording"]))
 		}
 		args = append(args, "--replay-from", set)
 	}

@@ -100,7 +100,7 @@ func TestProbeActionVariants(t *testing.T) {
 					reason = "harness_fault"
 				}
 
-				context := ActionContext{Flagged: true, ProbeChecks: map[string]plan.Check{"a": {Preimage: Object{"probe": "long_argument"}}}, ProbeResults: map[string]Resolution{"a": {Result: decide.Result{Cause: cause}}}}
+				context := ActionContext{ProbeChecks: map[string]plan.Check{"a": {Preimage: Object{"probe": "long_argument"}}}, ProbeResults: map[string]Resolution{"a": {Result: decide.Result{Cause: cause}}}}
 				actions, _, _ := Interim(Object{"subject_file_version": version}, Object{"checks": Array{Object{"id": "a", "reason": reason}}}, NewMasker(nil, nil), context)
 				if len(actions) != 1 {
 					t.Fatal(actions)

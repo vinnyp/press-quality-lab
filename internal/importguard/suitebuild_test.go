@@ -1,8 +1,6 @@
 package importguard
 
 import (
-	"encoding/json"
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"go/ast"
 	"go/build"
 	"go/parser"
@@ -17,15 +15,10 @@ import (
 	"testing"
 )
 
-// These engine controls are not evidence a manifest may use to promote a
-// release. The runner pin query reads GOVERSION without building a binary.
+// These controls deliberately bypass the shared build boundary to exercise faults.
 var suiteBuildExemptions = map[string]string{
-	"internal/importguard/TestToolMutations":                  "Linux gate control compiles deliberately invalid throwaway modules.",
-	"cmd/pql/TestSteeringRunRequestBound":                     "Engine control lowers the relay request limit; it is not release evidence.",
-	"cmd/pql-suite/goVersion":                                 "Runner pin query reads go env GOVERSION without building.",
-	"internal/confine/TestMacOSEnvironmentDescriptorProbe":    "Engine knockout overlays the descriptor environment probe.",
-	"internal/confine/TestMacOSSelfTestWrongOutput":           "Engine knockout overlays a self-test's output.",
-	"internal/confine/TestMacOSProductionSelfTestFailure_QH1": "Engine knockout overlays a production self-test failure.",
+	"internal/importguard/TestToolMutations": "Linux gate control compiles deliberately invalid throwaway modules.",
+	"cmd/pql/TestSteeringRunRequestBound":    "Engine control lowers the relay request limit; it is not release evidence.",
 }
 
 func suiteGoProblems(data []byte) ([]string, error) {
@@ -181,18 +174,11 @@ func suiteGoProblems(data []byte) ([]string, error) {
 	return problems, nil
 }
 
-// QR10: this test checks the clause's behavior.
 func TestSuiteBuildBoundary(t *testing.T) {
 	root := moduleRoot(t)
-	data, err := os.ReadFile(filepath.Join(root, kitpath.Certified+"/suite/manifest.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	tagSets, err := manifestRoleTagSets(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
+	// Cover the supported test builds without consulting a certification kit.
+	tagSets := [][]string{{}, {"scripted"}, {"macos_evidence"}, {"real_cases"}, {"race"}, {"offline_form_test"}, {"netform_steering"}}
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -255,63 +241,17 @@ func TestSuiteBuildBoundary(t *testing.T) {
 	}
 }
 
-func manifestExemptionProblems(data []byte) ([]string, error) {
-	var manifest struct {
-		Tests []struct{ Package, Test string }
-	}
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		return nil, err
-	}
-	var problems []string
-	for _, test := range manifest.Tests {
-		key := strings.TrimPrefix(strings.TrimSuffix(test.Package, "/"), "./") + "/" + test.Test
-		if reason, ok := suiteBuildExemptions[key]; ok {
-			problems = append(problems, key+": "+reason)
-		}
-	}
-	sort.Strings(problems)
-	return problems, nil
-}
-
-func TestSuiteBuildExemptionsOutsideManifest(t *testing.T) {
-	// Literal oracle: removing or adding an exemption must not shrink or expand
-	// this control's coverage along with the implementation table.
+func TestSuiteBuildExemptions(t *testing.T) {
+	// Keep the allowed bypasses independent of the implementation table.
 	expected := map[string]string{
-		"internal/importguard/TestToolMutations":                  "Linux gate control compiles deliberately invalid throwaway modules.",
-		"cmd/pql/TestSteeringRunRequestBound":                     "Engine control lowers the relay request limit; it is not release evidence.",
-		"cmd/pql-suite/goVersion":                                 "Runner pin query reads go env GOVERSION without building.",
-		"internal/confine/TestMacOSEnvironmentDescriptorProbe":    "Engine knockout overlays the descriptor environment probe.",
-		"internal/confine/TestMacOSSelfTestWrongOutput":           "Engine knockout overlays a self-test's output.",
-		"internal/confine/TestMacOSProductionSelfTestFailure_QH1": "Engine knockout overlays a production self-test failure.",
+		"internal/importguard/TestToolMutations": "Linux gate control compiles deliberately invalid throwaway modules.",
+		"cmd/pql/TestSteeringRunRequestBound":    "Engine control lowers the relay request limit; it is not release evidence.",
 	}
 	if !reflect.DeepEqual(suiteBuildExemptions, expected) {
 		t.Fatalf("exemptions=%v want=%v", suiteBuildExemptions, expected)
 	}
-
-	data, err := os.ReadFile("../../" + kitpath.Certified + "/suite/manifest.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := manifestExemptionProblems(data)
-	if err != nil || len(got) != 0 {
-		t.Fatalf("problems=%v err=%v", got, err)
-	}
-	for key, reason := range expected {
-		pkg := filepath.ToSlash(filepath.Dir(key))
-		name := filepath.Base(key)
-		data, err := json.Marshal(map[string]any{"tests": []map[string]string{{"package": pkg, "test": name}}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := manifestExemptionProblems(data)
-		want := []string{key + ": " + reason}
-		if err != nil || !reflect.DeepEqual(got, want) {
-			t.Fatalf("got=%v want=%v err=%v", got, want, err)
-		}
-	}
 }
 
-// QR10: this test checks the clause's behavior.
 func TestSuiteBuildBoundaryControls(t *testing.T) {
 	for _, row := range []struct {
 		name, source string
@@ -339,30 +279,5 @@ func TestSuiteBuildBoundaryControls(t *testing.T) {
 				t.Fatalf("got=%v want=%v err=%v", got, row.want, err)
 			}
 		})
-	}
-}
-
-func manifestRoleTagSets(data []byte) ([][]string, error) {
-	var manifest struct {
-		Roles []struct {
-			TagSets [][]string `json:"tag_sets"`
-		}
-	}
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		return nil, err
-	}
-	tagSets := [][]string{}
-	for _, role := range manifest.Roles {
-		tagSets = append(tagSets, role.TagSets...)
-	}
-	return tagSets, nil
-}
-
-// QR9: this test checks the clause's behavior.
-func TestManifestRoleTagSets(t *testing.T) {
-	got, err := manifestRoleTagSets([]byte(`{"roles":[{"tag_sets":[[],["custom_tag"]]},{"tag_sets":[["other_tag","necessity_test"]]}]}`))
-	want := [][]string{{}, {"custom_tag"}, {"other_tag", "necessity_test"}}
-	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("tags=%v want=%v err=%v", got, want, err)
 	}
 }

@@ -22,7 +22,35 @@ func buildPQL(t *testing.T) string {
 }
 func TestHiddenProtocol(t *testing.T) {
 	binary := buildPQL(t)
-	for i, args := range [][]string{{"__pql_launcher", strings.Repeat("0", 64), "program", "[\"\xff\"]", "[]"}, {"__pql_unknown"}, {"__pql_unknown", strings.Repeat("a", 64), "program", "[]", "[]"}, {"__pql_fast", strings.Repeat("a", 63)}, {"__pql_fast", strings.Repeat("A", 64)}, {"__pql_fast", strings.Repeat("g", 64)}, {"__pql_fast"}, {"__pql_launcher"}, {"__pql_fast", strings.Repeat("0", 64), "extra"}, {"__pql_launcher", strings.Repeat("0", 64), "program", "invalid-json", "[]"},
+	witness := filepath.Join(t.TempDir(), "ran")
+	program := filepath.Join(t.TempDir(), "subject")
+	if err := testexecfile.WriteFile(program, []byte("#!/bin/sh\nprintf ran > '"+witness+"'\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	// Verify the witness itself before using its absence to prove no launch.
+	if output, err := exec.Command(program).CombinedOutput(); err != nil || len(output) != 0 {
+		t.Fatalf("witness control: %v %q", err, output)
+	}
+	if data, err := os.ReadFile(witness); err != nil || string(data) != "ran" {
+		t.Fatalf("witness control: %q %v", data, err)
+	}
+	if err := os.Remove(witness); err != nil {
+		t.Fatal(err)
+	}
+	for i, args := range [][]string{
+		{"__pql_census", "exec"},
+		{"__pql_selftest", "clean", witness, "unused"},
+		{"__pql_decoy"},
+		{"__pql_selftest"},
+		{"__pql_selftest", "clean", "target"},
+		{"__pql_selftest", "clean", "target", "1", "extra"},
+		{"__pql_selftest", "signal", "target", "0"},
+		{"__pql_selftest", "signal", "target", "-1"},
+		{"__pql_selftest", "signal", "target", "x"},
+		{"__pql_decoy", "extra"},
+		{"__pql_launcher", strings.Repeat("0", 64), program, "[]", "[]"},
+		{"__pql_fast", strings.Repeat("0", 64)},
+		{"__pql_launcher", strings.Repeat("0", 64), "program", "[\"\xff\"]", "[]"}, {"__pql_unknown"}, {"__pql_unknown", strings.Repeat("a", 64), "program", "[]", "[]"}, {"__pql_fast", strings.Repeat("a", 63)}, {"__pql_fast", strings.Repeat("A", 64)}, {"__pql_fast", strings.Repeat("g", 64)}, {"__pql_fast"}, {"__pql_launcher"}, {"__pql_fast", strings.Repeat("0", 64), "extra"}, {"__pql_launcher", strings.Repeat("0", 64), "program", "invalid-json", "[]"},
 		{"__pql_launcher", strings.Repeat("0", 64), "program", "[]", "invalid-json"},
 		{"__pql_launcher", strings.Repeat("0", 64), "program", `["\u0000"]`, "[]"},
 		{"__pql_launcher", strings.Repeat("0", 64), "program", "[]", `["A=\u0000"]`},
@@ -33,6 +61,9 @@ func TestHiddenProtocol(t *testing.T) {
 			var exit *exec.ExitError
 			if !errors.As(err, &exit) || exit.ExitCode() != 64 || len(b) != 0 {
 				t.Fatalf("args %v: exit=%v output=%q", args, err, b)
+			}
+			if _, err := os.Stat(witness); !os.IsNotExist(err) {
+				t.Fatalf("removed mode ran: %v", err)
 			}
 		})
 	}
@@ -45,8 +76,8 @@ func TestLauncherInitialisation(t *testing.T) {
 	cmd.Env = []string{"GODEBUG=inittrace=1"}
 	b, err := cmd.CombinedOutput()
 	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != 70 {
-		t.Fatalf("unsupported launcher: %v %s", err, b)
+	if !errors.As(err, &exit) || exit.ExitCode() != 64 {
+		t.Fatalf("removed launcher: %v %s", err, b)
 	}
 	var packages []string
 	for _, line := range strings.Split(string(b), "\n") {

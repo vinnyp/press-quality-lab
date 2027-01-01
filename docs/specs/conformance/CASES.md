@@ -1,10 +1,8 @@
 # Conformance cases
 
-All 309 offline cases run from this folder. The match list in
-`testdata/offline-case-match.json` accounts for all 319 historical offline cases:
-281 historical real cases, 10 engine fault tests and 28 stated retirements.
-The 28 new 2.0 cases below have no historical input to match. The sealed
-folder is retained only for old code and fixture tests until U15 and U16.
+All 315 offline cases run from this folder. Every offline case is selected
+from its case directory; there is no historical routing manifest.
+The 34 new 2.0 cases below have no historical input to match.
 `check.sh` runs current judge inputs through this folder's `runner.py` and the
 built judge, validates their schemas and exports their inputs. The real-case
 job runs the released engine and checks its calls against the recordings.
@@ -765,7 +763,7 @@ QL70's guard and mark apply only to a replay of a set of recording version 1. A 
 
 - QE15: a record rejected after collection requires a fault in the engine's own record. `TestRejectedRecord`, `TestListedRejectedRecord`.
 
-- QE17, QE18, QE20: store permissions and location, masking of arbitrary subject text, signal cleanup and failed-cleanup recovery need persistence and exit-funnel checks beyond a healthy case's judged observations. `TestPR17StoreFiles`, `TestOfflineStatementsMaskedAndEscaped`, `TestPR14PostJudgeMask`, `TestSignalsEndGroupsAndCleanup`, `TestCleanupFailureIsNamedAndRetried`.
+- QE17, QE18: store permissions and location, masking of arbitrary subject text, signal cleanup and failed-cleanup recovery need persistence and exit-funnel checks beyond a healthy case's judged observations. `TestPR17StoreFiles`, `TestOfflineStatementsMaskedAndEscaped`, `TestPR14PostJudgeMask`, `TestSignalsEndGroupsAndCleanup`, `TestCleanupFailureIsNamedAndRetried`.
 
 - QE22: approved/unapproved scorecard wording is a presentation contract rather than a subject verdict. `TestResultRulesSurfaces`.
 
@@ -789,9 +787,9 @@ QL70's guard and mark apply only to a replay of a set of recording version 1. A 
 
 - QT8, QH34 (`order:QH34>QS5`): a changed or unreadable compared place is a host fault. `TestCurrentQT8ComparedPlace`, `TestOfflineHomeOverridesEveryNonLeftOutCheck`.
 
-- QT8, QP21 (`row:QP21.2`, `row:QP21.5`, `row:QP21.6`, `order:QP21.3>QP21.5`, `order:QP21.4>QP21.5`, `order:QP21.3>QP21.6`, `order:QP21.4>QP21.6`): an undetectable comparison, unreadable home or engine kill outside the budget is a host fault. `TestCurrentQP21Pipeline`, `TestRefusalLocalPrecedence`, `TestRefusalAdditionalOrderAndNeighbours`.
+- QT8, QP21 (`row:QP21.2`, `row:QP21.5`, `row:QP21.6`, `order:QP21.3>QP21.5`, `order:QP21.4>QP21.5`, `order:QP21.3>QP21.6`, `order:QP21.4>QP21.6`): an undetectable comparison, unreadable home or engine kill outside the budget is a host fault. `TestCurrentQP21Pipeline`, `TestRefusalLocalPrecedence`, `TestRefusalAdditionalOrderAndNeighbours`, `TestRefusalDamageBeforeEngineKill` (both damage rows before an engine kill).
 
-- QR19, QR20, QR21: rule-file digests, dirty/unknown commits, approval tags and approved sets are build and repository facts, not grade inputs. `TestVersionsAndPythonDigest`, `TestApproval`, `TestBinaryCommit`, `TestApprovalLifecycle`.
+- QR21: approval tags and version uniqueness bind the repository, not a collector. QR19 and QR20 have cases for baseline/report fields; their digest computation, dirty/unknown commits and approval lifecycle are build and repository facts covered by the following engine tests. `TestVersionsAndPythonDigest`, `TestApproval`, `TestBinaryCommit`, `TestApprovalLifecycle`.
 
 - QE20: cleanup, failure to remove a workspace, and recovery after a killed engine change process and filesystem state outside a case's grade observations. `TestU7CleanupKeepsJudgeCode`, `TestCleanupFailureIsNamedAndRetried`, `TestSignalsEndGroupsAndCleanup`, `TestSweepAfterKilledRun`, `TestEndRecordedAttemptsEveryGroup`.
 
@@ -996,7 +994,10 @@ Expectations were derived before execution. `docs/agent-reviews/2026-12-29-offli
 | case-1063 | Hidden subcommand in a flag value | QS14, QS15, QO8, QE19, QE27, QE28, QT6, QT7 |
 | case-1064 | Hidden-name green twin | QS15, QD2, QO8, QE19, QT5, QT6, QT7 |
 | case-1065 | Unclassified arguments outrank an earlier failure | QS15, QO8, QA7, QE19, QE24, QE28, QT6, QT7 |
-
-The match list remains a historical migration inventory; its format does not describe newly authored cases. The real-case harness enumerates current directories independently and adds their real routes. No historical route is removed.
+| case-1066 | Green discovery twin with bare-command arguments | QT5, QT6, QT7 |
+| case-1067 | Local count step with a count assertion | QS14, QS15, QO8, QA2, QT5, QT6, QT7 |
+| case-1068 | Unstartable refusal chain to the held preview in case-893 | QP20, QP21, QO2, QT5, QT6, QT7 |
+| case-1069 | Known-good flag-value call with the original JSON assertion | QS14, QS15, QO8, QA2, QT5, QT6, QT7 |
+| case-1070 | Successful flag-value call with no hidden subcommand | QS14, QS15, QO8, QA2, QT5, QT6, QT7 |
 
 The report at `docs/agent-reviews/2026-12-29-offline-2-cases.md` records the mutations, checks and excluded draft inputs. Discovery is always required (QD1, QD2); case-1043 starts help requests and no action call. Case-1042 starts nothing.

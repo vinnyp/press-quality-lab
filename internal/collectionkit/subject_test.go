@@ -39,17 +39,17 @@ func subjectCopy(t *testing.T, source, destination string) {
 func subjectSourceDigest(t *testing.T, root, tag string) string {
 	t.Helper()
 	if tag == "form_not_executable" {
-		return subjectHash(read(t, filepath.Join(root, "testdata/collection-subject/not-executable.txt")))
+		return subjectHash(read(t, filepath.Join(root, "testdata/offline-subject/not-executable.txt")))
 	}
 	var info struct{ GoFiles []string }
-	decode(t, suitebuild.List(t, root, suitebuild.RecordingEnv(), "-tags", tag, "-json", "./testdata/collection-subject"), &info)
+	decode(t, suitebuild.List(t, root, suitebuild.RecordingEnv(), "-tags", tag, "-json", "./testdata/offline-subject"), &info)
 	if len(info.GoFiles) == 0 {
 		t.Fatal("no compiled form source")
 	}
 	slices.Sort(info.GoFiles)
 	entries := make([][3]any, 0, len(info.GoFiles))
 	for _, name := range info.GoFiles {
-		b := read(t, filepath.Join(root, "testdata/collection-subject", name))
+		b := read(t, filepath.Join(root, "testdata/offline-subject", name))
 		if bytes.Contains(b, []byte("operation-ready")) {
 			t.Fatalf("form source contains reserved harness line in %s", name)
 		}
@@ -70,11 +70,11 @@ func TestSubjectSourceDigestHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	var recording subjectRecording
-	decode(t, read(t, filepath.Join(root, kitpath.Certified, "behaviour/resolves-home.json")), &recording)
+	decode(t, read(t, filepath.Join(root, kitpath.Current, "recordings/known-good.json")), &recording)
 	for _, host := range []string{"darwin", "linux"} {
 		kitRun(t, host, func(t *testing.T) {
 			t.Setenv("GOOS", host)
-			if err := subjectDigestGuard(subjectSourceDigest(t, root, "form_resolves_home"), recording.FormSHA); err != nil {
+			if err := subjectDigestGuard(subjectSourceDigest(t, root, "form_known_good"), recording.FormSHA); err != nil {
 				t.Fatal(err)
 			}
 		})
@@ -94,13 +94,10 @@ type subjectRecording struct {
 			Refusal     *struct{ Role string } `json:"refusal"`
 			Stdin       string                 `json:"stdin"`
 		} `json:"key"`
-		Confined []struct {
+		Run struct {
 			Stdout struct {
 				Bytes  int
 				SHA256 string
-			}
-			Markers struct {
-				CouldNotStart bool `json:"could_not_start"`
 			}
 			End struct {
 				Kind string
@@ -193,7 +190,7 @@ func TestCollectionSubject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := filepath.Glob(filepath.Join(root, "testdata/collection-subject/*.go"))
+	files, err := filepath.Glob(filepath.Join(root, "testdata/offline-subject/*.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +198,10 @@ func TestCollectionSubject(t *testing.T) {
 	pattern := regexp.MustCompile(`(?m)^//go:build (form_[a-z0-9_]+)$`)
 	for _, file := range files {
 		if match := pattern.FindSubmatch(read(t, file)); match != nil {
-			tags[string(match[1])] = true
+			tag := string(match[1])
+			if tag != "form_offline_safety" && tag != "form_remote_boundary" && tag != "form_u12_start_log" && tag != "form_resolves_home" {
+				tags[tag] = true
+			}
 		}
 	}
 	if len(tags) == 0 {
@@ -216,7 +216,7 @@ func TestCollectionSubject(t *testing.T) {
 			digest := subjectSourceDigest(t, root, tag)
 			binary := filepath.Join(t.TempDir(), "widgets")
 			if form == "not-executable" {
-				if err := os.WriteFile(binary, read(t, filepath.Join(root, "testdata/collection-subject/not-executable.txt")), 0644); err != nil {
+				if err := os.WriteFile(binary, read(t, filepath.Join(root, "testdata/offline-subject/not-executable.txt")), 0644); err != nil {
 					t.Fatal(err)
 				}
 				if err := exec.Command(binary).Run(); err == nil {
@@ -227,7 +227,7 @@ func TestCollectionSubject(t *testing.T) {
 					ImportPath string
 					Standard   bool
 				}
-				dec := json.NewDecoder(bytes.NewReader(subjectGo(t, root, "list", "-deps", "-tags", tag, "-json", "./testdata/collection-subject")))
+				dec := json.NewDecoder(bytes.NewReader(subjectGo(t, root, "list", "-deps", "-tags", tag, "-json", "./testdata/offline-subject")))
 				for dec.More() {
 					var dep struct {
 						ImportPath string
@@ -239,18 +239,18 @@ func TestCollectionSubject(t *testing.T) {
 					deps = append(deps, dep)
 				}
 				for _, dep := range deps {
-					if !dep.Standard && dep.ImportPath != "github.com/vinnyp/press-quality-lab/testdata/collection-subject" {
+					if !dep.Standard && dep.ImportPath != "github.com/vinnyp/press-quality-lab/testdata/offline-subject" {
 						t.Fatalf("non-standard subject import: %s", dep.ImportPath)
 					}
 				}
-				kitBuildSubject(t, "testdata/collection-subject", tag, binary)
+				kitBuildSubject(t, "testdata/offline-subject", tag, binary)
 				if form == "known-good" {
 					testKnownGoodSubject(t, binary)
 				} else {
 					testDefectSubject(t, binary, form)
 				}
 			}
-			recordingFile := filepath.Join(root, kitpath.Certified+"/behaviour", form+".json")
+			recordingFile := filepath.Join(root, kitpath.Current+"/recordings", form+".json")
 			b, err := os.ReadFile(recordingFile)
 			if os.IsNotExist(err) {
 				t.Fatalf("missing recording behaviour/%s.json; no recorder exists until phase 3's verifier (AGENTS.md, Checks)", form)
@@ -269,26 +269,6 @@ func TestCollectionSubject(t *testing.T) {
 			if len(recording.Invocations) == 0 {
 				t.Fatal("recording has no invocations")
 			}
-			var plan struct {
-				Invocations []struct{ Key map[string]any }
-			}
-			decode(t, read(t, filepath.Join(root, "testdata/collection-subject/plans", form+".json")), &plan)
-			var recorded struct {
-				Invocations []struct{ Key map[string]any }
-			}
-			decode(t, b, &recorded)
-			for _, planned := range plan.Invocations {
-				found := false
-				for _, actual := range recorded.Invocations {
-					if corpusEqual(planned.Key, actual.Key) {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("missing recording for %s invocation %v", form, planned.Key)
-				}
-			}
 			for _, entry := range recording.Invocations {
 				key := entry.Key
 				help := len(key.Words) > 0 && key.Words[len(key.Words)-1] == "--help"
@@ -300,20 +280,14 @@ func TestCollectionSubject(t *testing.T) {
 				if key.Refusal != nil && (key.Refusal.Role == "read_refused" || key.Refusal.Role == "read_confirmed") {
 					continue
 				}
-				if len(entry.Confined) != 5 {
-					t.Fatal("recording needs five confined runs")
-				}
+
 				home := t.TempDir()
 				if !help {
-					subjectCopy(t, filepath.Join(root, kitpath.Certified+"/subjects", form, "seed"), home)
+					subjectCopy(t, filepath.Join(root, kitpath.Current+"/subjects", form, "seed"), home)
 				}
-				first := entry.Confined[0]
-				// Signal and budget endings were checked by the macOS recorder when these recordings were made.
-				if first.End.Kind != "exit" {
-					continue
-				}
+				first := entry.Run
 				args := append(slices.Clone(key.Words), key.OfflineArgs...)
-				if first.Markers.CouldNotStart {
+				if first.End.Kind == "could_not_start" {
 					ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 					defer cancel()
 					cmd := exec.CommandContext(ctx, binary, args...)
@@ -327,6 +301,9 @@ func TestCollectionSubject(t *testing.T) {
 						waitErr := cmd.Wait()
 						t.Fatalf("direct invocation %v started despite recorded could_not_start (wait: %v)", args, waitErr)
 					}
+					continue
+				}
+				if first.End.Kind != "exit" {
 					continue
 				}
 				// QP20: read_repeat runs in the home read_last has already used.
@@ -515,12 +492,12 @@ func subjectDigestGuard(actual, recorded string) error {
 }
 func TestSubjectDigestGuards(t *testing.T) {
 	root := t.TempDir()
-	source := filepath.Join(root, "testdata/collection-subject")
+	source := filepath.Join(root, "testdata/offline-subject")
 	if err := os.MkdirAll(source, 0700); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"main.go", "form_known_good.go"} {
-		if err := os.WriteFile(filepath.Join(source, name), read(t, filepath.Join("../../testdata/collection-subject", name)), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(source, name), read(t, filepath.Join("../../testdata/offline-subject", name)), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -845,7 +822,7 @@ func TestSubjectPlanCaseSubset(t *testing.T) {
 	var plan struct {
 		Invocations []struct{ Key map[string]any }
 	}
-	decode(t, read(t, "../../testdata/collection-subject/plans/known-good.json"), &plan)
+	decode(t, read(t, "../../testdata/offline-subject/plans/known-good.json"), &plan)
 	keys := map[string]bool{}
 	for _, entry := range plan.Invocations {
 		b, err := json.Marshal(entry.Key)

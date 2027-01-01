@@ -138,7 +138,6 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 		}
 		retained := run
 		// PR11's Darwin capture must hash while streaming if the record needs a help's sha256.
-		retained.BytesDropped = !retained.CopyChanged
 		retained.Stdout = nil
 		retained.Stderr = nil
 		retained.Details.Stdout.KeptBase64 = nil
@@ -163,7 +162,7 @@ func walk(ch plan.Check, c observe.Controls, source observe.Source, scopes []rul
 		if err != nil {
 			return nil, nil, err
 		}
-		if a == observe.Unconfined || a == observe.CouldNotStart {
+		if a == observe.CouldNotStart {
 			release(current)
 			continue
 		}

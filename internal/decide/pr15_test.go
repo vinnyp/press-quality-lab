@@ -32,8 +32,8 @@ func TestChangedCopyPrecedence(t *testing.T) {
 			comp["captures"] = plan.Array{"first"}
 			facts.Invocations[0].Key["runbook"] = "book"
 			facts.Invocations[0].Key["step"] = "next"
-			facts.Invocations = append(facts.Invocations, observe.Invocation{Key: observe.Key{"runbook": "book", "step": "next"}, Run: observe.Run{Markers: observe.Markers{Confinement: true}}})
-			facts.Captures = []observe.Invocation{{Key: observe.Key{"runbook": "book", "step": "first"}, Run: observe.Run{Markers: observe.Markers{Confinement: true}}}}
+			facts.Invocations = append(facts.Invocations, observe.Invocation{Key: observe.Key{"runbook": "book", "step": "next"}, Run: observe.Run{}})
+			facts.Captures = []observe.Invocation{{Key: observe.Key{"runbook": "book", "step": "first"}, Run: observe.Run{}}}
 			if healthy := Resolve(ch, passing(), facts); healthy.Outcome != "held" {
 				t.Fatalf("healthy fixture: %+v", healthy)
 			}
@@ -45,7 +45,7 @@ func TestChangedCopyPrecedence(t *testing.T) {
 
 			if row.outside {
 				facts.Captures[0].Key["step"] = "uncaptured"
-				facts.Captures = append(facts.Captures, observe.Invocation{Key: observe.Key{"runbook": "book", "step": "first"}, Run: observe.Run{Markers: observe.Markers{Confinement: true}}})
+				facts.Captures = append(facts.Captures, observe.Invocation{Key: observe.Key{"runbook": "book", "step": "first"}, Run: observe.Run{}})
 			}
 			got := Resolve(ch, passing(), facts)
 			if row.outside {
@@ -67,7 +67,6 @@ func TestChangedCopyProtocolFault(t *testing.T) {
 		name string
 		run  observe.Run
 	}{
-		{"Marker", observe.Run{CopyChanged: true, Markers: observe.Markers{Confinement: true}}},
 		{"FailureMarker", observe.Run{CopyChanged: true, Markers: observe.Markers{CouldNotStart: true}}},
 		{"End", observe.Run{CopyChanged: true, End: observe.End{Code: 1}}},
 		{"ZeroExitStream", observe.Run{CopyChanged: true, End: observe.End{Code: 0}, Stdout: []byte("x")}},

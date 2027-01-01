@@ -5,7 +5,6 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io/fs"
 	"os"
-	"path"
 	"reflect"
 	"regexp"
 	"sort"
@@ -50,26 +49,11 @@ func rootCoverage(c rootCounts) []string {
 func specificationDefinitions(fsys fs.FS, prefix string, pattern *regexp.Regexp) (map[string]clauseLocation, []string) {
 	definitions := make(map[string]clauseLocation)
 	var ps []string
-	entries, err := fs.ReadDir(fsys, "docs/specs")
-	if err != nil {
-		return definitions, []string{"docs/specs:1: read specification directories: " + err.Error() + "; restore the specification directories"}
-	}
-	var folders []string
-	for _, entry := range entries {
-		if entry.IsDir() && strings.HasPrefix(entry.Name(), prefix) {
-			folders = append(folders, entry.Name())
-		}
-	}
-	folder := ""
-	if prefix == "conformance-collection-" {
-		folder = kitpath.Certified
-	} else if prefix == "steering-collection-" {
-		folder = kitpath.Steering
-	} else if len(folders) == 1 {
-		folder = path.Join("docs/specs", folders[0])
-	} else {
-		return definitions, []string{fmt.Sprintf("docs/specs:1: %s root docs' ids name no version; need exactly one version directory (found %d)", strings.TrimSuffix(prefix, "-"), len(folders))}
-	}
+	folder := map[string]string{
+		"conformance-collection-": kitpath.Current,
+		"steering-collection-":    kitpath.Steering,
+		"judge-":                  "docs/specs/judge",
+	}[prefix]
 	if prefix == "steering-collection-" {
 		info, err := fs.Stat(fsys, folder)
 		if err != nil || !info.IsDir() {
@@ -97,27 +81,6 @@ func specificationDefinitions(fsys fs.FS, prefix string, pattern *regexp.Regexp)
 			}
 		}
 	}
-	if prefix == "conformance-collection-" {
-		legacy, err := fs.Glob(fsys, kitpath.Collection10+"/*.md")
-		if err != nil {
-			ps = append(ps, err.Error())
-		}
-		for _, name := range legacy {
-			data, err := fs.ReadFile(fsys, name)
-			if err != nil {
-				ps = append(ps, err.Error())
-				continue
-			}
-			text := string(data)
-			for _, match := range pattern.FindAllStringSubmatchIndex(text, -1) {
-				if text[match[2]:match[3]] == "QH1" {
-					if _, exists := definitions["QH1"]; !exists {
-						definitions["QH1"] = clauseLocation{name, lineAt(text, match[0])}
-					}
-				}
-			}
-		}
-	}
 	if len(definitions) == 0 {
 		ps = append(ps, folder+":1: no clause definitions found; check definition syntax")
 	}
@@ -136,6 +99,16 @@ func findClauseCitations(text string) []citation {
 		found = append(found, citation{id: text[start:end], line: lineAt(text, start)})
 	}
 	return found
+}
+
+func documentPathProblems(fsys fs.FS, document string, paths []citation) []string {
+	var ps []string
+	for _, c := range paths {
+		if _, err := fs.Stat(fsys, strings.TrimSuffix(c.id, "/")); err != nil {
+			ps = append(ps, fmt.Sprintf("%s:%d: %s repository path does not resolve: %v; correct the cited path", document, c.line, c.id, err))
+		}
+	}
+	return ps
 }
 
 var repositoryExtension = regexp.MustCompile(`\.(?:md|sh|go|mod|sum|json|yaml|yml|py)$`)
@@ -338,12 +311,9 @@ func checkRootDocs(fsys fs.FS) ([]string, rootCounts) {
 		for _, p := range fenceProblems {
 			ps = append(ps, fmt.Sprintf("%s:%d: %s", name, p.line, p.message))
 		}
-		for _, c := range paths {
-			counts.paths++
-			if _, err := fs.Stat(fsys, strings.TrimSuffix(c.id, "/")); err != nil {
-				ps = append(ps, fmt.Sprintf("%s:%d: %s repository path does not resolve: %v; correct the cited path", name, c.line, c.id, err))
-			}
-		}
+		counts.paths += len(paths)
+		ps = append(ps, documentPathProblems(fsys, name, paths)...)
+
 	}
 	ps = append(ps, rootCoverage(counts)...)
 	sort.Strings(ps)
@@ -364,14 +334,14 @@ func TestRootDocsReferencesResolve(t *testing.T) {
 
 func rootFixture() fstest.MapFS {
 	return fstest.MapFS{
-		kitpath.Steering + "/rules.md":  {Data: []byte("- **LS3. steering\n")},
-		kitpath.Certified + "/rules.md": {Data: []byte("- **QH8. text\n")},
-		"docs/specs/judge-1.0/rules.md": {Data: []byte("- **E9a. title** text\n- **P3.** text\n- **R1. result**\n- **A1. judge**\n- **F1. judge**\n")},
-		"docs/requirements.md":          {Data: []byte("- R1. one\n- R2. two\n- R4. four\n- R42. last\n- AE36. last\n- A1. actor\n- A3. actor\n- F1. flow\n- F2. flow\n- F3. flow\n")},
-		"docs/exists.md":                {Data: []byte("exists")},
-		"gate.sh":                       {},
-		"AGENTS.md":                     {Data: []byte("QH8 E9a R42 AE36 R2 `docs/exists.md`\n")},
-		"CODING_STANDARDS.md":           {}, "REVIEW.md": {}, "CONCEPTS.md": {},
+		kitpath.Steering + "/rules.md": {Data: []byte("- **LS3. steering\n")},
+		kitpath.Current + "/rules.md":  {Data: []byte("- **QH8. text\n")},
+		"docs/specs/judge/rules.md":    {Data: []byte("- **E9a. title** text\n- **P3.** text\n- **R1. result**\n- **A1. judge**\n- **F1. judge**\n")},
+		"docs/requirements.md":         {Data: []byte("- R1. one\n- R2. two\n- R4. four\n- R42. last\n- AE36. last\n- A1. actor\n- A3. actor\n- F1. flow\n- F2. flow\n- F3. flow\n")},
+		"docs/exists.md":               {Data: []byte("exists")},
+		"gate.sh":                      {},
+		"AGENTS.md":                    {Data: []byte("QH8 E9a R42 AE36 R2 `docs/exists.md`\n")},
+		"CODING_STANDARDS.md":          {}, "REVIEW.md": {}, "CONCEPTS.md": {},
 	}
 }
 
@@ -390,17 +360,17 @@ func TestRootDocFixtures(t *testing.T) {
 		{name: "unbounded_ids", text: "QH1234 E1234", want: []string{"REVIEW.md:1: E1234 is not defined in its specification; correct the cited id", "REVIEW.md:1: QH1234 is not defined in its specification; correct the cited id"}, counts: rootCounts{2, 2, 3, 1}},
 		{name: "collection_suffix", text: "QH8a", want: []string{"REVIEW.md:1: QH8a is not defined in its specification; correct the cited id"}, counts: rootCounts{2, 1, 3, 1}},
 		{name: "subfolder", text: "P4", change: func(f fstest.MapFS) {
-			f["docs/specs/judge-1.0/cases/case-001/README.md"] = &fstest.MapFile{Data: []byte("- **P4.** text")}
+			f["docs/specs/judge/cases/case-001/README.md"] = &fstest.MapFile{Data: []byte("- **P4.** text")}
 		}, want: []string{"REVIEW.md:1: P4 is not defined in its specification; correct the cited id"}, counts: rootCounts{1, 2, 3, 1}},
 		{name: "judge_anchor", text: "P4", change: func(f fstest.MapFS) {
-			f["docs/specs/judge-1.0/rules.md"].Data = append(f["docs/specs/judge-1.0/rules.md"].Data, []byte("inline **P3.**\n  - **P4. title\nsee - **P4.** here\n")...)
+			f["docs/specs/judge/rules.md"].Data = append(f["docs/specs/judge/rules.md"].Data, []byte("inline **P3.**\n  - **P4. title\nsee - **P4.** here\n")...)
 		}, want: []string{"REVIEW.md:1: P4 is not defined in its specification; correct the cited id"}, counts: rootCounts{1, 2, 3, 1}},
 		{name: "collection_anchor", text: "QH9", change: func(f fstest.MapFS) {
-			f[kitpath.Certified+"/rules.md"].Data = append(f[kitpath.Certified+"/rules.md"].Data, []byte("  - **QH9. text\nsee - **QH9. text\n")...)
+			f[kitpath.Current+"/rules.md"].Data = append(f[kitpath.Current+"/rules.md"].Data, []byte("  - **QH9. text\nsee - **QH9. text\n")...)
 		}, want: []string{"REVIEW.md:1: QH9 is not defined in its specification; correct the cited id"}, counts: rootCounts{2, 1, 3, 1}},
 		{name: "duplicate", change: func(f fstest.MapFS) {
-			f["docs/specs/judge-1.0/second.md"] = &fstest.MapFile{Data: []byte("- **P3.** duplicate")}
-		}, want: []string{"docs/specs/judge-1.0/second.md:1: P3 is defined twice (first at docs/specs/judge-1.0/rules.md:2); make definitions unique"}, counts: rootCounts{1, 1, 3, 1}},
+			f["docs/specs/judge/second.md"] = &fstest.MapFile{Data: []byte("- **P3.** duplicate")}
+		}, want: []string{"docs/specs/judge/second.md:1: P3 is defined twice (first at docs/specs/judge/rules.md:2); make definitions unique"}, counts: rootCounts{1, 1, 3, 1}},
 		{name: "R_resolution", text: "R43", want: []string{"REVIEW.md:1: R43 is not defined in docs/requirements.md; correct the cited id or range"}, counts: rootCounts{1, 1, 4, 1}},
 		{name: "AE_resolution", text: "AE37", want: []string{"REVIEW.md:1: AE37 is not defined in docs/requirements.md; correct the cited id or range"}, counts: rootCounts{1, 1, 4, 1}},
 		{name: "R_exclusion", text: "R2", counts: rootCounts{1, 1, 4, 1}},
@@ -504,45 +474,24 @@ func TestRootDocSet(t *testing.T) {
 }
 
 func TestRootDocVersions(t *testing.T) {
-	for _, tt := range []struct {
-		name, prefix, text string
-		two                bool
-		counts             rootCounts
-		extra              []string
+	for _, row := range []struct {
+		prefix, folder string
+		pattern        *regexp.Regexp
 	}{
-		{"no_collection", "conformance-collection", "E9a R42 `docs/exists.md`", false, rootCounts{0, 1, 1, 1}, []string{"root docs:1: no collection id references found across the four root docs; restore citation coverage"}},
-		{"two_collections", "conformance-collection", "QH8 E9a R42 `docs/exists.md`", true, rootCounts{1, 1, 1, 1}, nil},
-		{"no_judge", "judge", "QH8 R42 `docs/exists.md`", false, rootCounts{1, 0, 1, 1}, []string{"root docs:1: no judge id references found across the four root docs; restore citation coverage"}},
-		{"two_judges", "judge", "QH8 R42 `docs/exists.md`", true, rootCounts{1, 0, 1, 1}, []string{"root docs:1: no judge id references found across the four root docs; restore citation coverage"}},
+		{"conformance-collection-", kitpath.Current, collectionDefinition},
+		{"judge-", "docs/specs/judge", judgeDefinition},
 	} {
-		t.Run(tt.name, func(t *testing.T) {
+		t.Run(row.prefix, func(t *testing.T) {
 			f := rootFixture()
-			f["AGENTS.md"].Data = []byte(tt.text)
-			n := 0
-			if tt.two {
-				f["docs/specs/"+tt.prefix+"-2.0/rules.md"] = &fstest.MapFile{}
-				n = 2
-			} else {
-				if tt.prefix == "conformance-collection" {
-					delete(f, kitpath.Certified+"/rules.md")
-				} else {
-					delete(f, "docs/specs/"+tt.prefix+"-1.0/rules.md")
-				}
+			f["docs/specs/"+row.prefix+"2.0/rules.md"] = &fstest.MapFile{Data: []byte("- **Z999. inactive\n")}
+			defs, ps := specificationDefinitions(f, row.prefix, row.pattern)
+			if len(ps) != 0 || len(defs) == 0 || defs["Z999"].file != "" {
+				t.Fatalf("active definitions: %v %v", defs, ps)
 			}
-			want := append([]string{fmt.Sprintf("docs/specs:1: %s root docs' ids name no version; need exactly one version directory (found %d)", tt.prefix, n)}, tt.extra...)
-			if tt.prefix == "conformance-collection" {
-				want = tt.extra
-				if !tt.two {
-					want = append([]string{kitpath.Certified + ":1: no clause definitions found; check definition syntax"}, tt.extra...)
-				}
-			}
-			sort.Strings(want)
-			ps, counts := checkRootDocs(f)
-			if !reflect.DeepEqual(ps, want) {
-				t.Errorf("%s: problems = %#v, want %#v", tt.name, ps, want)
-			}
-			if counts != tt.counts {
-				t.Errorf("%s: counts = %+v, want %+v", tt.name, counts, tt.counts)
+			delete(f, row.folder+"/rules.md")
+			_, ps = specificationDefinitions(f, row.prefix, row.pattern)
+			if len(ps) == 0 {
+				t.Fatal("missing active definitions accepted")
 			}
 		})
 	}
@@ -550,20 +499,17 @@ func TestRootDocVersions(t *testing.T) {
 
 func TestActiveCollectionCitations(t *testing.T) {
 	f := rootFixture()
-	f[kitpath.Collection10+"/rules.md"] = &fstest.MapFile{Data: []byte("- **QH1. removed\n- **QH99. obsolete\n- **QH8. old text\n")}
-	f["REVIEW.md"].Data = []byte("QH1")
-	ps, _ := checkRootDocs(f)
-	if len(ps) != 0 {
-		t.Fatal(ps)
-	}
-	f["REVIEW.md"].Data = []byte("QH99")
-	ps, _ = checkRootDocs(f)
-	want := []string{"REVIEW.md:1: QH99 is not defined in its specification; correct the cited id"}
-	if !reflect.DeepEqual(ps, want) {
-		t.Fatalf("got %v want %v", ps, want)
+	f["docs/specs/conformance-collection-1.0/rules.md"] = &fstest.MapFile{Data: []byte("- **QH1. removed\n- **QH99. obsolete\n- **QH8. old text\n")}
+	for _, id := range []string{"QH1", "QH99"} {
+		f["REVIEW.md"].Data = []byte(id)
+		ps, _ := checkRootDocs(f)
+		want := []string{"REVIEW.md:1: " + id + " is not defined in its specification; correct the cited id"}
+		if !reflect.DeepEqual(ps, want) {
+			t.Fatalf("got %v want %v", ps, want)
+		}
 	}
 	definitions, ps := specificationDefinitions(f, "conformance-collection-", collectionDefinition)
-	if len(ps) != 0 || definitions["QH8"].file != kitpath.Certified+"/rules.md" {
+	if len(ps) != 0 || definitions["QH8"].file != kitpath.Current+"/rules.md" {
 		t.Fatalf("active resolution: %v %v", definitions, ps)
 	}
 }
@@ -582,7 +528,7 @@ func TestSteeringCitations(t *testing.T) {
 			f := rootFixture()
 			f["REVIEW.md"].Data = []byte(row.text)
 			f[kitpath.Steering+"/rules.md"] = &fstest.MapFile{Data: []byte(row.definitions)}
-			f["docs/specs/judge-1.0/rules.md"].Data = append(f["docs/specs/judge-1.0/rules.md"].Data, []byte("- **S3. judge\n- **LS3. foreign\n- **QH99. foreign\n")...)
+			f["docs/specs/judge/rules.md"].Data = append(f["docs/specs/judge/rules.md"].Data, []byte("- **S3. judge\n- **LS3. foreign\n- **QH99. foreign\n")...)
 			ps, _ := checkRootDocs(f)
 			if !reflect.DeepEqual(ps, row.want) {
 				t.Fatalf("got %v, want %v", ps, row.want)

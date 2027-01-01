@@ -21,6 +21,7 @@ import (
 // The fixture is assembled from the case's independent expected artifacts,
 // without invoking the engine or the comparison to produce the expected side.
 func TestRealCasesComparisonControls(t *testing.T) {
+	// QE19: independent artifacts expose changes to each compared member.
 	kit := filepath.Join(kitpath.Resolve(".", "."), "docs/specs/conformance")
 	var c realCaseDocument
 	if err := realCaseRead(filepath.Join(kit, "cases/case-143/case.json"), &c); err != nil {

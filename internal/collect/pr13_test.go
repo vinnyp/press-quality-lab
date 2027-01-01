@@ -37,7 +37,7 @@ func authoredPlan(t *testing.T, sub plan.Object, scopes []rulebook.Scope) plan.P
 
 func TestDestructiveRunbooks(t *testing.T) {
 	// QA7, QA8, QS5, QS6, QO1, E-15, E-54: scope gates the whole book; precedence still decides each check.
-	for _, name := range []string{"Inside", "Outside", "Stopped", "GradeWide", "WritesPlaceholder", "FactFalse", "FactPlaceholder", "ClassPlaceholder", "ClassPlaceholderInside", "SafeWritesPlaceholder"} {
+	for _, name := range []string{"Inside", "Outside", "Stopped", "WritesPlaceholder", "FactFalse", "FactPlaceholder", "ClassPlaceholder", "ClassPlaceholderInside", "SafeWritesPlaceholder"} {
 		t.Run(name, func(t *testing.T) {
 			base := loopPlan(t, plan.Array{loopStep("first", loopCheck()), loopStep("remove", loopCheck()), loopStep("last", loopCheck())})
 			sub := base.Checks[0].Subject
@@ -69,9 +69,7 @@ func TestDestructiveRunbooks(t *testing.T) {
 				}
 				return r
 			})
-			if name == "GradeWide" {
-				source.controls.SelfTestPassed = false
-			}
+
 			got, err := Collect(p, source, Options{RunDirectory: t.TempDir()})
 			if err != nil {
 				t.Fatal(err)
@@ -98,7 +96,7 @@ func TestDestructiveRunbooks(t *testing.T) {
 			if name == "Stopped" && got[1].Result.Reason != "earlier_step_failed" {
 				t.Fatal(got)
 			}
-			if name == "GradeWide" {
+			if name == "Inside" {
 				for _, ch := range got {
 					if ch.Result.Level != 8 || ch.Result.Outcome != "held" {
 						t.Fatal(ch)

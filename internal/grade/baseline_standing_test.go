@@ -2,7 +2,7 @@ package grade
 
 import (
 	"bytes"
-	"github.com/vinnyp/press-quality-lab/internal/observe"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -36,7 +36,7 @@ func TestBaselineStandingLifecycle(t *testing.T) {
 }
 
 func TestBaselineWithdrawalResult(t *testing.T) {
-	// QR22: foreign offline baselines never reach the withdrawal lookup.
+	// QR22: a readable foreign baseline is refused without rewriting its promotions.
 	o, d, saved := fixture(t)
 	doc := baselineFixture(t)
 	doc["baseline_version"], doc["spec_version"] = "1.1", "1.1"
@@ -45,7 +45,7 @@ func TestBaselineWithdrawalResult(t *testing.T) {
 		ids = append(ids, stringValue(subjectObject(v)["check_id"]))
 	}
 	sort.Strings(ids)
-	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	a := strings.Repeat("a", 64)
 	entry := func(refs ...string) strictjson.Object {
 		ps := strictjson.Array{}
 		for _, ref := range refs {
@@ -57,7 +57,15 @@ func TestBaselineWithdrawalResult(t *testing.T) {
 	for _, id := range ids {
 		standings[id] = entry(a)
 	}
-	standings[ids[0]] = entry(b, a)
+	// Legacy promotion limits apply per entry: two entries may hold 65
+	// distinct promotions in total, with at most 64 per entry.
+	for i, id := range ids[:2] {
+		refs := []string{}
+		for j := range 33 {
+			refs = append(refs, fmt.Sprintf("%064x", 1000-i*32-j))
+		}
+		standings[id] = entry(refs...)
+	}
 	doc["standings"] = standings
 	path := filepath.Join(t.TempDir(), "baseline.json")
 	before := strictjson.Write(doc)
@@ -65,7 +73,6 @@ func TestBaselineWithdrawalResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	o.Baseline = path
-	d.WithdrawalNote = func(strictjson.Object) []string { t.Fatal("foreign withdrawal queried"); return nil }
 	var result Result
 	d.Result = &result
 	code, err := Run(o, d, io.Discard)
@@ -80,19 +87,27 @@ func TestBaselineWithdrawalResult(t *testing.T) {
 }
 
 func TestStoredRecordStanding(t *testing.T) {
-	// QR3/QE17: every grade publishes its immutable decision and nullable host facts.
+	// QR1/QE17/QE23: no certification is computed; nullable host facts remain published.
 	o, d, saved := fixture(t)
 	d.Host = func() (Host, error) {
 		return HostFromSystem(strictjson.Object{"kind": "other", "os_version": nil, "os_build": nil, "arch": nil, "binary_commit": "unknown"}), nil
 	}
-	cause := "not_macos"
-	d.Standing = func() (func(Host, observe.Controls) Standing, error) {
-		return func(Host, observe.Controls) Standing {
-			return Standing{Standing: "flagged", List: ListIdentity{"1", strings.Repeat("a", 64)}, BinaryCommit: "unknown", Promotions: []PromotionRef{}, Cause: &cause}
-		}, nil
-	}
+	var result Result
+	d.Result = &result
 	if code, err := Run(o, d, io.Discard); err != nil || code == 70 {
 		t.Fatal(code, err)
+	}
+	if result.Standing.Standing != "none" || result.Standing.Cause != nil {
+		t.Fatalf("unexpected certification metadata: %+v", result.Standing)
+	}
+	report := result.Report()
+	if got := string(bytes.TrimSpace(strictjson.Write(report["host"]))); got != `{"arch":null,"os_build":null,"os_version":null}` {
+		t.Fatalf("host not reported with standing none: %s", got)
+	}
+	for _, field := range []string{"standing", "baseline_standing"} {
+		if _, present := report[field]; present {
+			t.Fatalf("offline report has %s", field)
+		}
 	}
 	doc := saved.Document()
 	if !bytes.Equal(bytes.TrimSpace(strictjson.Write(doc["host"])), []byte(`{"arch":null,"os_build":null,"os_version":null}`)) {
@@ -127,11 +142,6 @@ func TestComparedBaselineStanding(t *testing.T) {
 			t.Fatal(err)
 		}
 		d.ReadStoreRoot = func() (string, error) { return root, nil }
-		d.Standing = func() (func(Host, observe.Controls) Standing, error) {
-			return func(Host, observe.Controls) Standing {
-				return Standing{Standing: "named", List: ListIdentity{"1", strings.Repeat("a", 64)}, BinaryCommit: "unknown", Promotions: []PromotionRef{{EvidenceSHA256: strings.Repeat("b", 64), TestedCommit: strings.Repeat("c", 40), Build: "synthetic", Arch: "arm64"}}}
-			}, nil
-		}
 		var result Result
 		d.Result = &result
 		code, err := Run(o, d, io.Discard)
@@ -142,6 +152,47 @@ func TestComparedBaselineStanding(t *testing.T) {
 		after, err := os.ReadFile(path)
 		if err != nil || !bytes.Equal(before, after) {
 			t.Fatal("baseline rewritten on read", err)
+		}
+	}
+}
+
+func TestHostFactsDoNotChangeEvidence(t *testing.T) {
+	// QR1: readable and unreadable host facts survive storage, with no effect on
+	// the judge input. Certification decisions and variant gates are retired.
+	var first any
+	for _, facts := range []strictjson.Object{
+		{"kind": "macos", "os_version": "X-test.1", "os_build": "synthetic", "arch": "arm64", "binary_commit": "unknown"},
+		{"kind": "macos", "os_version": "X-test.1.1", "os_build": "synthetic", "arch": "x86_64", "binary_commit": "unknown"},
+		{"kind": "other", "os_version": nil, "os_build": nil, "arch": nil, "binary_commit": "unknown"},
+	} {
+		o, d, saved := fixture(t)
+		d.Host = func() (Host, error) { return HostFromSystem(facts), nil }
+		if code, err := Run(o, d, io.Discard); err != nil || code == 70 {
+			t.Fatal(code, err)
+		}
+		want := strictjson.Object{"os_version": facts["os_version"], "os_build": facts["os_build"], "arch": facts["arch"]}
+		if !strictjson.EqualJSON(saved.Host, want) {
+			t.Fatalf("host %v want %v", saved.Host, want)
+		}
+		if first == nil {
+			first = saved.JudgeInput
+		} else if !strictjson.EqualJSON(saved.JudgeInput, first) {
+			t.Fatal("host changed judge input")
+		}
+	}
+}
+
+func TestUnconfinedStandingModes(t *testing.T) {
+	// QR5/QL4: live, replay and steering retain only the inert none spelling,
+	// even if a caller supplies a retired certification decision.
+	for _, row := range []struct {
+		mode     string
+		steering bool
+	}{{"live", false}, {"replay", false}, {"live", true}} {
+		r := Result{Mode: row.mode, SteeringRequested: row.steering, Standing: Standing{Standing: "flagged"}, BaselineStanding: "flagged"}
+		report := r.Report()
+		if report["standing"] != "none" || report["baseline_standing"] != "none" || r.entryStanding()["standing"] != "none" {
+			t.Fatalf("mode=%s steering=%t report=%v entry=%v", row.mode, row.steering, report, r.entryStanding())
 		}
 	}
 }

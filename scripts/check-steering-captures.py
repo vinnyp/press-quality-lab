@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the steering kit's tracked Claude Code captures before they are trusted.
 
-Every capture under docs/specs/steering-collection-1.0/captures/ is Claude Code output
+Every capture under docs/specs/steering/captures/ is Claude Code output
 with every account and session value replaced by a fixed placeholder. This check fails on:
 
 1. an event whose (type, subtype) or control reply kind is outside the closed allowlist,
@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_DIR = ROOT / "docs" / "specs" / "steering-collection-1.0" / "captures"
+DEFAULT_DIR = ROOT / "docs" / "specs" / "steering" / "captures"
 
 # The ten trials of the capture run of 2026-12-13 (owner-approved, 10 trials, $2 cap).
 PROBE_RECORD = frozenset((

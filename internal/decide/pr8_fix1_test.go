@@ -22,7 +22,7 @@ func TestPR8ResolveBeforeOverride(t *testing.T) {
 	// QS5, QA7: a held step remains held until its runbook finishes.
 	saved := levels
 	t.Cleanup(func() { levels = saved })
-	levels = [...]level{func(plan.Check, observe.Controls, Evidence) Result { return Result{Outcome: "held", Level: 8} }, nil, nil, nil, nil, nil, nil, nil}
+	levels = [...]level{func(plan.Check, observe.Controls, Evidence) Result { return Result{Outcome: "held", Level: 8} }, nil, nil, nil, nil, nil, nil}
 	ch := plan.Check{Subject: plan.Object{"binary": plan.Object{"placeholder": "Supply binary."}}, Preimage: plan.Object{"dimension": "availability"}}
 	before := Resolve(ch, passing(), Evidence{})
 	if before.Outcome != "held" {

@@ -108,16 +108,13 @@ func TestCurrentRecordDeletionGuide(t *testing.T) {
 func TestCurrentRemovedFlags(t *testing.T) {
 	// QE16 QE23
 
-	if scriptedSteeringFlags() {
-		t.Skip("removed flags apply to the released build")
-	}
 	for _, command := range []string{"grade", "anchor"} {
 		for _, flag := range []string{"--named-list", "--verifier", "--host", "--behaviour"} {
 			var out, diagnostic bytes.Buffer
 			code := run([]string{command, "absent", flag, "old", "--json"}, strings.NewReader(""), &out, &diagnostic)
 			lines := strings.Split(strings.TrimSpace(diagnostic.String()), "\n")
 			var report strictjson.Object
-			if code != 64 || out.Len() != 0 || len(lines) == 0 {
+			if code != 64 || out.Len() != 0 || len(lines) == 0 || !strings.Contains(diagnostic.String(), "unknown flag: "+flag) {
 				t.Fatal(command, flag, code, out.String(), diagnostic.String())
 			}
 			value, ok := strictjson.Read([]byte(lines[len(lines)-1]), strictjson.Bounds{Bytes: 1 << 20, Depth: 64}, nil)
@@ -149,7 +146,7 @@ func TestCurrentForeignRefusalEdits(t *testing.T) {
 	if err := os.WriteFile(file, strictjson.Write(sub), 0600); err != nil {
 		t.Fatal(err)
 	}
-	baseline, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/examples/baseline-01.json")
+	baseline, err := os.ReadFile("../../testdata/formats/baseline/1.0/sample.json")
 	if err != nil {
 		t.Fatal(err)
 	}

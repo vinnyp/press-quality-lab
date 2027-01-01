@@ -306,7 +306,7 @@ class RequiredTests(unittest.TestCase):
 
 class PlanDerivationFourTests(unittest.TestCase):
     def fixture(self, number):
-        root = ROOT / 'docs/specs/conformance-collection-1.4/examples'
+        root = ROOT / 'docs/specs/conformance/examples'
         subject = json.loads((root / ('subject-file-' + str(number + 3) + '.json')).read_text())
         plan = json.loads((root / ('stated-plan-' + str(number) + '.json')).read_text())
         # Literal corrections derived from QL26, QL43, QS5, QL67 and QL68.
@@ -320,7 +320,7 @@ class PlanDerivationFourTests(unittest.TestCase):
         return subject, plan
 
     def verify(self, subject, plan):
-        schema = json.loads((ROOT / 'docs/specs/conformance-collection-1.4/schema/subject-file.schema.json').read_text())
+        schema = json.loads((ROOT / 'docs/specs/conformance/schema/subject-file.schema.json').read_text())
         mirror.jsonschema.Draft202012Validator(schema).validate(subject)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

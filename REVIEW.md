@@ -16,7 +16,7 @@ These rank as Blocker or Critical:
 
 A wrong result that is visible is still serious; it ranks with these when it decides a verdict.
 
-A pull request that changes `.github/workflows/` is reviewed for what its checks still run. The `ci` workflow runs the pull request's own definition, so the `gate`, `cases` and `scan` results on that pull request show only what the changed definition ran; only `promotion` runs `main`'s. A change that stops a job from evaluating its subject ranks as a Blocker under the first item above. The 2026-12-01 demonstration showed head-defined jobs satisfying all three (`docs/agent-reviews/2026-12-01-collection-1-1-required-check-demonstration.md`).
+A pull request that changes `.github/workflows/`, `check.sh`, `gate.sh`, `scan.sh`, `scripts/`, `cmd/pql/real_cases*_test.go`, `internal/corpusrunner/` or the case runners (`docs/specs/*/*.py`) is reviewed for what its checks still run. Every check runs the pull request's own code. No check runs `main`'s definition, so a pull request can weaken any check that judges it. Read these changes before trusting `gate`, `cases` and `scan`. A change that stops a job from evaluating its subject ranks as a Blocker under the first item above. The 2026-12-01 demonstration showed head-defined jobs satisfying all three (`docs/agent-reviews/2026-12-01-collection-1-1-required-check-demonstration.md`).
 
 ## Evidence a finding needs
 

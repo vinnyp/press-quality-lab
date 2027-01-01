@@ -16,7 +16,6 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-OFFLINE_KIT = ROOT / Path(__file__).with_name("certified-kitpath.txt").read_text().strip()
 KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 SPECS = ROOT / 'scripts/live-cases'
 PROFILES = ROOT / 'scripts/live-profiles'
@@ -32,7 +31,7 @@ def module(name):
 
 required = module('live_required')
 plans = module('stated_plan')
-collection = module('migrate-collection-1.5')
+collection = module('report-listings')
 ids = required.ids
 
 
@@ -201,25 +200,10 @@ def refusal_row(refusal):
     return matches[(occurrence or 1) - 1]
 
 
-def baseline_standing(entries, named_list):
-    """QL60: standing is none; preserve the historical withdrawal listing order."""
-    active = {r['evidence_sha256'] for r in named_list if r.get('kind') == 'promotion'}
-    active -= {r['evidence_sha256'] for r in named_list if r.get('kind') == 'withdrawal'}
-    withdrawn = []
-    for key in sorted(entries):
-        entry = entries[key]
-        if not isinstance(entry, dict) or entry['standing'] != 'named':
-            continue
-        promotions = [p['evidence_sha256'] for p in entry['promotions']]
-        if not any(p in active for p in promotions):
-            withdrawn.extend(p for p in promotions if p not in withdrawn)
-    return dict(entries=entries, overall='none', withdrawn=withdrawn)
-
-
 def recording_digest(name):
     if not name or name == 'twin' or Path(name).name != name:
         raise ValueError('baseline requires a set under recordings/, never twin')
-    value = (OFFLINE_KIT / 'recordings' / name / 'COMPLETE').read_text().strip()
+    value = (KIT / 'recordings' / name / 'COMPLETE').read_text().strip()
     if not re.fullmatch('[0-9a-f]{64}', value):
         raise ValueError('invalid recording digest')
     return value
@@ -304,7 +288,7 @@ def check_spec(spec):
         rows, info = [], None
     else:
         subject, rows, info = enumerate_spec(spec)
-    if spec['form'] not in ids.load(OFFLINE_KIT / 'subjects/live-forms.json'):
+    if spec['form'] not in ids.load(KIT / 'subjects/live-forms.json'):
         raise ValueError('unknown live form: ' + spec['form'])
     if 'LIVE_SUBJECT_ACCOUNT_HOME' in subject.get('live', {}).get('env', {}):
         raise ValueError('LIVE_SUBJECT_ACCOUNT_HOME belongs in the account-home seam, not live.env')
@@ -1039,8 +1023,7 @@ def build_one(spec, case_id, twin_id, binary, destination, mapping):
         live=dict(grade_id='0' * 32 if mode == 'live' and not spec['refusal'] else None, summary=summary), refusal=spec['refusal'])
     expect = dict(exit_code=output['exit_code'], judge_output=output, host=host, standing='none', baseline_standing=None, report=report, machine_facts=True)
     if baseline:
-        named_list = [json.loads(line) for line in (ROOT / 'named/list.jsonl').read_text().splitlines()][1:]
-        standings = baseline_standing(baseline['standings'], named_list)
+        standings = dict(entries=baseline['standings'], overall='none', withdrawn=[])
         expect['baseline_standing'] = standings
         report['baseline_standing'] = standings['overall'] if output['comparison']['result'] != 'none' else None
         report['withdrawn'] = standings['withdrawn']

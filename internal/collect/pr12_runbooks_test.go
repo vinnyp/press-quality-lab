@@ -65,7 +65,7 @@ func (s *loopSource) Observe(k observe.Key, spec observe.Spec) (observe.Run, err
 	return s.run(k), nil
 }
 func cleanLoopRun() observe.Run {
-	return observe.Run{Markers: observe.Markers{Confinement: true}, Stdout: []byte("value"), StdoutSeen: 5}
+	return observe.Run{Stdout: []byte("value"), StdoutSeen: 5}
 }
 func loopSourceWith(run func(observe.Key) observe.Run) *loopSource {
 	return &loopSource{controls: goodControls(), run: run}
@@ -180,7 +180,7 @@ func TestOutsideStepRuns(t *testing.T) {
 		})
 	}
 
-	for _, name := range []string{"Run", "Stopped", "Confinement", "SelfTest", "SubjectVariant", "ComputationVariant", "Copy", "Placeholder", "Destructive"} {
+	for _, name := range []string{"Run", "Stopped", "Copy", "Placeholder", "Destructive"} {
 		t.Run(name, func(t *testing.T) {
 			outside := loopCheck()
 			outside["dimension"] = "destructive-guard"
@@ -199,14 +199,7 @@ func TestOutsideStepRuns(t *testing.T) {
 			switch name {
 			case "Stopped":
 				want = []any{"first"}
-			case "Confinement":
-				source.controls.ConfinementApplied = false
-			case "SelfTest":
-				source.controls.SelfTestPassed = false
-			case "SubjectVariant":
-				source.controls.SubjectVariant.Applied = false
-			case "ComputationVariant":
-				source.controls.ComputationVariant.Applied = false
+
 			case "Copy":
 				source.controls.PrivateCopyUnchanged = false
 				want = nil
@@ -316,8 +309,8 @@ func TestSharedComputations(t *testing.T) {
 }
 
 func TestCaptureOwnRuns(t *testing.T) {
-	// E-53, QA4, QO1, QO5, QA7: captured exit codes are not this check's exit; own QO1 precedes a cut capture.
-	for _, name := range []string{"CapturedWrongExit", "CapturedUnconfined", "Cut", "CutUnconfined", "OwnCopyChanged"} {
+	// QA4, QO5, QA7: captured exit codes do not decide this check; a changed copy precedes a cut capture.
+	for _, name := range []string{"CapturedWrongExit", "Cut", "OwnCopyChanged"} {
 		t.Run(name, func(t *testing.T) {
 			first := loopCheck()
 			first["dimension"] = "destructive-guard"
@@ -330,17 +323,13 @@ func TestCaptureOwnRuns(t *testing.T) {
 				r := cleanLoopRun()
 				if k["step"] == "first" {
 					r.End.Code = 17
-					if name == "CapturedUnconfined" {
-						r.Markers.Confinement = false
-					}
-					if name != "CapturedWrongExit" && name != "CapturedUnconfined" {
+
+					if name != "CapturedWrongExit" {
 						r.StdoutCut = true
 						r.StdoutSeen = (1 << 20) + 1
 					}
 				}
-				if k["step"] == "last" && name == "CutUnconfined" {
-					r.Markers.Confinement = false
-				}
+
 				if k["step"] == "last" && name == "OwnCopyChanged" {
 					return observe.Run{CopyChanged: true}
 				}
@@ -355,14 +344,11 @@ func TestCaptureOwnRuns(t *testing.T) {
 			reason := "harness_fault"
 			runs := 1
 			switch name {
-			case "CapturedWrongExit", "CapturedUnconfined":
+			case "CapturedWrongExit":
 				level = 8
 				outcome = "held"
 				reason = ""
 				runs = 2
-			case "CutUnconfined":
-				level = 6
-				reason = "harness_fault"
 			case "OwnCopyChanged":
 				level = 5
 			}
@@ -399,7 +385,6 @@ func TestNamedCaptureScopeLoop(t *testing.T) {
 			source := loopSourceWith(func(k observe.Key) observe.Run {
 				r := cleanLoopRun()
 				if k["step"] == "first" {
-					r.Markers.Confinement = false
 					r.StdoutCut = true
 					r.StdoutSeen = (1 << 20) + 1
 				}

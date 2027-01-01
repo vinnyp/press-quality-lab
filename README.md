@@ -19,13 +19,13 @@ GOTOOLCHAIN=local go install ./cmd/pql ./cmd/pql-relay
 
 A build identifies its rules and whether they are approved.
 For approved rules, `git log -1 --format=%H main -- docs/specs/approved.json` finds the commit to install: the last commit on `main` that changed the approval list.
-For the sealed rules that preceded this change, install the last commit before the switch.
+For the last sealed rules, with the macOS sandbox they needed, install commit `5ca6e942c4a10d717736fed2a95b9b7aede51393`.
 
 The first install downloads the module's dependencies, so it needs network access or a filled module cache. A shell that set `GOPROXY=off` for the gate needs it unset for the install.
 
 This builds the released `pql` and its companion `pql-relay`, with no build tags, into `$(go env GOBIN)`, or `$(go env GOPATH)/bin` when `GOBIN` is unset. `pql-relay` must be installed beside `pql`, from the same build: `pql` looks for it only in its own directory. Build both from one clean, committed git checkout, with version-control stamping on: `go version -m` must show `vcs.modified=false` for each. Otherwise every live, replay and plan-only run is refused (`relay_unusable`, exit 70). Offline grades do not use the relay. Put that directory on `PATH`, then run `pql --help`. `go version -m "$(command -v pql)"` shows the build settings; a released build lists no `-tags`.
 
-Never install with `-tags scripted`. That build is for continuous integration only: it adds the scripted verifier and host that CI grades the corpus with.
+Never install with `-tags scripted`. That build is for continuous integration only: it adds the scripted agent and the test settings that CI grades the live, replay and steering cases with.
 
 `pql` grades offline, live and replay on Linux and macOS. It refuses to run as root.
 

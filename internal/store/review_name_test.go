@@ -11,7 +11,7 @@ import (
 // QR20: the Go baseline reader preserves the same approved-name spelling as
 // the current record and JSON-report schemas.
 func TestBaselineApprovedNameSpelling(t *testing.T) {
-	raw, err := os.ReadFile("../../docs/specs/conformance-collection-1.5/examples/baseline-01.json")
+	raw, err := os.ReadFile("../../testdata/formats/baseline/1.5/offline.json")
 	if err != nil {
 		t.Fatal(err)
 	}

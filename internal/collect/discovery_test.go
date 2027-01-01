@@ -28,10 +28,10 @@ func (s *helpSource) Observe(k observe.Key, spec observe.Spec) (observe.Run, err
 	return s.serve(w[:len(w)-1]), nil
 }
 func goodControls() observe.Controls {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true, KnownFastWithin: true}
+	return observe.Controls{PrivateCopyUnchanged: true, KnownFastWithin: true}
 }
 func help(text string) observe.Run {
-	return observe.Run{Markers: observe.Markers{Confinement: true}, Stdout: []byte(text), StdoutSeen: int64(len(text))}
+	return observe.Run{Stdout: []byte(text), StdoutSeen: int64(len(text))}
 }
 func discoveryCheck(commands ...string) plan.Check {
 	cs := plan.Array{}
@@ -61,7 +61,7 @@ func TestDiscoveryUnreadable(t *testing.T) {
 		end   observe.End
 		empty bool
 	}{
-		{"Nonzero", observe.End{Code: 2}, false}, {"Empty", observe.End{}, true}, {"Crash", observe.End{Signal: 11}, false}, {"Memory", observe.End{Signal: 9, MemoryKilled: true}, false}, {"Signing", observe.End{Signal: 9, CodeSigningKilled: true}, false}, {"Engine", observe.End{Signal: 9, EngineKilled: true}, false},
+		{"Nonzero", observe.End{Code: 2}, false}, {"Empty", observe.End{}, true}, {"Crash", observe.End{Signal: 11}, false}, {"Engine", observe.End{Signal: 9, EngineKilled: true}, false},
 	}
 	for _, below := range []bool{false, true} {
 		for _, row := range ends {
@@ -118,9 +118,9 @@ func TestDiscoveryOutcomeOrder(t *testing.T) {
 		run  observe.Run
 		want decide.Result
 	}{
-		{"Start", observe.Run{Markers: observe.Markers{Confinement: true, CouldNotStart: true}}, decide.Result{Level: 7, Outcome: decide.NotObserved, Reason: "could_not_start"}},
-		{"Confinement", observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9}}, decide.Result{Level: 8, Outcome: decide.NotObserved, Reason: "precondition_unmet"}},
-		{"Budget", observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}}, decide.Result{Level: 7, Outcome: "not_held", FailureKind: "over_budget"}},
+		{"Start", observe.Run{Markers: observe.Markers{CouldNotStart: true}}, decide.Result{Level: 7, Outcome: decide.NotObserved, Reason: "could_not_start"}},
+		{"ExternalKill", observe.Run{End: observe.End{Signal: 9}}, decide.Result{Level: 8, Outcome: decide.NotObserved, Reason: "precondition_unmet"}},
+		{"Budget", observe.Run{End: observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}}, decide.Result{Level: 7, Outcome: "not_held", FailureKind: "over_budget"}},
 	} {
 		for _, first := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%sFirst%t", row.name, first), func(t *testing.T) {
@@ -150,7 +150,7 @@ func TestDiscoveryOutcomeOrder(t *testing.T) {
 				return help("Commands:\n  a  desc\n  b  desc")
 			}
 			if w[0] == "a" {
-				return observe.Run{Markers: observe.Markers{Confinement: true, CouldNotStart: true}}
+				return observe.Run{Markers: observe.Markers{CouldNotStart: true}}
 			}
 			return observe.Run{}
 		})
@@ -303,9 +303,9 @@ func TestDiscoveryCountAndPriority(t *testing.T) {
 					return help("Commands:\n  a  desc\n  b  desc")
 				}
 				if (w[0] == "a") == firstStart {
-					return observe.Run{Markers: observe.Markers{Confinement: true, CouldNotStart: true}}
+					return observe.Run{Markers: observe.Markers{CouldNotStart: true}}
 				}
-				return observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}}
+				return observe.Run{End: observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}}
 			})
 			if r.Level != 7 || firstStart && r.Reason != "could_not_start" || !firstStart && r.FailureKind != "over_budget" {
 				t.Fatal(r)
@@ -364,14 +364,7 @@ func TestDiscoveryWalkSuppression(t *testing.T) {
 			ch := discoveryCheck()
 			c := goodControls()
 			switch name {
-			case "Confinement":
-				c.ConfinementApplied = false
-			case "SelfTest":
-				c.SelfTestPassed = false
-			case "SubjectVariant":
-				c.SubjectVariant.Applied = false
-			case "ComputationVariant":
-				c.ComputationVariant.Applied = false
+
 			case "ChangedCopy":
 				c.PrivateCopyUnchanged = false
 			case "Binary":
@@ -441,11 +434,10 @@ func TestDiscoveryNumericCount(t *testing.T) {
 	}
 }
 
-func TestInvocationConfinementWalk(t *testing.T) {
-	// QO1/QH6: aggregate invocation failure does not suppress the gate-passed walk.
+func TestDiscoveryWalkRuns(t *testing.T) {
+	// QD2, QD5: a walk runs and records an empty help response.
 	ch := discoveryCheck()
 	c := goodControls()
-	c.ConfinementApplied = false
 	source := &helpSource{controls: c, serve: func(plan.Array) observe.Run { return observe.Run{} }}
 	d, keys, err := walk(ch, c, source, nil)
 	if err != nil || !d.Ran || len(keys) != 1 || len(d.Invocations) != 1 {

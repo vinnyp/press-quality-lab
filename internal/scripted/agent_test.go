@@ -1,4 +1,4 @@
-//go:build scripted || necessity_test
+//go:build scripted
 
 package scripted
 

@@ -34,14 +34,14 @@ func writeCorpus(t *testing.T, root, name string, value any) {
 func scratchCorpus(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
-	for _, name := range []string{"collection-rules.md", "collection-contract.md", "credit-and-routes.md", "confinement.md", "release-gate.md"} {
+	for _, name := range []string{"collection-rules.md", "collection-contract.md", "credit-and-routes.md", "isolation.md", "build-and-rules.md"} {
 		if err := os.WriteFile(filepath.Join(root, name), read(t, filepath.Join(offlineKit, name)), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	writeCorpus(t, root, "subjects/form/source.json", map[string]any{})
 	invocation := map[string]any{"words": []string{"list"}, "offline_args": []string{}, "env": []string{}, "runbook": nil, "step": nil, "computation": nil, "home": "seed"}
-	writeCorpus(t, root, "behaviour/form.json", map[string]any{"invocations": []any{map[string]any{"key": invocation, "confined": []any{map[string]any{"stdout": map[string]any{"head": "Available Commands:\n  list  List\n"}, "stderr": map[string]any{"head": ""}, "leak_scan": map[string]any{"leaks": []any{}}}}}}})
+	writeCorpus(t, root, "recordings/form.json", map[string]any{"invocations": []any{map[string]any{"key": invocation, "run": map[string]any{"stdout": map[string]any{"head": "Available Commands:\n  list  List\n"}, "stderr": map[string]any{"head": ""}, "leak_scan": map[string]any{"leaks": []any{}}}}}})
 	writeCorpus(t, root, "cases/case-001/subject.json", map[string]any{"runbooks": []any{map[string]any{"steps": []any{map[string]any{"checks": []any{map[string]any{"predicate": "stdout_equals"}}}}}}})
 	writeCorpus(t, root, "cases/case-001/input.json", map[string]any{"required": []any{map[string]any{"id": "a", "dimension": "bounding", "crediting": true}}})
 	writeCorpus(t, root, "cases/case-001/case.json", map[string]any{"id": "case-001", "kind": "judge-checked", "rules": []string{"QP3"}, "covers": []string{"route:bounding"}, "named_check": "a", "twin": nil, "invocations": []any{invocation}, "input": map[string]any{"form": "form", "subject_file": "subject.json", "scope": []string{"conformance"}}, "expect": map[string]any{"judge_output": map[string]any{"checks": []any{map[string]any{"id": "a", "result": "failed"}}}}})
@@ -169,6 +169,7 @@ type corpusCase struct {
 	Input       map[string]any `json:"input"`
 	Invocations []any          `json:"invocations"`
 	Expect      struct {
+		Calls  []any `json:"calls"`
 		Output struct {
 			Checks []struct {
 				ID     string `json:"id"`
@@ -279,7 +280,7 @@ func corpusTags(routes, rules, contract string) map[string]bool {
 		if !strings.Contains(row, "| `order:<earlier>><later>` |") {
 			continue
 		}
-		for _, pair := range regexp.MustCompile("`(Q[A-Z][0-9]+>Q[A-Z][0-9]+)`").FindAllStringSubmatch(row, -1) {
+		for _, pair := range regexp.MustCompile("`((?:left_out|Q[A-Z][0-9]+)>Q[A-Z][0-9]+)`").FindAllStringSubmatch(row, -1) {
 			tags["order:"+pair[1]] = true
 		}
 	}
@@ -356,7 +357,7 @@ func corpusHelp(recording map[string]any, generator string) bool {
 		if len(words) == 0 || words[len(words)-1] != "--help" {
 			continue
 		}
-		runs := corpusList(inv["confined"])
+		runs := []any{inv["run"]}
 		for _, item := range runs {
 			run := corpusMap(item)
 			for _, name := range []string{"stdout", "stderr"} {
@@ -402,7 +403,7 @@ func checkCorpus(root string) ([]string, []string) {
 	texts := map[string]string{}
 	defined := map[string]bool{}
 	pattern := regexp.MustCompile(`\*\*(Q[A-Z][0-9]+)\.`)
-	for _, name := range []string{"collection-contract.md", "collection-rules.md", "credit-and-routes.md", "confinement.md", "release-gate.md"} {
+	for _, name := range []string{"collection-contract.md", "collection-rules.md", "credit-and-routes.md", "isolation.md", "build-and-rules.md"} {
 		data, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
 			fail("read %s: %v", name, err)
@@ -462,17 +463,18 @@ func checkCorpus(root string) ([]string, []string) {
 				fail("CASES.md: malformed entry %s", line)
 				continue
 			}
+			// Tags belong to the entry, not to each rule in its heading.
+			for _, tag := range tagPattern.FindAllStringSubmatch(head, -1) {
+				if forbiddenTags[tag[1]] {
+					fail("CASES.md: %s listed twice", tag[1])
+				}
+				forbiddenTags[tag[1]] = true
+			}
 			for _, rule := range rulePattern.FindAllString(strings.Split(head, " (")[0], -1) {
 				if !defined[rule] {
 					fail("CASES.md: %s is not a defined rule", rule)
 				}
 				if strings.Contains(head, " (") {
-					for _, tag := range tagPattern.FindAllStringSubmatch(head, -1) {
-						if forbiddenTags[tag[1]] {
-							fail("CASES.md: %s listed twice", tag[1])
-						}
-						forbiddenTags[tag[1]] = true
-					}
 					continue
 				}
 				if notExpressible[rule] {
@@ -561,8 +563,14 @@ func checkCorpus(root string) ([]string, []string) {
 			fail("%s: missing subject form %s", id, form)
 		}
 		var recording map[string]any
-		if err := corpusJSON(filepath.Join(root, "behaviour", form+".json"), &recording); err != nil {
+		if err := corpusJSON(filepath.Join(root, "recordings", form+".json"), &recording); err != nil {
 			fail("%s: recording: %v", id, err)
+		}
+		// QT6: actual calls are a subset of the named or implied invocations.
+		for _, call := range c.Expect.Calls {
+			if !slices.ContainsFunc(c.Invocations, func(key any) bool { return corpusEqual(key, call) }) {
+				fail("%s: started call missing from invocations %v", id, call)
+			}
 		}
 		invocations := corpusList(recording["invocations"])
 		for _, key := range c.Invocations {
@@ -886,7 +894,7 @@ func TestCorpusOrderTags(t *testing.T) {
 	// QT6: contract order tags name every required precedence pair.
 	tags := corpusTags("", "", string(read(t, filepath.Join(offlineKit, "collection-contract.md"))))
 	want := map[string]bool{}
-	for _, pair := range []string{"QO1>QS5", "QO1>QA7", "QS5>QD4", "QS5>QA7", "QA7>QH8", "QH8>QA6"} {
+	for _, pair := range []string{"left_out>QS5", "QH34>QS5", "QS5>QO8", "QO8>QD4", "QO8>QA7", "QA7>QH8", "QH8>QA6"} {
 		want["order:"+pair] = true
 	}
 	if !corpusEqual(tags, want) {
@@ -1082,6 +1090,55 @@ func TestCorpusNamedAndEmptyTargetControls(t *testing.T) {
 			}
 			if named != test.wantNamed || twin != test.wantTwin {
 				t.Fatalf("failures = %v; want named=%t twin=%t", failures, test.wantNamed, test.wantTwin)
+			}
+		})
+	}
+}
+
+// QT6: an exemption names its tags once even when several rules explain it.
+func TestCorpusExemptionTagsBelongToEntry(t *testing.T) {
+	entry := "- QT8, QH8 (`order:QA7>QH8`): Changed private copy; engine test.\n"
+	for _, duplicate := range []bool{false, true} {
+		t.Run(strconv.FormatBool(duplicate), func(t *testing.T) {
+			root := scratchCorpus(t)
+			body := "Corpus: incomplete\n## Not expressible as a case\n" + entry
+			var want []string
+			if duplicate {
+				body += entry
+				want = []string{"CASES.md: order:QA7>QH8 listed twice"}
+			}
+			if err := os.WriteFile(filepath.Join(root, "CASES.md"), []byte(body), 0600); err != nil {
+				t.Fatal(err)
+			}
+			got, _ := checkCorpus(root)
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// QT6 and QT7: checking executed calls against recordings alone does not
+// establish that case.json's invocation inventory includes those calls.
+func TestCorpusStartedCallInventory(t *testing.T) {
+	for _, missing := range []bool{false, true} {
+		t.Run(strconv.FormatBool(missing), func(t *testing.T) {
+			root := scratchCorpus(t)
+			var call any
+			mutateCorpus(t, root, "cases/case-001/case.json", func(v map[string]any) {
+				call = corpusList(v["invocations"])[0]
+				corpusMap(v["expect"])["calls"] = []any{call}
+				if missing {
+					v["invocations"] = []any{}
+				}
+			})
+			var want []string
+			if missing {
+				want = []string{fmt.Sprintf("case-001: started call missing from invocations %v", call)}
+			}
+			got, _ := checkCorpus(root)
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %v, want %v", got, want)
 			}
 		})
 	}

@@ -1,7 +1,6 @@
 package grade
 
 import (
-	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
@@ -12,12 +11,9 @@ import (
 // Host holds the single host snapshot used for both collection and the record.
 type Host struct {
 	System
-	// Launcher inputs retain their string form; unread facts become empty strings.
-	OperatingSystem, ProductVersion, Build, Architecture string
-	SubjectVariant, ComputationVariant                   observe.VariantResult
 }
 
-// System is the nullable QR1 snapshot; scripted runs supply it verbatim.
+// System is the nullable QR1 host snapshot.
 type System struct {
 	Kind                     string
 	OSVersion, OSBuild, Arch *string
@@ -49,9 +45,5 @@ type Planned struct {
 	Executables       map[string]Executable
 	DeclaredFiles     map[string]string
 	Host              Host
-	Launcher          string
 	Diagnostic        io.Writer
 }
-
-// Builder is supplied as a value; nil leaves the real verifier unarmed.
-type Builder func(Planned, Host, *throwaway.Workspace, string) (observe.Source, error)

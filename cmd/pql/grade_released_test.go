@@ -46,8 +46,8 @@ func TestReleasedOfflineDependencies(t *testing.T) {
 	for _, mode := range []string{"", "offline"} {
 		var diagnostic bytes.Buffer
 		d := collectionDependencies(commandOptions{Mode: mode, Diagnostic: &diagnostic})
-		if d.OfflineApproval == nil || d.Standing != nil || d.WithdrawalNote != nil {
-			t.Fatal("offline approval or named-list wiring")
+		if d.OfflineApproval == nil {
+			t.Fatal("offline approval wiring")
 		}
 		var refusal *grade.Error
 		if err := d.OfflineApproval(grade.Planned{}); !errors.As(err, &refusal) || refusal.Rule != "QE26" || refusal.Code != 2 {

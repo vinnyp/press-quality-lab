@@ -35,7 +35,7 @@ if [[ "${1:-}" == "--timeout" ]]; then LIMIT="${2:?--timeout needs seconds}"; sh
 
 PART="${GATE_PART:-all}"
 case "$PART" in
-  all|lint|test|test-scripted|test-necessity_test|test-scripted,necessity_test) ;;
+  all|lint|test|test-scripted) ;;
   *) echo "GATE ERROR: unknown part '$PART'" >&2; exit 2 ;;
 esac
 LIST_STEPS=0
@@ -106,10 +106,9 @@ step errcheck errcheck -blank -asserts ./...
 # 1200 s on slower ones.
 step test go test -count=1 -timeout=30m ./...
 
-# KTD7's one-grant renderer is available only with necessity_test.
 # Keep readonly in every variant; never inherit a caller's tags or cgo setting.
 export CGO_ENABLED=0
-for tags in scripted necessity_test scripted,necessity_test; do
+for tags in scripted; do
   step "vet-$tags" env GOFLAGS="-mod=readonly -tags=$tags" go vet ./...
   step "staticcheck-$tags" env GOFLAGS="-mod=readonly -tags=$tags" staticcheck ./...
   step "errcheck-$tags" env GOFLAGS="-mod=readonly" errcheck -tags "$tags" -blank -asserts ./...
@@ -134,7 +133,7 @@ compile_evidence() {
   done
   rm -rf "$out"
 }
-for tags in '' scripted necessity_test scripted,necessity_test; do
+for tags in '' scripted; do
   label="${tags:-plain}"
   flags="-mod=readonly${tags:+ -tags=$tags}"
   step "darwin-build-$label" env GOOS=darwin GOARCH=arm64 GOFLAGS="$flags" go build ./...

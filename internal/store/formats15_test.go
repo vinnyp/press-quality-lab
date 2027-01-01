@@ -1,7 +1,6 @@
 package store
 
 import (
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"os"
 	"strings"
@@ -10,7 +9,7 @@ import (
 
 // QE1, QE2: current preimages accept only the declared additions.
 func TestBaseline15Parameters(t *testing.T) {
-	data, err := os.ReadFile("../../" + kitpath.Collection13Dir + "/examples/baseline-06.json")
+	data, err := os.ReadFile("../../testdata/formats/baseline/1.3/live.json")
 	if err != nil {
 		t.Fatal(err)
 	}

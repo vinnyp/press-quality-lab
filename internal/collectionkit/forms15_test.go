@@ -9,11 +9,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/vinnyp/press-quality-lab/internal/formtest"
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
@@ -38,7 +40,7 @@ func TestOfflineForms15(t *testing.T) {
 	for _, tag := range offlineForms15 {
 		run(tag, func(t *testing.T) {
 			// Missing sources are a fixture failure, rather than an accidental default build.
-			if _, err := os.Stat("../../testdata/collection-subject/form_" + tag + ".go"); err != nil {
+			if _, err := os.Stat("../../testdata/offline-subject/form_" + tag + ".go"); err != nil {
 				t.Fatal(err)
 			}
 			binary := filepath.Join(t.TempDir(), "widgets")
@@ -58,14 +60,18 @@ var syntheticDialInstalled = func() bool {
 				if err := os.WriteFile(extra, []byte(source), 0600); err != nil {
 					t.Fatal(err)
 				}
-				suitebuild.BuildWithFile(t, "testdata/collection-subject", "form_"+tag, binary, extra)
+				suitebuild.BuildWithFile(t, "testdata/offline-subject", "form_"+tag, binary, extra)
 			} else {
-				kitBuildSubject(t, "testdata/collection-subject", "form_"+tag, binary)
+				kitBuildSubject(t, "testdata/offline-subject", "form_"+tag, binary)
 			}
 			form := strings.ReplaceAll(tag, "_", "-")
 			fresh := func() string {
 				home := t.TempDir()
-				subjectCopy(t, "../../"+kitpath.Certified+"/subjects/"+form+"/seed", home)
+				seedForm := form
+				if form == "resolves-home" {
+					seedForm = "known-good"
+				}
+				subjectCopy(t, "../../"+kitpath.Current+"/subjects/"+seedForm+"/seed", home)
 				return home
 			}
 			// A help request must finish with its input pipe still open and empty.
@@ -214,16 +220,41 @@ var syntheticDialInstalled = func() bool {
 }
 
 func TestOfflineFormPlans15(t *testing.T) {
-	run := kitRunner(t, len(offlineForms15))
-	for _, tag := range offlineForms15 {
+	forms := slices.DeleteFunc(slices.Clone(offlineForms15), func(tag string) bool { return tag == "resolves_home" })
+	run := kitRunner(t, len(forms))
+	for _, tag := range forms {
 		run(tag, func(t *testing.T) {
 			form := strings.ReplaceAll(tag, "_", "-")
-			root := "../../" + kitpath.Certified + "/subjects/" + form
-			s, err := subject.Parse(read(t, filepath.Join(root, "subject.json")))
+			root := "../../" + kitpath.Current + "/subjects/" + form
+			if form == "resolves-home" {
+				root = "../../" + kitpath.Current + "/subjects/known-good"
+			}
+			cases, err := formtest.CaseFiles(".")
 			if err != nil {
 				t.Fatal(err)
 			}
-			if s["subject_file_version"] != "1.4" {
+			subjectPath := ""
+			for _, path := range cases {
+				var c struct {
+					Input struct {
+						Form        string
+						SubjectFile string `json:"subject_file"`
+					}
+				}
+				decode(t, read(t, path), &c)
+				if c.Input.Form == form {
+					subjectPath = filepath.Join(filepath.Dir(path), c.Input.SubjectFile)
+					break
+				}
+			}
+			if subjectPath == "" {
+				t.Fatal("form has no current case", form)
+			}
+			s, refusal := subject.Parse(read(t, subjectPath))
+			if refusal != nil {
+				t.Fatal(refusal)
+			}
+			if s["subject_file_version"] != "1.5" {
 				t.Fatal("subject version")
 			}
 			var seed []plan.Entry
@@ -262,8 +293,8 @@ func TestOfflineFormPlans15(t *testing.T) {
 					Planted      bool
 				}
 			}
-			decode(t, read(t, "../../testdata/collection-subject/plans/"+form+".json"), &facts)
-			if facts.Form != form || facts.Violating != (tag == "preview_then_dials") {
+			decode(t, read(t, "../../testdata/offline-subject/plans/"+form+".json"), &facts)
+			if facts.Form != form {
 				t.Fatal("form facts")
 			}
 			actual := map[string]bool{}
@@ -285,9 +316,26 @@ func TestOfflineFormPlans15(t *testing.T) {
 			// A row the default subject does not plan must be planned, with its
 			// budget, by the subject file of one of this form's own 1.5 cases.
 			caseBudgets := caseKeyBudgets15(t, form, seed)
+			var recording struct {
+				Invocations []struct{ Key map[string]any }
+			}
+			decode(t, read(t, "../../"+kitpath.Current+"/recordings/"+form+".json"), &recording)
+			recorded := map[string]bool{}
+			for _, invocation := range recording.Invocations {
+				key := keyText(invocation.Key)
+				if recorded[key] {
+					t.Fatal("duplicate recorded key", key)
+				}
+				recorded[key] = true
+			}
 			expected := map[string]bool{}
 			for _, row := range facts.Invocations {
 				key := keyText(row.Key)
+				// QT5 records calls current cases use. The older static plan
+				// also describes calls that no current case starts.
+				if !recorded[key] {
+					continue
+				}
 				if expected[key] {
 					t.Fatal("duplicate key", key)
 				}
@@ -320,6 +368,11 @@ func TestOfflineFormPlans15(t *testing.T) {
 				digest, present := row.Key["stdin"]
 				if wantsInput != present || (present && digest != "84c25d07ab451a0984299e914835708cfcd88808bf040f782c712d505f4d8f9a") {
 					t.Fatal("stdin key", key)
+				}
+			}
+			for key := range recorded {
+				if !expected[key] {
+					t.Errorf("recorded key has no independent plan facts: %s", key)
 				}
 			}
 			for key := range expected {
@@ -418,7 +471,7 @@ func TestOfflineFormInputProtocol15(t *testing.T) {
 		t.Fatal(err)
 	}
 	binary := filepath.Join(t.TempDir(), "input.test")
-	if err := suitebuild.CompileTest(root, "testdata/collection-subject", "offline_form_test", binary, nil); err != nil {
+	if err := suitebuild.CompileTest(root, "testdata/offline-subject", "offline_form_test", binary, nil); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(binary, "-test.run", "^(TestInput|TestResolve)", "-test.timeout", "35s")

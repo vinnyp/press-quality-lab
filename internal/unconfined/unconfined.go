@@ -12,9 +12,8 @@ import (
 // Launcher starts a subject in its own session.
 type Launcher struct{}
 
-// Source holds the launcher for future live and replay observations.
+// Source holds workspace and timing facts for process observations.
 type Source struct {
-	Launcher        Launcher
 	Workspace       *throwaway.Workspace
 	KnownFastWithin bool
 	effectiveUID    func() int

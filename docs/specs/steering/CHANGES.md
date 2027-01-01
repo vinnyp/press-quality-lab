@@ -1,6 +1,6 @@
 # Steering collection 1.3: what differs from 1.2
 
-Version 1.2 is the sealed folder `docs/specs/steering-collection-1.2/`. This folder holds the current text. No rule about a trial, a pool, a price, a stop or a refusal changed, so every stored trial and every live baseline keeps counting. This file binds nothing.
+Version 1.2 is sealed and is in git's history (`docs/specs/history.md`). This folder holds the current text. No rule about a trial, a pool, a price, a stop or a refusal changed, so every stored trial and every live baseline keeps counting. This file binds nothing.
 
 | Rule | What changed | Why | Cases | Seeded mistake |
 |---|---|---|---|---|

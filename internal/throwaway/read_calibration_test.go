@@ -7,6 +7,7 @@ import (
 )
 
 func TestPortableReadCalibration(t *testing.T) {
+	// QH26: distinguish a volume that records reads from one that does not.
 	parent := t.TempDir()
 	if err := os.Chmod(parent, 0700); err != nil {
 		t.Fatal(err)

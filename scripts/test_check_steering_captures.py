@@ -14,7 +14,7 @@ import unittest
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-CAPTURES = ROOT / 'docs/specs/steering-collection-1.0/captures'
+CAPTURES = ROOT / 'docs/specs/steering/captures'
 SCRIPT = ROOT / 'scripts/check-steering-captures.py'
 CHECK = runpy.run_path(str(SCRIPT))
 SUBSET = ('t01-task', 't03-tool-error', 'derived-no-result', 'derived-non-json-line')

@@ -208,7 +208,7 @@ func TestU10LiveNotes(t *testing.T) {
 	// QL7 replaces QE22's S/W; QE23 rejects without confinement text.
 	for _, mode := range []string{"live", "replay"} {
 		for _, lane := range []string{"", "live", "replay/" + strings.Repeat("a", 64)} {
-			r := Result{Mode: mode, Standing: Standing{Standing: "none"}, BaselineLane: lane, BaselineStanding: "none", WithdrawalNote: []string{strings.Repeat("b", 64)}}
+			r := Result{Mode: mode, Standing: Standing{Standing: "none"}, BaselineLane: lane, BaselineStanding: "none"}
 			want := []string{"This grade ran without confinement. The subject and its computations ran with your privileges, in a fresh home set by environment only."}
 			if lane != "" {
 				want = append(want, "Baseline lane: "+lane+".")

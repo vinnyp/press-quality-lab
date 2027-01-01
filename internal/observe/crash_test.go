@@ -25,7 +25,7 @@ func TestProbeCrashSignatures(t *testing.T) {
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
-			r := Run{Markers: Markers{Confinement: true}, End: End{Code: 2}, Stderr: []byte(row.stderr)}
+			r := Run{End: End{Code: 2}, Stderr: []byte(row.stderr)}
 			for _, cut := range []bool{false, true} {
 				r.StderrCut = cut
 				got, why, err := ProbeCrash(r)
@@ -53,12 +53,12 @@ func TestProbeCrashEnds(t *testing.T) {
 		end  End
 		want bool
 	}{
-		{"signal", End{Signal: 11}, true}, {"memory", End{Signal: 9, MemoryKilled: true}, true},
-		{"signing", End{Signal: 9, CodeSigningKilled: true}, true}, {"external_kill", End{Signal: 9}, true},
+		{"signal", End{Signal: 11}, true},
+		{"external_kill", End{Signal: 9}, true},
 		{"engine", End{Signal: 9, EngineKilled: true}, false}, {"budget", End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			got, why, err := ProbeCrash(Run{Markers: Markers{Confinement: true}, End: row.end})
+			got, why, err := ProbeCrash(Run{End: row.end})
 			if err != nil || got != row.want || (got && why != "signal") {
 				t.Fatalf("%v %q %v", got, why, err)
 			}
@@ -71,7 +71,7 @@ func TestProbeCrashEnds(t *testing.T) {
 	}{
 		{"    at f\r\nNode.js v1.2.3\r\n", true}, {"    at f\nNode.js v1.2.3\r", false},
 	} {
-		got, _, err := ProbeCrash(Run{Markers: Markers{Confinement: true}, End: End{Code: 1}, Stderr: []byte(row.text)})
+		got, _, err := ProbeCrash(Run{End: End{Code: 1}, Stderr: []byte(row.text)})
 		if got != row.want || err != nil {
 			t.Fatal(got, err)
 		}

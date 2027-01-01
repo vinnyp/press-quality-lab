@@ -23,7 +23,7 @@ type fix1Source struct{ passingSource }
 
 func (fix1Source) Observe(observe.Key, observe.Spec) (observe.Run, error) {
 	raw := []byte("~~~???ab fn5-Pz8_YWI")
-	return observe.Run{Markers: observe.Markers{Confinement: true}, Stdout: raw, StdoutSeen: int64(len(raw))}, nil
+	return observe.Run{Stdout: raw, StdoutSeen: int64(len(raw))}, nil
 }
 func TestFix1DeclaredRun(t *testing.T) {
 	// QE18, QE10, KTD16: values mask once, while counts, digests and judge fields remain raw.

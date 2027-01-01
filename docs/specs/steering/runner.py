@@ -374,7 +374,7 @@ def corpus(root, write=None):
         binary = str(Path(temporary) / 'pql')
         env = dict(os.environ, GOTOOLCHAIN='local', GOPROXY='off', GOFLAGS='-mod=readonly')
         subprocess.run(['go', 'build', '-o', binary, './cmd/pql'], cwd=repo, env=env, check=True)
-        template = json.loads((root.parent / 'judge-1.0/examples/case-01.input.json').read_text())
+        template = json.loads((root.parent / 'judge/examples/case-01.input.json').read_text())
         def judge(part):
             value = dict(template, request='grade', scope=['steering'], claimed_tier='scripted',
                          evidence=[], markers=[], baseline=None, retired=[], accepted_regressions=[])

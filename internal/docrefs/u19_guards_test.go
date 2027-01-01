@@ -40,7 +40,7 @@ printf '%s' "$dir"`)
 	}
 	var problems []string
 	for _, name := range []string{"facts.json", "refusals.jsonl", "COMPLETE", "exchanges/part.jsonl"} {
-		for _, prefix := range []string{"private/", "docs/specs/conformance-collection-1.2/recordings/set/"} {
+		for _, prefix := range []string{"private/", "docs/specs/conformance/recordings/set/"} {
 			file := prefix + name
 			cmd := exec.Command("git", "-C", dir, "check-ignore", "--no-index", "--", file)
 			out, err := cmd.CombinedOutput()
@@ -82,19 +82,14 @@ func TestU19RecordingIgnores(t *testing.T) {
 
 func TestU19WorkflowControls(t *testing.T) {
 	for _, row := range []struct{ name, file, text, want string }{
-		{"grade", "promotion.yml", "\n      - run: pql grade\n", "target command"},
-		{"go", "promotion.yml", "\n      - run: go run ./cmd/pql\n", "target command"},
-		{"check", "promotion.yml", "\n      - run: ./check.sh\n", "target command"},
 		{"secret", "ci.yml", "\nvalue: ${{ toJSON(secrets) }}\n", "secret expression"},
 		{"secret_case", "ci.yml", "\nvalue: ${{ SECRETS.other }}\n", "secret expression"},
 		{"event", "extra.yml", "on: workflow_dispatch\n", "trigger"},
 		{"target", "extra.yml", "on: [pull_request_target]\n", "target workflow"},
+		{"target_block", "extra.yml", "on:\n  pull_request_target:\n", "target workflow"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			text := ""
-			if row.file == "promotion.yml" {
-				text = promotionWorkflow(t)
-			}
 			if row.file == "ci.yml" {
 				text = ciWorkflow(t)
 			}
@@ -130,7 +125,7 @@ func TestU19CheckOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(data)
-	for _, step := range []string{"kit", "collection-schemas", "recording-tests", "export"} {
+	for _, step := range []string{"current-judge-kit", "collection-schemas", "recording-tests", "export"} {
 		if !strings.Contains(text, "step "+step+" ") || strings.Index(text, "step rule-growth ") < strings.Index(text, "step "+step+" ") {
 			t.Errorf("rule growth precedes %s", step)
 		}
@@ -185,7 +180,7 @@ func recordingProblems(tree fs.FS, names []string, floor int) []string {
 		return []string{"email pattern invalid"}
 	}
 	for _, name := range names {
-		if strings.HasPrefix(name, "docs/specs/conformance-collection-1.2/examples/") || strings.HasPrefix(name, "docs/specs/conformance-collection-1.3/examples/") || strings.HasPrefix(name, "docs/specs/conformance-collection-1.4/examples/") || strings.HasPrefix(name, "docs/specs/conformance-collection-1.5/examples/") || strings.HasPrefix(name, "docs/specs/conformance/examples/") {
+		if strings.HasPrefix(name, "docs/specs/conformance/examples/") {
 			continue
 		}
 		data, err := fs.ReadFile(tree, name)
@@ -279,7 +274,7 @@ func recordingProblems(tree fs.FS, names []string, floor int) []string {
 }
 
 func TestU19RecordingControls(t *testing.T) {
-	exchange, err := os.ReadFile("../../docs/specs/conformance-collection-1.2/recordings/known-good-get/exchanges/360a1874dfb5ea9d4d772ef480216961e3f2b03bf23a7cbe6ca719f0d9b8886d.jsonl")
+	exchange, err := os.ReadFile("../../docs/specs/conformance/recordings/known-good-get/exchanges/360a1874dfb5ea9d4d772ef480216961e3f2b03bf23a7cbe6ca719f0d9b8886d.jsonl")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +310,7 @@ func TestU19RecordingControls(t *testing.T) {
 				tree["renamed/exchanges/part"].Data = []byte(`"unrelated"` + "\n" + `{"part":"refusal","value":"a` + "@" + `example.invalid"}`)
 				want = []string{"renamed/exchanges/part: email-like value"}
 			case "example":
-				name := "docs/specs/conformance-collection-1.2/examples/renamed"
+				name := "docs/specs/conformance/examples/renamed"
 				tree[name] = &fstest.MapFile{Data: []byte(`{"part":"facts"}`)}
 				if got := recordingProblems(tree, append(names, name), 0); len(got) != 0 {
 					t.Fatal(got)
@@ -375,7 +370,7 @@ func TestU19TrackedRecordings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entries, err := os.ReadDir("../../docs/specs/conformance-collection-1.2/recordings")
+	entries, err := os.ReadDir("../../docs/specs/conformance/recordings")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +378,7 @@ func TestU19TrackedRecordings(t *testing.T) {
 	for _, entry := range entries {
 		if entry.IsDir() {
 			for _, file := range []string{"facts.json", "COMPLETE"} {
-				if _, err := os.Stat("../../docs/specs/conformance-collection-1.2/recordings/" + entry.Name() + "/" + file); err == nil {
+				if _, err := os.Stat("../../docs/specs/conformance/recordings/" + entry.Name() + "/" + file); err == nil {
 					floor++
 					break
 				}
@@ -453,21 +448,6 @@ func TestU19WorkflowAllowlist(t *testing.T) {
 		if got := workflowSafetyProblems("extra.yml", "on: [push, pull_request]\nvalue: ${{ "+value+" }}\n"); len(got) != 0 {
 			t.Fatal(got)
 		}
-	}
-	text := promotionWorkflow(t)
-	for _, row := range []struct {
-		name, old, new string
-		want           []string
-	}{
-		{"checkout_absent", "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n", "", []string{"checkout count"}},
-		{"validator_absent", "scripts/check-promotion.py", "scripts/other.py", []string{"promotion validator"}},
-		{"promotion_secret", "name: promotion", "name: promotion # ${{ toJSON(SECRETS) }}", []string{"secret expression", "secrets"}},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			if got := workflowSafetyProblems("promotion.yml", strings.Replace(text, row.old, row.new, 1)); !reflect.DeepEqual(got, row.want) {
-				t.Fatalf("got %v want %v", got, row.want)
-			}
-		})
 	}
 }
 

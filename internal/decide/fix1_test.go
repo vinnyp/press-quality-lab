@@ -22,11 +22,9 @@ func TestDiscoveryLevel8RequiresWalk(t *testing.T) {
 	discoveryLevel8(plan.Check{Subject: plan.Object{"declared_count": strictjson.Number("0")}}, &Discovery{})
 }
 
-// QO1 is historical: offline invocation decisions no longer require its marker.
-func TestLevel7AcceptsUnconfined(t *testing.T) {
-	for _, marker := range []bool{false, true} {
-		if got := InvocationOutcome(plan.Check{}, passing(), observe.Run{Markers: observe.Markers{Confinement: marker}}); got != (Result{}) {
-			t.Fatal(got)
-		}
+// QO5: an ordinary successful exit needs no launcher protocol.
+func TestLevel7AcceptsExit(t *testing.T) {
+	if got := InvocationOutcome(plan.Check{}, passing(), observe.Run{}); got != (Result{}) {
+		t.Fatal(got)
 	}
 }

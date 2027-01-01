@@ -21,7 +21,7 @@ func TestInvocationFailureField(t *testing.T) {
 			result := decide.Result{Outcome: "not_observed", Reason: "harness_fault", Level: 1}
 			if ch.Preimage["probe"] == "bare" {
 				id = ch.ID
-				result = decide.InvocationOutcome(ch, observe.Controls{KnownFastWithin: true}, observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}})
+				result = decide.InvocationOutcome(ch, observe.Controls{KnownFastWithin: true}, observe.Run{End: observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}})
 			}
 			checks = append(checks, collect.Check{Plan: ch, Result: result})
 		}

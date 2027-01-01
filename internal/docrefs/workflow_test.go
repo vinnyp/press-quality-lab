@@ -8,200 +8,6 @@ import (
 	"testing"
 )
 
-// promotionWorkflowProblems checks the deliberately small workflow dialect used
-// here. Unknown trigger, permission, or checkout forms fail closed.
-func promotionWorkflowProblems(text string) []string {
-	var problems []string
-	add := func(rule string) {
-		for _, p := range problems {
-			if p == rule {
-				return
-			}
-		}
-		problems = append(problems, rule)
-	}
-	if regexp.MustCompile(`(?i)\bsecrets\b`).MatchString(text) {
-		add("secrets")
-	}
-	lines := strings.Split(text, "\n")
-	section := ""
-	runIndent := -1
-	checkout := false
-	checkoutCount := 0
-	checkoutRef, checkoutCredentials := false, false
-	finishCheckout := func() {
-		if checkout {
-			if !checkoutRef {
-				add("checkout base")
-			}
-			if !checkoutCredentials {
-				add("checkout credentials")
-			}
-		}
-	}
-	triggers, permissions, jobs := 0, 0, 0
-	pinned := regexp.MustCompile(`^[^\s@]+@[0-9a-fA-F]{40}\s+#\s+v\S+$`)
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		indent := len(line) - len(strings.TrimLeft(line, " "))
-		if runIndent >= 0 && indent <= runIndent {
-			runIndent = -1
-		}
-		if runIndent >= 0 {
-			if strings.Contains(line, "${{") {
-				add("run expression")
-			}
-			continue
-		}
-		keyLine := strings.TrimPrefix(trimmed, "- ")
-		key, value, found := strings.Cut(keyLine, ":")
-		value = strings.TrimSpace(value)
-		if !found {
-			continue
-		}
-		if indent == 0 {
-			section = key
-		}
-		if key == "run" {
-			if strings.Contains(value, "${{") {
-				add("run expression")
-			}
-			if strings.HasPrefix(value, "|") || strings.HasPrefix(value, ">") {
-				runIndent = indent
-			}
-		}
-		if section == "on" && indent > 0 && indent <= 2 {
-			triggers++
-			if key != "pull_request_target" || value != "" {
-				add("trigger")
-			}
-		}
-		if section == "on" && indent == 0 && value != "" {
-			add("trigger")
-		}
-		if key == "paths" || key == "paths-ignore" {
-			add("path filter")
-		}
-		if key == "permissions" && (indent != 0 || value != "") {
-			add("permissions")
-		}
-		if section == "permissions" && indent > 0 {
-			permissions++
-			if key != "contents" || value != "read" {
-				add("permissions")
-			}
-		}
-		if section == "jobs" && indent == 2 {
-			jobs++
-			if key != "promotion" {
-				add("job name")
-			}
-		}
-		if section == "jobs" && indent == 4 && key == "name" && value != "promotion" {
-			add("job name")
-		}
-		if strings.HasPrefix(key, "cache") || strings.Contains(value, "actions/cache@") {
-			add("cache")
-		}
-		if strings.HasPrefix(trimmed, "- ") {
-			finishCheckout()
-			checkout = false
-		}
-		if key == "uses" {
-			if !pinned.MatchString(value) {
-				add("action pin")
-			}
-			if strings.HasPrefix(value, "actions/checkout@") {
-				checkout = true
-				checkoutCount++
-				checkoutRef, checkoutCredentials = false, false
-			}
-		}
-		if checkout && key == "ref" {
-			checkoutRef = value == "${{ env.BASE }}"
-		}
-		if checkout && key == "persist-credentials" {
-			checkoutCredentials = value == "false"
-		}
-	}
-	finishCheckout()
-	if checkoutCount != 1 {
-		add("checkout count")
-	}
-	if triggers != 1 {
-		add("trigger")
-	}
-	if permissions != 1 {
-		add("permissions")
-	}
-	if jobs != 1 {
-		add("job name")
-	}
-	if !strings.Contains(text, "  BASE: ${{ github.event.pull_request.base.sha }}\n") {
-		add("checkout base")
-	}
-	return problems
-}
-
-func promotionWorkflow(t *testing.T) string {
-	t.Helper()
-	data, err := os.ReadFile("../../.github/workflows/promotion.yml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(data)
-}
-
-// QR14: code-checkable part of the rule.
-func TestPromotionWorkflow(t *testing.T) {
-	if got := promotionWorkflowProblems(promotionWorkflow(t)); len(got) != 0 {
-		t.Fatal(got)
-	}
-}
-
-// QR14: code-checkable part of the rule.
-func TestPromotionWorkflowControls(t *testing.T) {
-	text := promotionWorkflow(t)
-	if got := promotionWorkflowProblems(text); len(got) != 0 {
-		t.Fatal(got)
-	}
-	for _, tc := range []struct{ name, old, replacement, problem string }{
-		{"pull request", "pull_request_target:", "pull_request:", "trigger"},
-		{"other trigger", "pull_request_target:", "push:", "trigger"},
-		{"extra trigger", "\non:\n", "\non:\n  push:\n", "trigger"},
-		{"head sha checkout", "ref: ${{ env.BASE }}", "ref: ${{ github.event.pull_request.head.sha }}", "checkout base"},
-		{"head ref checkout", "ref: ${{ env.BASE }}", "ref: ${{ github.event.pull_request.head.ref }}", "checkout base"},
-		{"credentials true", "persist-credentials: false", "persist-credentials: true", "checkout credentials"},
-		{"credentials absent", "          persist-credentials: false\n", "", "checkout credentials"},
-		{"write contents", "contents: read", "contents: write", "permissions"},
-		{"other permission", "contents: read", "contents: read\n  issues: read", "permissions"},
-		{"job permission", "    steps:", "    permissions: write-all\n    steps:", "permissions"},
-		{"secret", "name: promotion", "name: promotion # secrets.TOKEN", "secrets"},
-		{"block expression", "git fetch --no-tags", "echo ${{ github.event.pull_request.title }}\n          git fetch --no-tags", "run expression"},
-		{"inline expression", "run: |\n          git fetch", "run: echo ${{ github.event.pull_request.title }} # git fetch", "run expression"},
-		{"action tag", "3d3c42e5aac5ba805825da76410c181273ba90b1", "v7", "action pin"},
-		{"cache option", "          fetch-depth: 0", "          fetch-depth: 0\n          cache: false", "cache"},
-		{"cache action", "      - name: Fetch head objects", "      - uses: actions/cache@0000000000000000000000000000000000000000 # v1\n      - name: Fetch head objects", "cache"},
-		{"job id", "  promotion:", "  other:", "job name"},
-		{"job display name", "    steps:", "    name: other\n    steps:", "job name"},
-		{"paths", "    types:", "    paths: [named/**]\n    types:", "path filter"},
-		{"paths ignore", "    steps:", "    paths-ignore: [named/**]\n    steps:", "path filter"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if strings.Count(text, tc.old) != 1 {
-				t.Fatalf("mutation anchor occurs %d times", strings.Count(text, tc.old))
-			}
-			mutated := strings.Replace(text, tc.old, tc.replacement, 1)
-			if got := promotionWorkflowProblems(mutated); !reflect.DeepEqual(got, []string{tc.problem}) {
-				t.Fatalf("got %v, want %v", got, []string{tc.problem})
-			}
-		})
-	}
-}
-
 // ciWorkflowProblems accepts the small, indentation-based YAML dialect used by
 // ci.yml. Exact expressions keep push runs outside draft and cancellation rules.
 func ciWorkflowProblems(text string) []string {
@@ -318,8 +124,8 @@ func ciWorkflowProblems(text string) []string {
 			problems = append(problems, "job run "+job)
 		}
 	}
-	if strings.Count(strings.Join(fields["job.cases-part.body"], "\n"), "          fetch-depth: 0") != 1 {
-		problems = append(problems, "cases checkout tags")
+	if !regexp.MustCompile(`(?m)^(?:      - |        )uses: actions/checkout@[^\n]+\n        with:\n          fetch-depth: 0\n          persist-credentials: false$`).MatchString(strings.Join(fields["job.cases-part.body"], "\n")) {
+		problems = append(problems, "cases checkout history")
 	}
 	// The race job is advisory: nothing requires it, and it must still fail red.
 	raceBody := strings.Join(fields["job.race.body"], "\n") + "\n"
@@ -350,7 +156,7 @@ func ciWorkflowProblems(text string) []string {
 			matrix := []string{
 				"      fail-fast: false",
 				"      matrix:",
-				"        part: [lint, test, test-scripted, test-necessity_test, \"test-scripted,necessity_test\"]",
+				"        part: [lint, test, test-scripted]",
 			}
 			if job == "cases-part" {
 				matrix[2] = "        part: [kits-1, kits-2, kits-3, corpus-1, corpus-2, corpus-3, corpus-4]"
@@ -504,7 +310,8 @@ func TestCIWorkflowControls(t *testing.T) {
 
 		{"gate command", `GATE_PART="${{ matrix.part }}" ./gate.sh`, "true", "job run gate-part"},
 		{"cases_command", `CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh`, "true", "job run cases-part"},
-		{"cases_tags_absent", "          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-go@", "          fetch-depth: 1\n          persist-credentials: false\n      - uses: actions/setup-go@", "cases checkout tags"},
+		{"cases_tags_absent", "          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-go@", "          fetch-depth: 1\n          persist-credentials: false\n      - uses: actions/setup-go@", "cases checkout history"},
+		{"cases_history_depth_missing", "          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-go@", "          persist-credentials: false\n      - uses: actions/setup-go@", "cases checkout history"},
 		{"cases_matrix_kits3_absent", "kits-2, kits-3, corpus-1", "kits-2, corpus-1", "job strategy cases-part"},
 		{"cases_matrix_corpus4_absent", "corpus-3, corpus-4]", "corpus-3]", "job strategy cases-part"},
 		{"cases_matrix_part_absent", "part: [kits-1, kits-2,", "part: [kits-1,", "job strategy cases-part"},
@@ -633,7 +440,7 @@ func TestCIAggregateControls(t *testing.T) {
 	}
 }
 
-func workflowSafetyProblems(name, text string) []string {
+func workflowSafetyProblems(_ string, text string) []string {
 	var problems []string
 	add := func(value string) {
 		for _, old := range problems {
@@ -668,9 +475,7 @@ func workflowSafetyProblems(name, text string) []string {
 						switch event {
 						case "pull_request", "push":
 						case "pull_request_target":
-							if name != "promotion.yml" {
-								add("target workflow")
-							}
+							add("target workflow")
 						default:
 							add("trigger")
 						}
@@ -686,35 +491,13 @@ func workflowSafetyProblems(name, text string) []string {
 			switch event {
 			case "pull_request", "push":
 			case "pull_request_target":
-				if name != "promotion.yml" {
-					add("target workflow")
-				}
+				add("target workflow")
 			default:
 				add("trigger")
 			}
 		}
 	}
-	if name == "promotion.yml" {
-		if regexp.MustCompile(`\b(?:go|pql)\b|check\.sh`).MatchString(text) {
-			add("target command")
-		}
-		if !strings.Contains(text, "python3 -I -B scripts/check-promotion.py --base \"$BASE\" --head \"$HEAD\"") {
-			add("promotion validator")
-		}
-		for _, problem := range promotionWorkflowProblems(text) {
-			add(problem)
-		}
-	}
 	return problems
-}
-
-func TestU19QuotedCommand(t *testing.T) {
-	for _, command := range []string{"pql grade", "go run ./cmd/pql", "./check.sh"} {
-		got := workflowSafetyProblems("promotion.yml", promotionWorkflow(t)+"\n      - run: '"+command+"'\n")
-		if !reflect.DeepEqual(got, []string{"target command"}) {
-			t.Fatalf("%s: %v", command, got)
-		}
-	}
 }
 
 const realCasesPartSteps = `      - run: go mod download

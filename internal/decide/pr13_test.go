@@ -86,7 +86,7 @@ func TestDestructiveGuardPredicate(t *testing.T) {
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			ch := plan.Check{Subject: plan.Object{}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{}, "predicate": "stderr_contains", "dimension": "destructive-guard", "expected": plan.Object{"literal": "--confirm"}, "parameters": plan.Object{"exit_codes": plan.Array{strictjson.Number("3")}}}}
-			r := Resolve(ch, passing(), Evidence{Invocations: []observe.Invocation{{Run: observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: row.code}, Stderr: []byte(row.stderr), StderrSeen: int64(len(row.stderr))}}}})
+			r := Resolve(ch, passing(), Evidence{Invocations: []observe.Invocation{{Run: observe.Run{End: observe.End{Code: row.code}, Stderr: []byte(row.stderr), StderrSeen: int64(len(row.stderr))}}}})
 			if r.Outcome != row.outcome || r.FailureKind != row.kind {
 				t.Fatal(r)
 			}

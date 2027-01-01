@@ -77,23 +77,13 @@ class DerivationControls(unittest.TestCase):
         subject = builder.ids.load(builder.PROFILES / 'mcp.json')
         tool = subject['live']['mcp']['tools'][0]
         tool['remote_effect'] = {'placeholder': 'State the remote effect.'}
-        for migration in (False, True):
-            with self.subTest(migration=migration):
-                if migration:
-                    implementation = module('migrate-collection-1.5')
-                    result = implementation.hints_listed(subject, {'input': {'form': 'synthetic'}}, True)
-                else:
-                    result = builder.hints_listed(subject, 'synthetic', None)
-                row = next(r for r in result['tools'] if r['tool'] == tool['name'])
-                self.assertEqual(row['remote_effect'], 'placeholder')
-                self.assertFalse(row['contradicts'])
-                tool['remote_effect'] = 'none'
-                if migration:
-                    filled = implementation.hints_listed(subject, {'input': {'form': 'synthetic'}}, True)
-                else:
-                    filled = builder.hints_listed(subject, 'synthetic', None)
-                self.assertEqual(filled['tools'][0]['remote_effect'], 'none')
-                tool['remote_effect'] = {'placeholder': 'State the remote effect.'}
+        result = builder.hints_listed(subject, 'synthetic', None)
+        row = next(r for r in result['tools'] if r['tool'] == tool['name'])
+        self.assertEqual(row['remote_effect'], 'placeholder')
+        self.assertFalse(row['contradicts'])
+        tool['remote_effect'] = 'none'
+        filled = builder.hints_listed(subject, 'synthetic', None)
+        self.assertEqual(filled['tools'][0]['remote_effect'], 'none')
 
     def test_sync_credit_requires_pin_marker_or_enumeration(self):
         for pinned, marker, enumeration in ((False, False, False), (True, False, False),
@@ -835,19 +825,6 @@ class BuilderTests(unittest.TestCase):
         with patch.object(builder, 'validate', wraps=builder.validate) as validator:
             self.build()
         self.assertIn('baseline.schema.json', [call.args[1] for call in validator.call_args_list])
-
-    def test_baseline_overall_and_withdrawal(self):
-        named = lambda *promotions: {'standing': 'named', 'promotions': [{'evidence_sha256': p} for p in promotions]}
-        for entries, overall in [({}, 'no_entries'), ({'a': named('a')}, 'named'),
-            ({'a': {'standing': 'none'}}, 'none'), ({'a': 'made_under_1_0'}, 'made_under_1_0'),
-            ({'a': named('a'), 'b': 'made_under_1_0'}, 'made_under_1_0'),
-            ({'a': named('a'), 'b': {'standing': 'flagged'}}, 'flagged')]:
-            self.assertEqual(builder.baseline_standing(entries, [])['overall'], 'none')
-        entries = {'z': named('x', 'b'), 'a': named('b', 'a'), 'c': named('active', 'missing')}
-        rows = [{'kind': 'promotion', 'evidence_sha256': 'active'},
-                {'kind': 'promotion', 'evidence_sha256': 'a'}, {'kind': 'withdrawal', 'evidence_sha256': 'a'}]
-        self.assertEqual(builder.baseline_standing(entries, rows),
-                         {'entries': entries, 'overall': 'none', 'withdrawn': ['b', 'a', 'x']})
 
     def test_ends_early_has_record_and_no_twin(self):
         live, twin = self.build()

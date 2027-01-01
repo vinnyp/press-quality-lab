@@ -702,7 +702,7 @@ class RunTests(unittest.TestCase):
                 self.assertEqual(common.semantic(kind, value), [], path)
         if result['judge_input'] is not None:
             import jsonschema
-            schema = json.loads((KIT.parent / 'judge-1.0/schema/judge-input.schema.json').read_text())
+            schema = json.loads((KIT.parent / 'judge/schema/judge-input.schema.json').read_text())
             for key in ('required', 'trials'):
                 jsonschema.Draft202012Validator(schema['properties'][key]).validate(result['judge_input'][key])
         return result

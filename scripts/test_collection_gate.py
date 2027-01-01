@@ -1,8 +1,9 @@
-"""Plant a measured check behind a failed 1.1 gate."""
+"""Current collection gate controls and remaining sealed integrity witnesses."""
 import hashlib
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,10 +12,7 @@ import tempfile
 import unittest
 
 SCRIPTS = Path(__file__).resolve().parent
-KIT = SCRIPTS.parent / (SCRIPTS / 'certified-kitpath.txt').read_text().strip()
-spec = importlib.util.spec_from_file_location('case_ids', SCRIPTS / 'check-case-ids.py')
-checker = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(checker)
+KIT = SCRIPTS.parent / (SCRIPTS / 'current-kitpath.txt').read_text().strip()
 
 
 class GateControls(unittest.TestCase):
@@ -150,7 +148,7 @@ uv() { :; }
             kit.mkdir()
             (kit / 'CASES.md').write_text('Corpus: incomplete\n')
             (kit / 'common.py').write_text('def draft(root): return 0\n')
-            (kit / 'runner.py').write_text('import sys\nassert sys.argv[1:] == ["--draft"], sys.argv\nprint("steering draft evaluated")\n')
+            (kit / 'runner.py').write_text('from pathlib import Path\nimport sys\nassert sys.argv[1:] == ["--draft"], sys.argv\np = Path(__file__).with_name("runner-called")\np.write_text(p.read_text() + "called\\n" if p.exists() else "called\\n")\nprint("steering draft evaluated")\n')
             scratch = root / 'scratch'
             scratch.mkdir()
             # A local uv shim keeps the fixture independent of package downloads.
@@ -168,7 +166,8 @@ uv() { :; }
             self.assertFalse((kit / 'KIT.sha256').exists())
             controls = subprocess.run([sys.executable, '-I', '-B', str(SCRIPTS / 'check-draft.py'), str(kit)], env=dict(os.environ, PATH=str(tools) + ':' + os.environ['PATH']), capture_output=True, text=True, check=False)
             self.assertEqual(controls.returncode, 0, controls.stdout + controls.stderr)
-            self.assertIn('active integrity and runner passed', controls.stdout)
+            self.assertIn('active integrity passed; draft runner runs in the collection-schemas step', controls.stdout)
+            self.assertEqual((kit / 'runner-called').read_text(), 'called\n')
             (kit / 'KIT.sha256').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.name + '\n' for p in sorted(kit.iterdir()) if p.name != 'KIT.sha256'))
             result = run()
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
@@ -216,11 +215,11 @@ uv() { :; }
                 if mutation == 'incomplete corpus':
                     self.assertEqual(result.stderr, 'collection corpus is not complete: missing Corpus: complete\n')
 
-    def test_older_kit_integrity(self):
+    def test_sealed_kit_function_integrity(self):
         text = (SCRIPTS.parent / 'check.sh').read_text()
         functions = text.split('\nrun_step gate check_gate', 1)[0]
         functions = functions[functions.index('check_sealed_kit() {'):]
-        for kit in ('conformance-collection-1.3', 'steering-collection-1.0'):
+        for kit in ('synthetic-sealed',):
             for fault in ('unchanged', 'changed byte', 'extra file', 'missing file'):
                 with self.subTest(kit=kit, fault=fault), tempfile.TemporaryDirectory(prefix='pql-older-') as temporary:
                     root = Path(temporary)
@@ -241,30 +240,15 @@ uv() { :; }
                     if fault != 'unchanged':
                         self.assertIn({'changed byte': 'FAILED', 'extra file': 'unlisted file: extra', 'missing file': 'missing file: rules.md'}[fault], result.stdout + result.stderr)
 
-    def test_legacy_kit_skips_active_paths(self):
-        text = (SCRIPTS.parent / 'check.sh').read_text()
-        functions = text.split('\nrun_step gate check_gate', 1)[0]
-        functions = functions[functions.index('check_sealed_kit() {'):]
-        command = functions + """
-BASELINE_SCHEMA_KIT=conformance
-STEERING_SCHEMA_KIT=steering
-step() { :; }
-check_sealed_kit() { printf '%s\n' "$1"; }
-check_legacy_kit conformance
-check_legacy_kit steering
-check_legacy_kit older
-"""
-        result = subprocess.run(['bash', '-eu', '-c', command], capture_output=True, text=True, check=False)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, 'older\n')
-
     def test_missing_active_kit_stops_the_check(self):
         text = (SCRIPTS.parent / 'check.sh').read_text()
         prepare = text[text.index('check_collection_state() {'):]
         prepare = prepare[:prepare.index('\n}\n') + 3]
         with tempfile.TemporaryDirectory(prefix='pql-missing-') as temporary:
             root = Path(temporary)
-            shutil.copytree(SCRIPTS, root / 'scripts', ignore=shutil.ignore_patterns('__pycache__'))
+            (root / 'scripts').mkdir()
+            for name in ('kit-state.sh', 'current-kitpath.txt', 'steering-kitpath.txt'):
+                shutil.copyfile(SCRIPTS / name, root / 'scripts' / name)
             conformance = (SCRIPTS / 'current-kitpath.txt').read_text().strip()
             (root / conformance).mkdir(parents=True)
             command = 'ROOT="$PWD"; PART=all; STEP=; step() { STEP="$1"; }\n' + prepare + 'check_collection_state\necho prepared\n'
@@ -272,26 +256,6 @@ check_legacy_kit older
             self.assertNotEqual(result.returncode, 0, result.stdout)
             self.assertNotIn('prepared', result.stdout)
             self.assertIn('active steering kit is missing', result.stderr)
-
-    def test_every_sealed_kit_is_verified(self):
-        # The listed steps must cover each sealed folder whichever pair is active.
-        root = SCRIPTS.parent
-        sealed = {p.parent.name for p in (root / 'docs/specs').glob('*-collection-*/KIT.sha256')}
-        self.assertTrue(sealed)
-        real = tuple((SCRIPTS / name).read_text().strip() for name in ('current-kitpath.txt', 'steering-kitpath.txt'))
-        for active in (real, ('docs/specs/other-conformance', 'docs/specs/other-steering')):
-            with self.subTest(active=active), tempfile.TemporaryDirectory(prefix='pql-steps-') as temporary:
-                copy = Path(temporary)
-                shutil.copyfile(root / 'check.sh', copy / 'check.sh')
-                shutil.copytree(SCRIPTS, copy / 'scripts', ignore=shutil.ignore_patterns('__pycache__'))
-                (copy / 'scripts/current-kitpath.txt').write_text(active[0] + '\n')
-                (copy / 'scripts/steering-kitpath.txt').write_text(active[1] + '\n')
-                result = subprocess.run(['bash', 'check.sh', '--list-steps'], cwd=copy, env=dict(os.environ, CHECK_PART='kits-1'), capture_output=True, text=True, check=False)
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                prefix = 'collection-legacy-kit-'
-                listed = [line.removeprefix(prefix) for line in result.stdout.split() if line.startswith(prefix)]
-                listed = [name if '-' in name else 'conformance-collection-' + name for name in listed]
-                self.assertEqual(sorted(listed), sorted(sealed - {Path(name).name for name in active}))
 
     def test_active_computation_mode_control(self):
         with tempfile.TemporaryDirectory(prefix='pql-modes-') as temporary:
@@ -301,15 +265,12 @@ check_legacy_kit older
                 target = root / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(SCRIPTS.parent / relative, target)
-            active = root / (SCRIPTS / 'certified-kitpath.txt').read_text().strip()
+            declaration = (root / 'internal/kitpath/kitpath.go').read_text()
+            active = root / re.search(r'const Current = "([^"]+)"', declaration).group(1)
             script = active / 'subjects/fixture/computations/check.sh'
             script.parent.mkdir(parents=True)
             script.write_bytes(b'#!/bin/sh\nexit 0\n')
             script.chmod(0o755)
-            predecessor = root / 'docs/specs/conformance-collection-1.2/subjects/fixture/computations/check.sh'
-            predecessor.parent.mkdir(parents=True, exist_ok=True)
-            predecessor.write_bytes(script.read_bytes())
-            predecessor.chmod(0o755)
             def run():
                 return subprocess.run(['go', 'test', './internal/collectionkit', '-run', '^TestCollectionKitExecutableModes$', '-count=1'], cwd=root, env=dict(os.environ, GOTOOLCHAIN='local', GOPROXY='off', GOWORK='off'), capture_output=True, text=True, check=False)
             positive = run()
@@ -318,92 +279,6 @@ check_legacy_kit older
             negative = run()
             self.assertNotEqual(negative.returncode, 0, negative.stdout + negative.stderr)
             self.assertIn('computation shebang rule requires owner execute bit', negative.stdout)
-            self.assertIn('copied executable rule requires an executable regular file', negative.stdout)
-
-    def test_gate_branches(self):
-        host = json.loads((KIT / 'cases/case-001/case.json').read_text())['input']['host']
-        self.assertFalse(checker.gate_failed(host))
-        for variant in ('subject', 'computation'):
-            changed = json.loads(json.dumps(host))
-            changed['variants'][variant] = {'applied': False, 'sandbox_exec_exit': 65}
-            self.assertTrue(checker.gate_failed(changed))
-        for field, value in (('kind', 'other'), ('arch', 'x86_64')):
-            changed = json.loads(json.dumps(host))
-            changed['system'][field] = value
-            self.assertTrue(checker.gate_failed(changed))
-
-    def test_invocation_failure_leaves_stopped_steps(self):
-        spec = importlib.util.spec_from_file_location('outcomes', SCRIPTS / 'check-case-outcomes.py')
-        outcomes = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(outcomes)
-        host = json.loads((KIT / 'cases/case-179/case.json').read_text())['input']['host']
-        self.assertFalse(checker.gate_failed(host))
-        self.assertFalse(host['confinement']['applied'])
-        # QO1 serves a first step; QA7 decides a later, unrun step.
-        discovery_pre = {'probe': 'discovery', 'earlier': [], 'words': []}
-        discovery_subject = {'binary': 'tool', 'declared_count': 0, 'commands': []}
-        self.assertEqual(outcomes.derive_all(discovery_pre, discovery_subject, {}, host, {}, (None, False, False), None),
-                         (('not_observed', 'network_unverifiable', None), None))
-        pre = {'probe': None, 'earlier': [], 'words': []}
-        subject = {'binary': 'tool', 'seed': 'seed', 'store': None, 'commands': []}
-        self.assertEqual(outcomes.derive_all(pre, subject, {}, host, {}, (None, False, False), None),
-                         (('not_observed', 'network_unverifiable', None), None))
-        pre['earlier'] = ['first']
-        previous = {'first': (('not_observed', 'network_unverifiable', None), None)}
-        self.assertEqual(outcomes.derive_all(pre, subject, {}, host, previous, (None, False, False), None),
-                         (('not_observed', 'earlier_step_failed', None), None))
-
-        previous['first'] = (('held', None, None), None)
-        self.assertEqual(outcomes.derive_all(pre, subject, {}, host, previous, (None, False, False), None),
-                         (('not_observed', 'network_unverifiable', None), None))
-
-    def test_invocation_free_checks(self):
-        spec = importlib.util.spec_from_file_location('outcomes', SCRIPTS / 'check-case-outcomes.py')
-        outcomes = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(outcomes)
-        host = json.loads((KIT / 'cases/case-179/case.json').read_text())['input']['host']
-        subject = {'binary': 'tool', 'seed': None, 'store': None, 'secret': None, 'commands': []}
-        for probe, words, missing, reason in (
-                ('byte_bound', None, False, 'empty_target'),
-                ('byte_bound', [], True, 'placeholder_unfilled'),
-                ('byte_bound', [], False, 'precondition_unmet'),
-                ('planted_secret', None, False, 'input_missing')):
-            with self.subTest(reason=reason):
-                current = dict(subject)
-                if missing:
-                    current['binary'] = {'placeholder': 'binary'}
-                pre = {'probe': probe, 'words': words, 'earlier': []}
-                self.assertEqual(outcomes.derive_all(pre, current, {}, host, {},
-                    (None, reason == 'precondition_unmet', False), None),
-                    (('not_observed', reason, None), None))
-
-    def test_measured_check_after_variant_failure(self):
-        with tempfile.TemporaryDirectory(prefix='pql-gate-control-') as temporary:
-            root = Path(temporary)
-            case = json.loads((KIT / 'cases/case-170/case.json').read_text())
-            host = case['input']['host']
-            self.assertTrue(any(not v['applied'] for v in host['variants'].values()))
-            directory = root / 'cases/case-170'
-            shutil.copytree(KIT / 'cases/case-170', directory)
-            shutil.copytree(KIT / 'behaviour', root / 'behaviour')
-            shutil.copytree(KIT / 'subjects' / case['input']['form'], root / 'subjects' / case['input']['form'])
-            def run():
-                return subprocess.run(['python3', '-I', '-B', str(SCRIPTS / 'check-case-outcomes.py'), str(root), str(root / 'cases')], capture_output=True, text=True, check=False)
-            positive = run()
-            self.assertEqual(positive.returncode, 0, positive.stdout + positive.stderr)
-            record_path = directory / 'input.json'
-            record = json.loads(record_path.read_text())
-            evidence = record['evidence'][0]
-            self.assertEqual(evidence['reason'], 'network_unverifiable')
-            evidence.update(outcome='held', reason=None, failure_kind=None)
-            record_path.write_text(json.dumps(record))
-            planted = run()
-            self.assertEqual(planted.returncode, 1, planted.stdout + planted.stderr)
-            expected = ("case-170 check " + evidence['check_id'] +
-                        ": stated ('held', None, None); recording says ('not_observed', 'network_unverifiable', None)\n" +
-                        positive.stdout.replace('0 outcome disagreements', '1 outcome disagreements'))
-            self.assertEqual(planted.stdout, expected)
-            self.assertEqual(planted.stderr, '')
 
 
 

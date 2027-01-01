@@ -7,8 +7,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
-
-	"github.com/vinnyp/press-quality-lab/internal/confine"
 )
 
 func TestCredentialProcessPrivacy(t *testing.T) {
@@ -37,7 +35,7 @@ func TestCredentialPrivacyEntryLinuxAMD64(t *testing.T) {
 	t.Setenv("CGO_ENABLED", "0")
 	binary := filepath.Join(t.TempDir(), "pql")
 	CachedPackageBuild(t, "cmd/pql", "", binary)
-	out, err := exec.Command(binary, confine.HiddenPrefix+"privacy").CombinedOutput()
+	out, err := exec.Command(binary, hiddenPrefix+"privacy").CombinedOutput()
 	if err != nil || string(out) != "Dumpable=0 RLIMIT_CORE=0,0\n" {
 		t.Fatalf("entry privacy: %q %v", out, err)
 	}

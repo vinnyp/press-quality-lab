@@ -1,7 +1,5 @@
 {
-  "covers": [
-    "row:QP21.14"
-  ],
+  "covers": [],
   "expect": {
     "calls": [
       {

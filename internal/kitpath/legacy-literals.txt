@@ -1,6 +1,0 @@
-# Deliberate legacy-kit references: sealed verification and migration history.
-internal/kitpath/kitpath.go
-check.sh
-scripts/migrate-collection-1.1.py
-scripts/test_migrate_collection.py
-scripts/migrate-promotion-fixtures.py

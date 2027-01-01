@@ -62,10 +62,10 @@ func (s *safetySource) Observe(key observe.Key, spec observe.Spec) (observe.Run,
 type safetyFixtureSource struct{}
 
 func (safetyFixtureSource) Controls() (observe.Controls, error) {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
+	return observe.Controls{PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
 }
 func (safetyFixtureSource) Observe(observe.Key, observe.Spec) (observe.Run, error) {
-	return observe.Run{Markers: observe.Markers{Confinement: true}, Stdout: []byte("value"), StdoutSeen: 5}, nil
+	return observe.Run{Stdout: []byte("value"), StdoutSeen: 5}, nil
 }
 
 func TestDestructiveServeRefusal(t *testing.T) {

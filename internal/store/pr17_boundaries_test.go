@@ -1,7 +1,6 @@
 package store
 
 import (
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"os"
 	"strings"
 	"testing"
@@ -11,7 +10,7 @@ import (
 
 func boundaryDocument(t *testing.T) object {
 	t.Helper()
-	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/examples/baseline-01.json")
+	data, err := os.ReadFile("../../testdata/formats/baseline/1.0/sample.json")
 	if err != nil {
 		t.Fatal(err)
 	}

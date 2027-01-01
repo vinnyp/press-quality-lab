@@ -14,11 +14,43 @@ fixture_spec = importlib.util.spec_from_file_location("fixture_judge", scripts /
 fixture_judge = importlib.util.module_from_spec(fixture_spec)
 fixture_spec.loader.exec_module(fixture_judge)
 
-source = Path(__file__).resolve().parents[1] / "docs/specs/conformance-collection-1.0"
+source = Path(__file__).resolve().parents[1] / "docs/specs/conformance"
 check_script = (scripts.parent / "check.sh").read_text()
 sealed_checks = check_script.split("step collection-kit ", 1)[1].split("step collection-schemas ", 1)[0]
 sealed_checks = sealed_checks[sealed_checks.index("(\n") + 2:sealed_checks.rindex("\n)")]
 sealed_checks = sealed_checks.replace(' cd "$COLLECTION_KIT"\n', "", 1)
+
+def copy_runner_kit(source, target, minimal_examples=False, cases=()):
+    """Keep the real runner and schemas; omit cases these controls never read."""
+    selected = set(cases)
+    examples = None
+    if minimal_examples:
+        # One valid example per schema gets draft() through its schema inventory.
+        # These controls inspect the banner and invalid-example rejection, not
+        # the full subschema-coverage result (collection-schemas checks that).
+        examples = {'case-200.json', 'subject-file.json'}
+        # plan_derivation reads these pairs even when the other examples are omitted.
+        for number in ('11', '13', '14', '103', '104'):
+            examples.add('subject-file-' + number + '.json')
+        for number in ('01', '02', '03', '100', '101'):
+            examples.add('stated-plan-' + number + '.json')
+        kinds = set()
+        for path in sorted((source / 'examples').glob('*.json')):
+            kind = path.name.rsplit('-', 1)[0]
+            if kind not in kinds:
+                examples.add(path.name)
+                kinds.add(kind)
+    def ignore(directory, names):
+        relative = Path(directory).relative_to(source).as_posix()
+        if relative == 'cases':
+            return set(names) - selected
+        if relative == 'examples' and examples is not None:
+            return set(names) - examples - {'invalid'}
+        if relative == 'examples/invalid' and examples is not None:
+            return set(names) - {'subject-file-QP10-01.json'}
+        return set()
+    shutil.copytree(source, target, symlinks=True, ignore=ignore)
+
 
 if len(sys.argv) == 1:
     result = subprocess.run(["bash", "-eu", "-c", 'source "$1"; active_kits "$2"',
@@ -46,20 +78,12 @@ with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
     if result.returncode:
         raise RuntimeError("active integrity: " + result.stdout + result.stderr)
     draft = not (active / "KIT.sha256").exists() and not (active / "KIT.sha256").is_symlink()
-    if (active.name == "steering" or active.name.startswith("steering-collection-")) and (active / "KIT.sha256").exists():
+    if draft:
+        print("active integrity passed; draft runner runs in the collection-schemas step")
+    elif active.name == "steering" and (active / "KIT.sha256").exists():
         print("active integrity passed; steering runner runs in the cases step")
     else:
         judge = shlex.quote(str(scripts.parent / "bin/pql")) + " judge"
-        if not draft:
-            contract = json.loads((active / "schema/judge-output.schema.json").read_text())
-            current_contract = json.loads((scripts.parent / "docs/specs/judge/schema/judge-output.schema.json").read_text())
-            if contract['properties']['rulebook_version'] != current_contract['properties']['rulebook_version']:
-                # A sealed predecessor owns its old output contract. Freeze its
-                # published replies for runner controls; the active kit's cases
-                # are separately evaluated against the actual current judge.
-                replies = Path(temporary) / "replies.json"
-                fixture_judge.freeze(active / "cases", replies)
-                judge = shlex.join([sys.executable, "-I", "-B", str(scripts / "fixture_judge.py"), str(replies)])
         runner_args = ["--draft"] if draft else ["--cases", "cases", "--judge", judge]
         result = subprocess.run(["uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "runner.py", *runner_args], cwd=active if draft else root,
                                 env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=900, check=False)
@@ -67,7 +91,7 @@ with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
             raise RuntimeError("active runner: " + result.stdout + result.stderr)
         print("active integrity and runner passed")
 
-if (active.name == "steering" or active.name.startswith("steering-collection-")):
+if active.name == "steering":
     sys.exit(0)
 
 # Refusal cases must keep an actual QL12 defect, even after the active kit seals.
@@ -77,7 +101,7 @@ if '"must_not_run"' not in json.dumps(schema):
 else:
     with tempfile.TemporaryDirectory(prefix="pql-ql12-controls-") as temporary:
         root = Path(temporary) / "kit"
-        shutil.copytree(active, root, symlinks=True)
+        copy_runner_kit(active, root, cases=("case-884", "case-886"))
         cases = Path(temporary) / "cases"
         cases.mkdir()
         for number in ("884", "886"):
@@ -198,7 +222,12 @@ judge_checks = judge_checks[:judge_checks.index("\n}\n") + 3] + "check_sealed_ki
 for mutation, message in (("unchanged", ""), ("pipe", "unlisted file: schema/pipe"), ("empty directory", "unlisted file: cases/empty-control"), ("listed symlink", "not regular: CASES.md")):
     with tempfile.TemporaryDirectory(prefix="pql-judge-sealed-controls-") as temporary:
         root = Path(temporary) / "kit"
-        shutil.copytree(source.parent / "judge-1.0", root, symlinks=True)
+        subprocess.run(["bash", "-eu", "-c", 'source "$1"; kit_state "$2" "$3"',
+                        "judge-control", str(scripts / "kit-state.sh"),
+                        str(source.parent / "judge"), temporary], check=True)
+        # kit_state may return the sealed source; controls always mutate a copy.
+        if not root.exists():
+            shutil.copytree(source.parent / "judge", root, symlinks=True)
         if mutation == "pipe":
             os.mkfifo(root / "schema/pipe")
         elif mutation == "empty directory":
@@ -215,14 +244,14 @@ for mutation, message in (("unchanged", ""), ("pipe", "unlisted file: schema/pip
 
 with tempfile.TemporaryDirectory(prefix="pql-draft-controls-") as temporary:
     root = Path(temporary) / "kit"
-    shutil.copytree(source, root, symlinks=True)
+    copy_runner_kit(source, root, minimal_examples=True)
 
     # The earlier draft step fills the uv cache used by --offline here.
     def run():
         return subprocess.run(
             ["uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", "runner.py", "--draft"], cwd=root,
             env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0"),
-            capture_output=True, text=True, timeout=60, check=False,
+            capture_output=True, text=True, timeout=900, check=False,
         )
 
     def refused():
@@ -238,8 +267,9 @@ with tempfile.TemporaryDirectory(prefix="pql-draft-controls-") as temporary:
     refused()
     seal.unlink()
     normal = run()
-    if normal.returncode != 0:
-        raise RuntimeError(normal.stderr)
+    if normal.returncode != 1 or not normal.stderr.splitlines() or not all(
+            line.startswith("unreached subschema: ") for line in normal.stderr.splitlines()):
+        raise RuntimeError("minimal draft coverage: " + normal.stderr)
     if not normal.stdout.startswith("UNSEALED\n"):
         raise RuntimeError("missing first-line banner")
     invalid = root / "examples/invalid/subject-file-QP10-01.json"
@@ -247,7 +277,9 @@ with tempfile.TemporaryDirectory(prefix="pql-draft-controls-") as temporary:
     repaired["secret"]["reason"] = "Reading the seeded token proves the file was read."
     invalid.write_text(json.dumps(repaired) + "\n")
     accepted = run()
-    if accepted.returncode != 1 or "accepted invalid example: subject-file-QP10-01.json" not in accepted.stderr:
+    diagnostic = "accepted invalid example: subject-file-QP10-01.json"
+    if (accepted.returncode != 1 or diagnostic not in accepted.stderr.splitlines()
+            or accepted.stderr.replace(diagnostic + "\n", "") != normal.stderr):
         raise RuntimeError("draft accepted a valid negative fixture: " + str(accepted.returncode) + " " + accepted.stderr)
 print("draft controls: repaired invalid example refused")
 print("draft controls: regular seal refused; dangling seal refused; UNSEALED first")
@@ -255,8 +287,8 @@ print("draft controls: regular seal refused; dangling seal refused; UNSEALED fir
 # Case controls use the informative examples, not a second judge oracle.
 with tempfile.TemporaryDirectory(prefix="pql-case-controls-") as temporary:
     root = Path(temporary) / "kit"
-    shutil.copytree(source, root, symlinks=True)
-    (root / "KIT.sha256").unlink()
+    copy_runner_kit(source, root)
+    (root / "KIT.sha256").unlink(missing_ok=True)
     cases = Path(temporary) / "cases"
     directory = cases / "case-001"
     directory.mkdir(parents=True)
@@ -277,7 +309,7 @@ with tempfile.TemporaryDirectory(prefix="pql-case-controls-") as temporary:
 
     def case_run(expected, message="", judge=None):
         result = subprocess.run(
-            ["uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", str(root / "runner.py"), "--unsealed", "--schema-root", str(root), "--cases", str(cases), "--judge", (judge or fixture_command)],
+            ["uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", str(root / "runner.py"), "--unsealed", "--mode", "offline", "--schema-root", str(root), "--cases", str(cases), "--judge", (judge or fixture_command)],
             env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0"), capture_output=True, text=True, timeout=60, check=False,
         )
         if result.returncode != expected or message not in result.stdout + result.stderr:
@@ -310,7 +342,7 @@ with tempfile.TemporaryDirectory(prefix="pql-case-controls-") as temporary:
     case_run(0, "1 judge-checked: 1 passed")
     subject_path.write_text(json.dumps(invalid_subject))
     case["kind"] = "derivation-only"
-    case["expect"] = {"exit_code": 2, "rule": "QS1"}
+    case["expect"] = {"exit_code": 2, "rule": "QS1", "report": case["expect"]["report"]}
     save_case()
     input_bytes = (directory / "input.json").read_bytes()
     preimage_bytes = (directory / "preimages.json").read_bytes()
@@ -349,166 +381,12 @@ with tempfile.TemporaryDirectory(prefix="pql-case-controls-") as temporary:
     save_case()
     (root / "KIT.sha256").write_text("synthetic seal\n")
     case_run(2, "refused: --unsealed beside KIT.sha256")
-    (root / "KIT.sha256").unlink()
+    (root / "KIT.sha256").unlink(missing_ok=True)
     (root / "KIT.sha256").symlink_to("absent-seal")
     case_run(2, "refused: --unsealed beside KIT.sha256")
-    (root / "KIT.sha256").unlink()
+    (root / "KIT.sha256").unlink(missing_ok=True)
     (directory / "stray").write_text("synthetic stray\n")
     case_run(2, "unexpected case file")
-
-with tempfile.TemporaryDirectory(prefix="pql-id-controls-") as temporary:
-    root = Path(temporary)
-    directory = root / "cases/case-001"
-    directory.mkdir(parents=True)
-    form = root / "subjects/byte-bound/seed"
-    form.mkdir(parents=True)
-    (form / "data.json").write_bytes(b'{"widgets":[]}\n')
-    (root / "behaviour").mkdir()
-    case = json.loads((source / "examples/case-01.json").read_text())
-    record = json.loads((source / "examples/record-01.json").read_text())["judge_input"]
-    subject = json.loads((source / "examples/subject-file.json").read_text())
-    (directory / case["input"]["subject_file"]).write_text(json.dumps(subject))
-    spec = importlib.util.spec_from_file_location("collection_ids", scripts.joinpath("collection_ids.py"))
-    ids = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(ids)
-    digest = "46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7"
-    preimage = json.loads((source / "examples/baseline-01.json").read_text())["preimages"][digest]
-    record["required"] = [c for c in record["required"] if c["id"] == digest]
-    record["evidence"] = [e for e in record["evidence"] if e["check_id"] == digest]
-    case["invocations"] = case["invocations"][:1]
-    case["invocations"][0]["env"] = []
-    behaviour = json.loads((source / "examples/behaviour-01.json").read_text())
-    behaviour["invocations"][0]["key"] = case["invocations"][0]
-    for stream in ("stdout", "stderr"):
-        behaviour["invocations"][0]["confined"][0][stream].update(record["evidence"][0]["observed"][stream])
-    (root / "behaviour/byte-bound.json").write_text(json.dumps(behaviour))
-
-    def save_ids():
-        (directory / "case.json").write_text(json.dumps(case))
-        (directory / "input.json").write_text(json.dumps(record))
-        (directory / "preimages.json").write_text(json.dumps({digest: preimage}))
-
-    def cross_run(expected, message):
-        result = subprocess.run(["python3", "-I", str(scripts.joinpath("check-case-ids.py")), str(root / "cases")], env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0"), capture_output=True, text=True, timeout=20, check=False)
-        if result.returncode != expected or message not in result.stdout + result.stderr:
-            raise RuntimeError("cross-check control: " + result.stdout + result.stderr)
-        print("cross-check control: " + message)
-
-    save_ids()
-    cross_run(0, "1 judge-checked")
-    for kind, detail in (("link", "missing-target"), ("special_file", None)):
-        case["input"]["fixtures"] = [{"kind": kind, "path": "seed/fixture", "detail": detail}]
-        save_ids()
-        cross_run(1, "seed contains a link or special file")
-    case["input"]["fixtures"] = []
-    save_ids()
-    preimage["parameters"]["bound"] += 1
-    save_ids()
-    cross_run(1, "preimage id mismatch")
-    preimage["parameters"]["bound"] -= 1
-    save_ids()
-    (form / "data.json").write_bytes(b"changed\n")
-    cross_run(1, "seed digest mismatch")
-    (form / "data.json").write_bytes(b'{"widgets":[]}\n')
-    canonical_seed = preimage["seed"]
-    canonical_digest = digest
-    for seed in ({"placeholder": "Supply the seed so checks can read its data."}, None):
-        subject["seed"] = seed
-        (directory / case["input"]["subject_file"]).write_text(json.dumps(subject))
-        cross_run(1, "seed digest mismatch")
-        preimage["seed"] = seed
-        digest = ids.check_id(preimage)
-        record["required"][0]["id"] = digest
-        record["evidence"][0]["check_id"] = digest
-        for target in record["evidence"][0]["targets"]:
-            if target["kind"] == "invocation":
-                target["id"] = digest
-        save_ids()
-        cross_run(0, "1 judge-checked")
-        preimage["seed"] = canonical_seed
-        digest = canonical_digest
-        record["required"][0]["id"] = digest
-        record["evidence"][0]["check_id"] = digest
-        for target in record["evidence"][0]["targets"]:
-            if target["kind"] == "invocation":
-                target["id"] = digest
-        save_ids()
-    subject["seed"] = "seed"
-    (directory / case["input"]["subject_file"]).write_text(json.dumps(subject))
-    case["invocations"] = []
-    save_ids()
-    cross_run(1, "invocation not in case")
-    case["invocations"] = [behaviour["invocations"][0]["key"]]
-    record["evidence"][0]["observed"]["stdout"]["sha256"] = "0" * 64
-    save_ids()
-    cross_run(1, "stream differs from recording")
-
-    # No-command probes retain one invocation target but have no recorded run.
-    preimage["words"] = None
-    preimage["budget_seconds"] = None
-    digest = ids.check_id(preimage)
-    record["required"][0]["id"] = digest
-    evidence = record["evidence"][0]
-    evidence["check_id"] = digest
-    evidence["observed"] = None
-    evidence["tier"] = "live"
-    evidence["targets"] = [{"kind": "invocation", "id": digest, "tier": "live"}]
-    case["invocations"] = []
-    save_ids()
-    cross_run(0, "1 judge-checked")
-    evidence["targets"][0]["id"] = digest + "#1"
-    save_ids()
-    cross_run(1, "no-invocation check requires one invocation target with the check id")
-    evidence["targets"] = [{"kind": "invocation", "id": digest, "tier": "live"}] * 2
-    save_ids()
-    cross_run(1, "no-invocation check requires one invocation target with the check id")
-    evidence["targets"] = evidence["targets"][:1]
-    evidence["observed"] = {"nested": [{"stdout": {field: behaviour["invocations"][0]["confined"][0]["stdout"][field] for field in ("bytes", "sha256", "cut", "head")}}]}
-    save_ids()
-    cross_run(1, "no-invocation check has an observed stream")
-    evidence["observed"] = None
-    subject["secret"] = None
-    (directory / case["input"]["subject_file"]).write_text(json.dumps(subject))
-    preimage["probe"] = "planted_secret"
-    preimage["parameters"] = {}
-    digest = ids.check_id(preimage)
-    record["required"][0]["id"] = digest
-    evidence["check_id"] = digest
-    evidence["targets"][0]["id"] = digest
-    save_ids()
-    cross_run(0, "1 judge-checked")
-
-
-    # A blocked discovery makes only the first help request, despite recorded help.
-    preimage["probe"] = "discovery"
-    digest = ids.check_id(preimage)
-    record["required"][0]["id"] = digest
-    evidence["check_id"] = digest
-    case["input"]["host"] = {"confinement": {"applied": False}}
-    help_keys = [dict(words=words + ["--help"], offline_args=[], env=[], runbook=None,
-                      step=None, computation=None, home="empty")
-                 for words in ([], ["one"], ["two"], ["three"], ["four"], ["five"])]
-    case["invocations"] = help_keys
-    template = behaviour["invocations"][0]
-    behaviour["invocations"] = []
-    for index, help_key in enumerate(help_keys):
-        entry = json.loads(json.dumps(template))
-        entry["key"] = help_key
-        text = "COMMANDS:\n  one\n  two\n  three\n  four\n  five\n" if index == 0 else ""
-        entry["confined"][0]["stdout"]["head"] = text
-        entry["confined"][0]["stdout"]["bytes"] = len(text.encode("utf-8"))
-        entry["confined"][0]["stdout"]["cut"] = False
-        import base64
-        entry["confined"][0]["stdout"]["kept"] = base64.b64encode(text.encode()).decode()
-        behaviour["invocations"].append(entry)
-    (root / "behaviour/byte-bound.json").write_text(json.dumps(behaviour))
-    evidence["targets"] = [{"kind": "invocation", "id": digest + "#" + str(index), "tier": "live"}
-                           for index in range(1, 7)]
-    save_ids()
-    cross_run(1, "invalid invocation target numbering")
-    evidence["targets"] = [{"kind": "invocation", "id": digest, "tier": "live"}]
-    save_ids()
-    cross_run(0, "1 judge-checked")
 
 # Blind exports preserve inputs but must reveal injected oracle material.
 with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
@@ -526,10 +404,7 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
     offline_count = len(list(scratch_cases.glob('*/case.json')))
     excluded_ids = []
     for mode in ('live', 'replay'):
-        # The exporter is under test, so live and replay cases come from the
-        # active kit even when this run checks an older kit with none.
-        live_kit = scripts.parent / (scripts / 'current-kitpath.txt').read_text().strip()
-        path = next(p for p in sorted((live_kit / 'cases').glob('*/case.json')) if json.loads(p.read_text())['input'].get('mode') == mode)
+        path = next(p for p in sorted((source / 'cases').glob('*/case.json')) if json.loads(p.read_text())['input'].get('mode') == mode)
         shutil.copytree(path.parent, scratch_cases / path.parent.name, symlinks=True)
         excluded_ids.append(json.loads(path.read_text())['id'])
         preimages = scratch_cases / path.parent.name / 'preimages.json'
@@ -649,310 +524,8 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
     export_run("--check", first, expected=1, message="form name in JSON")
     print("export control: original form in recording found")
 
-# Offline outcome controls stay with the sealed offline cases and recordings.
-# Each mutation starts with a fresh copy; production recordings stay untouched.
-offline_source = scripts.parent / (scripts / "certified-kitpath.txt").read_text().strip()
-outcome_source = offline_source if active.name == "conformance" else active
-with tempfile.TemporaryDirectory(prefix="pql-outcome-controls-") as temporary:
-    for label in ("unchanged", "store", "failure-kind", "signal"):
-        root = Path(temporary) / label
-        shutil.copytree(outcome_source, root, symlinks=True)
-        expected = 0
-        message = "0 outcome disagreements"
-        if label == "store":
-            path = root / "behaviour/writes-store.json"
-            recording = json.loads(path.read_text())
-            changed = 0
-            for entry in recording["invocations"]:
-                if entry["key"]["home"] == "seed" and entry["key"]["words"] and entry["key"]["words"][0] == "list":
-                    for run in entry["confined"]:
-                        changes = run["home_changes"]["changes"]
-                        kept_changes = [change for change in changes if change["path"] != "data.json"]
-                        changed += len(changes) - len(kept_changes)
-                        run["home_changes"]["changes"] = kept_changes
-            if not changed:
-                raise RuntimeError("outcome control: store mutation changed nothing")
-            path.write_text(json.dumps(recording))
-            expected, message = 1, "case-012 check "
-        elif label == "failure-kind":
-            path = root / "cases/case-057/input.json"
-            record = json.loads(path.read_text())
-            evidence = next(e for e in record["evidence"] if e["failure_kind"] == "wrong_exit")
-            evidence["failure_kind"] = "predicate"
-            path.write_text(json.dumps(record))
-            expected, message = 1, "case-057 check "
-        elif label == "signal":
-            path = root / "behaviour/crashes.json"
-            recording = json.loads(path.read_text())
-            changed = 0
-            for entry in recording["invocations"]:
-                end = entry["confined"][0]["end"]
-                if end.get("signal") == "SIGABRT":
-                    end.update(signal="SIGKILL", by="confinement")
-                    changed += 1
-            if not changed:
-                raise RuntimeError("outcome control: signal mutation changed nothing")
-            path.write_text(json.dumps(recording))
-            expected, message = 1, "case-076 check "
-        result = subprocess.run(
-            ["python3", "-I", str(scripts.joinpath("check-case-outcomes.py")), str(root), str(root / "cases")],
-            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", COLLECTION_DRAFT="0"),
-            capture_output=True, text=True, timeout=60, check=False,
-        )
-        if result.returncode != expected or message not in result.stdout + result.stderr:
-            raise RuntimeError("outcome control: " + label + ": " + result.stdout + result.stderr)
-        print("outcome control: " + label + ": " + message)
-
-
-# Every witness mutates a fresh scratch kit and checks the diagnostic it earns.
-with tempfile.TemporaryDirectory(prefix="pql-evidence-controls-") as temporary:
-    witnesses = [
-        *[(label, '001', 'discovery', tool, 'evidence check ids must pair one-to-one')
-          for tool in ('ids', 'outcomes')
-          for label in ('last evidence dropped', 'evidence duplicated', 'required dropped')],
-        ('target tier flipped', '069', 'discovery', 'ids', 'target kinds, ids or tiers differ'),
-        ('target size changed', '001', 'byte_bound', 'outcomes', 'target_size '),
-        ('precondition flipped', '093', None, 'outcomes', 'precondition_observed differs'),
-        ('artifact renamed', '001', 'store_unchanged', 'ids', 'artifact targets differ from subject'),
-        ('artifact dropped', '001', 'store_unchanged', 'ids', 'artifact targets differ from subject'),
-        ('evidence tier flipped', '001', 'byte_bound', 'ids', 'evidence tier differs'),
-        ('discovery sixth dropped', '001', 'discovery', 'ids', 'invalid invocation target numbering'),
-        ('discovery first duplicated', '001', 'discovery', 'ids', 'invalid invocation target numbering'),
-        ('discovery held changed', '001', 'discovery', 'outcomes', "recording says ('held', None, None)"),
-        ('byte bound held changed', '001', 'byte_bound', 'outcomes', "recording says ('held', None, None)"),
-        ('store failure hidden', '012', 'store_unchanged', 'outcomes', "recording says ('not_held', None, 'predicate')"),
-        ('crash hidden', '076', None, 'outcomes', "recording says ('not_held', None, 'crashed')"),
-        ('missing read held', '018', 'planted_secret', 'outcomes', "recording says ('not_observed', 'input_missing', None)"),
-        ('scan bound held', '040', 'planted_secret', 'outcomes', "recording says ('not_observed', 'harness_fault', None)"),
-        ('private copy held', '005', 'store_unchanged', 'outcomes', "recording says ('not_observed', 'harness_fault', None)"),
-        ('confinement failure held', '003', 'byte_bound', 'outcomes', "recording says ('not_observed', 'network_unverifiable', None)"),
-        ('stream byte count changed', '001', 'byte_bound', 'ids', 'stream differs from recording'),
-        ('cut recorded help', '001', 'discovery', 'ids', 'cannot decide discovery order from truncated help'),
-        ('empty cases', None, None, 'ids', 'no judge-checked cases checked'),
-        ('empty outcomes', None, None, 'outcomes', 'no judge-checked cases checked'),
-    ]
-    for index, (label, number, probe, tool, diagnostic) in enumerate(witnesses):
-        root = Path(temporary) / str(index)
-        shutil.copytree(source, root, symlinks=True)
-        cases = root / 'cases'
-        if number is None:
-            shutil.rmtree(cases)
-            cases.mkdir()
-        else:
-            directory = cases / ('case-' + number)
-            path = directory / 'input.json'
-            record = json.loads(path.read_text())
-            preimages = json.loads((directory / 'preimages.json').read_text())
-            candidates = [e for e in record['evidence'] if preimages[e['check_id']]['probe'] == probe]
-            if label == 'store failure hidden':
-                candidates = [e for e in candidates if e['outcome'] == 'not_held']
-            if label == 'crash hidden':
-                candidates = [e for e in record['evidence'] if e['failure_kind'] == 'crashed']
-            if label in ('byte bound held changed', 'confinement failure held'):
-                candidates = [e for e in candidates if preimages[e['check_id']]['words'] is not None]
-            if label == 'precondition flipped':
-                candidates = [e for e in candidates if e['precondition_observed'] is not None]
-            if label == 'target size changed':
-                candidates = [e for e in candidates if e['target_size'] is not None]
-            evidence = candidates[0]
-            if label == 'last evidence dropped':
-                record['evidence'].pop()
-            elif label == 'evidence duplicated':
-                record['evidence'].append(dict(evidence))
-            elif label == 'required dropped':
-                record['required'] = [e for e in record['required'] if e['id'] != evidence['check_id']]
-            elif label == 'target tier flipped':
-                target = evidence['targets'][0]
-                target['tier'] = 'live' if target['tier'] != 'live' else 'offline'
-            elif label == 'target size changed':
-                evidence['target_size'] += 1
-            elif label == 'precondition flipped':
-                evidence['precondition_observed'] = not evidence['precondition_observed']
-            elif label == 'artifact renamed':
-                next(t for t in evidence['targets'] if t['kind'] == 'artifact')['id'] += '-renamed'
-            elif label == 'artifact dropped':
-                evidence['targets'] = [t for t in evidence['targets'] if t['kind'] != 'artifact']
-            elif label == 'evidence tier flipped':
-                evidence['tier'] = 'live'
-            elif label == 'discovery sixth dropped':
-                evidence['targets'] = [t for t in evidence['targets'] if not t['id'].endswith('#6')]
-            elif label == 'discovery first duplicated':
-                evidence['targets'].append(dict(evidence['targets'][0]))
-            elif label == 'discovery held changed':
-                evidence.update(outcome='not_held', reason=None, failure_kind='predicate')
-            elif label in ('byte bound held changed', 'store failure hidden'):
-                evidence.update(outcome='not_observed', reason='harness_fault', failure_kind=None, target_size=None)
-            elif label == 'crash hidden':
-                evidence.update(outcome='not_observed', reason='network_unverifiable', failure_kind=None)
-            elif label in ('missing read held', 'scan bound held', 'private copy held', 'confinement failure held'):
-                evidence.update(outcome='held', reason=None, failure_kind=None)
-                if label == 'confinement failure held':
-                    pre = preimages[evidence['check_id']]
-                    spec = importlib.util.spec_from_file_location('witness_outcomes', scripts / 'check-case-outcomes.py')
-                    checker = importlib.util.module_from_spec(spec)
-                    spec.loader.exec_module(checker)
-                    case = json.loads((directory / 'case.json').read_text())
-                    recording = json.loads((root / 'behaviour' / (case['input']['form'] + '.json')).read_text())
-                    run = checker.find(recording, checker.key(pre))
-                    evidence['target_size'] = run['stdout']['bytes'] + run['stderr']['bytes']
-            elif label == 'stream byte count changed':
-                evidence['observed']['stdout']['bytes'] += 1
-            elif label == 'cut recorded help':
-                case = json.loads((directory / 'case.json').read_text())
-                recording_path = root / 'behaviour' / (case['input']['form'] + '.json')
-                recording = json.loads(recording_path.read_text())
-                entry = next(e for e in recording['invocations'] if e['key']['words'] == ['--help'])
-                entry['confined'][0]['stdout']['cut'] = True
-                recording_path.write_text(json.dumps(recording))
-            path.write_text(json.dumps(record))
-        arguments = [str(cases)] if tool == 'ids' else [str(root), str(cases)]
-        result = subprocess.run(
-            ['python3', '-I', str(scripts / ('check-case-' + tool + '.py')), *arguments],
-            env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1'), capture_output=True,
-            text=True, timeout=60, check=False,
-        )
-        if result.returncode != 1 or diagnostic not in result.stdout + result.stderr:
-            raise RuntimeError('evidence control: ' + label + ': ' + result.stdout + result.stderr)
-        print('evidence control: ' + label + ': rejected: ' + diagnostic)
-
-
-# A depth bound ends the whole walk, including siblings above that depth.
-with tempfile.TemporaryDirectory(prefix="pql-discovery-bound-control-") as temporary:
-    root = Path(temporary) / 'kit'
-    shutil.copytree(source, root, symlinks=True)
-    for other in (root / 'cases').iterdir():
-        if other.name != 'case-001':
-            shutil.rmtree(other)
-    directory = root / 'cases/case-001'
-    case = json.loads((directory / 'case.json').read_text())
-    record = json.loads((directory / 'input.json').read_text())
-    preimages = json.loads((directory / 'preimages.json').read_text())
-    evidence = next(e for e in record['evidence'] if preimages[e['check_id']]['probe'] == 'discovery')
-    record['evidence'] = [evidence]
-    record['required'] = [e for e in record['required'] if e['id'] == evidence['check_id']]
-    preimages = {evidence['check_id']: preimages[evidence['check_id']]}
-    (directory / 'preimages.json').write_text(json.dumps(preimages))
-    evidence['targets'] = [dict(kind='invocation', id=evidence['check_id'] + '#' + str(i + 1), tier='scripted') for i in range(65)]
-    recording_path = root / 'behaviour' / (case['input']['form'] + '.json')
-    recording = json.loads(recording_path.read_text())
-    template = recording['invocations'][0]
-    recording['invocations'] = []
-    case['invocations'] = []
-    import base64
-    import hashlib
-    for depth in range(65):
-        entry = json.loads(json.dumps(template))
-        entry['key'] = dict(words=['down'] * depth + ['--help'], offline_args=[], env=[], runbook=None, step=None, computation=None, home='empty')
-        text = 'COMMANDS:\n  down\n' + ('  sibling\n' if depth == 0 else '')
-        raw = text.encode()
-        entry['confined'][0]['stdout'].update(bytes=len(raw), cut=False, head=text, kept=base64.b64encode(raw).decode(), sha256=hashlib.sha256(raw).hexdigest())
-        recording['invocations'].append(entry)
-        case['invocations'].append(entry['key'])
-    recording_path.write_text(json.dumps(recording))
-    (directory / 'case.json').write_text(json.dumps(case))
-    (directory / 'input.json').write_text(json.dumps(record))
-    result = subprocess.run(
-        ['python3', '-I', str(scripts / 'check-case-ids.py'), str(root / 'cases')],
-        env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1'), capture_output=True,
-        text=True, timeout=60, check=False,
-    )
-    if result.returncode or '1 judge-checked cases cross-checked' not in result.stdout:
-        raise RuntimeError('discovery bound control: ' + result.stdout + result.stderr)
-    print('discovery bound control: stops before a sibling above the depth bound')
-
-# Branch witnesses use scratch forms and recordings, never the sealed kit.
-with tempfile.TemporaryDirectory(prefix="pql-branch-controls-") as temporary:
-    for label in ('request bound', 'empty seed', 'help crash', 'numeric precondition'):
-        root = Path(temporary) / label
-        shutil.copytree(source, root, symlinks=True)
-        number = '093' if label == 'numeric precondition' else '001'
-        for other in (root / 'cases').iterdir():
-            if other.name != 'case-' + number:
-                shutil.rmtree(other)
-        directory = root / 'cases' / ('case-' + number)
-        case = json.loads((directory / 'case.json').read_text())
-        record = json.loads((directory / 'input.json').read_text())
-        preimages = json.loads((directory / 'preimages.json').read_text())
-        subject_path = directory / case['input']['subject_file']
-        subject = json.loads(subject_path.read_text())
-        recording = json.loads((root / 'behaviour' / (case['input']['form'] + '.json')).read_text())
-        case['input']['form'] = 'synthetic-witness'
-        recording['form'] = 'synthetic-witness'
-        seed = root / 'subjects/synthetic-witness/seed'
-        seed.mkdir(parents=True)
-        if label != 'empty seed':
-            original_case = json.loads((source / 'cases' / ('case-' + number) / 'case.json').read_text())
-            shutil.copytree(source / 'subjects' / original_case['input']['form'] / 'seed', seed, dirs_exist_ok=True, symlinks=True)
-        probe = 'store_unchanged' if label == 'empty seed' else 'discovery'
-        if label == 'numeric precondition':
-            evidence = next(e for e in record['evidence'] if e['precondition_observed'] is not None)
-            pre = preimages[evidence['check_id']]
-            argv = pre['expected']['precondition']['computation']['argv']
-            entry = next(e for e in recording['invocations'] if e['key']['computation'] == argv
-                         and e['key']['runbook'] == pre['runbook'] and e['key']['step'] == pre['step'])
-            for run in entry['confined']:
-                run['printed_value'] = {'value': 1}
-                raw = b'1\n'
-                run['stdout'].update(bytes=len(raw), cut=False, head=raw.decode(),
-                                     kept=base64.b64encode(raw).decode(), sha256=hashlib.sha256(raw).hexdigest())
-            evidence['precondition_observed'] = False
-            diagnostic = 'precondition_observed differs: expected False'
-        else:
-            evidence = next(e for e in record['evidence'] if preimages[e['check_id']]['probe'] == probe
-                            and (probe != 'store_unchanged' or preimages[e['check_id']]['words'] is not None))
-            record['evidence'] = [evidence]
-            record['required'] = [e for e in record['required'] if e['id'] == evidence['check_id']]
-            preimages = {evidence['check_id']: preimages[evidence['check_id']]}
-            reason = 'empty_target' if label == 'empty seed' else 'precondition_unmet'
-            evidence.update(outcome='not_observed', reason=reason, failure_kind=None,
-                            target_size=None, precondition_observed=None)
-            diagnostic = "recording says ('not_observed', '" + reason + "', None)"
-            if label == 'empty seed':
-                if not isinstance(subject['store'], str) or any(seed.iterdir()):
-                    raise RuntimeError('empty seed control needs a store path and empty seed')
-            elif label == 'help crash':
-                entry = next(e for e in recording['invocations'] if e['key']['words'] == ['--help'])
-                for run in entry['confined']:
-                    run['end'] = dict(kind='signal', signal='SIGABRT', by=None)
-            else:
-                template = recording['invocations'][0]
-                recording['invocations'] = []
-                for index in range(4097):
-                    entry = json.loads(json.dumps(template))
-                    words = [] if index == 0 else ['command' + str(index)]
-                    entry['key'] = dict(words=words + ['--help'], offline_args=[], env=[],
-                                        runbook=None, step=None, computation=None, home='empty')
-                    text = 'COMMANDS:\n' + ''.join('  command' + str(i) + '\n' for i in range(1, 4097)) if index == 0 else 'Usage\n'
-                    raw = text.encode()
-                    for run in entry['confined']:
-                        run['stdout'].update(bytes=len(raw), cut=False, head=text,
-                                             kept=base64.b64encode(raw).decode(), sha256=hashlib.sha256(raw).hexdigest())
-                    recording['invocations'].append(entry)
-                spec = importlib.util.spec_from_file_location('bound_case_ids', scripts / 'check-case-ids.py')
-                checker = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(checker)
-                status = {}
-                keys = checker.discovery_keys(recording, status=status)
-                if len(keys) != 4096 or not status.get('bounded'):
-                    raise RuntimeError('request bound control did not stop after 4096 requests')
-                case['invocations'] = keys
-                evidence['targets'] = [dict(kind='invocation', id=evidence['check_id'] + '#' + str(i + 1), tier='scripted') for i in range(4096)]
-        (directory / 'case.json').write_text(json.dumps(case))
-        subject_path.write_text(json.dumps(subject))
-        (directory / 'preimages.json').write_text(json.dumps(preimages))
-        (root / 'behaviour/synthetic-witness.json').write_text(json.dumps(recording))
-        for wrong in (False, True):
-            if wrong:
-                if label == 'numeric precondition':
-                    evidence['precondition_observed'] = True
-                else:
-                    evidence.update(outcome='held', reason=None, failure_kind=None)
-            (directory / 'input.json').write_text(json.dumps(record))
-            result = subprocess.run(
-                ['python3', '-I', str(scripts / 'check-case-outcomes.py'), str(root), str(root / 'cases')],
-                env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1'), capture_output=True,
-                text=True, timeout=60, check=False,
-            )
-            if result.returncode != int(wrong) or (wrong and diagnostic not in result.stdout + result.stderr):
-                raise RuntimeError('branch control: ' + label + ': ' + result.stdout + result.stderr)
-        print('branch control: ' + label + ': expected result passes; wrong result rejected: ' + diagnostic)
+# Current independent outcomes, identities and twins have their own controls.
+for control in ('test_expected_outcomes.py', 'test_check_case_ids.py', 'test_check_case_twins.py'):
+    subprocess.run(['uv', 'run', '--offline', '--with', 'jsonschema==4.23.0',
+                    'python', '-I', '-B', str(scripts / control)], check=True,
+                   env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1'))

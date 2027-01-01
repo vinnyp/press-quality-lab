@@ -84,11 +84,11 @@ func TestReadHostPlatform(t *testing.T) {
 		t.Fatal(err)
 	}
 	if runtime.GOOS == "darwin" {
-		if h.Kind != "macos" || h.OperatingSystem != "darwin" || h.OSVersion == nil || *h.OSVersion != "test" {
+		if h.Kind != "macos" || h.OSVersion == nil || *h.OSVersion != "test" {
 			t.Fatalf("%+v", h)
 		}
 	} else {
-		if h.Kind != "other" || h.OperatingSystem != "other" || h.OSVersion != nil || h.OSBuild != nil || h.Arch != nil {
+		if h.Kind != "other" || h.OSVersion != nil || h.OSBuild != nil || h.Arch != nil {
 			t.Fatalf("%+v", h)
 		}
 	}
@@ -102,7 +102,7 @@ func TestLinuxHostFacts(t *testing.T) {
 		return strictjson.Object{"os_version": "6.1", "os_build": "synthetic", "arch": "x86_64"}, nil
 	}
 	h, err := readHostFor("linux")
-	if err != nil || h.Kind != "other" || h.OperatingSystem != "other" || string(strictjson.Write(h.recordFields())) != "{\"arch\":null,\"os_build\":null,\"os_version\":null}\n" {
+	if err != nil || h.Kind != "other" || string(strictjson.Write(h.recordFields())) != "{\"arch\":null,\"os_build\":null,\"os_version\":null}\n" {
 		t.Fatalf("%+v %v", h, err)
 	}
 }

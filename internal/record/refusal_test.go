@@ -50,5 +50,5 @@ func TestRefusalTarget(t *testing.T) {
 }
 
 func TestRefusalFlaggedAction(t *testing.T) {
-	assertOfflineNetworkRejected(t, ActionContext{Flagged: true, InvocationCauses: map[string]Cause{"a": ConfinedKill}})
+	assertOfflineNetworkRejected(t, ActionContext{})
 }

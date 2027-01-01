@@ -1,4 +1,4 @@
-# Init tasks of the launcher binary for linux/amd64 (the CI runner), in order.
+# Init tasks of the released pql binary for linux/amd64 (the CI runner), in order.
 # Includes the gateway and its stdio helper; neither adds an init task.
 internal/bytealg
 internal/runtime/gc/scan
@@ -53,7 +53,6 @@ github.com/spf13/pflag
 github.com/vinnyp/press-quality-lab/internal/livemask
 github.com/vinnyp/press-quality-lab/internal/subject
 github.com/vinnyp/press-quality-lab/internal/observe
-github.com/vinnyp/press-quality-lab/internal/standing
 github.com/vinnyp/press-quality-lab/internal/store
 text/template
 github.com/spf13/cobra

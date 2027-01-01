@@ -155,7 +155,7 @@ func TestCurrentHostFactsDoNotDecide(t *testing.T) {
 func TestCurrentNonOfflineBaselineNotForeign(t *testing.T) {
 	for _, lane := range []string{"live", "replay/" + strings.Repeat("a", 64)} {
 		for _, version := range []string{"1.2", "1.3", "1.4", "1.5", "2.0"} {
-			raw, err := os.ReadFile("../../docs/specs/conformance-collection-1.5/cases/case-468/baseline.json")
+			raw, err := os.ReadFile("../../testdata/formats/baseline/1.2/live-baseline.json")
 			if err != nil {
 				t.Fatal(err)
 			}

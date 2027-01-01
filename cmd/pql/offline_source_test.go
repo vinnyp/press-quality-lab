@@ -75,7 +75,7 @@ func offlineTestControls(t *testing.T, s *offlineSource) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.PrivateCopyUnchanged || c.ConfinementApplied || c.SubjectVariant.Applied || c.ComputationVariant.Applied || c.SelfTestPassed || c.SandboxExecExit != nil {
+	if !c.PrivateCopyUnchanged {
 		t.Fatalf("controls %+v", c)
 	}
 }
@@ -85,7 +85,7 @@ func offlineTestRun(t *testing.T, s *offlineSource, key observe.Key, spec observ
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.End.Code != 0 || run.End.Signal != 0 || run.End.EngineKilled || run.Markers.CouldNotStart || run.Markers.Confinement || run.Live != nil {
+	if run.End.Code != 0 || run.End.Signal != 0 || run.End.EngineKilled || run.Markers.CouldNotStart || run.Live != nil {
 		t.Fatalf("run %+v", run)
 	}
 	return run
@@ -233,6 +233,7 @@ func TestOfflineSourceCopyDigest(t *testing.T) {
 	}
 }
 func TestOfflineSourceReadCalibration(t *testing.T) {
+	// QH26: a stationary read calibration is retained and measured once per grade.
 	s, _, _ := offlineTestSource(t, "exit 0", "")
 	calls := 0
 	s.readCalibration = func() (bool, error) { calls++; return false, nil }

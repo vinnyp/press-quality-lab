@@ -36,7 +36,7 @@ func TestPR10ProbePredicates(t *testing.T) {
 			facts := Evidence{}
 			if row.keys {
 				ch.Keys = []plan.Object{{}}
-				facts.Invocations = []observe.Invocation{{Run: observe.Run{End: observe.End{Code: row.code}, Markers: observe.Markers{Confinement: true}, StdoutSeen: row.out, StderrSeen: row.err}}}
+				facts.Invocations = []observe.Invocation{{Run: observe.Run{End: observe.End{Code: row.code}, StdoutSeen: row.out, StderrSeen: row.err}}}
 			}
 			r := level7(ch, passing(), facts)
 			if r.Level == 0 {

@@ -73,8 +73,6 @@ func probeEnd(c observe.Controls, run observe.Run) Result {
 		return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 7}
 	case observe.Crashed, observe.Exited:
 		return Result{}
-	case observe.Unconfined, observe.ConfinementKill:
-		panic("legacy confinement attribution in offline grade")
 	default:
 		panic("QO5: unknown probe attribution")
 	}

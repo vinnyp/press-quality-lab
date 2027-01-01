@@ -70,12 +70,7 @@ func stubCollection(t *testing.T) {
 	t.Helper()
 	oldGrade, oldAnchor := runGrade, runAnchor
 	t.Cleanup(func() { runGrade, runAnchor = oldGrade, oldAnchor })
-	stub := func(o commandOptions) error {
-		if o.ValidateEntry != nil {
-			if err := o.ValidateEntry(); err != nil {
-				return err
-			}
-		}
+	stub := func(commandOptions) error {
 		return &rejectionError{70, "QE16", "injected pipeline fault"}
 	}
 	runGrade, runAnchor = stub, stub

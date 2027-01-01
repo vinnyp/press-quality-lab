@@ -814,28 +814,7 @@ func TestSteeringRunCase013(t *testing.T) {
 	}
 }
 
-func loweredRelayProvenanceError() error {
-	if os.Getenv("PQL_SUITE_PROVENANCE_DIR") != "" {
-		return fmt.Errorf("lowered relay fixture cannot supply release evidence")
-	}
-	return nil
-}
-
-func TestLoweredRelayProvenance(t *testing.T) {
-	t.Setenv("PQL_SUITE_PROVENANCE_DIR", "")
-	if err := loweredRelayProvenanceError(); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PQL_SUITE_PROVENANCE_DIR", t.TempDir())
-	if err := loweredRelayProvenanceError(); err == nil || err.Error() != "lowered relay fixture cannot supply release evidence" {
-		t.Fatalf("provenance build was not refused: %v", err)
-	}
-}
-
 func TestSteeringRunRequestBound(t *testing.T) {
-	if err := loweredRelayProvenanceError(); err != nil {
-		t.Fatal(err)
-	}
 	engine := walkingBinary(t)
 	// Lower only the relay's grade limit; every request still uses the real relay.
 	source, err := filepath.Abs("../pql-relay/main.go")

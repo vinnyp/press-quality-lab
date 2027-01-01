@@ -19,7 +19,7 @@ import (
 
 // LS0, LS11: the path move retains released collection settings and condition bytes.
 func TestSteeringVersionPairing(t *testing.T) {
-	if kitpath.Version != "1.5" || kitpath.Current != "docs/specs/conformance" || kitpath.Certified != "docs/specs/conformance-collection-1.5" || kitpath.Steering != "docs/specs/steering" {
+	if kitpath.Current != "docs/specs/conformance" || kitpath.Steering != "docs/specs/steering" {
 		t.Fatal("steering path move changed released collection settings")
 	}
 	raw, err := os.ReadFile("../../" + kitpath.Steering + "/cases/case-018/subject.json")
@@ -127,7 +127,7 @@ func TestSteeringSubjectVersionPairing(t *testing.T) {
 func TestSteeringHistoricalPools(t *testing.T) {
 	for _, version := range []string{"1.0", "1.1"} {
 		t.Run(strings.ReplaceAll(version, ".", "_"), func(t *testing.T) {
-			fixture := "../../docs/specs/steering-collection-" + version + "/cases/case-018"
+			fixture := "../../testdata/formats/steering-pool/" + version
 			raw, err := os.ReadFile(filepath.Join(fixture, "case.json"))
 			if err != nil {
 				t.Fatal(err)
@@ -139,6 +139,9 @@ func TestSteeringHistoricalPools(t *testing.T) {
 			}
 			if err := json.Unmarshal(raw, &historical); err != nil {
 				t.Fatal(err)
+			}
+			if len(historical.Steps) == 0 || len(historical.Steps[0].Expect.Store) == 0 {
+				t.Fatal("empty historical store")
 			}
 			root := filepath.Join(t.TempDir(), "trials")
 			// Restore the historical kit's stored bytes without using today's writer.

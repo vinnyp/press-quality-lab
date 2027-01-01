@@ -2,6 +2,8 @@
 """Publication checker controls: each row changes one passing document."""
 import base64
 import copy
+import contextlib
+import io
 import json
 from pathlib import Path
 import runpy
@@ -9,13 +11,79 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / (Path(__file__).with_name('certified-kitpath.txt').read_text().strip())
+KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 CHECK = runpy.run_path(str(ROOT / 'scripts/check-recordings.py'))
 
 
 class CheckRecordingsTest(unittest.TestCase):
+    def test_empty_offline_recordings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ('missing', 'empty'):
+                folder = root / name
+                if name == 'empty':
+                    folder.mkdir()
+                with self.subTest(name=name):
+                    self.assertEqual(CHECK['check_offline'](folder, root),
+                                     (0, ['nothing was evaluated: no offline recordings']))
+                    output = io.StringIO()
+                    with mock.patch.object(sys, 'argv', ['check-recordings.py', '--offline-recordings', str(folder)]), contextlib.redirect_stdout(output):
+                        self.assertEqual(CHECK['main'](), 1)
+                    self.assertEqual(output.getvalue(), 'current offline recordings: 0\nnothing was evaluated: no offline recordings\n')
+
+    def test_empty_tracked_recordings(self):
+        listing = SimpleNamespace(stdout=b'scripts/example.json\0')
+        with mock.patch.object(CHECK['subprocess'], 'run', return_value=listing):
+            self.assertEqual(CHECK['check_tracked'](), ['nothing was evaluated: no tracked recordings'])
+            output = io.StringIO()
+            with mock.patch.object(sys, 'argv', ['check-recordings.py', '--tracked']), contextlib.redirect_stdout(output):
+                self.assertEqual(CHECK['main'](), 1)
+            self.assertEqual(output.getvalue(), 'nothing was evaluated: no tracked recordings\n')
+
+    def test_required_invocations(self):
+        # Preserve the old standalone behaviour check's explicit key inventory.
+        source = KIT / 'recordings/known-good.json'
+        original = json.loads(source.read_text())
+        required = {'known-good': [entry['key'] for entry in original['invocations']]}
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / source.name
+            path.write_text(json.dumps(original))
+            with mock.patch.dict(CHECK['check_offline'].__globals__, form_digest=lambda *args: original['form_sha256']):
+                self.assertEqual(CHECK['check_offline'](folder, folder, required), (1, []))
+                missing = original['invocations'].pop()['key']
+                path.write_text(json.dumps(original))
+                self.assertEqual(CHECK['check_offline'](folder, folder, required),
+                                 (1, ['known-good.json: missing required invocation ' + json.dumps(missing, ensure_ascii=False, sort_keys=True, separators=(',', ':'))]))
+                path.unlink()
+                (folder / 'other.json').write_text(json.dumps(dict(original, form='other')))
+                expected = [
+                    'known-good: missing required invocation ' + json.dumps(key, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+                    for key in required['known-good']]
+                self.assertEqual(CHECK['check_offline'](folder, folder, required), (1, expected))
+
+    def test_rule_mutations_are_caught(self):
+        path = ROOT / 'scripts/check-recordings.py'
+        source = path.read_text()
+        for old, new, witness in [
+            ('if not files:\n        findings.append', 'if False:\n        findings.append', 'test_empty_offline_recordings'),
+            ('if not count:', 'if False:', 'test_empty_tracked_recordings'),
+            ("if RECORDER['canonical'](key) not in keys:", 'if False:', 'test_required_invocations'),
+            ('for form in sorted(required.keys() - seen):', 'for form in []:', 'test_required_invocations'),
+        ]:
+            with self.subTest(mutation=old):
+                self.assertEqual(source.count(old), 1)
+                namespace = {'__file__': str(path), '__name__': 'recordings_mutant'}
+                exec(compile(source.replace(old, new), '<recordings-mutant>', 'exec'), namespace)
+                result = unittest.TestResult()
+                with mock.patch.dict(globals(), CHECK=namespace):
+                    CheckRecordingsTest(witness).run(result)
+                self.assertTrue(result.failures or result.errors, old)
+
     def test_committed_sets(self):
         paths = [KIT / 'recordings' / name for name in ('known-good-get', 'known-good-list', 'known-good-sync-503', 'short-random')]
         for path in paths:
@@ -23,6 +91,15 @@ class CheckRecordingsTest(unittest.TestCase):
         result = subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts/check-recordings.py'),
                                  *map(str, paths)], capture_output=True, text=True)
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
+
+    def test_tracked_scan_reads_every_folder(self):
+        # A tracked recording is checked wherever it is, not only in the kit.
+        names = [KIT.relative_to(ROOT) / 'recordings/known-good.json',
+                 Path('elsewhere/recordings/missing.json')]
+        listing = SimpleNamespace(stdout=b'\0'.join(str(p).encode() for p in names) + b'\0')
+        with mock.patch.object(CHECK['subprocess'], 'run', return_value=listing) as command:
+            self.assertEqual(CHECK['check_tracked'](), ['elsewhere/recordings/missing.json: invalid JSON'])
+        self.assertEqual(command.call_args.args[0], ['git', 'ls-files', '-z'])
 
     def test_single_mutation_rows(self):
         source = KIT / 'recordings/known-good-get'

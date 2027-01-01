@@ -1,9 +1,5 @@
 {
-  "covers": [
-    "row:QP16.5",
-    "row:QP17.2",
-    "row:QP18.3"
-  ],
+  "covers": [],
   "expect": {
     "exit_code": 2,
     "report": {

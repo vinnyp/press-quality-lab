@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"os"
 	"path/filepath"
 	"testing"
@@ -19,10 +18,6 @@ func TestMain(m *testing.M) {
 	if len(os.Environ()) == 0 && len(os.Args) == 1 {
 		liveFaultRelayHelper()
 		os.Exit(0)
-	}
-	if err := suitebuild.CheckScale(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
 	}
 	original := os.TempDir()
 	isolated, err := os.MkdirTemp(original, "pql-test-tmp-")

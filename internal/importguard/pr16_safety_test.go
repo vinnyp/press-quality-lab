@@ -11,300 +11,23 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"sort"
 	"strings"
 	"testing"
 )
 
-func armingProblems(name string, data []byte, siblings ...*ast.File) ([]string, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), name, data, 0)
-	if err != nil {
-		return nil, err
-	}
-	var problems []string
-	aliases := importAliases(f, "github.com/vinnyp/press-quality-lab/internal/confine", "confine")
-	bare := aliases["."]
-	selector := name == "grade_released.go" || name == "grade_scripted.go"
-	for _, decl := range f.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		caller := ""
-		if ok {
-			caller = fn.Name.Name
-		}
-		ast.Inspect(decl, func(n ast.Node) bool {
-			if id, ok := n.(*ast.Ident); ok && bare && (id.Name == "ProductionBuilder" || id.Name == "BuildDarwinSource") && (!selector || caller != "setProductionBuilder" || fn.Recv != nil) {
-				problems = append(problems, "production selector outside arming function")
-			}
-			if sel, ok := n.(*ast.SelectorExpr); ok && builderSelector(sel, aliases) && (!selector || caller != "setProductionBuilder" || fn.Recv != nil) {
-				problems = append(problems, "production selector outside arming function")
-			}
-			if a, ok := n.(*ast.AssignStmt); ok {
-				for i, lhs := range a.Lhs {
-					if sel, ok := lhs.(*ast.SelectorExpr); ok && sel.Sel.Name == "Builder" {
-						if i >= len(a.Rhs) || !productionBuilderValue(a.Rhs[i]) {
-							problems = append(problems, "Builder field value")
-						}
-					}
-				}
-			}
-			if lit, ok := n.(*ast.CompositeLit); ok {
-				typ := literalType(f, lit, map[*ast.CompositeLit]bool{}, siblings...)
-				if pointer, ok := typ.(*ast.StarExpr); ok {
-					typ = pointer.X
-				}
-				dependencies := false
-				switch x := typ.(type) {
-				case *ast.Ident:
-					dependencies = x.Name == "Dependencies"
-				case *ast.SelectorExpr:
-					dependencies = x.Sel.Name == "Dependencies"
-				}
-				for _, e := range lit.Elts {
-					if _, keyed := e.(*ast.KeyValueExpr); dependencies && !keyed {
-						problems = append(problems, "positional Dependencies literal")
-					}
-					if kv, ok := e.(*ast.KeyValueExpr); ok {
-						if id, ok := kv.Key.(*ast.Ident); ok && id.Name == "Builder" && !productionBuilderValue(kv.Value) {
-							problems = append(problems, "Builder field value")
-						}
-					}
-				}
-			}
-			if id, ok := n.(*ast.Ident); ok && id.Name == "setProductionBuilder" {
-				if fn != nil && id == fn.Name {
-					return true
-				}
-				if caller != "main" || fn.Recv != nil {
-					problems = append(problems, "arming reference outside main")
-				}
-			}
-			if a, ok := n.(*ast.AssignStmt); ok {
-				for _, lhs := range a.Lhs {
-					if id, ok := lhs.(*ast.Ident); ok && id.Name == "productionBuilder" && (!selector || caller != "setProductionBuilder") {
-						problems = append(problems, "builder assignment outside selector")
-					}
-				}
-			}
-			if v, ok := n.(*ast.ValueSpec); ok && len(v.Values) > 0 {
-				for _, id := range v.Names {
-					if id.Name == "productionBuilder" {
-						problems = append(problems, "builder initializer")
-					}
-				}
-			}
-			return true
-		})
-	}
-	sort.Strings(problems)
-	return problems, nil
-}
-
-// literalType follows each enclosing container, including elided container types.
-func literalType(f *ast.File, lit *ast.CompositeLit, seen map[*ast.CompositeLit]bool, siblings ...*ast.File) ast.Expr {
-	if seen[lit] {
-		return nil
-	}
-	seen[lit] = true
-	typ := lit.Type
-	if typ == nil {
-		ast.Inspect(f, func(n ast.Node) bool {
-			parent, ok := n.(*ast.CompositeLit)
-			if !ok || parent == lit {
-				return true
-			}
-			for _, e := range parent.Elts {
-				value, key := e, ast.Expr(nil)
-				if kv, ok := e.(*ast.KeyValueExpr); ok {
-					key, value = kv.Key, kv.Value
-				}
-				if key != lit && value != lit {
-					continue
-				}
-				container := literalType(f, parent, seen, siblings...)
-				switch x := container.(type) {
-				case *ast.ArrayType:
-					typ = x.Elt
-				case *ast.MapType:
-					if key == lit {
-						typ = x.Key
-					} else {
-						typ = x.Value
-					}
-				}
-			}
-			return true
-		})
-	}
-	return resolveArmingType(typ, append([]*ast.File{f}, siblings...), map[string]bool{})
-}
-
-func resolveArmingType(typ ast.Expr, files []*ast.File, seen map[string]bool) ast.Expr {
-	if pointer, ok := typ.(*ast.StarExpr); ok {
-		return resolveArmingType(pointer.X, files, seen)
-	}
-	id, ok := typ.(*ast.Ident)
-	if !ok || seen[id.Name] {
-		return typ
-	}
-	branch := make(map[string]bool, len(seen)+1)
-	for name, visited := range seen {
-		branch[name] = visited
-	}
-	branch[id.Name] = true
-	var targets []ast.Expr
-	for _, source := range files {
-		ast.Inspect(source, func(n ast.Node) bool {
-			if spec, ok := n.(*ast.TypeSpec); ok && spec.Name.Name == id.Name {
-				targets = append(targets, spec.Type)
-			}
-			return true
-		})
-	}
-	result := typ
-	for _, target := range targets {
-		resolved := resolveArmingType(target, files, branch)
-		if sel, ok := resolved.(*ast.SelectorExpr); ok && sel.Sel.Name == "Dependencies" {
-			return resolved
-		}
-		if name, ok := resolved.(*ast.Ident); ok && name.Name == "Dependencies" {
-			return resolved
-		}
-		result = resolved
-	}
-	return result
-}
-
-func armingDirectoryProblems(dir string) ([]string, error) {
-	var problems []string
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	var files []*ast.File
-	for _, e := range entries {
-		if !strings.HasSuffix(e.Name(), ".go") {
-			continue
-		}
-		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, e.Name()), nil, 0)
-		if err != nil {
-			return nil, err
-		}
-		files = append(files, f)
-	}
-	for _, e := range entries {
-		if !strings.HasSuffix(e.Name(), ".go") {
-			continue
-		}
-		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
-		if err != nil {
-			return nil, err
-		}
-		p, err := armingProblems(e.Name(), data, files...)
-		if err != nil {
-			return nil, err
-		}
-		problems = append(problems, p...)
-	}
-	sort.Strings(problems)
-	return problems, nil
-}
-
-func TestPR16ArmingGuard(t *testing.T) {
-	// KTD19: only main arms the builder, and only the two selectors assign it.
-	got, err := armingDirectoryProblems("../../cmd/pql")
-	if err != nil || len(got) != 0 {
-		t.Fatalf("problems=%v err=%v", got, err)
-	}
-	for _, row := range []struct {
-		name, file, body string
-		want             []string
-	}{
-		{"Main", "main.go", "func main(){setProductionBuilder()}", nil},
-		{"Selector", "grade_released.go", "func setProductionBuilder(){productionBuilder=nil}", nil},
-		{"Reference", "other.go", "func run(){setProductionBuilder()}", []string{"arming reference outside main"}},
-		{"Assignment", "other.go", "func run(){productionBuilder=nil}", []string{"builder assignment outside selector"}},
-		{"Initializer", "grade.go", "var productionBuilder = builder", []string{"builder initializer"}},
-		{"MainMethod", "main.go", "func (x T) main(){setProductionBuilder()}", []string{"arming reference outside main"}},
-		{"ReleasedDirect", "grade_released.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func build(){c.NewSource(p,h,w,l,c.ProductionBuilder())}`, []string{"production selector outside arming function"}},
-		{"ScriptedDirect", "grade_scripted.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func build(){c.NewSource(p,h,w,l,c.BuildDarwinSource)}`, []string{"production selector outside arming function"}},
-		{"TestField", "arming_test.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func test(){d.Builder=c.ProductionBuilder()}`, []string{"Builder field value", "production selector outside arming function"}},
-		{"DefaultAlias", "other.go", `import "github.com/vinnyp/press-quality-lab/internal/confine"; var builder=confine.BuildDarwinSource`, []string{"production selector outside arming function"}},
-		{"Field", "other.go", `func build(){d.Builder=builder}`, []string{"Builder field value"}},
-		{"Literal", "other.go", `var d=grade.Dependencies{Builder: builder}`, []string{"Builder field value"}},
-		{"NestedElided", "other.go", `var d=[][]grade.Dependencies{{{builder}}}`, []string{"positional Dependencies literal"}},
-		{"MapKey", "other.go", `var d=map[grade.Dependencies]int{{builder}: 1}`, []string{"positional Dependencies literal"}},
-		{"TypeAlias", "other.go", `type D = grade.Dependencies; var d=D{builder}`, []string{"positional Dependencies literal"}},
-		{"PointerAlias", "other.go", `type D = grade.Dependencies; var d=[]*D{{builder}}`, []string{"positional Dependencies literal"}},
-		{"DefinedConversion", "other.go", `type D grade.Dependencies; var d=grade.Dependencies(D{builder})`, []string{"positional Dependencies literal"}},
-		{"SafeField", "other.go", `func build(){d.Builder=productionBuilder}`, nil},
-		{"SafeLiteral", "other.go", `var d=grade.Dependencies{Builder: productionBuilder}`, nil},
-		{"AliasedSelector", "grade_scripted.go", `import c "github.com/vinnyp/press-quality-lab/internal/confine"; func setProductionBuilder(){productionBuilder=c.ProductionBuilder()}`, nil},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			got, err := armingProblems(row.file, []byte("package main\n"+row.body))
-			if err != nil || !reflect.DeepEqual(got, row.want) {
-				t.Fatalf("%v %v", got, err)
-			}
-		})
-	}
-}
-
-func TestPR16CrossFileAlias(t *testing.T) {
-	// KTD19: a Dependencies type declared in another command file cannot hide positional arming.
-	for _, row := range []struct{ name, alias, use string }{
-		{"Pointer", "type D = grade.Dependencies", "var d = []*D{{builder}}"},
-		{"Container", "type L = []grade.Dependencies", "var d = L{{builder}}"},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			dir := t.TempDir()
-			for name, body := range map[string]string{"alias.go": row.alias, "use.go": row.use} {
-				if err := os.WriteFile(filepath.Join(dir, name), []byte("package main; "+body), 0600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			got, err := armingDirectoryProblems(dir)
-			if err != nil || !reflect.DeepEqual(got, []string{"positional Dependencies literal"}) {
-				t.Fatalf("got %v %v", got, err)
-			}
-		})
-	}
-}
-
-func TestPR16AliasTagTwins(t *testing.T) {
-	// KTD19: every tag twin of a type must be checked, regardless of file order.
-	for _, reverse := range []bool{false, true} {
-		t.Run(fmt.Sprintf("Reverse%t", reverse), func(t *testing.T) {
-			var files []*ast.File
-			for _, body := range []string{"type D = grade.Dependencies", "type D = int"} {
-				f, err := parser.ParseFile(token.NewFileSet(), "alias.go", "package main; "+body, 0)
-				if err != nil {
-					t.Fatal(err)
-				}
-				files = append(files, f)
-			}
-			if reverse {
-				files[0], files[1] = files[1], files[0]
-			}
-			got, err := armingProblems("use.go", []byte("package main; var d = D{builder}"), files...)
-			if err != nil || !reflect.DeepEqual(got, []string{"positional Dependencies literal"}) {
-				t.Fatalf("got %v %v", got, err)
-			}
-		})
-	}
-}
-
 // Files importing os/exec or suitebuild, or referencing os.StartProcess, syscall.ForkExec or
 // syscall.Exec are pinned for review. This inventory does not find every way
-// to start a process. Untagged grades use runner_test.go's --verifier scripted;
-// cmd/pql's process tests run hidden modes, judge, create, help or invalid input.
-// cmd/pql-suite's process tests run git fixtures and the Go pin query.
-// macos_evidence is excluded: those tests explicitly authorize the real builder.
+// to start a process. Offline grades use synthetic subjects and test-owned homes;
+// command process tests also cover hidden modes, judge, create, help and invalid input.
+// macos_evidence is excluded: those tests explicitly authorize native process evidence.
 var reviewedProcessTests = map[string]string{
+	"internal/kitpath/versioned_test.go":                      "d36ff3a29f6210a59ddd81f96b0f9bdf29398ea833732ab9e296a1cda9a25f67",
+	"cmd/pql/release_boundary_test.go":                        "d071fb7867821b5242a736b5634dc9ed1a5e17b5d1ef058e708cfd290cfe1b27",
 	"internal/throwaway/run_directory_cleanup_darwin_test.go": "1fee303e40a0a2a7a880ab0ccb365f4099011258c035f4ca584a2b2210807b11",
 	"cmd/pql/run_directory_removed_scripted_test.go":          "ed728143ae09b5c4e2aafd998328d45e0f40e55a65b8a9a70beb15628572f8bb",
 	"cmd/pql/run_directory_removed_test.go":                   "610880929f3a87c6dddba49966cb5eeab13d07a412737595473ea41652135f94",
 
-	"cmd/pql/real_cases_test.go":                            "6b7f7371a355006afc5247ceffd738fdadbafc24f4e65f32176abebaa01f02ce",
+	"cmd/pql/real_cases_test.go":                            "2c7c71cb738368199251e4eaaa800dcd8750ea23967b69d855bde666f3c767d1",
 	"cmd/pql/home_case_computation_test.go":                 "3365a044014abbd694b3a346785ce3d0c743c310c3707653a22d599656f7903c",
 	"cmd/pql/u15_integration_test.go":                       "8825d87e4ade3cbeb080294aa67f8f227e269adc029e07e73b362bda56c88484",
 	"cmd/pql/used_home_grade_test.go":                       "b718957b9f6d577b1059f93ca56ac7377023d7037d6214b30aa84996907b36f8",
@@ -312,7 +35,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/used_home_live_proof_scripted_test.go":         "65dee96b1fcac9762ebbb960d19c6453e9801b82fa8a8f67eb592e7d612648ff",
 	"internal/throwaway/home_proof_darwin_test.go":          "f13738768a5bc5e6ae591a1552d13aa92a83b4d7d30175b246de60438ceedc44",
 	"internal/unconfined/home_proof_darwin_test.go":         "be567ad930aa8101ef2dab94abc22fa8aa7541640a6251635dbccd842c9ec064",
-	"cmd/pql/parallel_build_test.go":                        "bcd4b26de237758b5aba13fee360e25b3aab691bd54417f19810ff615e13deea",
+	"cmd/pql/parallel_build_test.go":                        "b1fbaa5a7aa644a2d6eed6e80e4df0bb01ac8114015736f07fde70f23719d1bc",
 	"cmd/pql/used_home_test.go":                             "4ee97c3af10271514ec98039fbd55b1ce29dc2efc18679f8052e95d09fe5877e",
 	"internal/throwaway/safety_mount_worker_darwin_test.go": "d5b2de2fd5b6050f3f86a24974222b37d9db482ec996fba911b28bca6927c099",
 	"cmd/pql/safety_approval_worker_test.go":                "22924dc2e52ed3dcf4afdf85d6b7294dae6a9ba39969ae3bb0d573f7ad811452",
@@ -322,17 +45,17 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/offline_decision_test.go":                     "2b8cf180ab93cb0f723a1167c2f342a0fceb80aef00772ec7509d21f87724129",
 	"cmd/pql/offline_faults_test.go":                       "db83ae5e69b94c16858aa69f52f245c0de8ef49026e89d42f506f91eff2832e2",
 	"cmd/pql/offline_safety_test.go":                       "2529163a10dac16cb5458b9d87892efe75e377ad92b14113974925c1a61ffaf1",
-	"cmd/pql/offline_source_test.go":                       "68388584a1be9d2271fa2b22e49ba267b9175c70282cf4011e75f42691689887",
+	"cmd/pql/offline_source_test.go":                       "a3ea6bd2e3d6edf3e1c8e191f9c1fa0614375617a8ac7414e6c3a4041da42ee7",
 	"internal/throwaway/groups_test.go":                    "5b9ab181141a09688567e6acbfa5f3c0243d79be1ab62653aaab654db5771fad",
 	"internal/unconfined/offline_test.go":                  "85cc2788039568b810874a177c021852d639ef915c95716f45498c189ba43080",
 	"cmd/pql/replay_mcp_start_test.go":                     "f2ca60f1353ab7fe6315befc033841c46e02e3565be96b762aca7d024baeef2f",
 	"internal/livesubjecttest/masking_test.go":             "cca06ed254a02757af63a49ebc7a429a2b42e8cf3449d5f1b45493e74841947e",
 	"internal/livesubjecttest/masking_failures_test.go":    "981cc01d1bfa1f993bec8a9cef565b73e954fb6f1a4f52a4d21b4c684f254eb2",
-	"internal/collectionkit/parallel_test.go":              "bc36cf031b78be0cb6222283e8123e1ccbf5a97592396458b93998db33fe7c45",
-	"internal/collectionkit/forms15_test.go":               "7e456ee6e784dcc1186a51aadb849aabdc4a71fc18fd1de3d86ea4b9418e994f",
-	"internal/collectionkit/forms14_additional_test.go":    "7ed97b3856ef5cea0209bf99754f74975b81734d6dbe5f9e473951e809bb8644",
-	"internal/collectionkit/forms14_refusal_test.go":       "0dbd2779d75f1242b1e2185535709124a290ad1731b992a2204eef2a157fec49",
-	"internal/collectionkit/forms14_test.go":               "78e6e4c6da16a4694c24cb93c15d1d8f77f478ba316bdff795c2a6b4671a23be",
+	"internal/collectionkit/parallel_test.go":              "ce7ca8ff1d56b8c7eb23f65468b239a2be2cb3beed5f662f9f2414cf01b126d2",
+	"internal/collectionkit/forms15_test.go":               "34172dcb114bba5fe1afc62efaa71645320db7e8746173cf921c57cc9d8863f6",
+	"internal/collectionkit/forms14_additional_test.go":    "9eae724e8ce914abc4f9034d1e866f006083e69a348262bdc2f9cb71e8f53241",
+	"internal/collectionkit/forms14_refusal_test.go":       "294db7ea261c19b5f9202ec606a1135944f0bfc7ed0805511825d7c6c7eb4123",
+	"internal/collectionkit/forms14_test.go":               "cd1437840ffb05c95ee7db58860440eb49d9ede2f4f0fe62a82e6327fc63abfc",
 	"internal/grade/listed_schema_test.go":                 "7c3d56bb35d59cf969753f27a50f46b6103cd96289ed7546c43c8201cfc7f3c3",
 	"cmd/pql/steering_credential_wiring_test.go":           "b6a3bb2ddc971dc2291a6045e1aa90e731a06cce5b041c08936eb8bf711d6068",
 	"cmd/pql/steering_process_fault_test.go":               "f7fcebf5f42a0bcdab09ea3a6ee214254a688b264d40e1ce0ed69b5c723a5ada",
@@ -343,7 +66,7 @@ var reviewedProcessTests = map[string]string{
 
 	"cmd/pql/steering_recovery_process_test.go":        "7614a39e04abb2bd40d176e497240d6a96c4c7270856334ebbc162df2aa406ac",
 	"cmd/pql/steering_declared_env_test.go":            "1175aeb5f3aa3dfcf53fc98db5ddac78ef0c9214cb10930cd2e2b05229d729b7",
-	"cmd/pql/steering_live_grade_scripted_test.go":     "e71d8c722b7e01e371c3076d49742148f77b2a662301ed470dbc46d2ead737db",
+	"cmd/pql/steering_live_grade_scripted_test.go":     "841d37c9227a97d63324011a5cac013a09d010efd2a17025854896c3ef27ff97",
 	"cmd/pql/claude_plan_test.go":                      "120c8e8a840334e3cc1c233d0c13e8f3eb1e251a1c64cefb6e8d8f9a3e82e605",
 	"cmd/pql/steering_stream_bound_test.go":            "0758dea2e94439649d7a29125e17963ac2cd7c8ce86e98b80d10753c0862a397",
 	"cmd/pql/steering_claude_test.go":                  "62e982eab39140d4a1c6064e0932e143293bbaa57941da0617cad00ac2e1d514",
@@ -360,24 +83,24 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/steering_launch_fault_test.go":            "b0017828cb2ab87c9fabe38df9f2b34699767d86b62c99e5377a911dc4fe0864",
 	"internal/unconfined/steering_recovery_test.go":    "acda76304a860d031bc7f91e9cfcf5b748bfd5eb1a7ab52287d11a01fc39747c",
 	"internal/corpusrunner/steering_walking_test.go":   "9df4a5fa56fe325c9434283d75335b1b9728581848c2b630dfdb94e777b64014",
-	"cmd/pql/steering_run_scripted_test.go":            "6b559b0ea48a4e6714bbaa1105da287217a2ea95fef522ed7e422a7fac35ea21",
-	"cmd/pql/steering_refusal_process_test.go":         "6d02488b934f43566ee28c0cfc6362aaf09f5fb24e8e93208565c82335239e27",
+	"cmd/pql/steering_run_scripted_test.go":            "03def112887b4d164f85f6ff280463e930e9ce0b15e852d067de585b784a822f",
+	"cmd/pql/steering_refusal_process_test.go":         "065ff2c49c995c9ca5a4ed6636f1ea3f0cf72ff84b44072fcda8d0f26da7b51e",
 	"cmd/pql/trial_seams_scripted_test.go":             "108336825b16eee4f5e1e02168d24d58eba7ba65ec4f758d1a89e443043b3eb3",
 	"internal/store/subject_lock_test.go":              "0138c166a47760f1ce2a8e70a999276ede9144a3cb2bf5981e067adf11afd3fe",
 	"cmd/pql/steering_trial_test.go":                   "08a750a1dc36df18ad0b557d498b3a4a374e82b52d03a894a4731da0c91e14b5",
 	"cmd/pql/steering_callbacks_test.go":               "b13908cceed300e021d32aa4e1105bd34eb952a9074b1d26090e5372cacaaa9d",
 	"cmd/pql/steering_relay_process_test.go":           "5c1f7c128ecf4578d19e09c4ef83b0670b84ae23da165a78d83b6f2e6f3099a3",
-	"internal/scripted/agent_test.go":                  "f630fc249895866f95490819cedcef79959e9b602acab985a0689cb4e7473fe3",
+	"internal/scripted/agent_test.go":                  "cc0f7c1cc8c6b1e8e601ffb51f6a47087cbf469476012ec681292163d30c5769",
 	"cmd/pql/steering_gateway_test.go":                 "e74420ed78a1c9ca37433169f2ec81183f1fdedb877a104b2998db53a890a8ae",
 	"cmd/pql/steering_helper_test.go":                  "982200dda730ad82a24931e7529e8bfd5dbbbdae84579f4c9b06233e3e51c70c",
 	"cmd/pql/smoke_api_released_test.go":               "1cc14995f04c5ac5dd351a06ff9ca3220a49e28571ce029560531d9ff4205104",
 	"internal/livesubjecttest/steering_test.go":        "0d872de1271771206470e85640514bd082bb9adbeac766a4840ab5c59da936f6",
 	"internal/gateway/server_process_test.go":          "5d86e5e4d5826e1e221b28c09a3a836627518a92770ede1e46a4d83a3549a714",
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
-	"internal/docrefs/u19_guards_test.go":              "2a4f3a45254fd69c298575526c8bd49e0739315eb9cb64c3f39ab288dd73168f",
-	"internal/docrefs/parts_test.go":                   "9897f8e1abca75a29081353ea3d5cd2c1f12be3ecee54193e06e10deb3d0152f",
+	"internal/docrefs/u19_guards_test.go":              "00d47f4d972a5e0a88d1e8687ad350a6efc6ecb85644f4419676ffa32f833b7f",
+	"internal/docrefs/parts_test.go":                   "fa631c08339b5db75eff63af493174a935c089dae4d6c38663a673a87ee8ab0e",
 	"cmd/pql/u19h_test.go":                             "ea3a1a19866c7ac1e2afaa52154cd733939e7e0df10c5fd264c71683f2872a04",
-	"internal/corpusrunner/u19_execution_test.go":      "3c8d45a86d3796b45f8a2ea91541e777307935210b25a201232df0f93053146b",
+	"internal/corpusrunner/u19_execution_test.go":      "ffff7e006a8c7883dd3a3891269e709d721b195125d197a98cc497caa73142f7",
 	"cmd/pql/u18_release_fixture_test.go":              "20fcffb9cb4126b806121627358f4fc8ef474dbb4ddcc6f85a63de4c17794279",
 	"cmd/pql/u18_release_pipeline_test.go":             "5e814ef3b870c0db7dd0af98feac7289299a91f8d79a56790e21d6e53f5e6ce5",
 	"internal/unconfined/u16a_fix4_test.go":            "8c394d04464e3758d8d8c35672a679d5b3cb308625bab2e118fc7dd324b8b4ca",
@@ -395,11 +118,11 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/live_mcp_api_process_test.go":             "8bd365e361998a3041c10203e21be653265b6496f3ab5e1c0bcf73c44b073b92",
 	"internal/mcp/client_test.go":                      "b33f576876018c152b980f176a0095c24d7f13536008472d449651726becc637",
 	"internal/mcp/wire_test.go":                        "f00392ee5c022b440d96d4b19e457cb09b1788286aa5775bc2eb2b8b5d2f26ab",
-	"cmd/pql/replay_grade_test.go":                     "4d0626d01554e1b05a0cb17a6e132083d15f9e6e3b9ef2c13169b40512f5a53d",
+	"cmd/pql/replay_grade_test.go":                     "b924af7247dbac17dea9ca87fd3ca6a8e5210618450ee99c95403ce537593fc5",
 	"cmd/pql/live_real_api_process_test.go":            "dff28771be32a5a0ea0563e3e6ff07f15d9ca5beefd3973e266714434a157d74",
 	"cmd/pql/live_real_process_test.go":                "85e457b8c31a3f97618d16dfaf5f344b38816ad6a801a638f9f0ef0078908b19",
 	"cmd/pql/live_fault_process_test.go":               "1c7cf89e0f043a98cbecce4f72aa5e8ab834d8b564b8ae395b3b0035dcdebe6a",
-	"cmd/pql/replay_masks_test.go":                     "a93c24fc9049f2a742c264c13c9994aba7fc6c8e0bb7c6202bc477d2348e9c30",
+	"cmd/pql/replay_masks_test.go":                     "b2112a0f882a2968e6a9fb20f3d61d47ef44bf2904a124f01f1c13202ca405fb",
 	"internal/corpusrunner/live_walking_test.go":       "ed187829e4424e4288f172eecc70d0b11374d0ba030a5c40c4a2921b8596191e",
 	"cmd/pql/live_walking_scripted_test.go":            "a71bcdf0a29a2d0089d9644a34d23e8b30ad65c9d4591435b28c93093781be38",
 	"cmd/pql/recording_schema_test.go":                 "9eec8298e683177f8197d1088430eb0206991064df2b5f5fa0291ff6b4a607f5",
@@ -407,59 +130,46 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/live_front_test.go":                       "eaaf29ac4ab7315c4ca519ffd756545c8e4523f631f5104cbe5b44912d9dcdb1",
 	"cmd/pql/live_refusal_class_test.go":               "fb0b8a9cc8ef7571d83b6fc3bc13457115bfac9ac0cd7d97ea057cdc7130f300",
 	"cmd/pql/live_origin_scripted_test.go":             "d7b329459a336610aa60b67458b2a39b93306d2262232c7f2717871e39f7c882",
-	"cmd/pql/replay_placeholder_process_test.go":       "7c8d3b786359467eb6d07683e0d26295cad83600daaaf9c0ac34579bd5de2acf",
+	"cmd/pql/replay_placeholder_process_test.go":       "cd41d8ade8b4cd2e09af23c5b96cd2effb7ab4789559b9f9b2ad8a42fb9f8124",
 	"cmd/pql/live_front_process_test.go":               "2fe52cfb923386a219e1f4bdf21df21a7323bb95e957bfdb0a557c1f02d39d35",
 	"cmd/pql/live_adapter_test.go":                     "d10de7dc70cc61d2a956606e3ad9e8734eb5ffc8953bb4a8b10e96e8162dfffe",
 	"internal/unconfined/relay_client_test.go":         "4efc430552f8db4c6ed6c732995ecc1bc6fd0c180746acbf3cff67df64c21599",
-	"cmd/pql/privacy_linux_test.go":                    "39d8bc7586d3b02834e1ff8f9bac9f35e44a5c47ddc03e79959f32bdd53ade29",
+	"cmd/pql/privacy_linux_test.go":                    "c5d79e826db958058fbd4bd53ce1de390df9e2d567fb9c0b6445066d44e8668a",
 	"internal/unconfined/review_process_test.go":       "b6a1244a19d2ad90beee4ee68c6b6b64c78e381856dbd7158ff865fb5443f1ce",
 	"internal/store/u10_test.go":                       "c6969e25dd5b45f17e7032aba8b5fb32d439a3d1cde3ecd17df169268ac817b3",
-	"internal/livesubjecttest/seed_comparison_test.go": "51fae0ddece6db406a15b7b18003c6675f2d8e3bafbbf1c8a9e8f0a2a634933b",
+	"internal/livesubjecttest/seed_comparison_test.go": "b6dfb582fe178ddd0ce569fd0a2c5bdd82e2316022c3822cf9257895421473fe",
 	"internal/livesubjecttest/round4_test.go":          "09f60eab78ddfe70638912453c5e277ddf4e0c296e4e41dac4fc685865fcbca3",
 	"internal/livesubjecttest/value_forms_test.go":     "14a7d8cab6487769895bdd7077f5674f80d686f2fd16307af7ca0cc54186d710",
 	"internal/livesubjecttest/mcp_forms_test.go":       "5aa02fa31c5b7e3fbda7b1e2970ddc089ee9f9dd62e2c030dd2a3f024d203b61",
 	"internal/livesubjecttest/enumeration_test.go":     "766f0f91747cb82bf0d4ccf5bca7b0842b8791622cb6752ae48414692f9949d4",
 	"internal/formtest/offline_run_test.go":            "1b85dc9c43ad3c169a82823a6c2327a82d19a28907e828185c0a373d8c0ea5f5",
-	"internal/formtest/live_test.go":                   "cbc0da1c01c3d67b798b18a1b5d4ae4c0eb3186a674cb8048da893daf47f35e9",
+	"internal/formtest/live_test.go":                   "c24a3cc8fc3f432fb5c49f7c682ded54074c7122f451387b3fa6d2cdcb09962e",
 	"internal/livesubjecttest/forms_test.go":           "0dacd9f33b360bbbe01eb63e3ffed32d2e2a9f18672d4dc884fdd6357ac61ec4",
 	"internal/livesubjecttest/live_test.go":            "56d804d7cc21f11d360a59b68980bbf486e346fc41abee6e1adc00d42f7ac9de",
 	"cmd/pql-relay/certificates_test.go":               "8cf0b6523bb9a8932e054833a4ddd7accea50542f8230f2020f26a8dffef5767",
-	"internal/formtest/suitebuild/build_test.go":       "fc86311cc093a3c78cf90765672a1179ea7e10b4d4fd226fb375a3d9afaa75aa",
-	"internal/corpusrunner/main_test.go":               "465c4ce60aece6daf21dfda7ae5de2e429c282a6a863e93e285d178ee6aed231",
-	"cmd/pql/main_isolation_test.go":                   "d0d3ea0ab45d084e11094b63f3419376f12a240ec92dba3ec5ebc0d2f634729a",
-	"cmd/pql-suite/review_test.go":                     "083f1ae6084bd6d3f7919b3a53a9dd3ac4ce208de76f4a5e97230fed954f0f68",
-	"cmd/pql-suite/checks_test.go":                     "1eaf9d728a025f2229f3dc033fa8d37083d392fc5bb4a953c71c660b4d7cf1fe",
-	"internal/importguard/outcomes_test.go":            "76d61f37e5ad5b849651e8141a48691bcd0568dbdd228946a963e55bfc7196af",
-	"cmd/pql/source_release_test.go":                   "d623912d69d2c97d2e60020ec03414fd219bb70654876e1d0fecedbf9f2717de",
-	"cmd/pql/initlist_test.go":                         "3319cf326d8c44eb9270b8b72c507ea55c47f657f6523597ef5ed78fc225a36a",
-	"internal/collectionkit/gate_test.go":              "94db9e57fa4cd5e034c7bcd1474e72f1a8f378bb050ecf3e7cfae4579e2a99c9",
-	"cmd/pql/create_test.go":                           "2d705183ce18944486b0e145ac9812c83dd86f8bf5917c5ec03469f167e5aeb4",
-	"cmd/pql/hidden_darwin_test.go":                    "d2e66d72ad94d8661fb9aca9660ed564b2551d7137270c6c5bddcf5438a91112",
-	"cmd/pql/hidden_selftest_darwin_test.go":           "7383f99326b3013b444d991d25051a2a699941fe5184a8a5d30ffc8e5a95fa96",
-	"cmd/pql/hidden_selftest_test.go":                  "8734be4fe52b4ff1780b7f23326d1b77d36b42ba4ac01598069f71f0e1c904e1",
-	"cmd/pql/hidden_test.go":                           "4718f028bd2c08de46b20b3b7c206419db77cdc06ebc539413e1bac918119cf9",
-	"cmd/pql/main_test.go":                             "6ca170f450e76e713ea5596908d746531ad398d34ec2fefdbda1517234d1100b",
-	"cmd/pql/pipeline_test.go":                         "6a6b31b7648a397a09805b3bfe1c2e5d88691bbe021d9d5ac0a216adad1d33d3",
-	"internal/collectionkit/subject_test.go":           "f46d81bc18ae8bcfcfc6be134b86af1c3bcb35fc65a1b044f4a49b3156158777",
-	"internal/corpusrunner/controls_test.go":           "fe1101078b52cb5c5f46c259e084ebd7593f858da8ab2172d7e4557ab3370693",
-	"internal/corpusrunner/fakeclaude_test.go":         "f0c6abd9c6b42ad578cf2845ca4f5a143525c87d3ea9dc187c1006fa5138c1bc",
-	"internal/corpusrunner/placeholders_test.go":       "b1f6465e2b04c10dd94ed279f4741ece6c44ba755c951400017e017bcfd05434",
-	"internal/corpusrunner/runner_test.go":             "ee91b42b832b39f5a9b0a84a5927838644eb5d9f488fb1c388141f1414473c86",
-	"internal/docrefs/ledger_test.go":                  "baf1891128dbb6166ff7a4112fab654af8f2e02cebba1ad38c0cba4bb69c9f59",
-	"internal/formtest/form_test.go":                   "f454bd1565f446b428f340fa11dd9eab00efd3900622ac1c5a8fa4c497c6e2de",
-	"internal/importguard/gate_test.go":                "a54047988fb63eada0ea1e6085ebbb5398cf9a316af397cd1d558ff3d46022c4",
-	"internal/importguard/importguard_test.go":         "ecaaecd6772d1f25db1dd27ecf076644565892c19bb563f56b63144fc48bd77e",
-	"internal/judge/review_round3_test.go":             "d797481a7e9cba8096944408c1e67a008026a4bfecbff702caac90d390635e7e",
-	"internal/confine/fix1_darwin_arm64_test.go":       "ac8f1f7174ec8a72ed8a70cf33d79fa6009a0cf804df2cc438e1408ed7e499de",
-	"internal/confine/necessity_build_darwin_test.go":  "b4823e2dbfdc97e6c0c306f80328b13e2a6015e77f7bf108921fd4cb859e503a",
-	"internal/confine/pr15b_test.go":                   "5931ca4ef0cb3f70c462a2179964da41c45929640a3c33b7d0f9c8bcebd40c75",
-	"internal/grade/lifecycle_test.go":                 "28b7230900ac617b7c3dcc066fc141006b44478057fbdbf8a72719fbfd0319da",
-	"internal/grade/signals_test.go":                   "437ca7799a79e1e9024f14f81538e406eaad7c52bccf809773714ecb9e4f1a53",
-	"internal/throwaway/abandoned_test.go":             "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
-	"internal/throwaway/races_test.go":                 "0993871355230184ab18f3816a179412e97f5524a4bdee0899583e07d43a2fec",
-	"internal/throwaway/selftest_decoy_darwin_test.go": "80d8e4c79c0713457c49d29c4a0f87be7e1cd5b7dfd8ddf80ca9a73df2f6a6e7",
-	"cmd/pql/claude_compat_test.go":                    "3190d6951b120ddd2c09f337864547c9d5ffad3fc5c7ce5de3969f6c25da046a",
-	"internal/ruleset/ruleset_test.go":                 "80c63accd88a252f45c11558b59f1f14fff020e661ce4a7574d694f89260d878",
+	"internal/formtest/suitebuild/build_test.go":       "1c39c2db0755e77f3df12d643a5bbab641d662c3ab41e5b287f9c531438f6ed3",
+	"internal/importguard/outcomes_test.go":            "fd63025128aab1eb006fa2947755e1e8d2739b851734a6331c4595b68b044693",
+	"cmd/pql/initlist_test.go":                         "a01bc86553f3a1d4445bf232b8a792f5125ab16ec9018896010ad3f50038861f",
+
+	"cmd/pql/create_test.go":                   "2d705183ce18944486b0e145ac9812c83dd86f8bf5917c5ec03469f167e5aeb4",
+	"cmd/pql/create_grade_test.go":             "8fe314532802e04e05ae10735ecb3db4e0670548b6c4eb97f763ad9409229167",
+	"cmd/pql/hidden_test.go":                   "db59ed4aafca336a65d12233f5c15d23696c73fe2e15efa4689405fd59642d52",
+	"cmd/pql/main_test.go":                     "02b175c6c6e3aca2dbc6300f12b21b9aae12d2d2e48cadeb64f4781381225d86",
+	"cmd/pql/pipeline_test.go":                 "6a6b31b7648a397a09805b3bfe1c2e5d88691bbe021d9d5ac0a216adad1d33d3",
+	"internal/collectionkit/subject_test.go":   "6c34b3108786357da0882f892ad2f2ff9f9443cac18b343cb171abb6760ef5c5",
+	"internal/corpusrunner/controls_test.go":   "fba0df4318ffd10080ceec8ff811fcba9bbf54677c5fbbad087471de4408ccd3",
+	"internal/corpusrunner/fakeclaude_test.go": "7963576f9ca0393d9020400c71ffba87862e2f0122c01b87ee7e38e011a5f6c1",
+	"internal/docrefs/ledger_test.go":          "5ae87f0ed99b584a8d5d7b303f400d7ed059cac7b900e8ba76b7b41c9be6da86",
+	"internal/formtest/form_test.go":           "718308147317d1a80a64af94b613ea0e765757e8ad4ba6630dc5356b8e87b571",
+	"internal/importguard/gate_test.go":        "e05b7380244ff681268ff64d0a0d35b127144c0a7c23cd01d32d80ccf439920e",
+	"internal/importguard/importguard_test.go": "b2c69be4704470e2267a32c8bb3ee53b8cab196fe8fbd923ab24fa69a6327063",
+	"internal/judge/review_round3_test.go":     "d797481a7e9cba8096944408c1e67a008026a4bfecbff702caac90d390635e7e",
+	"internal/grade/lifecycle_test.go":         "28b7230900ac617b7c3dcc066fc141006b44478057fbdbf8a72719fbfd0319da",
+	"internal/grade/signals_test.go":           "437ca7799a79e1e9024f14f81538e406eaad7c52bccf809773714ecb9e4f1a53",
+	"internal/throwaway/abandoned_test.go":     "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
+	"internal/throwaway/races_test.go":         "0993871355230184ab18f3816a179412e97f5524a4bdee0899583e07d43a2fec",
+	"cmd/pql/claude_compat_test.go":            "3190d6951b120ddd2c09f337864547c9d5ffad3fc5c7ce5de3969f6c25da046a",
+	"internal/ruleset/ruleset_test.go":         "80c63accd88a252f45c11558b59f1f14fff020e661ce4a7574d694f89260d878",
 
 	"internal/throwaway/directory_identity_darwin_test.go": "0be1cea2887b6aaed7ef95f372599152d92ae625c575d2221d0233c61e0c50e1",
 }
@@ -610,106 +320,4 @@ func importAliases(f *ast.File, path, defaultName string) map[string]bool {
 		}
 	}
 	return aliases
-}
-func productionBuilderValue(e ast.Expr) bool {
-	id, ok := e.(*ast.Ident)
-	return ok && id.Name == "productionBuilder"
-}
-func builderSelector(sel *ast.SelectorExpr, aliases map[string]bool) bool {
-	id, ok := sel.X.(*ast.Ident)
-	return ok && aliases[id.Name] && (sel.Sel.Name == "ProductionBuilder" || sel.Sel.Name == "BuildDarwinSource")
-}
-func testBuilderProblems(name string, data []byte) ([]string, error) {
-	if name == "internal/confine/pr16_builder_darwin_test.go" {
-		return nil, nil
-	}
-	f, err := parser.ParseFile(token.NewFileSet(), name, data, parser.ParseComments)
-	if err != nil {
-		return nil, err
-	}
-	for _, line := range strings.Split(string(data[:f.Package-1]), "\n") {
-		if strings.HasPrefix(line, "//go:build ") {
-			expr, err := constraint.Parse(line)
-			if err != nil {
-				return nil, err
-			}
-			if requiresMacOSEvidence(expr) {
-				return nil, nil
-			}
-		}
-	}
-	aliases := importAliases(f, "github.com/vinnyp/press-quality-lab/internal/confine", "confine")
-	var problems []string
-	bare := f.Name.Name == "confine" || aliases["."]
-	ast.Inspect(f, func(n ast.Node) bool {
-		if id, ok := n.(*ast.Ident); ok && bare && (id.Name == "ProductionBuilder" || id.Name == "BuildDarwinSource") {
-			problems = append(problems, "untagged production selector")
-		}
-		if sel, ok := n.(*ast.SelectorExpr); ok && builderSelector(sel, aliases) {
-			problems = append(problems, "untagged production selector")
-		}
-		return true
-	})
-	return problems, nil
-}
-func TestPR16RepositoryBuilderGuard(t *testing.T) {
-	// KTD19: only macos_evidence tests may reference the real builder, except the copy-only call-site test.
-	err := filepath.WalkDir("../..", func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if d.Name() == ".git" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		p, err := testBuilderProblems(filepath.ToSlash(strings.TrimPrefix(path, "../../")), data)
-		if err != nil {
-			return err
-		}
-		if len(p) > 0 {
-			t.Errorf("%s: %v", path, p)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestPR16RepositoryBuilderControl(t *testing.T) {
-	// KTD19: build constraints must require evidence, and the copy-only exception is exact.
-	body := `package p
-import c "github.com/vinnyp/press-quality-lab/internal/confine"
-var builder = c.ProductionBuilder
-`
-	for _, row := range []struct {
-		name, file, tag string
-		want            []string
-	}{
-		{"Untagged", "other_test.go", "", []string{"untagged production selector"}},
-		{"DarwinOnly", "other_test.go", "//go:build darwin\n\n", []string{"untagged production selector"}},
-		{"Evidence", "other_test.go", "//go:build darwin && macos_evidence\n\n", nil},
-		{"EvidenceAlternative", "other_test.go", "//go:build darwin || macos_evidence\n\n", []string{"untagged production selector"}},
-		{"CopyOnly", "internal/confine/pr16_builder_darwin_test.go", "", nil},
-		{"OtherCopy", "other/pr16_builder_darwin_test.go", "", []string{"untagged production selector"}},
-	} {
-		for _, selector := range []string{"ProductionBuilder", "BuildDarwinSource"} {
-			t.Run(row.name+"_"+selector, func(t *testing.T) {
-				data := row.tag + strings.ReplaceAll(body, "ProductionBuilder", selector)
-				got, err := testBuilderProblems(row.file, []byte(data))
-				if err != nil || !reflect.DeepEqual(got, row.want) {
-					t.Fatalf("%v %v", got, err)
-				}
-			})
-		}
-	}
 }

@@ -58,7 +58,7 @@ class CurrentJudgeControls(unittest.TestCase):
 
     def test_current_judge_steps(self):
         text = (SCRIPTS.parent / 'check.sh').read_text()
-        functions = text[text.index('check_sealed_kit() {'):text.index('# Preserve sealed predecessors')]
+        functions = text[text.index('check_sealed_kit() {'):text.index('check_collection_state() {')]
         with tempfile.TemporaryDirectory(prefix='pql-current-run-') as temporary:
             root = Path(temporary) / "with space and ' quote"
             root.mkdir()

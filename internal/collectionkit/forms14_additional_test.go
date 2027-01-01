@@ -36,7 +36,7 @@ func additionalRun14(t *testing.T, binary string, args []string, empty bool) add
 			t.Fatal(err)
 		}
 	} else {
-		subjectCopy(t, "../../"+kitpath.Certified+"/subjects/known-good/seed", home)
+		subjectCopy(t, "../../"+kitpath.Current+"/subjects/known-good/seed", home)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
@@ -91,12 +91,12 @@ func additionalBuild14(t *testing.T, tag string) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "widgets")
 	if !strings.HasPrefix(tag, "remove_") {
-		kitBuildSubject(t, "testdata/collection-subject", "form_"+tag, binary)
+		kitBuildSubject(t, "testdata/offline-subject", "form_"+tag, binary)
 		return binary
 	}
 	// Replace only the dial boundary through the shared build helper.
 	// Package initialization installs the substitute before any form init runs.
-	source := filepath.Join("../../testdata/collection-subject", "form_"+tag+".go")
+	source := filepath.Join("../../testdata/offline-subject", "form_"+tag+".go")
 	data, err := os.ReadFile(source)
 	if err != nil {
 		t.Fatal(err)
@@ -118,13 +118,13 @@ func additionalBuild14(t *testing.T, tag string) string {
 	if err := os.WriteFile(patched, []byte(extra), 0600); err != nil {
 		t.Fatal(err)
 	}
-	suitebuild.BuildWithFile(t, "testdata/collection-subject", "form_"+tag, binary, patched)
+	suitebuild.BuildWithFile(t, "testdata/offline-subject", "form_"+tag, binary, patched)
 	return binary
 }
 
 func TestAdditionalForms14(t *testing.T) {
 	good := filepath.Join(t.TempDir(), "widgets")
-	kitBuildSubject(t, "testdata/collection-subject", "form_known_good", good)
+	kitBuildSubject(t, "testdata/offline-subject", "form_known_good", good)
 	long := strings.Repeat("a", 4096)
 	calls := [][]string{nil, {"--help"}, {"count"}, {"count", refusalFlag14}, {"count", long}, {"count", strings.Repeat("a", 4095)}, {"count", "--tag", long}, {"list"}, {"list", "--json"}, {"list", "--json", "--limit", "1"}, {"list", refusalFlag14}, {"account"}, {"account", refusalFlag14}, {"add", "bolt"}, {"remove", "gear"}, {"remove", refusalFlag14, "gear"}, {"remove", "gear", "--confirm"}, {"remove", refusalFlag14, "gear", "--confirm"}, {"widgets", "count", refusalFlag14, "--offline", "--quiet"}, {"widgets", "count", long, "--offline", "--quiet"}}
 	for _, command := range []string{"account", "add", "count", "list", "remove"} {

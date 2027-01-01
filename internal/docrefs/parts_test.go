@@ -46,13 +46,13 @@ func TestGateParts(t *testing.T) {
 	all := listedSteps(t, "gate.sh", "GATE_PART", "all", false)
 	// Inventory predates the split; a partition must not silently lose a step.
 	want := []string{"build", "vet", "staticcheck", "exhaustive", "errcheck", "test"}
-	for _, tags := range []string{"scripted", "necessity_test", "scripted,necessity_test"} {
+	for _, tags := range []string{"scripted"} {
 		for _, tool := range []string{"vet", "staticcheck", "errcheck", "exhaustive", "test"} {
 			want = append(want, tool+"-"+tags)
 		}
 	}
 	want = append(want, "vet-real_cases", "staticcheck-real_cases")
-	for _, tags := range []string{"plain", "scripted", "necessity_test", "scripted,necessity_test"} {
+	for _, tags := range []string{"plain", "scripted"} {
 		for _, tool := range []string{"darwin-build", "darwin-vet", "darwin-staticcheck", "darwin-errcheck", "darwin-exhaustive", "linux-vet", "linux-staticcheck", "linux-errcheck", "linux-exhaustive", "darwin-evidence-compile"} {
 			want = append(want, tool+"-"+tags)
 		}
@@ -62,7 +62,7 @@ func TestGateParts(t *testing.T) {
 		t.Fatalf("gate inventory: got %v, want %v", all, want)
 	}
 	var union []string
-	parts := []string{"lint", "test", "test-scripted", "test-necessity_test", "test-scripted,necessity_test"}
+	parts := []string{"lint", "test", "test-scripted"}
 	gate, err := os.ReadFile("../../gate.sh")
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +131,7 @@ func TestCheckParts(t *testing.T) {
 		t.Fatalf("check parts: script %v, workflow %v", declared, workflowParts)
 	}
 	all := listedSteps(t, "check.sh", "CHECK_PART", "all", false)
-	want := strings.Fields("gate build uv-deps current-judge-controls kit judge-cases current-judge-kit collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-legacy-kit-conformance-collection-1.3 collection-legacy-kit-conformance-collection-1.4 collection-legacy-kit-conformance-collection-1.5 collection-legacy-kit-steering-collection-1.0 collection-legacy-kit-steering-collection-1.1 collection-legacy-kit-steering-collection-1.2 current-conformance-kit current-steering-kit collection-state conformance-kit conformance-schemas conformance-controls conformance-cases steering-kit steering-schemas steering-controls steering-cases collection-draft live-coverage promotion-tests approved-tests migration-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file engine-baselines corpus-schema-controls ratchet-audit-schema corpus-records export rule-growth")
+	want := strings.Fields("gate build uv-deps current-judge-controls judge-cases current-judge-kit current-conformance-kit current-steering-kit collection-state conformance-kit conformance-schemas conformance-controls conformance-cases steering-kit steering-schemas steering-controls steering-cases collection-draft live-coverage approved-tests collection-gate-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests engine-baselines corpus-schema-controls corpus-records export history rule-growth")
 	if !reflect.DeepEqual(all, want) {
 		t.Fatalf("check inventory: got %v, want %v", all, want)
 	}
@@ -152,8 +152,8 @@ func TestCheckParts(t *testing.T) {
 	if !reflect.DeepEqual(all, union) {
 		t.Fatalf("check partition: got %v, want %v", union, all)
 	}
-	first := strings.Fields("build uv-deps current-judge-controls kit judge-cases current-judge-kit collection-legacy-kit-1.0 collection-legacy-kit-1.1 collection-legacy-kit-1.2 collection-legacy-kit-conformance-collection-1.3 collection-legacy-kit-conformance-collection-1.4 collection-legacy-kit-conformance-collection-1.5 collection-legacy-kit-steering-collection-1.0 collection-legacy-kit-steering-collection-1.1 collection-legacy-kit-steering-collection-1.2 current-conformance-kit current-steering-kit collection-state conformance-kit conformance-schemas conformance-controls conformance-cases approved-tests")
-	second := strings.Fields("build uv-deps collection-state collection-draft live-coverage promotion-tests migration-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests ratchet-prediction ratchet-prediction-file engine-baselines corpus-schema-controls ratchet-audit-schema export rule-growth")
+	first := strings.Fields("build uv-deps current-judge-controls judge-cases current-judge-kit current-conformance-kit current-steering-kit collection-state conformance-kit conformance-schemas conformance-controls conformance-cases approved-tests")
+	second := strings.Fields("build uv-deps collection-state collection-draft live-coverage collection-gate-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests engine-baselines corpus-schema-controls export history rule-growth")
 	seen := map[string]int{}
 	for i, part := range []string{"kits-1", "kits-2", "kits-3"} {
 		steps := listedSteps(t, "check.sh", "CHECK_PART", part, true)
@@ -223,7 +223,7 @@ func TestCheckPrerequisites(t *testing.T) {
 			t.Errorf("missing prerequisite: %s", line)
 		}
 	}
-	for _, tags := range []string{"scripted", "scripted,necessity_test"} {
+	for _, tags := range []string{"scripted"} {
 		line := "PQL_REQUIRE_RECORDING_SCHEMA=1 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -tags " + tags + " ./cmd/pql -run '^(TestLiveWalkingScorecard|TestLiveWalkingScorecardEchoBaseURL|TestLiveSourceRealRelay)$' -count=1 -timeout=30m"
 		if !strings.Contains(text, "\n"+line+"\n") {
 			t.Errorf("missing recording schema build: %s", tags)
@@ -496,5 +496,55 @@ func TestCheckCurrentCaseModes(t *testing.T) {
 	}
 	if live != 1 || offline != 1 {
 		t.Fatalf("current case modes: live=%d offline=%d: %s", live, offline, out)
+	}
+}
+
+// The export tests must compile in the released test build. This also pins the
+// exact population the independent validator requires, so a renamed test cannot
+// silently disappear from check.sh's export step.
+func TestCheckBaselineExportCommand(t *testing.T) {
+	data, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ` PQL_BASELINE_EXPORTS="$baseline_copies" go test ./internal/grade -run '^(TestPR17Anchor|TestPR17AE19|TestPR17AE31|TestPR17AE33Lifecycle|TestPR17OutsideScopeList|TestPR17AnchorFaultOutput)$' -count=1`
+	var got string
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.HasPrefix(line, ` PQL_BASELINE_EXPORTS=`) {
+			if got != "" {
+				t.Fatal("duplicate baseline export command")
+			}
+			got = line
+		}
+	}
+	if got != want {
+		t.Fatalf("baseline export command: %q; want %q", got, want)
+	}
+}
+
+// These commands must run against the repository defaults, not a fixture subset.
+func TestCheckCorpusCommands(t *testing.T) {
+	data, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, script := range []string{"check-case-twins.py", "check-case-ids.py", "check-history.py"} {
+		t.Run(strings.NewReplacer("-", "_", ".", "_").Replace(script), func(t *testing.T) {
+			want := "PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/" + script
+			count := 0
+			for _, line := range strings.Split(string(data), "\n") {
+				if line == want {
+					count++
+				}
+			}
+			if count != 1 {
+				t.Fatalf("want exactly one %q; got %d", want, count)
+			}
+		})
+	}
+	want := ` PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B runner.py --draft`
+	block := strings.SplitN(strings.SplitN(string(data), "step collection-schemas ", 2)[1], "step collection-controls ", 2)[0]
+	if !strings.Contains(block, "\n"+want+"\n") {
+		t.Fatal("collection-schemas must validate the active draft")
 	}
 }

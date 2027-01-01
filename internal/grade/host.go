@@ -55,11 +55,7 @@ func nullableString(v any) *string {
 // HostFromSystem transfers a validated QT4 snapshot without host queries.
 func HostFromSystem(fields strictjson.Object) Host {
 	kind := stringValue(fields["kind"])
-	os := "other"
-	if kind == "macos" {
-		os = "darwin"
-	}
-	return Host{System: System{Kind: kind, OSVersion: nullableString(fields["os_version"]), OSBuild: nullableString(fields["os_build"]), Arch: nullableString(fields["arch"]), BinaryCommit: stringValue(fields["binary_commit"])}, OperatingSystem: os, ProductVersion: stringValue(fields["os_version"]), Build: stringValue(fields["os_build"]), Architecture: stringValue(fields["arch"])}
+	return Host{System: System{Kind: kind, OSVersion: nullableString(fields["os_version"]), OSBuild: nullableString(fields["os_build"]), Arch: nullableString(fields["arch"]), BinaryCommit: stringValue(fields["binary_commit"])}}
 }
 
 func (h Host) recordFields() strictjson.Object {

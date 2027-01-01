@@ -79,11 +79,6 @@ func validateLiveFlags(cmd *cobra.Command, o commandOptions, scope string, resul
 	if scope != "conformance" && scope != "conformance+destructive" && !(o.Mode == "live" && (scope == "steering" || scope == "conformance+steering" || scope == "conformance+destructive+steering")) {
 		return refuse(2, "QL1", "mode_usage")
 	}
-	for _, flag := range []string{"verifier", "host", "behaviour", "named-list"} {
-		if cmd.Flags().Changed(flag) {
-			return refuse(2, "QL1", "mode_usage")
-		}
-	}
 	if o.Mode == "live" && cmd.Flags().Changed("replay-from") {
 		return refuse(2, "QL1", "mode_usage")
 	}

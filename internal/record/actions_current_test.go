@@ -19,9 +19,9 @@ func TestOptOutVersionAction(t *testing.T) {
 	}
 }
 
-// QE13: a legacy kill cause cannot authorize an offline network reason.
+// QE13: an offline network reason is an internal fault.
 func TestConfinedKillAction(t *testing.T) {
-	assertOfflineNetworkRejected(t, ActionContext{Flagged: true, InvocationCauses: map[string]Cause{"a": ConfinedKill}})
+	assertOfflineNetworkRejected(t, ActionContext{})
 }
 
 // QE24: every generated cause's action and reason match the current table.

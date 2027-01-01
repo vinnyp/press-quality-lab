@@ -4,7 +4,7 @@ import re
 import subprocess
 
 
-GATE_TAGS = ('', 'scripted', 'necessity_test', 'scripted,necessity_test')
+GATE_TAGS = ('', 'scripted')
 
 
 def engine_test_problems(root, cases):

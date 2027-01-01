@@ -26,7 +26,7 @@ SCRIPT = ROOT / 'scripts/compare-steering-smoke.py'
 FIXTURE = ROOT / 'scripts/testdata/compare-steering-smoke'
 # A time before every launch of the fixture store: --since for a record that lists them all.
 SINCE = '2026-12-01T00:00:00Z'
-CAPTURES = ROOT / 'docs/specs/steering-collection-1.0/captures'
+CAPTURES = ROOT / 'docs/specs/steering/captures'
 
 _spec = importlib.util.spec_from_file_location('compare_steering_smoke', SCRIPT)
 compare = importlib.util.module_from_spec(_spec)

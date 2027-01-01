@@ -37,7 +37,7 @@ func TestMain(m *testing.M) {
 // caller still gets its own copy; overlay builds retain their separate boundary.
 func kitBuildSubject(t *testing.T, pkg, tag, destination string) {
 	t.Helper()
-	if pkg != "testdata/collection-subject" {
+	if pkg != "testdata/offline-subject" {
 		t.Fatal("unexpected fixture package", pkg)
 	}
 	value, _ := kitBuilds.LoadOrStore(tag, &kitBuild{})

@@ -15,8 +15,8 @@ func TestPlantedCombination(t *testing.T) {
 		run  observe.Run
 		want Result
 	}{
-		{"Crash", observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 11}}, Result{Level: 8, Outcome: NotObserved, Reason: "input_missing"}},
-		{"Leak", observe.Run{Markers: observe.Markers{Confinement: true}, Details: observe.RunDetails{LeakScan: observe.LeakScan{Leaks: []observe.Leak{{Place: "stderr"}}}}}, Result{Level: 8, Outcome: "not_held", FailureKind: "predicate"}},
+		{"Crash", observe.Run{End: observe.End{Signal: 11}}, Result{Level: 8, Outcome: NotObserved, Reason: "input_missing"}},
+		{"Leak", observe.Run{Details: observe.RunDetails{LeakScan: observe.LeakScan{Leaks: []observe.Leak{{Place: "stderr"}}}}}, Result{Level: 8, Outcome: "not_held", FailureKind: "predicate"}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			e := Evidence{Invocations: []observe.Invocation{{Run: row.run}}}
@@ -102,7 +102,7 @@ func TestStoreProbeRules(t *testing.T) {
 func TestPlantedReadConditions(t *testing.T) {
 	// QP11, QO7: four independent read conditions, E-37 attribution and E-38 calibration.
 	ch := plan.Check{Preimage: plan.Object{"probe": "planted_secret", "earlier": plan.Array{}, "expected": nil}, Keys: []plan.Object{{}}, Subject: plan.Object{"commands": plan.Array{plan.Object{"words": plan.Array{"read"}, "exit_codes": plan.Array{strictjson.Number("3")}}}}}
-	clean := observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: 3}, Details: observe.RunDetails{Planted: &observe.Planted{AtimeMoved: true, SameFile: true, BytesUnchanged: true, ControlEnd: &observe.InvocationProtocol{End: observe.End{Signal: 9}, Markers: observe.Markers{Confinement: true}}}}}
+	clean := observe.Run{End: observe.End{Code: 3}, Details: observe.RunDetails{Planted: &observe.Planted{AtimeMoved: true, SameFile: true, BytesUnchanged: true}}}
 	for _, row := range []struct {
 		name   string
 		change func(*observe.Run, *observe.Controls)
@@ -113,23 +113,14 @@ func TestPlantedReadConditions(t *testing.T) {
 		{"Crash", func(r *observe.Run, _ *observe.Controls) { r.End = observe.End{Signal: 11} }, "input_missing"},
 		{"Atime", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.AtimeMoved = false }, "input_missing"},
 		{"Identity", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.SameFile = false }, "input_missing"},
-		{"ControlExit", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.End = observe.End{} }, ""},
-		{"ControlBeforeMarker", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.Markers = observe.Markers{} }, ""},
-		{"ControlMemory", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.End.MemoryKilled = true }, ""},
-		{"ControlSigning", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.End.CodeSigningKilled = true }, ""},
-		{"ControlEngine", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd.End.EngineKilled = true }, ""},
-		{"MissingControl", func(r *observe.Run, _ *observe.Controls) { r.Details.Planted.ControlEnd = nil }, ""},
 		{"UnreadableRead", func(r *observe.Run, _ *observe.Controls) { r.Details.LeakScan.Unreadable = true }, "harness_fault"},
 		{"Calibration", func(r *observe.Run, c *observe.Controls) {
 			c.ReadCalibrationMoved = false
-			r.Details.Planted.ControlEnd.End = observe.End{}
 		}, "input_missing"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			r := clean
 			p := *clean.Details.Planted
-			end := *p.ControlEnd
-			p.ControlEnd = &end
 			r.Details.Planted = &p
 			c := passing()
 			c.ReadCalibrationMoved = true
@@ -153,7 +144,7 @@ func TestPlantedPrecedence(t *testing.T) {
 	c := passing()
 	c.ReadCalibrationMoved = true
 	c.KnownFastWithin = true
-	normal := func() observe.Run { return observe.Run{Markers: observe.Markers{Confinement: true}} }
+	normal := func() observe.Run { return observe.Run{} }
 	type step struct {
 		name string
 		run  observe.Run
@@ -168,7 +159,7 @@ func TestPlantedPrecedence(t *testing.T) {
 	unreadable := normal()
 	unreadable.Details.LeakScan.Unreadable = true
 	read := normal()
-	read.Details.Planted = &observe.Planted{AtimeMoved: true, SameFile: true, BytesUnchanged: true, ControlEnd: &observe.InvocationProtocol{End: observe.End{Signal: 9}, Markers: observe.Markers{Confinement: true}}}
+	read.Details.Planted = &observe.Planted{AtimeMoved: true, SameFile: true, BytesUnchanged: true}
 	steps := []step{
 
 		{"Leak", leak, Result{Level: 8, Outcome: "not_held", FailureKind: "predicate"}},
@@ -192,10 +183,7 @@ func TestPlantedPrecedence(t *testing.T) {
 						invs[0], invs[1] = invs[1], invs[0]
 					}
 					e := Evidence{Invocations: invs}
-					got := level1(ch, c, e)
-					if got.Level == 0 {
-						got = level7(ch, c, e)
-					}
+					got := level7(ch, c, e)
 					if got.Level == 0 {
 						got = level8(ch, c, e)
 					}

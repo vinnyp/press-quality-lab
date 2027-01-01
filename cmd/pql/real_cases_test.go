@@ -225,31 +225,36 @@ func realCasePart(ids []string, raw string) ([]string, error) {
 	return out, nil
 }
 
-// The route manifest supplies the population independently of case directories.
-func realCaseCoverage(routes map[string]string, directories, pending []string) []string {
-	problems := []string{}
-	counts := map[string]int{}
-	previous := ""
-	for _, id := range pending {
-		if id <= previous {
-			problems = append(problems, id+" pending list is not strictly sorted")
-		}
-		previous = id
-		if routes[id] != "real" {
-			problems = append(problems, id+" pending case is not routed real")
-		}
-		counts[id]++
-	}
+// Every directory is selected unless an explicit, reasoned exception names it.
+// An exception cannot outlive its case or silently introduce an unknown id.
+func realCaseSelection(directories []string, exceptions map[string]string) ([]string, error) {
+	present := map[string]bool{}
 	for _, id := range directories {
-		counts[id]++
+		if present[id] {
+			return nil, fmt.Errorf("duplicate offline case %s", id)
+		}
+		present[id] = true
 	}
-	for id, route := range routes {
-		if route == "real" && counts[id] != 1 {
-			problems = append(problems, fmt.Sprintf("%s real coverage expected 1 actual %d", id, counts[id]))
+	names := []string{}
+	for id := range exceptions {
+		names = append(names, id)
+	}
+	slices.Sort(names)
+	for _, id := range names {
+		if !present[id] {
+			return nil, fmt.Errorf("exception %s has no offline case", id)
+		}
+		if strings.TrimSpace(exceptions[id]) == "" {
+			return nil, fmt.Errorf("exception %s has no reason", id)
 		}
 	}
-	slices.Sort(problems)
-	return problems
+	selected := []string{}
+	for _, id := range directories {
+		if _, excluded := exceptions[id]; !excluded {
+			selected = append(selected, id)
+		}
+	}
+	return selected, nil
 }
 
 func realCaseEnvironment(replacements map[string]string) []string {
@@ -1041,6 +1046,7 @@ func realCaseCompare(t *testing.T, c realCaseDocument, kit string, l realCaseLay
 
 // QT7: released CLI, released source, exact calls and independent disk inventory.
 func TestRealCases(t *testing.T) {
+	// QE19: compare every selected case against its independent expected artifacts.
 	start := time.Now()
 	root := kitpath.Resolve(".", ".")
 	kit := filepath.Join(root, "docs/specs/conformance")
@@ -1076,45 +1082,13 @@ func TestRealCases(t *testing.T) {
 		t.Fatal("no offline case directories")
 	}
 	slices.Sort(ids)
-	var manifest struct {
-		Cases []struct {
-			ID    string `json:"id"`
-			Route string `json:"route"`
-		} `json:"cases"`
-	}
-	if err := realCaseRead(filepath.Join(root, "testdata/offline-case-match.json"), &manifest); err != nil {
+	var exceptions map[string]string
+	if err := realCaseRead(filepath.Join(root, "testdata/offline-case-match.json"), &exceptions); err != nil {
 		t.Fatal(err)
 	}
-	routes := map[string]string{}
-	for _, row := range manifest.Cases {
-		if _, exists := routes[row.ID]; exists {
-			t.Fatal("duplicate route", row.ID)
-		}
-		routes[row.ID] = row.Route
-	}
-	// The match list inventories historical inputs. Newly authored current
-	// cases have no sealed input to match and run directly under QT7.
-	for _, id := range ids {
-		if _, historical := routes[id]; !historical {
-			routes[id] = "real"
-		}
-	}
-	pendingBytes, err := os.ReadFile(filepath.Join(root, "testdata/offline-cases-pending.txt"))
+	ids, err = realCaseSelection(ids, exceptions)
 	if err != nil {
 		t.Fatal(err)
-	}
-	pending := []string{}
-	if len(pendingBytes) > 0 {
-		if pendingBytes[len(pendingBytes)-1] != '\n' {
-			t.Fatal("pending list must end with newline")
-		}
-		pending = strings.Split(strings.TrimSuffix(string(pendingBytes), "\n"), "\n")
-	}
-	for _, problem := range realCaseCoverage(routes, ids, pending) {
-		t.Error(problem)
-	}
-	if t.Failed() {
-		t.FailNow()
 	}
 	selected, err := realCasePart(ids, os.Getenv("PQL_REAL_CASE_PART"))
 	if err != nil {
@@ -1365,23 +1339,27 @@ func TestRealCasesRawSerialization(t *testing.T) {
 }
 
 func TestRealCasesCoverage(t *testing.T) {
-	routes := map[string]string{"a": "real", "b": "real", "c": "reason"}
-	if p := realCaseCoverage(routes, []string{"a"}, []string{"b"}); len(p) != 0 {
-		t.Fatal(p)
-	}
 	for _, tc := range []struct {
-		name          string
-		dirs, pending []string
+		name       string
+		dirs       []string
+		exceptions map[string]string
+		want       []string
+		problem    string
 	}{
-		{"missing", nil, []string{"b"}},
-		{"both", []string{"a", "b"}, []string{"b"}},
-		{"not-real", []string{"a"}, []string{"b", "c"}},
-		{"duplicate", []string{"a"}, []string{"b", "b"}},
-		{"unsorted", nil, []string{"b", "a"}},
+		{"unlisted_runs", []string{"new", "old"}, map[string]string{}, []string{"new", "old"}, ""},
+		{"reasoned_exception", []string{"new", "old"}, map[string]string{"old": "covered by a host fault test"}, []string{"new"}, ""},
+		{"absent_case", []string{"new"}, map[string]string{"old": "retired"}, nil, "exception old has no offline case"},
+		{"empty_reason", []string{"old"}, map[string]string{"old": " "}, nil, "exception old has no reason"},
+		{"duplicate", []string{"old", "old"}, nil, nil, "duplicate offline case old"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if p := realCaseCoverage(routes, tc.dirs, tc.pending); len(p) == 0 {
-				t.Fatal("invalid coverage accepted")
+			got, err := realCaseSelection(tc.dirs, tc.exceptions)
+			problem := ""
+			if err != nil {
+				problem = err.Error()
+			}
+			if problem != tc.problem || !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("selected %v, problem %q; want %v, %q", got, problem, tc.want, tc.problem)
 			}
 		})
 	}

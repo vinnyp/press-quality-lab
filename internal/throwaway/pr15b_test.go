@@ -70,7 +70,7 @@ func TestSeedHomeCreatedLinkDecision(t *testing.T) {
 		for _, change := range changes {
 			facts.Changes = append(facts.Changes, observe.HomeChange{Path: change.Path, Kind: change.Kind, Change: change.Change})
 		}
-		run := observe.Run{Markers: observe.Markers{Confinement: true}, Details: observe.RunDetails{Home: facts}}
+		run := observe.Run{Details: observe.RunDetails{Home: facts}}
 		if got := fix2Decision("store_unchanged", run); got != want {
 			t.Fatalf("decision %+v; want %+v", got, want)
 		}

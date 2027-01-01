@@ -308,7 +308,7 @@ def message_blocks(value):
 
 # The LS29 and LS30 rules the owner is asked to confirm, one small function
 # each so that a ruling flips one place. They follow the sealed kit's oracle
-# (docs/specs/steering-collection-1.0/oracle.py), which is part of the kit.
+# (docs/specs/steering/oracle.py), which is part of the kit.
 
 def result_cost(value):
     """The cost a result event reports, or None when it reports none.

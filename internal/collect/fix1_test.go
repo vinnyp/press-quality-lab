@@ -43,7 +43,7 @@ func TestDiscoveryWideMemory(t *testing.T) {
 		t.Fatal((d.RequestBound || d.DepthBound), len(s.keys))
 	}
 	for _, inv := range d.Invocations {
-		if !inv.Run.BytesDropped || len(inv.Run.Stdout)+len(inv.Run.Stderr) != 0 {
+		if len(inv.Run.Stdout)+len(inv.Run.Stderr) != 0 {
 			t.Fatal("help bytes retained")
 		}
 		if inv.Run.StdoutSeen != 1<<20 || inv.Run.StderrSeen != 1<<20 || inv.Run.Details.Stdout.Digest != digest || inv.Run.Details.Stderr.Digest != digest {
@@ -146,7 +146,7 @@ func TestCollectPlanAndDiscoveryFacts(t *testing.T) {
 				}
 				if name == "LaterUnconfined" {
 					if w[0] == "a" {
-						return observe.Run{Markers: observe.Markers{Confinement: true, CouldNotStart: true}}
+						return observe.Run{Markers: observe.Markers{CouldNotStart: true}}
 					}
 					return observe.Run{}
 				}
@@ -190,7 +190,7 @@ func TestDiscoveryBareDeclarationLeaf(t *testing.T) {
 func TestDiscoveryWrittenOutput(t *testing.T) {
 	// QD5, E-32: output is present when written bytes were not retained.
 	r, _, _ := resolveWalk(t, discoveryCheck(), func(plan.Array) observe.Run {
-		return observe.Run{Markers: observe.Markers{Confinement: true}, StdoutSeen: 1}
+		return observe.Run{StdoutSeen: 1}
 	})
 	if r != (decide.Result{Level: 8, Outcome: "held"}) {
 		t.Fatal(r)
@@ -207,7 +207,7 @@ func (s *ownInvocationSource) Observe(key observe.Key, spec observe.Spec) (obser
 		return s.helpSource.Observe(key, spec)
 	}
 	s.own++
-	return observe.Run{Markers: observe.Markers{Confinement: true}}, nil
+	return observe.Run{}, nil
 }
 
 func TestCollectUnconfinedHelpLeavesOtherInvocation(t *testing.T) {

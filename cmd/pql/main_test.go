@@ -141,7 +141,7 @@ func TestJudgeDefectAndIO(t *testing.T) {
 func TestJudgeProcessDocuments(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "pql")
 	CachedPackageBuild(t, "cmd/pql", "", binary)
-	data, err := os.ReadFile("../../docs/specs/judge-1.0/examples/case-01.input.json")
+	data, err := os.ReadFile("../../docs/specs/judge/examples/case-01.input.json")
 	if err != nil {
 		t.Fatal(err)
 	}

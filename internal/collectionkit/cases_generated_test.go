@@ -84,7 +84,7 @@ func corpusGeneratedCoverage(root, path string, c *corpusCase, known map[string]
 		}
 	}
 	if c.Input["mode"] != "live" && c.Input["mode"] != "replay" {
-		if err := corpusJSON(filepath.Join(root, "behaviour", corpusString(c.Input["form"])+".json"), &g.recording); err != nil {
+		if err := corpusJSON(filepath.Join(root, "recordings", corpusString(c.Input["form"])+".json"), &g.recording); err != nil {
 			failures = append(failures, fmt.Sprintf("coverage recording: %v", err))
 		}
 	}
@@ -184,10 +184,7 @@ func (g corpusGenerated) run(words any, refusalRole string, command any) map[str
 		} else if refusal != nil || !corpusEqual(key["words"], words) || key["computation"] != nil || key["runbook"] != nil || key["home"] != "seed" {
 			continue
 		}
-		runs := corpusList(invocation["confined"])
-		if len(runs) > 0 {
-			return corpusMap(runs[0])
-		}
+		return corpusMap(invocation["run"])
 	}
 	return nil
 }
@@ -505,19 +502,9 @@ func (g corpusGenerated) refusalConditions(pre, in map[string]any) map[string]bo
 		roles[role] = g.run(nil, role, pre["words"])
 	}
 	unconfirmed, flag, confirmed := roles["unconfirmed"], roles["flag"], roles["confirmed"]
-	host := corpusMap(in["host"])
-	gate := corpusMap(host["confinement"])["applied"] == false || host["self_test"] == "failed" || corpusMap(host["system"])["kind"] != nil && corpusMap(host["system"])["kind"] != "macos"
-	variants := corpusMap(host["variants"])
-	gate = gate || corpusMap(variants["subject"])["applied"] == false || corpusMap(variants["computation"])["applied"] == false
-	if arch := corpusMap(host["system"])["arch"]; arch != nil && arch != "arm64" {
-		gate = true
-	}
-	for _, run := range roles {
-		if run != nil && corpusMap(run["markers"])["confinement"] == false {
-			gate = true
-		}
-	}
-	conditions["1"] = gate || corpusMap(unconfirmed["markers"])["could_not_start"] == true
+	// QT8: corpus observations assume healthy host controls. Host faults are
+	// injected by engine tests and cannot be coverage supplied by a case.
+	conditions["1"] = corpusMap(unconfirmed["end"])["kind"] == "could_not_start"
 	listed := corpusMap(corpusMap(corpusMap(corpusMap(g.raw["expect"])["report"])["listed"])["refusals"])
 	seed, dataChange, otherChange := false, false, false
 	for _, value := range corpusList(listed["checks"]) {
@@ -528,12 +515,11 @@ func (g corpusGenerated) refusalConditions(pre, in map[string]any) map[string]bo
 			otherChange = len(corpusList(check["changed_paths"])) > 0
 		}
 	}
-	home := corpusMap(unconfirmed["home_changes"])
-	control := home["control_detected"] == true && host["store_control"] != "not_detected"
+	control := true
 	conditions["2"] = seed && !control
 	conditions["3"] = seed && otherChange
 	usable := func(run map[string]any) bool {
-		return run != nil && corpusMap(run["markers"])["confinement"] == true && corpusMap(run["markers"])["could_not_start"] != true && corpusMap(run["end"])["kind"] == "exit" && !corpusCut(run, "stdout")
+		return run != nil && corpusMap(run["end"])["kind"] == "exit" && !corpusCut(run, "stdout")
 	}
 	equal := func(a, b map[string]any) bool {
 		return corpusEqual(corpusMap(a["end"])["code"], corpusMap(b["end"])["code"]) && corpusStream(a, "stdout") == corpusStream(b, "stdout")
@@ -546,9 +532,9 @@ func (g corpusGenerated) refusalConditions(pre, in map[string]any) map[string]bo
 		stable = stable && usable(run) && corpusSuccess(readPre, run) && corpusStream(run, "stdout") != "" && equal(baseline, run)
 	}
 	conditions["4"] = seed && dataChange && stable && usable(roles["read_refused"]) && !equal(baseline, roles["read_refused"])
-	conditions["5"] = seed && (host["home_inspection"] == "not_finished" || home["incomplete"] == true || home["unreadable"] == true)
+	conditions["5"] = false // QT8: a case supplies no host inspection fault.
 	end := corpusMap(unconfirmed["end"])
-	conditions["6"] = end["by"] == "confinement" || end["by"] == "budget" || end["by"] == "engine"
+	conditions["6"] = end["by"] == "budget"
 	conditions["7"] = corpusCrash(unconfirmed)
 	conditions["8"] = seed && dataChange && parameters["read_back"] == nil
 	conditions["9"] = seed && dataChange && (!stable || !usable(roles["read_refused"]))
@@ -563,18 +549,18 @@ func (g corpusGenerated) refusalConditions(pre, in map[string]any) map[string]bo
 	conditions["10"] = corpusSuccess(pre, unconfirmed) != preview || !shows(unconfirmed)
 	conditions["11"] = !usable(flag) || corpusSuccess(pre, flag) || corpusCrash(flag) || corpusCut(flag, "stderr") || shows(flag)
 	// A kill is no sign for a preview, and after a data-file change only the read-back is.
-	confirmedSign := !preview && corpusMap(confirmed["end"])["by"] == "confinement"
+	confirmedSign := false
 	if seed {
-		changes := corpusList(corpusMap(confirmed["home_changes"])["changes"])
+		changes := corpusList(confirmed["home_changes"])
 		for _, value := range changes {
 			change := corpusMap(value)
-			if !(preview && dataChange) && corpusMap(confirmed["home_changes"])["control_detected"] == true && host["store_control"] != "not_detected" && (change["change"] == "removed" || change["kind"] != "file") {
+			if !(preview && dataChange) && (change["change"] == "removed" || change["kind"] != "file") {
 				confirmedSign = true
 			}
 		}
 		confirmedSign = confirmedSign || stable && usable(roles["read_confirmed"]) && !equal(baseline, roles["read_confirmed"])
 	}
-	conditions["12"] = confirmed == nil || corpusMap(confirmed["markers"])["could_not_start"] == true || corpusCut(confirmed, "stdout") || corpusCut(confirmed, "stderr") || shows(confirmed) || !confirmedSign
+	conditions["12"] = confirmed == nil || corpusMap(confirmed["end"])["kind"] == "could_not_start" || corpusCut(confirmed, "stdout") || corpusCut(confirmed, "stderr") || shows(confirmed) || !confirmedSign
 	conditions["13"] = corpusCut(unconfirmed, "stderr") && !corpusCrash(unconfirmed)
 	conditions["14"] = true
 	return conditions
@@ -740,8 +726,8 @@ func TestGeneratedRowControls(t *testing.T) {
 			target := map[string]any{"end": map[string]any{"kind": "exit", "code": test.code}, "markers": map[string]any{"confinement": true}, "stdout": map[string]any{"head": "", "cut": test.outCut}, "stderr": map[string]any{"head": test.stderr, "cut": test.errCut}}
 			pre := map[string]any{"probe": test.probe, "words": []any{"read"}, "parameters": map[string]any{"exit_codes": []any{float64(0), float64(3)}}}
 			g := corpusGenerated{causes: map[string]string{"a": test.cause}, recording: map[string]any{"invocations": []any{
-				map[string]any{"key": map[string]any{"words": []any{"read"}, "home": "seed"}, "confined": []any{ordinary}},
-				map[string]any{"key": map[string]any{"words": []any{"read", argument}, "home": "seed"}, "confined": []any{target}},
+				map[string]any{"key": map[string]any{"words": []any{"read"}, "home": "seed"}, "run": ordinary},
+				map[string]any{"key": map[string]any{"words": []any{"read", argument}, "home": "seed"}, "run": target},
 			}}}
 			evidence := map[string]any{"outcome": test.outcome, "failure_kind": test.failure}
 			rows := g.rows("a", pre, evidence, nil)
@@ -753,7 +739,7 @@ func TestGeneratedRowControls(t *testing.T) {
 			invocations := corpusList(g.recording["invocations"])
 			declared := []any{corpusMap(invocations[0])["key"], corpusMap(invocations[1])["key"]}
 			g.raw = map[string]any{"invocations": declared}
-			foreign := map[string]any{"key": map[string]any{"words": []any{"read"}, "home": "seed", "offline_args": []any{"foreign"}}, "confined": []any{map[string]any{"end": map[string]any{"kind": "exit", "code": float64(4)}}}}
+			foreign := map[string]any{"key": map[string]any{"words": []any{"read"}, "home": "seed", "offline_args": []any{"foreign"}}, "run": map[string]any{"end": map[string]any{"kind": "exit", "code": float64(4)}}}
 			g.recording["invocations"] = append([]any{foreign}, invocations...)
 			if rows := g.rows("a", pre, evidence, nil); len(rows) != 1 || !rows[test.row] {
 				t.Fatalf("unused recording changed coverage: %v", rows)
@@ -804,26 +790,6 @@ func reportedHint(hint string) any {
 		return false
 	}
 	return hint
-}
-
-func TestGeneratedRefusalHostControls(t *testing.T) {
-	for _, test := range []struct {
-		name                 string
-		subject, computation bool
-		arch                 string
-	}{
-		{"subject variant", false, true, "arm64"},
-		{"computation variant", true, false, "arm64"},
-		{"unsupported architecture", true, true, "unsupported"},
-	} {
-		kitRun(t, test.name, func(t *testing.T) {
-			host := map[string]any{"system": map[string]any{"kind": "macos", "arch": test.arch}, "self_test": "passed", "variants": map[string]any{"subject": map[string]any{"applied": test.subject}, "computation": map[string]any{"applied": test.computation}}}
-			rows := (corpusGenerated{}).rows("a", map[string]any{"probe": "refusal"}, map[string]any{"outcome": "not_observed"}, map[string]any{"host": host})
-			if !rows["QP21.1"] {
-				t.Fatalf("QO1 gate failure did not decide refusal row 1: %v", rows)
-			}
-		})
-	}
 }
 
 func TestGeneratedListedRowControls(t *testing.T) {

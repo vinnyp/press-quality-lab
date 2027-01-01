@@ -20,8 +20,8 @@ func level3(ch plan.Check, c observe.Controls, e Evidence) Result {
 			panic(&plan.Fault{Rule: "QD4", Cause: "generated check lacks discovery facts"})
 		}
 		d := e.Discovery
-		// QO1 blocks QD4, but this is a level-3 precondition query, not an
-		// invocation reaching level 7. Other checks still serve their own keys.
+		// QH8: a refused copy has no discovery facts for QD4.
+		// Other checks still serve their own keys.
 		for _, invocation := range d.Invocations {
 			if invocation.Run.CopyChanged {
 				return Result{}

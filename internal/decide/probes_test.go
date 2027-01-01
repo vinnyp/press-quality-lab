@@ -10,7 +10,7 @@ import (
 
 // QO5, QP16, QP17, QP18: assertions below cover the rules named in the proof ledger.
 func TestProbeRows(t *testing.T) {
-	good := observe.Run{Markers: observe.Markers{Confinement: true}}
+	good := observe.Run{}
 	reject := good
 	reject.End.Code = 2
 	crash := reject
@@ -59,7 +59,7 @@ func TestProbeRows(t *testing.T) {
 
 // QO7, QP15: assertions below cover the rules named in the proof ledger.
 func TestProbeRunPrecedence(t *testing.T) {
-	good := observe.Run{Markers: observe.Markers{Confinement: true}}
+	good := observe.Run{}
 	for _, probe := range []string{"unknown_flag", "flag_named", "long_argument"} {
 		for _, position := range []int{0, 1} {
 			for _, row := range []struct {
@@ -72,7 +72,7 @@ func TestProbeRunPrecedence(t *testing.T) {
 				{"kill", observe.Run{Markers: good.Markers, End: observe.End{Signal: 9}}, "not_held", "", "crashed", ""},
 				{"budget", observe.Run{Markers: good.Markers, End: observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}}, "not_held", "", "over_budget", ""},
 				{"fault", observe.Run{Markers: good.Markers, End: observe.End{Signal: 9, EngineKilled: true}}, NotObserved, "harness_fault", "", ""},
-				{"start", observe.Run{Markers: observe.Markers{Confinement: true, CouldNotStart: true}}, NotObserved, "could_not_start", "", ""},
+				{"start", observe.Run{Markers: observe.Markers{CouldNotStart: true}}, NotObserved, "could_not_start", "", ""},
 				{"unconfined", observe.Run{}, "held", "", "", ""},
 				{"cut_stdout", observe.Run{Markers: good.Markers, StdoutCut: true}, "held", "", "", ""},
 				{"cut_stderr", observe.Run{Markers: good.Markers, StderrCut: true}, "held", "", "", ""},
@@ -139,8 +139,6 @@ func TestProbeOrdering(t *testing.T) {
 		{"rejection_ignores_cut_stdout", "long_argument", observe.Run{}, observe.Run{End: observe.End{Code: 2}, StdoutCut: true}, "held", ""},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			row.control.Markers.Confinement = true
-			row.target.Markers.Confinement = true
 			ch := plan.Check{Preimage: plan.Object{"probe": row.probe, "parameters": plan.Object{"exit_codes": plan.Array{strictjson.Number("0"), strictjson.Number("3")}}}}
 			got := level7(ch, passing(), Evidence{Invocations: []observe.Invocation{{Run: row.control}, {Run: row.target}}})
 			if got.Outcome != row.outcome || got.Cause != row.cause {
@@ -154,7 +152,7 @@ func TestProbeOrdering(t *testing.T) {
 func TestProbeUnconfinedTargetPrecedesFailedControl(t *testing.T) {
 	for _, probe := range []string{"unknown_flag", "flag_named", "long_argument"} {
 		ch := plan.Check{Preimage: plan.Object{"probe": probe}}
-		got := level7(ch, passing(), Evidence{Invocations: []observe.Invocation{{Run: observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: 2}}}, {Run: observe.Run{}}}})
+		got := level7(ch, passing(), Evidence{Invocations: []observe.Invocation{{Run: observe.Run{End: observe.End{Code: 2}}}, {Run: observe.Run{}}}})
 		if got.Outcome != NotObserved || got.Reason != "precondition_unmet" || got.Cause != "ordinary_run_failed" {
 			t.Fatalf("%s: %+v", probe, got)
 		}
@@ -165,7 +163,7 @@ func TestProbeUnconfinedTargetPrecedesFailedControl(t *testing.T) {
 func TestProbeOrdinaryFailure(t *testing.T) {
 	for _, probe := range []string{"unknown_flag", "flag_named", "long_argument"} {
 		ch := plan.Check{Preimage: plan.Object{"probe": probe}}
-		control := observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: 2}}
+		control := observe.Run{End: observe.End{Code: 2}}
 		target := observe.Run{Markers: control.Markers, End: observe.End{Code: 2}, Stderr: []byte("pql-no-such-flag-7b3e")}
 		got := level7(ch, passing(), Evidence{Invocations: []observe.Invocation{{Run: control}, {Run: target}}})
 		if got.Outcome != NotObserved || got.Reason != "precondition_unmet" || got.Cause != "ordinary_run_failed" {

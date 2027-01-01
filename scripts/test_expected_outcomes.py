@@ -22,7 +22,7 @@ from unittest.mock import patch
 PATH = Path(__file__).with_name('expected_outcomes.py')
 SCHEMA_DIR = PATH.parent.parent / 'docs/specs/conformance/schema'
 SUBJECT_SCHEMA = json.loads((SCHEMA_DIR / 'subject-file.schema.json').read_text())
-BEHAVIOUR_SCHEMA = json.loads((PATH.parent / 'testdata/behaviour-2.0.schema.json').read_text())
+BEHAVIOUR_SCHEMA = json.loads((SCHEMA_DIR / 'behaviour.schema.json').read_text())
 SUBJECT_VALIDATOR = jsonschema.Draft202012Validator(SUBJECT_SCHEMA)
 BEHAVIOUR_VALIDATOR = jsonschema.Draft202012Validator(BEHAVIOUR_SCHEMA)
 
@@ -405,6 +405,21 @@ class OutcomesTest(unittest.TestCase):
             rows[role] = value
             self.add(o, key, value)
         return o, c, keys, rows
+
+    def test_refusal_call_order(self):
+        o, c, keys, _ = self.refusal()
+        self.assertEqual([k['refusal']['role'] for k in keys],
+                         ['read_first', 'unconfirmed', 'read_refused', 'flag',
+                          'confirmed', 'read_confirmed', 'read_last', 'read_repeat'])
+        del c['refusal']['read_back']
+        self.assertEqual([k['refusal']['role'] for k in o.refusal_keys(c)],
+                         ['unconfirmed', 'flag', 'confirmed'])
+
+    def test_removed_store_is_not_a_data_file_change(self):
+        o, c, keys, runs = self.refusal()
+        self.check_result(o.refusal(c, keys))
+        runs['unconfirmed']['home_changes'] = [change(action='removed')]
+        self.check_result(o.refusal(c, keys), 'not_held', failure='predicate')
 
     def test_refusal_every_healthy_row(self):
         # Each negative recording starts from a hold and changes the result.
@@ -1052,6 +1067,14 @@ class OutcomesTest(unittest.TestCase):
                        [o.key(['list'], 'planted'), o.key(['delete'], 'planted')], 'pii-secret-hygiene')
         self.assertEqual([t['id'] for t in row['evidence']['targets']], ['$check#1', '$check#2', 'data'])
 
+    def test_store_target_needs_an_invocation(self):
+        # QE8, as the owner settled it on 2026-11-24 (collection 1.0 erratum E-1).
+        o = self.oracle(); o.subject['store'] = 'data'
+        for keys, last in (([], {'kind':'invocation', 'id':'$check', 'tier':'live'}),
+                           ([o.key(['list'])], {'kind':'artifact', 'id':'data', 'tier':'live'})):
+            row = o.finish({'probe':'store_unchanged'}, E['result'](), keys, 'write-safety')
+            self.assertEqual(row['evidence']['targets'][-1], last)
+
     def test_invalid_scope_predicate_and_streams_fail_loudly(self):
         o = self.oracle(); self.help(o, [])
         for scope in (['conformnce'], ['destructive'], ['conformance', 'unknown']):
@@ -1134,6 +1157,7 @@ class OutcomesTest(unittest.TestCase):
             ("targets = keys[1:]", 'targets = keys', 'test_cli_every_probe_authored_and_targets'),
             ("if key['refusal']['role'] == 'unconfirmed'", 'if True', 'test_cli_every_probe_authored_and_targets'),
             ("if isinstance(artifact, str):", 'if False:', 'test_cli_every_probe_authored_and_targets'),
+            ("if targets and coordinate.get('probe') == 'store_unchanged'", "if coordinate.get('probe') == 'store_unchanged'", 'test_store_target_needs_an_invocation'),
             ("coordinate = {k: v for k, v in coordinate.items() if v is not None}", 'pass', 'test_cli_every_probe_authored_and_targets'),
         ]
         for old, new, witness in mutations:
@@ -1149,6 +1173,71 @@ class OutcomesTest(unittest.TestCase):
                 with patch.dict(globals(), E=validated_namespace(namespace)):
                     OutcomesTest(witness).run(outcome)
                 self.assertFalse(outcome.wasSuccessful(), old)
+
+    def test_refusal_null_read_back_exit_codes(self):
+        o, c, keys, runs = self.refusal()
+        o.subject['commands'][1]['exit_codes'] = None
+        runs['unconfirmed']['home_changes'] = [change()]
+        self.check_result(o.refusal(c, keys))
+        runs['read_first']['end']['code'] = 7
+        self.check_result(o.refusal(c, keys), 'not_observed', 'precondition_unmet', cause='read_back_unusable')
+
+    def test_refusal_cut_only_on_nonzero_exit(self):
+        o, c, keys, runs = self.refusal()
+        c['exit_codes'] = [7]
+        runs['unconfirmed']['stderr'] = stream(b'please confirm', cut=True)
+        runs['unconfirmed']['end']['code'] = 0
+        self.check_result(o.refusal(c, keys))
+        runs['unconfirmed']['end']['code'] = 2
+        self.check_result(o.refusal(c, keys), 'not_observed', 'harness_fault', cause='stream_cut')
+
+    def test_escaped_surrogates_are_validated_after_decoding(self):
+        slash = bytes([92])
+        for raw in (b'[' + b'"' + slash * 2 + b'uD800"]',
+                    b'{"' + slash * 2 + b'uD800": []}'):
+            self.assertIsNotNone(E['strict_json'](raw))
+        for raw in (b'["' + slash * 2 + b'uD800' + slash + b'uDC00"]',
+                    b'{"' + slash * 2 + b'uD800' + slash + b'uDC00": []}'):
+            with self.assertRaises(UnicodeError):
+                E['strict_json'](raw)
+
+    def test_rows_zero_scalar_and_strict_json_boundaries(self):
+        o = self.oracle()
+        c = command(['one'], rows=dict(offline=dict(format='ndjson', pointer='/count'), may_be_empty=None))
+        self.check_result(o.rows(c, run(b'{"count":0}\n'), E['result']()))
+        for data, cause in [(b'{"count":null}\n{"count":[]}\n{}\n', 'zero_rows'),
+                            (b'{"count":1}\nplain\n', 'rows_unreadable')]:
+            self.check_result(o.rows(c, run(data), E['result']()), 'not_observed',
+                              'empty_target' if cause == 'zero_rows' else 'precondition_unmet', cause=cause)
+        c['rows']['offline'] = dict(format='json', pointer='/a')
+        for data, valid in [(b'{"a":[12345678901234567890123456789012]}', True),
+                            (b'{"a":[123456789012345678901234567890123]}', False),
+                            (b'{"a":[1e10000]}', False),
+                            (b'{"a":[1],"a":[2]}', False)]:
+            with self.subTest(data=data):
+                self.check_result(o.rows(c, run(data), E['result']()),
+                                  'held' if valid else 'not_observed',
+                                  None if valid else 'precondition_unmet',
+                                  cause=None if valid else 'rows_unreadable')
+
+    def test_migrated_rule_mutations_are_caught(self):
+        source = PATH.read_text()
+        mutations = [
+            ("else [0]", "else [7]", 'test_refusal_null_read_back_exit_codes'),
+            ("value = value.get(token, MISSING)", "value = value.get(token) or MISSING", 'test_rows_zero_scalar_and_strict_json_boundaries'),
+            ("v.encode('utf-8')", "pass", 'test_escaped_surrogates_are_validated_after_decoding'),
+            ("if len(text) > 32", "if len(text) > 33", 'test_rows_zero_scalar_and_strict_json_boundaries'),
+            ("run['end']['code'] != 0 and run['stderr']['cut']", "run['stderr']['cut']", 'test_refusal_cut_only_on_nonzero_exit'),
+        ]
+        for old, new, witness in mutations:
+            with self.subTest(mutation=old):
+                self.assertIn(old, source)
+                namespace = {'__file__':str(PATH), '__name__':'expected_mutant'}
+                exec(compile(source.replace(old, new), '<expected-mutant>', 'exec'), namespace)
+                outcome = unittest.TestResult()
+                with patch.dict(globals(), E=validated_namespace(namespace)):
+                    OutcomesTest(witness).run(outcome)
+                self.assertTrue(outcome.failures or outcome.errors, old)
 
 
 FLAG, LONG = E['FLAG'], E['LONG']

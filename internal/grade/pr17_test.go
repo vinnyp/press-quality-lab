@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/jcs"
 	"github.com/vinnyp/press-quality-lab/internal/judge"
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/rulebook"
 	"github.com/vinnyp/press-quality-lab/internal/subject"
@@ -23,7 +22,7 @@ import (
 
 func baselineFixture(t *testing.T) strictjson.Object {
 	t.Helper()
-	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/examples/baseline-01.json")
+	data, err := os.ReadFile("../../testdata/formats/baseline/1.0/sample.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,21 +325,6 @@ func TestPR17JudgeInputs(t *testing.T) {
 	}
 }
 
-func TestPR17ScriptedRefusal(t *testing.T) {
-	// QT2, QE16: N1 refuses a scripted anchor only after collection, storing the decided record and returning 5.
-	o, d, saved := fixture(t)
-	o.Anchor = true
-	o.Scripted = true
-	code, err := Run(o, d, io.Discard)
-	if code != 5 || err != nil || saved.JudgeInput == nil {
-		t.Fatal(code, err)
-	}
-	output := subjectObject(saved.JudgeOutput)
-	anchor := subjectObject(output["anchor"])
-	if anchor["result"] != "refused" || anchor["rule"] != "N1" {
-		t.Fatal(anchor)
-	}
-}
 func TestPR17ExitCodes(t *testing.T) {
 	// QE16: every judge verdict code is preserved, including the anchor refusal.
 	for _, want := range []int{0, 1, 3, 4, 5} {

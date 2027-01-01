@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / 'docs/specs/conformance-collection-1.5'
+KIT = ROOT / 'docs/specs/conformance'
 MAKE = runpy.run_path(str(ROOT / 'scripts/make-recordings.py'))
 CHECK = runpy.run_path(str(ROOT / 'scripts/check-recordings.py'))
 
@@ -23,7 +23,7 @@ class MaskingRecordingsTest(unittest.TestCase):
         return d
 
     def test_witness_sets_must_be_given(self):
-        witnesses = KIT / 'recordings/legacy-masking-witnesses.json'
+        witnesses = KIT / 'recordings/definitions/legacy-masking-witnesses.json'
         sets = [KIT / 'recordings' / w['set'] for w in json.loads(witnesses.read_text())]
         command = [sys.executable, '-I', '-B', str(ROOT / 'scripts/check-recordings.py'),
                    '--witnesses', str(witnesses)]
@@ -59,7 +59,7 @@ class MaskingRecordingsTest(unittest.TestCase):
     def test_witness_properties(self):
         # Each property is mutated alone from the same passing witness. The
         # validator reports the complete list, including the exact property.
-        source = KIT / 'recordings/legacy-masking-witnesses.json'
+        source = KIT / 'recordings/definitions/legacy-masking-witnesses.json'
         self.assertTrue(source.is_file(), 'legacy witnesses have not been generated')
         witnesses = json.loads(source.read_text())
         for witness in witnesses:
@@ -89,7 +89,7 @@ class MaskingRecordingsTest(unittest.TestCase):
         self.assertEqual(versions, {'1.2', '1.3', '1.4'})
 
     def test_dependency_edges(self):
-        witnesses = json.loads((KIT / 'recordings/legacy-masking-witnesses.json').read_text())
+        witnesses = json.loads((KIT / 'recordings/definitions/legacy-masking-witnesses.json').read_text())
         for witness in witnesses:
             with self.subTest(dependency=witness['dependency']):
                 path = KIT / 'recordings' / witness['set']
@@ -100,7 +100,7 @@ class MaskingRecordingsTest(unittest.TestCase):
                 self.assertEqual(CHECK['check_legacy_witness'](path, bad), ['source is not a dependency'])
 
     def test_planted_recording_faults(self):
-        witnesses = json.loads((KIT / 'recordings/legacy-masking-witnesses.json').read_text())
+        witnesses = json.loads((KIT / 'recordings/definitions/legacy-masking-witnesses.json').read_text())
         witness = next(w for w in witnesses if w['set'] == 'legacy-guarded-red')
         source = KIT / 'recordings' / witness['set']
         original = {str(p.relative_to(source)): p.read_bytes()

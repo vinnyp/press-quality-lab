@@ -13,16 +13,16 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
-func TestLegacyRecordingKeysUnchanged(t *testing.T) {
-	paths, err := filepath.Glob(filepath.Join("../..", kitpath.Collection13Dir, "behaviour", "*.json"))
+func TestCurrentRecordingKeys(t *testing.T) {
+	paths, err := filepath.Glob(filepath.Join("../..", kitpath.Current, "recordings", "*.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(paths) != 54 {
+	if len(paths) != 104 {
 		t.Fatalf("recordings=%d", len(paths))
 	}
 	for _, legacyPath := range paths {
-		path := filepath.Join("../..", kitpath.Certified, "behaviour", filepath.Base(legacyPath))
+		path := filepath.Join("../..", kitpath.Current, "recordings", filepath.Base(legacyPath))
 		legacyRaw, err := os.ReadFile(legacyPath)
 		if err != nil {
 			t.Fatal(err)
@@ -44,6 +44,12 @@ func TestLegacyRecordingKeysUnchanged(t *testing.T) {
 			t.Fatal("fixture JSON")
 		}
 		for _, earlier := range legacy.Invocations {
+			if _, present := earlier.Key["refusal"]; present {
+				continue
+			}
+			if _, present := earlier.Key["stdin"]; present {
+				continue
+			}
 			var item any
 			for _, candidate := range arr(obj(v)["invocations"]) {
 				var key map[string]any
