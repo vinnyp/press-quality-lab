@@ -65,6 +65,9 @@ jobs:
           GOBIN="$HOME/.gate-tools/go/bin" go install github.com/kisielk/errcheck@v1.30.0
           GOBIN="$HOME/.gate-tools/go/bin" go install github.com/nishanths/exhaustive/cmd/exhaustive@v0.17.1
           go mod download
+      - name: Verify sealed specification history
+        run: |
+          python3 -I -B scripts/check-history.py
       - run: CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh
         env:
           RULE_EVENT: ${{ github.event_name }}

@@ -6,18 +6,12 @@ import (
 	"path/filepath"
 )
 
-// Certified is the sealed folder kept for old code and fixtures until they are removed.
-const Certified = "docs/specs/conformance-collection-1.5"
-
 const Current = "docs/specs/conformance"
 
 const Steering = "docs/specs/steering"
 
 // Kits lists active collection paths by family.
 var Kits = []struct{ Family, Path string }{{"conformance", Current}, {"steering", Steering}}
-
-const Version = "1.5"
-const Collection10 = "docs/specs/conformance-collection-1.0"
 
 // Resolve finds a repository-relative kit from a test working directory.
 func Resolve(directory, kit string) string {

@@ -214,11 +214,11 @@ uv() { :; }
                 if mutation == 'incomplete corpus':
                     self.assertEqual(result.stderr, 'collection corpus is not complete: missing Corpus: complete\n')
 
-    def test_older_kit_integrity(self):
+    def test_sealed_kit_function_integrity(self):
         text = (SCRIPTS.parent / 'check.sh').read_text()
         functions = text.split('\nrun_step gate check_gate', 1)[0]
         functions = functions[functions.index('check_sealed_kit() {'):]
-        for kit in ('conformance-collection-1.3', 'steering-collection-1.0'):
+        for kit in ('synthetic-sealed',):
             for fault in ('unchanged', 'changed byte', 'extra file', 'missing file'):
                 with self.subTest(kit=kit, fault=fault), tempfile.TemporaryDirectory(prefix='pql-older-') as temporary:
                     root = Path(temporary)
@@ -239,23 +239,6 @@ uv() { :; }
                     if fault != 'unchanged':
                         self.assertIn({'changed byte': 'FAILED', 'extra file': 'unlisted file: extra', 'missing file': 'missing file: rules.md'}[fault], result.stdout + result.stderr)
 
-    def test_legacy_kit_skips_active_paths(self):
-        text = (SCRIPTS.parent / 'check.sh').read_text()
-        functions = text.split('\nrun_step gate check_gate', 1)[0]
-        functions = functions[functions.index('check_sealed_kit() {'):]
-        command = functions + """
-BASELINE_SCHEMA_KIT=conformance
-STEERING_SCHEMA_KIT=steering
-step() { :; }
-check_sealed_kit() { printf '%s\n' "$1"; }
-check_legacy_kit conformance
-check_legacy_kit steering
-check_legacy_kit older
-"""
-        result = subprocess.run(['bash', '-eu', '-c', command], capture_output=True, text=True, check=False)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, 'older\n')
-
     def test_missing_active_kit_stops_the_check(self):
         text = (SCRIPTS.parent / 'check.sh').read_text()
         prepare = text[text.index('check_collection_state() {'):]
@@ -270,26 +253,6 @@ check_legacy_kit older
             self.assertNotEqual(result.returncode, 0, result.stdout)
             self.assertNotIn('prepared', result.stdout)
             self.assertIn('active steering kit is missing', result.stderr)
-
-    def test_every_sealed_kit_is_verified(self):
-        # The listed steps must cover each sealed folder whichever pair is active.
-        root = SCRIPTS.parent
-        sealed = {p.parent.name for p in (root / 'docs/specs').glob('*-collection-*/KIT.sha256')}
-        self.assertTrue(sealed)
-        real = tuple((SCRIPTS / name).read_text().strip() for name in ('current-kitpath.txt', 'steering-kitpath.txt'))
-        for active in (real, ('docs/specs/other-conformance', 'docs/specs/other-steering')):
-            with self.subTest(active=active), tempfile.TemporaryDirectory(prefix='pql-steps-') as temporary:
-                copy = Path(temporary)
-                shutil.copyfile(root / 'check.sh', copy / 'check.sh')
-                shutil.copytree(SCRIPTS, copy / 'scripts', ignore=shutil.ignore_patterns('__pycache__'))
-                (copy / 'scripts/current-kitpath.txt').write_text(active[0] + '\n')
-                (copy / 'scripts/steering-kitpath.txt').write_text(active[1] + '\n')
-                result = subprocess.run(['bash', 'check.sh', '--list-steps'], cwd=copy, env=dict(os.environ, CHECK_PART='kits-1'), capture_output=True, text=True, check=False)
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                prefix = 'collection-legacy-kit-'
-                listed = [line.removeprefix(prefix) for line in result.stdout.split() if line.startswith(prefix)]
-                listed = [name if '-' in name else 'conformance-collection-' + name for name in listed]
-                self.assertEqual(sorted(listed), sorted(sealed - {Path(name).name for name in active}))
 
     def test_active_computation_mode_control(self):
         with tempfile.TemporaryDirectory(prefix='pql-modes-') as temporary:

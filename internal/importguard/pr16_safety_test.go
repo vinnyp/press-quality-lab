@@ -21,6 +21,7 @@ import (
 // command process tests also cover hidden modes, judge, create, help and invalid input.
 // macos_evidence is excluded: those tests explicitly authorize native process evidence.
 var reviewedProcessTests = map[string]string{
+	"internal/kitpath/versioned_test.go":                      "cfe8dbbd1772d979229725efab1ae70f744da4850fe540ececb81d1114c7b2f8",
 	"cmd/pql/release_boundary_test.go":                        "d071fb7867821b5242a736b5634dc9ed1a5e17b5d1ef058e708cfd290cfe1b27",
 	"internal/throwaway/run_directory_cleanup_darwin_test.go": "1fee303e40a0a2a7a880ab0ccb365f4099011258c035f4ca584a2b2210807b11",
 	"cmd/pql/run_directory_removed_scripted_test.go":          "ed728143ae09b5c4e2aafd998328d45e0f40e55a65b8a9a70beb15628572f8bb",
@@ -96,8 +97,8 @@ var reviewedProcessTests = map[string]string{
 	"internal/livesubjecttest/steering_test.go":        "0d872de1271771206470e85640514bd082bb9adbeac766a4840ab5c59da936f6",
 	"internal/gateway/server_process_test.go":          "5d86e5e4d5826e1e221b28c09a3a836627518a92770ede1e46a4d83a3549a714",
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
-	"internal/docrefs/u19_guards_test.go":              "c599498aef4434b14cb4b4a527f1598124354afd3f1e2215ce6b5a77be212e0b",
-	"internal/docrefs/parts_test.go":                   "bc7f5ecf39bca9a43bd857076cc945dcef792037bbbeef0f9605c11ce2ad5791",
+	"internal/docrefs/u19_guards_test.go":              "00d47f4d972a5e0a88d1e8687ad350a6efc6ecb85644f4419676ffa32f833b7f",
+	"internal/docrefs/parts_test.go":                   "9c70272f845ff1cdede2292fc4724639b502eb86d7e3b1db1bb0309e916ba1ee",
 	"cmd/pql/u19h_test.go":                             "ea3a1a19866c7ac1e2afaa52154cd733939e7e0df10c5fd264c71683f2872a04",
 	"internal/corpusrunner/u19_execution_test.go":      "ffff7e006a8c7883dd3a3891269e709d721b195125d197a98cc497caa73142f7",
 	"cmd/pql/u18_release_fixture_test.go":              "20fcffb9cb4126b806121627358f4fc8ef474dbb4ddcc6f85a63de4c17794279",
@@ -158,7 +159,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/collectionkit/subject_test.go":   "6c34b3108786357da0882f892ad2f2ff9f9443cac18b343cb171abb6760ef5c5",
 	"internal/corpusrunner/controls_test.go":   "6fcfde2f00f9aef40cee4709308745b9b43878697facdfc8d9b7d56b00c7d16f",
 	"internal/corpusrunner/fakeclaude_test.go": "7963576f9ca0393d9020400c71ffba87862e2f0122c01b87ee7e38e011a5f6c1",
-	"internal/docrefs/ledger_test.go":          "5d83ba63609737fb5df06001145719a6f06a70a05e31a940a47830f5e7fbbd77",
+	"internal/docrefs/ledger_test.go":          "5ae87f0ed99b584a8d5d7b303f400d7ed059cac7b900e8ba76b7b41c9be6da86",
 	"internal/formtest/form_test.go":           "718308147317d1a80a64af94b613ea0e765757e8ad4ba6630dc5356b8e87b571",
 	"internal/importguard/gate_test.go":        "e05b7380244ff681268ff64d0a0d35b127144c0a7c23cd01d32d80ccf439920e",
 	"internal/importguard/importguard_test.go": "b2c69be4704470e2267a32c8bb3ee53b8cab196fe8fbd923ab24fa69a6327063",

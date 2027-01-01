@@ -1,8 +1,0 @@
-# Deliberate legacy-kit references: sealed verification and migration history.
-check.sh
-scripts/migrate-collection-1.1.py
-scripts/test_migrate_collection.py
-scripts/migrate-promotion-fixtures.py
-
-# Named historical citation exceptions; this file reads no removed folder.
-internal/docrefs/rootdocs_test.go

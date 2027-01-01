@@ -82,7 +82,6 @@ no collector output is used to calculate the expected outcome.
 | draft numeric precondition | QA6 | `test_computations_preconditions_and_captures`, `test_qa6_limit_precondition_exit_codes_and_qe8` |
 | gate failed variants, per-run marker, precondition before failed invocation | retired QH6/QO3 | QE13, QT8 and isolation §5; healthy §2 order covered by `test_locality_priority_and_placeholders` and `test_runbook_remote_missing_and_earlier_failure` |
 
-The sealed `KIT.sha256` integrity controls remain until their folders are removed:
+The `KIT.sha256` integrity controls exercise temporary current-kit copies:
 `check-draft.py`'s collection and judge sealed controls; `test_collection_gate.py`'s
-`test_sealed_integrity`, `test_older_kit_integrity`,
-`test_legacy_kit_skips_active_paths` and `test_every_sealed_kit_is_verified`.
+`test_sealed_integrity` and `test_sealed_kit_function_integrity`.

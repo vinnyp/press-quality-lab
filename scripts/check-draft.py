@@ -50,16 +50,6 @@ with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
         print("active integrity passed; steering runner runs in the cases step")
     else:
         judge = shlex.quote(str(scripts.parent / "bin/pql")) + " judge"
-        if not draft:
-            contract = json.loads((active / "schema/judge-output.schema.json").read_text())
-            current_contract = json.loads((scripts.parent / "docs/specs/judge/schema/judge-output.schema.json").read_text())
-            if contract['properties']['rulebook_version'] != current_contract['properties']['rulebook_version']:
-                # A sealed predecessor owns its old output contract. Freeze its
-                # published replies for runner controls; the active kit's cases
-                # are separately evaluated against the actual current judge.
-                replies = Path(temporary) / "replies.json"
-                fixture_judge.freeze(active / "cases", replies)
-                judge = shlex.join([sys.executable, "-I", "-B", str(scripts / "fixture_judge.py"), str(replies)])
         runner_args = ["--draft"] if draft else ["--cases", "cases", "--judge", judge]
         result = subprocess.run(["uv", "run", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "runner.py", *runner_args], cwd=active if draft else root,
                                 env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=900, check=False)
@@ -198,7 +188,12 @@ judge_checks = judge_checks[:judge_checks.index("\n}\n") + 3] + "check_sealed_ki
 for mutation, message in (("unchanged", ""), ("pipe", "unlisted file: schema/pipe"), ("empty directory", "unlisted file: cases/empty-control"), ("listed symlink", "not regular: CASES.md")):
     with tempfile.TemporaryDirectory(prefix="pql-judge-sealed-controls-") as temporary:
         root = Path(temporary) / "kit"
-        shutil.copytree(source.parent / "judge-1.0", root, symlinks=True)
+        subprocess.run(["bash", "-eu", "-c", 'source "$1"; kit_state "$2" "$3"',
+                        "judge-control", str(scripts / "kit-state.sh"),
+                        str(source.parent / "judge"), temporary], check=True)
+        # kit_state may return the sealed source; controls always mutate a copy.
+        if not root.exists():
+            shutil.copytree(source.parent / "judge", root, symlinks=True)
         if mutation == "pipe":
             os.mkfifo(root / "schema/pipe")
         elif mutation == "empty directory":
@@ -372,10 +367,7 @@ with tempfile.TemporaryDirectory(prefix="pql-export-controls-") as temporary:
     offline_count = len(list(scratch_cases.glob('*/case.json')))
     excluded_ids = []
     for mode in ('live', 'replay'):
-        # The exporter is under test, so live and replay cases come from the
-        # active kit even when this run checks an older kit with none.
-        live_kit = scripts.parent / (scripts / 'current-kitpath.txt').read_text().strip()
-        path = next(p for p in sorted((live_kit / 'cases').glob('*/case.json')) if json.loads(p.read_text())['input'].get('mode') == mode)
+        path = next(p for p in sorted((source / 'cases').glob('*/case.json')) if json.loads(p.read_text())['input'].get('mode') == mode)
         shutil.copytree(path.parent, scratch_cases / path.parent.name, symlinks=True)
         excluded_ids.append(json.loads(path.read_text())['id'])
         preimages = scratch_cases / path.parent.name / 'preimages.json'

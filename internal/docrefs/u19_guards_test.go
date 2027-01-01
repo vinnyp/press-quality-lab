@@ -125,7 +125,7 @@ func TestU19CheckOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(data)
-	for _, step := range []string{"kit", "collection-schemas", "recording-tests", "export"} {
+	for _, step := range []string{"current-judge-kit", "collection-schemas", "recording-tests", "export"} {
 		if !strings.Contains(text, "step "+step+" ") || strings.Index(text, "step rule-growth ") < strings.Index(text, "step "+step+" ") {
 			t.Errorf("rule growth precedes %s", step)
 		}
@@ -180,7 +180,7 @@ func recordingProblems(tree fs.FS, names []string, floor int) []string {
 		return []string{"email pattern invalid"}
 	}
 	for _, name := range names {
-		if strings.HasPrefix(name, "docs/specs/conformance-collection-1.2/examples/") || strings.HasPrefix(name, "docs/specs/conformance-collection-1.3/examples/") || strings.HasPrefix(name, "docs/specs/conformance-collection-1.4/examples/") || strings.HasPrefix(name, "docs/specs/conformance-collection-1.5/examples/") || strings.HasPrefix(name, "docs/specs/conformance/examples/") {
+		if strings.HasPrefix(name, "docs/specs/conformance/examples/") {
 			continue
 		}
 		data, err := fs.ReadFile(tree, name)

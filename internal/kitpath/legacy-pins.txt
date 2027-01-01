@@ -1,4 +1,0 @@
-# This file stays, empty, after the last pin is removed.
-
-# Named historical citation exceptions; this file reads no removed folder.
-internal/docrefs/rootdocs_test.go

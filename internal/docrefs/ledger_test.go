@@ -117,29 +117,6 @@ func evidenceOnly(source string) bool {
 	return false
 }
 
-// GR15: derive the not-cited list from the sealed text. These additional
-// ids come from the process/profile/system-version limits in Not expressible.
-var gr15Additional = []string{"QH11", "QH13", "QH18", "QH23"}
-
-func gr15Rules(cases string) map[string]bool {
-	out := map[string]bool{}
-	parts := strings.SplitN(cases, "and the cases do not cite them:", 2)
-	if len(parts) == 2 {
-		for _, line := range strings.Split(strings.TrimSpace(parts[1]), "\n") {
-			if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
-				break
-			}
-			for _, m := range regexp.MustCompile(`^- (Q[A-Z]+[0-9]+):`).FindAllStringSubmatch(line, -1) {
-				out[m[1]] = true
-			}
-		}
-	}
-	for _, id := range gr15Additional {
-		out[id] = true
-	}
-	return out
-}
-
 func listEntries(data string) map[string]bool {
 	out := map[string]bool{}
 	for _, line := range strings.Split(data, "\n") {
@@ -355,16 +332,8 @@ func proofExists(root, cases, id string, p ruleProof) bool {
 }
 
 func ledgerProblems(root, cases string, rules map[string]bool, mapping map[string][]ruleProof, pending map[string]bool) []string {
-	return ledgerProblemsWithPolicy(root, cases, rules, mapping, pending, false)
-}
-
-// portable applies only to the current collection; sealed evidence policy stays intact.
-func ledgerProblemsWithPolicy(root, cases string, rules map[string]bool, mapping map[string][]ruleProof, pending map[string]bool, portable bool) []string {
 	var problems []string
-	gr15 := gr15Rules(cases)
-	if portable {
-		gr15 = currentEvidenceRules(cases)
-	}
+	gr15 := currentEvidenceRules(cases)
 	for id := range rules {
 		proofs := mapping[id]
 		if len(proofs) == 0 && !pending[id] {
@@ -374,10 +343,7 @@ func ledgerProblemsWithPolicy(root, cases string, rules map[string]bool, mapping
 			problems = append(problems, id+": mapped and listed")
 		}
 		if gr15[id] && !pending[id] {
-			kind := "macos_evidence"
-			if portable {
-				kind = "test"
-			}
+			kind := "test"
 			evidence := false
 			for _, p := range proofs {
 				evidence = evidence || (p.Kind == kind && proofExists(root, cases, id, p))
@@ -477,7 +443,7 @@ func TestRuleLedger(t *testing.T) {
 	if len(pending)+len(ledger.Rules) != len(rules) {
 		t.Fatal("ledger must account for every active rule")
 	}
-	if ps := ledgerProblemsWithPolicy(root, string(cases), rules, ledger.Rules, pending, true); len(ps) != 0 {
+	if ps := ledgerProblems(root, string(cases), rules, ledger.Rules, pending); len(ps) != 0 {
 		t.Fatalf("%v", ps)
 	}
 }
@@ -530,7 +496,7 @@ func TestLedgerControls(t *testing.T) {
 		{"removed_mapping", "QS1", nil, nil, []string{"QS1: neither mapped nor listed"}},
 		{"both", "QS1", []ruleProof{proof}, map[string]bool{"QS1": true}, []string{"QS1: mapped and listed"}},
 		{"unknown", "QS1", nil, map[string]bool{"QS1": true, "QZ99": true}, []string{"QZ99: unknown listed rule"}},
-		{"gr15_limit", "QH13", []ruleProof{{Kind: "limit", Section: "Not expressible as a case", Route: "- QH13: starts no process"}}, nil, []string{"QH13: macos_evidence required"}},
+		{"gr15_limit", "QH13", []ruleProof{{Kind: "limit", Section: "Not expressible as a case", Route: "- QH13: starts no process"}}, nil, []string{"QH13: test required"}},
 		{"route_not_line", "QS1", []ruleProof{{Kind: "limit", Section: "Not expressible as a case", Route: "QS1: valid"}}, nil, []string{"QS1: invalid proof"}},
 		{"stated_limit", "QS1", []ruleProof{{Kind: "limit", Section: "Stated limits", Route: "- QS1: stated"}}, nil, []string{"QS1: invalid proof"}},
 		{"route_other_rule", "QS1", []ruleProof{{Kind: "limit", Section: "Not expressible as a case", Route: "- QH13: starts no process"}}, nil, []string{"QS1: invalid proof"}},
@@ -541,7 +507,6 @@ func TestLedgerControls(t *testing.T) {
 		{"subtest", "QS1", []ruleProof{{Kind: "test", File: "subtest_test.go", Function: proof.Function}}, nil, nil},
 		{"scripted_test", "QS1", []ruleProof{{Kind: "test", File: "scripted_test.go", Function: proof.Function}}, nil, nil},
 
-		{"valid_evidence", "QH13", []ruleProof{{Kind: "macos_evidence", File: "evidence_test.go", Function: proof.Function}}, nil, nil},
 		{"valid_limit", "QS1", []ruleProof{{Kind: "limit", Section: "Not expressible as a case", Route: "- QS1: valid"}}, nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -614,16 +579,6 @@ func TestRuleExtractionControls(t *testing.T) {
 			}
 		} else if err == nil || err.Error() != "rule definition extraction differs from bold ids" {
 			t.Fatal(err)
-		}
-	}
-}
-
-func TestGR15ListBoundary(t *testing.T) {
-	for _, boundary := range []string{"\n\n", "\n## Next\n"} {
-		got := gr15Rules("and the cases do not cite them:\n\n- QE18: first" + boundary + "- QH2: second\n")
-		want := map[string]bool{"QE18": true, "QH11": true, "QH13": true, "QH18": true, "QH23": true}
-		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("got %v want %v", got, want)
 		}
 	}
 }
@@ -790,7 +745,7 @@ func TestSteeringLedgerRules(t *testing.T) {
 	}
 }
 
-// QH12 QH13 QH23: portable current proofs do not relax the sealed evidence policy.
+// QH12 QH13 QH23: current portable proofs are required.
 func TestCurrentPortableProofPolicy(t *testing.T) {
 	root := t.TempDir()
 	for _, id := range []string{"QH12", "QH13", "QH23"} {
@@ -801,13 +756,10 @@ func TestCurrentPortableProofPolicy(t *testing.T) {
 		cases := "and the cases do not cite them:\n\n- " + id + ": rule\n\n## Not expressible as a case\n- " + id + ": rule\n"
 		rules := map[string]bool{id: true}
 		mapping := map[string][]ruleProof{id: {{Kind: "test", File: "proof_test.go", Function: "TestProof"}}}
-		if got := ledgerProblemsWithPolicy(root, cases, rules, mapping, nil, true); len(got) != 0 {
+		if got := ledgerProblems(root, cases, rules, mapping, nil); len(got) != 0 {
 			t.Fatal(got)
 		}
-		if got := ledgerProblems(root, cases, rules, mapping, nil); !reflect.DeepEqual(got, []string{id + ": macos_evidence required"}) {
-			t.Fatal(got)
-		}
-		if got := ledgerProblemsWithPolicy(root, cases, rules, nil, nil, true); !reflect.DeepEqual(got, []string{id + ": neither mapped nor listed", id + ": test required"}) {
+		if got := ledgerProblems(root, cases, rules, nil, nil); !reflect.DeepEqual(got, []string{id + ": neither mapped nor listed", id + ": test required"}) {
 			t.Fatal(got)
 		}
 	}

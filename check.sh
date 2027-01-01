@@ -22,7 +22,7 @@ run_step() {
    build|collection-state|uv-deps) ;; # Shared prerequisites for kits and corpus.
    corpus-records) [[ "$PART" == all || "$PART" == corpus* ]] || return 0 ;;
    collection-validation) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 || "$PART" == kits-3 ]] || return 0 ;;
-   kit|judge-cases|current-judge-controls|current-judge-kit|current-conformance-kit|current-steering-kit|collection-legacy-kit-*|approved-tests) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
+   judge-cases|current-judge-controls|current-judge-kit|current-conformance-kit|current-steering-kit|approved-tests) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-1 ]] || return 0 ;;
    *) [[ "$PART" == all || "$PART" == kits || "$PART" == kits-2 ]] || return 0 ;;
  esac
  if [[ "$LIST_STEPS" == 1 && "$name" == collection-validation ]]; then
@@ -88,12 +88,6 @@ PY
 )
 }
 
-check_kit() {
-step kit 'verify sealed kit'
-need shasum
-need python3
-check_sealed_kit docs/specs/judge-1.0
-}
 
 check_current_judge_controls() {
 step current-judge-controls "test current judge check controls"
@@ -140,13 +134,6 @@ need python3
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-current-judge.py "$ROOT/docs/specs/steering"
 }
 
-# Preserve sealed predecessors independently of the active kits.
-check_legacy_kit() {
- local kit="$1"
- if [[ "$kit" == "$BASELINE_SCHEMA_KIT" || "$kit" == "$STEERING_SCHEMA_KIT" ]]; then return 0; fi
- step collection-legacy-kit-"${kit##*/}" "verify sealed kit $kit"
- check_sealed_kit "$kit"
-}
 
 check_collection_state() {
 step collection-state 'prepare active collection kits'
@@ -298,6 +285,7 @@ PQL_REQUIRE_RECORDING_SCHEMA=1 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=loc
 check_collection_gate_tests() {
 step collection-gate-tests 'test collection gate controls'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_history.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_case_twins.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_case_ids.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-twins.py
@@ -428,16 +416,8 @@ run_step gate check_gate
 run_step build check_build
 run_step uv-deps check_uv_deps
 run_step current-judge-controls check_current_judge_controls
-run_step kit check_kit
 run_step judge-cases check_judge_cases
 run_step current-judge-kit check_current_judge_kit
-run_step collection-legacy-kit-1.0 check_legacy_kit docs/specs/conformance-collection-1.0
-run_step collection-legacy-kit-1.1 check_legacy_kit docs/specs/conformance-collection-1.1
-run_step collection-legacy-kit-1.2 check_legacy_kit docs/specs/conformance-collection-1.2
-for legacy_kit in docs/specs/conformance-collection-1.3 docs/specs/conformance-collection-1.4 docs/specs/conformance-collection-1.5 docs/specs/steering-collection-1.0 docs/specs/steering-collection-1.1 docs/specs/steering-collection-1.2; do
- if [[ "$legacy_kit" == "$BASELINE_SCHEMA_KIT" || "$legacy_kit" == "$STEERING_SCHEMA_KIT" ]]; then continue; fi
- run_step collection-legacy-kit-"${legacy_kit##*/}" check_legacy_kit "$legacy_kit"
-done
 run_step current-conformance-kit check_current_conformance_kit
 run_step current-steering-kit check_current_steering_kit
 run_step collection-state check_collection_state
