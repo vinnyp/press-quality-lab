@@ -1,6 +1,6 @@
 # Conformance collection 2.0: what differs from 1.5
 
-Version 1.5 is the sealed folder `docs/specs/conformance-collection-1.5/`. This folder holds the current text. Its rules are 1.5's, except for those below. This file binds nothing.
+Version 1.5 is sealed and is in git's history (`docs/specs/history.md`). This folder holds the current text. Its rules are 1.5's, except for those below. This file binds nothing.
 
 **Why there is a new version.** An offline grade no longer runs under a macOS confinement, so no macOS release has to be certified and offline grades run on Linux too. What the confinement prevented is now stated by the author, watched after the fact, or named as a limit. Offline baselines do not carry over, which is why the major number changes. Live and replay grades keep their rules and verdicts.
 

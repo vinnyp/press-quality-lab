@@ -1,6 +1,6 @@
 # Judge 1.1: what differs from 1.0
 
-Version 1.0 is the sealed folder `docs/specs/judge-1.0/`. This folder holds the current text. Its rules are 1.0's, except for the ones below. A request that uses neither new field, and whose baseline entries were all made under 1.0, gets the output 1.0 gives, apart from the version strings, which include the one on each new baseline entry.
+Version 1.0 is sealed and is in git's history (`docs/specs/history.md`). This folder holds the current text. Its rules are 1.0's, except for the ones below. A request that uses neither new field, and whose baseline entries were all made under 1.0, gets the output 1.0 gives, apart from the version strings, which include the one on each new baseline entry.
 
 **Why there is a new version.** An offline grade no longer runs a command whose author says it can change data in a remote service. Under 1.0 a check that needs such a command could only be Unobserved, and its dimension then blocks a green run. A tool with a remote delete could never pass. Version 1.1 gives such a check a result of its own, which is never green and does not by itself block the run.
 

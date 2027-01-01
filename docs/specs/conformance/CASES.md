@@ -2,8 +2,7 @@
 
 All 315 offline cases run from this folder. Every offline case is selected
 from its case directory; there is no historical routing manifest.
-The 34 new 2.0 cases below have no historical input to match. The sealed
-folder is retained only for old code and fixture tests until U15 and U16.
+The 34 new 2.0 cases below have no historical input to match.
 `check.sh` runs current judge inputs through this folder's `runner.py` and the
 built judge, validates their schemas and exports their inputs. The real-case
 job runs the released engine and checks its calls against the recordings.

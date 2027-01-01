@@ -5,21 +5,20 @@ A measurement engine for agent-facing command-line tools, written in Go. The REA
 ## Where things are
 
 - `docs/plans/`: plans. Start with `docs/plans/2026-11-21-engine-plan.md`: the goal, the milestone, the phases and what is not yet specified.
-- `docs/specs/`: specifications. `docs/specs/judge-1.0/` is the judge specification, version 1.0.
-- `docs/specs/judge/`, `docs/specs/conformance/` and `docs/specs/steering/` are the current specifications (judge 1.1, conformance collection 2.0, steering 1.3). The engine is built against them. They are edited in place through pull requests, and each folder's change list (such as `docs/specs/conformance/CHANGES.md`) says what differs from the last sealed version. `docs/specs/approved.json` lists the sets of rules the owner has approved; it is empty, and every result says so.
+- `docs/specs/`: the specifications. `docs/specs/judge/`, `docs/specs/conformance/` and `docs/specs/steering/` are the current ones (judge 1.1, conformance collection 2.0, steering 1.3), and the engine is built against them. They are edited in place through pull requests, and each folder's change list (such as `docs/specs/conformance/CHANGES.md`) says what differs from the last sealed version. `docs/specs/approved.json` lists the sets of rules the owner has approved; it is empty, and every result says so. `docs/specs/history.md` says where each earlier, sealed version is in git's history.
 - `docs/requirements.md`: the requirements (R1 to R175) and acceptance examples (AE1 to AE107) that the specifications cite. Their numbers and wording do not change, and actors A1 to A4 and flows F1 to F5 keep their ids.
 - The engine's command is `pql`, under `cmd/pql`; the plan's §4 gives the intended package layout.
-- Live and replay grading (collection specification 1.2, `docs/specs/conformance-collection-1.2/live-and-replay.md`; plan `docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`) added `cmd/pql-relay`, the companion executable that carries every API exchange, and these packages under `internal/`:
+- Live and replay grading (`docs/specs/conformance/live-and-replay.md`; plan `docs/plans/2026-12-02-1200-feat-live-and-replay-grading-plan.md`) added `cmd/pql-relay`, the companion executable that carries every API exchange, and these packages under `internal/`:
   - `internal/relay`: the bounded upstream transport; `internal/relaywire`: the pipe protocol between `pql` and `pql-relay`;
   - `internal/recording`: recording sets and their content digests; `internal/livecapture`: what a live grade learns to mask, and capture of its exchanges;
   - `internal/livemask` and `internal/credentialtext`: masking and the forms a credential value is searched in, in memory;
   - `internal/unconfined`: starting approved subjects with no confinement, in every mode; `internal/ruleset`: which rules a build holds and whether they are approved; `internal/mcp`: the stream boundary for MCP server exchanges;
   - `internal/fakeapi`: fixture-driven upstreams for synthetic live tests; `internal/livesubjecttest`: drives the synthetic live subject, `testdata/live-subject`, from the gate.
-- Steering grades (steering collection specification 1.0, `docs/specs/steering-collection-1.0/`, paired with conformance collection 1.3, `docs/specs/conformance-collection-1.3/`; plan `docs/plans/2026-12-11-1225-feat-steering-collection-spec-plan.md`) added these packages under `internal/`. Both kits are sealed. The live driver for Claude Code is in `cmd/pql/steering_claude.go`, `cmd/pql/steering_trial.go` and `cmd/pql/steering_agent.go`, with the stream, isolation and launch rules in `internal/steering` and the copy of the installed Claude Code in `internal/throwaway`; phase 7 added no package. The user guide is `docs/steering.md`:
+- Steering grades (`docs/specs/steering/`, which pairs with `docs/specs/conformance/`; plan `docs/plans/2026-12-11-1225-feat-steering-collection-spec-plan.md`) added these packages under `internal/`. The live driver for Claude Code is in `cmd/pql/steering_claude.go`, `cmd/pql/steering_trial.go` and `cmd/pql/steering_agent.go`, with the stream, isolation and launch rules in `internal/steering` and the copy of the installed Claude Code in `internal/throwaway`; phase 7 added no package. The user guide is `docs/steering.md`:
   - `internal/steering`: conditions, pool counts, scheduling and judge input, with no I/O; `internal/agent`: the observations an agent under test returns;
   - `internal/gateway`: the parent-side listener and launch handshake for the MCP gateway; `internal/gatewaywire`: the helper's hello and length-prefixed messages;
-- Collection 1.4 (`docs/specs/conformance-collection-1.4/`) and steering 1.1 (`docs/specs/steering-collection-1.1/`; plans `docs/plans/2026-12-23-1300-feat-conformance-collection-1-4-plan.md` and `docs/plans/2026-12-24-conformance-1.4-change-list.md`) are sealed, and they pair. They add three offline probes on bad input (QP15 to QP19), the delete-refusal check (QP20, QP21), row counting (QP22, QP23) and the declarations `probe_opt_outs`, `refusal` and `rows` (QS6, QS13) of a version 1.3 subject file. In live and replay they add the tool declaration `destructive` and the entry declaration `must_not_run` (QL12), the hint check (QL66) and the exclusion and its gap (QL67, QL68).
-- Collection 1.5 (`docs/specs/conformance-collection-1.5/`) and steering 1.2 (`docs/specs/steering-collection-1.2/`; plan `docs/plans/2026-12-25-2223-feat-conformance-collection-1-5-plan.md`, change list `docs/plans/2026-12-26-conformance-1.5-change-list.md`) are sealed, and they pair. They are the last sealed versions. They add no check. They add the declarations `preview`, `stdin`, `single_record`, `item`, a `store` description and a reason for each description (QS6, QS7, QS13) of a version 1.4 subject file, masks that keep a JSON body valid (QL69) and the replay guard for older recordings (QL70). They also changed the subject profile (QH15), so earlier promotions no longer counted under those sealed rules (QR2).
+- The offline probes on bad input (QP15 to QP19), the delete-refusal check (QP20, QP21), row counting (QP22, QP23) and their declarations `probe_opt_outs`, `refusal` and `rows` (QS6, QS13) came with collection 1.4, as did the live and replay declarations `destructive` and `must_not_run` (QL12), the hint check (QL66) and the exclusion and its gap (QL67, QL68). Plans: `docs/plans/2026-12-23-1300-feat-conformance-collection-1-4-plan.md` and `docs/plans/2026-12-24-conformance-1.4-change-list.md`.
+- The declarations `preview`, `stdin`, `single_record`, `item`, a `store` description and a reason for each description (QS6, QS7, QS13), masks that keep a JSON body valid (QL69) and the replay guard for older recordings (QL70) came with collection 1.5. Plan: `docs/plans/2026-12-25-2223-feat-conformance-collection-1-5-plan.md`; change list: `docs/plans/2026-12-26-conformance-1.5-change-list.md`.
 - `docs/live-grading.md`: the user guide to live and replay grades. `docs/steering.md`: the user guide to steering grades. `docs/offline-checks.md`: the user guide to offline grades. `docs/release-notes.md`: what changed for users, how to upgrade and how to go back.
 - An offline grade runs the subject with the user's own privileges, after an approval, in throwaway homes set by environment only.
 - `docs/solutions/`: documented solutions to past problems (bugs, best practices, workflow patterns), organized by category with YAML frontmatter (`module`, `tags`, `problem_type`).
@@ -30,8 +29,8 @@ A measurement engine for agent-facing command-line tools, written in Go. The REA
 ## Specifications are the authority
 
 - Build from the specification's text, for every input its schemas allow. The cases are examples of the rules, not the rules.
-- A sealed specification folder is never edited. Its digest file lists every file in it. A rule that needs changing gets a new version in a new folder, ratified by the owner.
-- Editorial corrections and notes on a sealed specification go in its dated errata note beside the folder (`docs/specs/judge-1.0-errata.md` for version 1.0), never in the folder.
+- A specification changes only through a pull request that changes its folder, its cases and its change list together. Nobody but the owner approves a set of rules, and `docs/specs/approved.json` records it. The earlier sealed versions are in git's history and are never changed.
+- The errata notes of the sealed versions (such as `docs/specs/judge-1.0-errata.md`) still bind where the current text says so. Read them with the text before you call a reading two-way.
 - If the rulebook, the contract and the schemas disagree on some input, or the text can honestly be read two ways, stop and report the input and both readings. Do not pick one quietly and do not work around it in the engine.
 - The judge decides every verdict. Code that collects evidence reports what it saw for one check or one trial and nothing above that: no requiredness, no rollups, no comparison, no verdict.
 
@@ -93,11 +92,7 @@ GOBIN="$HOME/.gate-tools/go/bin" go install github.com/kisielk/errcheck@v1.30.0
 GOBIN="$HOME/.gate-tools/go/bin" go install github.com/nishanths/exhaustive/cmd/exhaustive@v0.17.1
 ```
 
-The sealed specification digest must keep verifying:
-
-    cd docs/specs/judge-1.0 && shasum -a 256 -c KIT.sha256
-
-Run Python there with `PYTHONDONTWRITEBYTECODE=1`; a stray file makes the case runner refuse to start.
+Run Python in a specification folder with `PYTHONDONTWRITEBYTECODE=1`; a stray file makes the case runner refuse to start.
 
 ## Tests
 

@@ -6,55 +6,35 @@
 
 ### Sealed specification
 
-A versioned specification whose folder is frozen: a digest file lists every file in it, and the folder is never edited again.
+An earlier version of a specification, frozen with a digest file that lists every file in it. Ten were sealed. They are in git's history, and `docs/specs/history.md` says where.
 
-A rule that needs changing gets a new version in a new folder, ratified by the owner. Its clauses carry ids that other documents cite, and they are the authority for the code and for review; a summary of a clause elsewhere never replaces the clause itself.
+The current specifications are not sealed: each is one folder, edited in place, and its change list says what differs from the last sealed version. Their clauses carry ids that other documents cite, and they are the authority for the code and for review; a summary of a clause elsewhere never replaces the clause itself.
 
 ### Errata note
 
-The dated note kept beside a sealed specification's folder, holding editorial corrections and the owner's readings of that version without editing the folder.
+The dated note on a sealed version, holding editorial corrections and the owner's readings of it. A ruling in one still binds where the current text says so.
 
 ### Kit oracle
 
-Code shipped inside a sealed specification's folder that computes each case's expected result from the specification's text, independently of the engine. Every case is compared against it.
+Code shipped inside a specification's folder that computes each case's expected result from the specification's text, independently of the engine. Every case is compared against it.
 
 It explains the rules and does not bind: where it and a binding clause differ, the clause is right and the difference is a kit defect to report. Before a reading is called two-way, the whole binding text on the input is read and checked against what the oracle computes for it.
 
 ### Findings note
 
-The public note kept beside a sealed specification's folder, recording where that version gives a wrong or unreachable verdict for a real subject, or leaves a natural subject file or computation without a diagnosis. It describes each subject trait generically and never names the subject. Unlike an errata note, it changes nothing; a verdict-changing finding is fixed only by a new version.
+The public note on a sealed version, recording where that version gives a wrong or unreachable verdict for a real subject, or leaves a natural subject file or computation without a diagnosis. It describes each subject trait generically and never names the subject. Unlike an errata note, it changes nothing; a verdict-changing finding is fixed only by changing the specification.
 
 ### Judge
 
-The part of the engine that decides every verdict, by the rules of its own sealed specification.
+The part of the engine that decides every verdict, by the rules of its own specification, `docs/specs/judge/`.
 
 The project's rule, quoted in full: "The judge decides every verdict. Code that collects evidence reports what it saw for one check or one trial and nothing above that: no requiredness, no rollups, no comparison, no verdict." `AGENTS.md` and `CODING_STANDARDS.md` hold the same rule; change every copy together.
-
-### Standing
-
-These terms belong to the earlier confined grades. Grades under collection 2.0 or later record no named or flagged standing. Under the earlier rules, a release was named when an active promotion matched the binary's version and profiles; otherwise it was flagged (QR2). Standing changed no verdict. Defined by collection specification 1.1, `docs/specs/conformance-collection-1.1/release-gate.md` QR1 to QR8.
-
-### Named list
-
-The removed append-only list of promotions and withdrawals. Earlier builds compiled it into `pql`. Defined by `docs/specs/conformance-collection-1.1/release-gate.md` QR6 and QR7.
-
-### Promotion
-
-An earlier certification record: one appended line on the named list, with an evidence log. It recorded a passing run of the published confinement suite on one macOS release. A later appended line could withdraw it. The repository no longer accepts promotions or runs a promotion check.
-
-### Published confinement suite
-
-The earlier tests listed in `docs/specs/conformance-collection-1.1/suite/manifest.json`, run by `pql-suite` from a clean checkout. A passing run wrote the evidence log and entry for a promotion (QR9 to QR11).
 
 ### Private half
 
 The part of a collection specification's corpus that stays outside every repository and is never published: private cases in the public case format, and a catalogue of collection mistakes that are seeded into a build and that the build's own tests must catch. A separate scoring party runs it against a build and reports counts only, so it catches code that fits the public cases without following the rules, and tests too weak to notice a mistake.
 
 ## Checks
-
-### Witness
-
-A small program the former confinement evidence ran to observe the sandbox's decision on one operation. It prints an attempt line, then performs exactly the operation a clause names, and its output and end show whether the sandbox let it return or killed it. A refused-operation witness pairs with a control that shows the same call returns when nothing refuses it.
 
 ### Coverage floor
 
@@ -66,7 +46,7 @@ The repaired counterpart of a corpus case whose verdict is not measured: the sam
 
 ### Spec-caused verdict
 
-A verdict that is wrong or unreachable for a real subject while the engine follows the sealed text faithfully. It is recorded as a finding, never worked around in the engine, and is not an engine bug.
+A verdict that is wrong or unreachable for a real subject while the engine follows the specification's text faithfully. It is recorded as a finding, never worked around in the engine, and is not an engine bug.
 
 ### Supplemental check
 
@@ -74,7 +54,7 @@ An authored check on a dimension that only a generated probe can credit, such as
 
 ### Refusal check
 
-The offline check that a `destructive` command changes nothing without its confirmation: it refuses, or, from collection 1.5, it only shows a preview. A preview holds only when the confirmed call is seen to remove or change data; a kill is not enough. It runs the declared call without the confirmation, a call with a made-up flag, and the declared call with the confirmation, with the user's privileges and with no offline setting, and holds when the first prints the declared refusal text and changes nothing, and the confirmed call is seen to act. It never runs in a live or replay grade, and it is red when the unconfirmed call changed something or crashed. Defined by collection specification 1.4 and extended by 1.5, `docs/specs/conformance-collection-1.5/collection-rules.md` QP20 and QP21. The user guide is `docs/offline-checks.md`.
+The offline check that a `destructive` command changes nothing without its confirmation: it refuses, or it only shows a preview. A preview holds only when the confirmed call is seen to remove or change data; a kill is not enough. It runs the declared call without the confirmation, a call with a made-up flag, and the declared call with the confirmation, with the user's privileges and with no offline setting, and holds when the first prints the declared refusal text and changes nothing, and the confirmed call is seen to act. It never runs in a live or replay grade, and it is red when the unconfirmed call changed something or crashed. Defined by `docs/specs/conformance/collection-rules.md` QP20 and QP21. The user guide is `docs/offline-checks.md`.
 
 ### Read-back
 
@@ -104,21 +84,21 @@ Whether the owner has approved the set of rules a build holds. The set is identi
 
 ### Live grade
 
-An opt-in grade that runs the subject unconfined against its real API, in a fresh home set by environment only. Every API exchange the subject makes through its base URL passes through an engine relay, which records it with secrets masked and classes it (answered, remote-failed, remote-refused, injected, foreign, unmatched). Expected values come from what the API actually returned, and a remote failure or refusal makes a check not-measured, never red; a failure followed by the subject's own answered retry does not. It needs the owner's approval of its stated call count and cost first. Defined by collection specification 1.2, `docs/specs/conformance-collection-1.2/live-and-replay.md` QL1 to QL53 and QL58 to QL60. The user guide is `docs/live-grading.md`.
+An opt-in grade that runs the subject unconfined against its real API, in a fresh home set by environment only. Every API exchange the subject makes through its base URL passes through an engine relay, which records it with secrets masked and classes it (answered, remote-failed, remote-refused, injected, foreign, unmatched). Expected values come from what the API actually returned, and a remote failure or refusal makes a check not-measured, never red; a failure followed by the subject's own answered retry does not. It needs the owner's approval of its stated call count and cost first. Defined by `docs/specs/conformance/live-and-replay.md` QL1 to QL53 and QL58 to QL60. The user guide is `docs/live-grading.md`.
 
 ### Replay grade
 
-A grade that runs the current checks against a live grade's recording set, matched by invocation, with a canary key and no calls to the real API. It is free and repeatable, keeps its own baseline tied to one recording set, and a request the recording does not hold makes its check not-measured. It cannot show how the API behaves today. Defined by `docs/specs/conformance-collection-1.2/live-and-replay.md` QL54 to QL57; see `docs/live-grading.md`.
+A grade that runs the current checks against a live grade's recording set, matched by invocation, with a canary key and no calls to the real API. It is free and repeatable, keeps its own baseline tied to one recording set, and a request the recording does not hold makes its check not-measured. It cannot show how the API behaves today. Defined by `docs/specs/conformance/live-and-replay.md` QL54 to QL57; see `docs/live-grading.md`.
 
 ### Recording set
 
-The masked, classed exchanges one complete live grade recorded, with that grade's outcomes. A replay grade reads exactly one. Recordings of a real subject stay outside the repository. Defined by `docs/specs/conformance-collection-1.2/live-and-replay.md` QL24, QL25 and QL55; see `docs/live-grading.md`.
+The masked, classed exchanges one complete live grade recorded, with that grade's outcomes. A replay grade reads exactly one. Recordings of a real subject stay outside the repository. Defined by `docs/specs/conformance/live-and-replay.md` QL24, QL25 and QL55; see `docs/live-grading.md`.
 
 ## Steering
 
 ### Steering trial
 
-One authored prompt sent once to the agent under test. Its outcome, `held` or `not_held`, is decided by its tool calls alone: the first relevant call must be to an acceptable tool and no call may be to a forbidden one (judge specification 1.0, `docs/specs/judge-1.0/rulebook.md` §9; steering 1.0 LS27, LS28). Trials run one at a time, and a trial begins when its prompt-sent mark is stored (LS13, LS32).
+One authored prompt sent once to the agent under test. Its outcome, `held` or `not_held`, is decided by its tool calls alone: the first relevant call must be to an acceptable tool and no call may be to a forbidden one (`docs/specs/judge/rulebook.md` §9; LS27, LS28). Trials run one at a time, and a trial begins when its prompt-sent mark is stored (LS13, LS32).
 
 ### Steering gateway
 
@@ -134,4 +114,4 @@ The digest that fixes what a steering prompt check measures: the served tool lis
 
 ### Live-safe tool
 
-An MCP tool the subject file marks safe to run live in a **steering trial**, with the agent choosing its arguments; write tools may be marked. A call to any other tool is refused but still counts as called. It is separate from collection 1.2's `remote_safe`, which certifies a writer only with a fixed argument.
+An MCP tool the subject file marks safe to run live in a **steering trial**, with the agent choosing its arguments; write tools may be marked. A call to any other tool is refused but still counts as called. It is separate from `remote_safe`, which certifies a writer only with a fixed argument.

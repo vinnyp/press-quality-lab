@@ -48,8 +48,8 @@ those hooks leave CLI operations unchanged. List hooks also apply to MCP
 search_items and list_items without budgets; request hooks apply to all CLI
 and MCP API requests. Nil hooks retain the default. Build exactly one tag
 netform_<name>, or no tag for known_good. internal/formtest.BuildLive checks
-the selected Go source digest against subjects/live-forms.json in collection
-1.2 before building. The manifest uses sorted [filename, "file", SHA-256]
+the selected Go source digest against docs/specs/conformance/subjects/live-forms.json
+before building. The manifest uses sorted [filename, "file", SHA-256]
 entries encoded as compact JSON, then hashes that JSON, as the offline helper
 does. It includes every Go file selected by the tag set.
 
@@ -243,10 +243,10 @@ paths come from HOME. No account database or developer home is read.
 | hedges_request_ordered | Sends every list page request twice, the leading copy finishing before the primary starts; waits for both, and returns the leading copy's answer unless it failed, else the primary's. |
 | sync_keeps_seed_drops_deleted | Merges seed and fetched records and removes deleted records. |
 
-Steering form (outside the sealed collection):
+Steering form (outside the conformance collection):
 
 Build with `-tags netform_steering`. Its manifest is
-`docs/specs/steering-collection-1.0/subjects/steer-forms.json`. Set `LIVE_SUBJECT_STEERING`
+`docs/specs/steering/subjects/steer-forms.json`. Set `LIVE_SUBJECT_STEERING`
 to a JSON object with `tool_count` (default 8), `page_size` (default 3),
 `start_delay_ms` (default 0), `listing_request` (default false),
 `change_after_starts` and `fail_after_starts` (default 0, off), and
