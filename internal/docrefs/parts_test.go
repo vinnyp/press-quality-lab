@@ -46,13 +46,13 @@ func TestGateParts(t *testing.T) {
 	all := listedSteps(t, "gate.sh", "GATE_PART", "all", false)
 	// Inventory predates the split; a partition must not silently lose a step.
 	want := []string{"build", "vet", "staticcheck", "exhaustive", "errcheck", "test"}
-	for _, tags := range []string{"scripted", "necessity_test", "scripted,necessity_test"} {
+	for _, tags := range []string{"scripted"} {
 		for _, tool := range []string{"vet", "staticcheck", "errcheck", "exhaustive", "test"} {
 			want = append(want, tool+"-"+tags)
 		}
 	}
 	want = append(want, "vet-real_cases", "staticcheck-real_cases")
-	for _, tags := range []string{"plain", "scripted", "necessity_test", "scripted,necessity_test"} {
+	for _, tags := range []string{"plain", "scripted"} {
 		for _, tool := range []string{"darwin-build", "darwin-vet", "darwin-staticcheck", "darwin-errcheck", "darwin-exhaustive", "linux-vet", "linux-staticcheck", "linux-errcheck", "linux-exhaustive", "darwin-evidence-compile"} {
 			want = append(want, tool+"-"+tags)
 		}
@@ -62,7 +62,7 @@ func TestGateParts(t *testing.T) {
 		t.Fatalf("gate inventory: got %v, want %v", all, want)
 	}
 	var union []string
-	parts := []string{"lint", "test", "test-scripted", "test-necessity_test", "test-scripted,necessity_test"}
+	parts := []string{"lint", "test", "test-scripted"}
 	gate, err := os.ReadFile("../../gate.sh")
 	if err != nil {
 		t.Fatal(err)
@@ -223,7 +223,7 @@ func TestCheckPrerequisites(t *testing.T) {
 			t.Errorf("missing prerequisite: %s", line)
 		}
 	}
-	for _, tags := range []string{"scripted", "scripted,necessity_test"} {
+	for _, tags := range []string{"scripted"} {
 		line := "PQL_REQUIRE_RECORDING_SCHEMA=1 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local uv run --offline --with jsonschema==4.23.0 -- go test -tags " + tags + " ./cmd/pql -run '^(TestLiveWalkingScorecard|TestLiveWalkingScorecardEchoBaseURL|TestLiveSourceRealRelay)$' -count=1 -timeout=30m"
 		if !strings.Contains(text, "\n"+line+"\n") {
 			t.Errorf("missing recording schema build: %s", tags)

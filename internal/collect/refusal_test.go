@@ -246,7 +246,7 @@ func TestRefusalControlWithoutStore(t *testing.T) {
 		}
 		p.Checks[1] = ch
 		h := newHomeSource(p, &refusalSource{}, Options{RunDirectory: t.TempDir()})
-		home, err := h.fresh(ch, "seed", false)
+		home, err := h.fresh(ch, "seed")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -348,7 +348,7 @@ func TestRefusalControlUsesOwnComparison(t *testing.T) {
 		}
 	}()
 	ch := p.Checks[1]
-	home, err := h.fresh(ch, "seed", false)
+	home, err := h.fresh(ch, "seed")
 	if err != nil {
 		t.Fatal(err)
 	}

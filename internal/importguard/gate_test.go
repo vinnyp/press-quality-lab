@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-func TestGateNecessityUnitTests(t *testing.T) {
-	// KTD7: CI executes the test-only renderer's pure oracles, rather than only compiling evidence.
+func TestGateScriptedUnitTests(t *testing.T) {
+	// KTD7: CI executes scripted unit tests, rather than only compiling evidence.
 	b, err := os.ReadFile("../../gate.sh")
 	if err != nil {
 		t.Fatal(err)
@@ -29,7 +29,7 @@ func TestGateNecessityUnitTests(t *testing.T) {
 	if err != nil {
 		t.Fatalf("declarations: %v %s", err, output)
 	}
-	for _, tags := range []string{"necessity_test", "scripted,necessity_test"} {
+	for _, tags := range []string{"scripted"} {
 		want := "test-" + tags + " env GOFLAGS=-mod=readonly -tags=" + tags + " go test -count=1 -timeout=30m ./..."
 		found := false
 		for _, line := range strings.Split(string(output), "\n") {

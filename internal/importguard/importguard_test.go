@@ -24,7 +24,7 @@ import (
 const module = "github.com/vinnyp/press-quality-lab"
 
 // Keep the collection test variants. Evidence is compiled, never run.
-var tagSets = []string{"", "scripted", "necessity_test", "scripted,necessity_test", "macos_evidence", "scripted,macos_evidence", "necessity_test,macos_evidence", "scripted,necessity_test,macos_evidence"}
+var tagSets = []string{"", "scripted", "macos_evidence", "scripted,macos_evidence"}
 
 type listedPackage struct {
 	ImportPath string
@@ -240,7 +240,7 @@ func TestCommandDependencies(t *testing.T) {
 	root := moduleRoot(t)
 	for _, target := range []string{"linux", "darwin"} {
 		plain := strings.Fields(string(goOutput(t, root, target, "", "0", "list", "-deps", "./cmd/pql")))
-		for _, base := range []string{"", "necessity_test", "macos_evidence", "necessity_test,macos_evidence"} {
+		for _, base := range []string{"", "macos_evidence"} {
 			untagged := strings.Fields(string(goOutput(t, root, target, base, "0", "list", "-deps", "./cmd/pql")))
 			tagged := strings.Fields(string(goOutput(t, root, target, strings.Trim(base+",scripted", ","), "0", "list", "-deps", "./cmd/pql")))
 			if got := dependencyDifference(untagged, tagged); len(got) != 0 {
@@ -684,8 +684,6 @@ func TestTaggedLintControls(t *testing.T) {
 		{"linux", "scripted"},
 		{"darwin", ""},
 		{"darwin", "scripted"},
-		{"darwin", "necessity_test"},
-		{"darwin", "scripted,necessity_test"},
 	} {
 		for _, lint := range []struct{ tool, clean, defect, diagnostic string }{
 			{"vet", `return fmt.Errorf("%d", 1)`, `return fmt.Errorf("%d", "bad")`, "format %d has arg"},
@@ -757,7 +755,7 @@ func TestGateTagSets(t *testing.T) {
 			t.Fatalf("darwin architecture not pinned: %s", line)
 		}
 	}
-	want := []string{"for tags in scripted necessity_test scripted,necessity_test; do", "for tags in '' scripted necessity_test scripted,necessity_test; do"}
+	want := []string{"for tags in scripted; do", "for tags in '' scripted; do"}
 	if !reflect.DeepEqual(lists, want) {
 		t.Fatalf("gate tag sets: got %q want %q", lists, want)
 	}

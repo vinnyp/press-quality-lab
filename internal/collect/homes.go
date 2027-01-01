@@ -82,7 +82,7 @@ func (s *homeSource) close() error {
 	return err
 }
 
-func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, error) {
+func (s *homeSource) fresh(ch plan.Check, kind string) (string, error) {
 	if s.options.RunDirectory == "" {
 		return "", &plan.Fault{Rule: "QE20", Cause: "run directory required"}
 	}
@@ -148,11 +148,6 @@ func (s *homeSource) fresh(ch plan.Check, kind string, fixtures bool) (string, e
 		s.options.PathCreated(home)
 		s.options.PathCreated(filepath.Join(home, ".pql-tmp"))
 	}
-	if fixtures {
-		if err := applyHomeFixtures(home, s.options, s.workspace); err != nil {
-			return "", err
-		}
-	}
 	return home, nil
 }
 func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, canary string) (observe.Spec, error) {
@@ -207,7 +202,7 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 	}
 	if home == "" {
 		var err error
-		home, err = s.fresh(ch, kind, true)
+		home, err = s.fresh(ch, kind)
 		if err != nil {
 			return spec, err
 		}
@@ -277,7 +272,7 @@ func (s *homeSource) prepare(ch plan.Check, key observe.Key, spec observe.Spec, 
 	return spec, nil
 }
 func (s *homeSource) storeControl(ch plan.Check) (result *bool, err error) {
-	home, err := s.fresh(ch, "seed", false)
+	home, err := s.fresh(ch, "seed")
 	if err != nil {
 		return nil, err
 	}
@@ -393,9 +388,6 @@ func (s *homeSource) Observe(key observe.Key, spec observe.Spec) (result observe
 	}
 	if cacheKey != "" {
 		s.invocationRuns[cacheKey] = run
-	}
-	if err := afterObserve(s.options, key, prepared, run); err != nil {
-		return observe.Run{}, err
 	}
 	if prepared.HomeKind == "runbook" {
 		book := homeText(key["runbook"])

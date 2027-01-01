@@ -617,6 +617,11 @@
         "kind": "test",
         "file": "internal/collect/refusal_test.go",
         "function": "TestRefusalRuns"
+      },
+      {
+        "kind": "test",
+        "file": "internal/collect/home_workspace_test.go",
+        "function": "TestRoundAHomeWorkspaceAndHook"
       }
     ],
     "QH8": [
@@ -668,6 +673,11 @@
         "kind": "test",
         "file": "internal/grade/lifecycle_test.go",
         "function": "TestCleanupFailureIsNamedAndRetried"
+      },
+      {
+        "kind": "test",
+        "file": "internal/collect/home_workspace_test.go",
+        "function": "TestRoundAHomeWorkspaceAndHook"
       }
     ],
     "QA1": [

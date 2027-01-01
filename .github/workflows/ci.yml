@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [lint, test, test-scripted, test-necessity_test, "test-scripted,necessity_test"]
+        part: [lint, test, test-scripted]
     runs-on: ubuntu-24.04
     steps:
       - name: Refuse a draft pull request

@@ -60,10 +60,6 @@ func cachedTestBuild(t testing.TB, pkg, tags, out string, env []string) {
 	for _, name := range []string{"GOOS", "GOARCH", "CGO_ENABLED", "GOFLAGS", "GOEXPERIMENT", "GOTOOLCHAIN", "GOAMD64", "GOARM64"} {
 		key += "\x00" + name + "=" + settings[name]
 	}
-	if settings["PQL_SUITE_PROVENANCE_DIR"] != "" {
-		suitebuild.BuildAt(t, root, pkg, tags, out, env)
-		return
-	}
 	value, _ := packageBuilds.LoadOrStore(key, &packageBuild{})
 	build, ok := value.(*packageBuild)
 	if !ok {
@@ -139,9 +135,6 @@ func CachedCompileTest(root, pkg, tags, out string, env []string) error {
 	}
 	for _, name := range []string{"GOOS", "GOARCH", "CGO_ENABLED", "GOFLAGS", "GOEXPERIMENT", "GOTOOLCHAIN"} {
 		key += "\x00" + name + "=" + settings[name]
-	}
-	if settings["PQL_SUITE_PROVENANCE_DIR"] != "" {
-		return suitebuild.CompileTest(root, pkg, tags, out, env)
 	}
 	value, _ := packageBuilds.LoadOrStore(key, &packageBuild{})
 	build, ok := value.(*packageBuild)

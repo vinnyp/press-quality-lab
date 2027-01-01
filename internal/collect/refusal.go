@@ -48,7 +48,7 @@ func (s *homeSource) refusalControl(ch plan.Check, before observe.HomeSnapshot) 
 	if store != "" {
 		target = store
 	}
-	home, err := s.fresh(ch, "seed", false)
+	home, err := s.fresh(ch, "seed")
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ func (s *homeSource) observeRefusal(ch plan.Check, key observe.Key, spec observe
 			return run, &plan.Fault{Rule: "QP20", Cause: "missing reused refusal home"}
 		}
 	} else {
-		home, err = s.fresh(ch, "seed", true)
+		home, err = s.fresh(ch, "seed")
 		if errors.Is(err, throwaway.ErrWorkspaceUnavailable) {
 			spec.HomeUnavailable = true
 			home = filepath.Join(s.workspace.Path(), "unavailable-"+role, "home")
@@ -139,9 +139,6 @@ func (s *homeSource) observeRefusal(ch plan.Check, key observe.Key, spec observe
 	spec.BudgetSeconds = refusalBudget(ch, key)
 	run, err = s.source.Observe(key, spec)
 	if err != nil {
-		return run, err
-	}
-	if err := afterObserve(s.options, key, spec, run); err != nil {
 		return run, err
 	}
 	if role == "unconfirmed" || role == "confirmed" {

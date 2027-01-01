@@ -97,4 +97,3 @@ Every file below is copied byte for byte from commit `4ff02e28714688d65055ab0f06
 | `baseline/1.5/offline.json` | `docs/specs/conformance-collection-1.5/examples/baseline-01.json` | `85eb7b9443f3c5e9a7f5c2efdfc29e6c109c6bd6f97e08b0816f1541e4c18f8a` |
 | `baseline/1.5/live.json` | `docs/specs/conformance-collection-1.5/cases/case-468/baseline.json` | `483a0d91ed3fda0909c9dbb2bf0fd872ae118d77cd74164c0f04183e10b39e2d` |
 | `subject/1.0/probes.json` | `docs/specs/conformance-collection-1.0/cases/case-001/subject.json` | `f7e739405d8dcbec121840546c1b6580897d046ad99e1b024194e15d54662fa6` |
-| `suite-manifest/unversioned/sample.json` | `docs/specs/conformance-collection-1.5/suite/manifest.json` | `344c37943ae75931473f927617dcd67030ab943a5bfb1c1651d12e10bc24eeb3` |

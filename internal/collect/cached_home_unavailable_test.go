@@ -22,7 +22,7 @@ func TestCachedStoreControlUnavailable(t *testing.T) {
 	ch.Mode = plan.LiveMode
 	ch.Preimage = plan.Object{"family": "store_unchanged"}
 	s.checks[ch.ID] = ch
-	if _, err := s.fresh(ch, "seed", false); err != nil {
+	if _, err := s.fresh(ch, "seed"); err != nil {
 		t.Fatal(err)
 	}
 	key := observe.Key{"kind": "server_start"}

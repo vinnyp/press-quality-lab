@@ -156,7 +156,7 @@ func ciWorkflowProblems(text string) []string {
 			matrix := []string{
 				"      fail-fast: false",
 				"      matrix:",
-				"        part: [lint, test, test-scripted, test-necessity_test, \"test-scripted,necessity_test\"]",
+				"        part: [lint, test, test-scripted]",
 			}
 			if job == "cases-part" {
 				matrix[2] = "        part: [kits-1, kits-2, kits-3, corpus-1, corpus-2, corpus-3, corpus-4]"

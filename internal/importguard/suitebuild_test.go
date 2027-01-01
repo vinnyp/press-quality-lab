@@ -177,7 +177,7 @@ func suiteGoProblems(data []byte) ([]string, error) {
 func TestSuiteBuildBoundary(t *testing.T) {
 	root := moduleRoot(t)
 	// Cover the supported test builds without consulting a certification kit.
-	tagSets := [][]string{{}, {"scripted"}, {"necessity_test"}, {"scripted", "necessity_test"}, {"macos_evidence", "necessity_test"}, {"real_cases"}, {"race"}, {"offline_form_test"}, {"netform_steering"}}
+	tagSets := [][]string{{}, {"scripted"}, {"macos_evidence"}, {"real_cases"}, {"race"}, {"offline_form_test"}, {"netform_steering"}}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr

@@ -99,43 +99,6 @@ func pinnedEnv(pins ...string) []string {
 	return append(env, pins...)
 }
 
-func TestCheckScale(t *testing.T) {
-	original, set := os.LookupEnv("PQL_SUITE_SCALE")
-	t.Cleanup(func() {
-		if set {
-			if err := os.Setenv("PQL_SUITE_SCALE", original); err != nil {
-				t.Error(err)
-			}
-		} else {
-			if err := os.Unsetenv("PQL_SUITE_SCALE"); err != nil {
-				t.Error(err)
-			}
-		}
-	})
-	if err := os.Unsetenv("PQL_SUITE_SCALE"); err != nil {
-		t.Fatal(err)
-	}
-	if err := CheckScale(); err != nil {
-		t.Fatal(err)
-	}
-	for _, row := range []struct {
-		raw   string
-		valid bool
-	}{{"1", true}, {"2", true}, {"4", true}, {"", false}, {"invalid", false}, {"3", false}, {"0", false}} {
-		t.Run("Scale_"+map[string]string{"": "Empty"}[row.raw]+strings.ReplaceAll(row.raw, "-", "Negative"), func(t *testing.T) {
-			t.Setenv("PQL_SUITE_SCALE", row.raw)
-			err := CheckScale()
-			if row.valid {
-				if err != nil {
-					t.Fatal(err)
-				}
-			} else if err == nil || err.Error() != "suite budget: invalid scale" {
-				t.Fatalf("got=%v", err)
-			}
-		})
-	}
-}
-
 func TestDedupEnv(t *testing.T) {
 	for _, row := range []struct {
 		name        string
