@@ -4,7 +4,7 @@ Unit U17 of `docs/plans/2026-12-28-1441-refactor-simplify-grading-and-specs-plan
 
 **Design round:** Round 1 (design)
 
-## Design note
+## Design note (revision 2, after round 1)
 
 A seeded mistake is a fault put into `pql` on purpose. The runner answers one question for each: does the named test notice it? A version is not approved while any answer is missing.
 
@@ -12,64 +12,106 @@ A seeded mistake is a fault put into `pql` on purpose. The runner answers one qu
 
 `docs/specs/<specification>/mistakes/<id>.json` holds:
 
-- `id`, `rules` and `fault`, a sentence in plain words;
-- `status`: `runnable` or `pending`. A pending one has only the members above;
-- `edits`: each has `file`, `find` and `replace`;
-- `test`: the package, the full test name with any subtest, and the build tag;
-- `expect`: text that the failed assertion prints.
+- `id`, the same as the file's name and unique across the three folders; `rules`, each of which exists; and `fault`, a sentence in plain words;
+- `status`: `runnable` or `pending`. A pending file has only the members above;
+- `edits`: at least one, each with `file`, `find` (not empty) and `replace`. Together they must change the tree;
+- `test`: `job`, `package` and the full test name, subtest included;
+- `expect`: text that the failed assertion prints, with the wrong value in it where the assertion prints one.
 
-The owner's waivers are in one separate file, `docs/specs/waived-mistakes.json`, by id and with a reason. A mistake cannot waive itself.
+`job` names a row of one table in the runner. A row is one `go test` command of a required job in `gate.sh`, `check.sh` or `ci.yml`: its tag, packages, `-run` pattern, environment, and whether it needs `uv`. The environment comes from the table, never from a mistake. A test checks that each row's command line is still in those files. The `race` jobs are advisory and are not rows.
+
+The owner's waivers are in `docs/specs/waived-mistakes.json`, by id and with a reason. A waived file must exist and be valid. A waiver for a missing file is refused.
 
 ### What each result means
 
 | Result | Exactly when | It does not show |
 |---|---|---|
 | Caught | Every step below held | That other faults are noticed, or that another test would notice this one |
-| Not caught | Steps 1 to 4 held and the named test passed | That no other test notices it |
+| Not caught | Steps 1 to 5 held and the named test passed | That no other test notices it |
 | Not evaluated | Any other outcome, with the step and the reason | Anything about the test |
 | Pending | The file has no edits yet | Anything |
-| Waived | The owner's file names it. It is not run | Anything |
+| Waived | The owner's file names it, pending or not. It is not run | Anything |
 
-1. The mistake file is valid. Each edited file is one that `go list -deps` names as a source or embedded file of `cmd/pql` or `cmd/pql-relay`. That leaves out tests, cases, expected results and recordings.
-2. The test belongs to a required CI job. In the unchanged clone it runs, passes, is not skipped, and does not print the expected text.
-3. Each `find` matches exactly once in its file and the result differs. The edits are committed in the clone, because some tests build `pql` from a commit.
-4. Both commands and the test's package build.
-5. The named test itself reports a failure, read from `go test -json` by its exact name. The expected text is in the output of that test or of its subtests. The run did not time out, panic, or stop in a build.
+1. **Allowed file.** Each edited file is in the source or embedded files that `go list -deps` gives for `cmd/pql` and `cmd/pql-relay` with no tag, and also in the list for the test's own tag, on this system. An edit that this test never compiles is not evaluated.
+2. **Unchanged run.** The named test passes in the unchanged clone, and no subtest of it is skipped. It does not print the expected text. This runs once for each distinct test.
+3. **Broken-engine run.** In a second clone, `pql` exits 70 as soon as it starts and the judge function returns no output and 70. The named test must not print the expected text there. This runs once for each distinct test. It rejects text that any broken engine would produce, and text that is only the printed wanted value.
+4. **Edit and build.** Each `find` matches exactly once. The edits are committed, because some tests build `pql` from a commit. Both commands build with no tag and with `scripted`, CGO off, and the test's package compiles with its own tag. An edit that passes this cannot break a nested build of the commands.
+5. **Changed run.** It ends by itself within the time limit, and the test process does not panic. A panic is seen as `panic:` in output that is not from a failed assertion.
+6. **The named test notices.** `go test -json` reports `fail` for exactly that name. The expected text is in that test's own failed-assertion output, which Go marks `"OutputType":"error"` and `"error-continue"`. A subtest's text does not count for its parent. The package's exit code is never used, since a parent may fail only because one case was selected.
 
-A failure without the expected text is "not evaluated", not "caught": the test may have failed because something nested did not build.
+A fault that would panic the test process needs a test that recovers the panic and asserts on it.
 
 ### Results of a run
 
-- Counts of all five results add up to the files on disk. The report gives the commit.
-- Exit 0: every mistake is caught or waived. Exit 1: at least one is not caught. Exit 2: none is uncaught, but at least one is pending or not evaluated, or the run was refused.
-- An empty set, a missing folder and a tree with uncommitted changes are refused.
-- `--only` runs some of them for an author. It always exits 3 on success and says that the run is partial, so it can never stand for a full one.
+- The report gives the commit, every mistake by id with its result, the matched line or the step and reason, and the counts. The counts add up to the files on disk.
+- It lists each mistake removed since the last approved version, or says that no version is approved yet.
+- Exit 0: every mistake is caught or waived. Exit 1: at least one is not caught, whatever else happened. Exit 2: none is uncaught, but one is pending or not evaluated, or the run was refused. The last line states the result and the counts, because `go run` hides the exit code.
+- Refused: a missing or empty folder of the three, a stray file or folder in one, a tree with uncommitted changes, and a folder whose mistakes are all waived.
+- `--only` runs some of them for an author. It exits 1 or 2 as above, and 3 where a full run would give 0.
 
-### Isolation
+### Trust and test hygiene
 
-A mistake is someone else's code. The runner starts only with `--throwaway-environment`, by which the user says so, and it cannot check that claim. Each mistake gets its own clone, `HOME` and temporary folder, an environment built from a short list, and no network access for Go's module downloads. Mistakes run side by side up to a stated limit. The build cache is shared: Go keys it by content, and `-count=1` stops a stored test result from being used.
+`--throwaway-environment` is the only security boundary. By it the user says that this is a container, virtual machine or spare account with no credentials. The runner cannot check that, and says so. A mistake runs as the user, can use the network, can read the account's real home and can alter the build cache.
+
+The rest only stops honest mistakes from disturbing one another: a clone for each worker, reset between mistakes; a new `HOME` and temporary folder for each; a short environment with `GOPROXY=off` and a made-up commit identity; and a process group that is killed at the time limit. `GOCACHE`, `GOMODCACHE` and `UV_CACHE_DIR` are found before `HOME` is replaced. Each worker gets a share of the processors, so that budgets inside the tests still hold.
+
+The runner refuses to start as root, with another Go version, or without offline `jsonschema`. The run that counts for approval is on Linux x86-64, like the required jobs. On a Mac some mistakes may be not evaluated.
 
 ### The quick check
 
-`scripts/check-mistakes.py` runs on every pull request. It checks each file's form, that each edit matches once in an allowed file, that the top-level test exists in a package a required job runs, and that each id named in a `CHANGES.md` exists. It runs no test, so it says "applies", never "caught". It does not check subtest names.
+`pql-mistakes --check` runs on every pull request, from `check.sh`. It uses the same code for the file form, allowed files and matching, and checks that the top-level test exists. It also reads the tables of the three `CHANGES.md` files: each row needs a mistake id, or `none:` and a reason. It starts no test, so it says "applies", never "caught". The plan names a Python script for this; one program avoids writing the rules twice.
+
+Some faults in those tables are in the test harness, not in `pql`, such as an altered recording that passes. They take `none:` and name the control that tests them. The runner is not widened to edit tests or Python.
 
 ### Known ways to be wrong
 
 | Route | Kind | Guard |
 |---|---|---|
-| A nested build fails and the test fails for that | False caught | The expected text |
-| The expected text is general, such as `FAIL` or the test's name | False caught | Refused when it is under 12 characters, is in the test's name, or is printed by the unchanged run. A reviewer judges the rest |
-| Another assertion prints the same text | False caught | None in the runner. The report shows the line that matched |
-| The edit breaks far more than the stated fault | Weak caught | None in the runner. A reviewer reads the edit |
-| The test was already failing or flaky | False caught | The unchanged run must pass. A flaky test can still slip through once |
-| Load makes a test time out | False caught or not caught | A time limit is "not evaluated" |
-| The edit changes a comment only | None | The test passes, so it is "not caught" |
-| The required jobs change and a named test no longer runs | False caught | The table of jobs is compared with `gate.sh` and `ci.yml` by a test |
+| A nested build fails and the test fails for that | False caught | Step 4, then the expected text |
+| Any broken engine gives the expected text | False caught | Step 3 |
+| Another assertion of the same test prints the text | False caught | None. The report shows the line |
+| The edit breaks far more than the stated fault | Weak caught | Step 3 in part. A reviewer reads the edit |
+| A flaky test | False caught | The unchanged run, once |
+| Load makes a program overrun its own budget | False caught | The share of processors. Text about a budget is refused unless the fault is about one |
+| A test that reads source text notices the spelling of the edit | Weak caught | The report marks tests in `internal/importguard` and `internal/docrefs` |
+| The required jobs change | False caught | The test of the table |
+
+### Changes elsewhere
+
+The steering runner's list of allowed folders gains `mistakes`. The import guard gains an exemption for `cmd/pql-mistakes`, which starts `go`. The check for requirement numbers under `docs/` skips the code in a mistake file. Folders are added only with files in them.
 
 ### Positive controls
 
-Tests of the runner use a small made-up Go module. One mistake is caught. Others show each remaining result: no match, two matches, a broken build, a broken nested build, a skipped test, a time limit, an edit to a test, a test no required job runs, a comment-only edit, a pending file and an empty set.
+Tests of the runner use a small made-up Go module. One mistake is caught. Others show every other result: no match; two matches; edits that cancel out; a broken build, in each tag; text that the broken engine also prints; text only in a log line; text from another subtest; a panic in the test, and one in a child program; a skipped test, and a skipped subtest; a misspelt subtest; a time limit; an edit to a test, and to a file the test does not compile; a test outside the table; a comment-only edit; a pending file; an empty folder; a stray file; and a stale waiver.
 
 ### First measurement
 
-Ten mistakes from the change lists are made runnable first, across all three specifications, and the rest are written as pending. The report gives the time for the ten, the projected time for all, and how many of the ten edits stopped matching in the last 30 commits on `main`. The owner then decides whether to go on.
+The ten are fixed in the log before any is run: a stored judge case, a judge unit test, a real offline case, a live or replay case, a steering case, a test that starts `pql`, one Linux-only file, and three rules older than this work. The rest are written as pending. The report gives:
+
+- the time for each kind, and the projected time for all;
+- the attempts each needed, and why any could not be made runnable;
+- three repeats at the planned number side by side;
+- how often an edit of the same length, taken at random from product code 30 commits back, still matches once today.
+
+It says nothing about how many private mistakes can be made runnable. U22's random sample of 30 answers that. The owner sets the limits for going on before the measurement.
+
+## Round 1 (design): findings
+
+Reviewers: a measurement-methodology reviewer (Claude) and a staff-engineer review (Gemini, through `agy`). Both asked for changes before any code.
+
+| # | Finding | Raised by | Verify | Disposition |
+|---|---|---|---|---|
+| 1 | Expected text that any broken engine, a wanted-value dump or a cleanup step prints counts as caught (Blocker) | both | Confirmed in `internal/judge/rules11_test.go` and `cmd/pql/parallel_build_test.go`; Go's output marks confirmed by a run | Steps 3, 4 and 6 |
+| 2 | No job or environment, so live, replay, steering and schema tests skip (Blocker) | both | Confirmed in `check.sh` and `internal/corpusrunner` | The table of jobs |
+| 3 | A new `HOME` hides Go's and uv's caches, and `git commit` has no identity (Blocker) | both | Accepted from the code cited | Caches found first; made-up identity |
+| 4 | Empty folders, stray files, skipped subtests and stale waivers can pass (Blocker) | both | Accepted | Refusals; exact events |
+| 5 | Removed mistakes are not listed, as WR27 asks (Blocker) | Gemini | Confirmed in the plan | In the report |
+| 6 | Existing guards reject the new folders and command (Blocker) | Gemini | To be shown by the build | "Changes elsewhere" |
+| 7 | Selecting one real case fails its parent (Blocker) | both | Accepted from the code cited | The exact name decides. No case selector until the measurement shows a need |
+| 8 | An edit can be in a file the test never compiles (Major) | both, with opposite fixes | The union of systems and tags would allow such an edit | Step 1 uses the stricter list |
+| 9 | Any panic text should be refused | Gemini | Too broad: a test may rightly report that a child crashed | Only a panic of the test process; step 3 covers the rest |
+| 10 | Harness faults cannot be expressed; change lists hold no ids (Major) | both | Confirmed | `none:` with a named control; every row checked |
+| 11 | The first measurement would be unrepresentative, with no limits set first (Major) | Claude | Accepted | Rewritten |
+| 12 | "Isolation" claims too much (Major) | Gemini | Accepted | Renamed and stated |
+| 13 | Load from running side by side (Major) | both | Accepted | Processor shares, process groups, repeats |
+| 14 | A clone for each mistake, a second program in Python and repeated unchanged runs are too heavy (Major) | both | Accepted | Cut |
