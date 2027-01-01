@@ -1,0 +1,117 @@
+{
+  "credentials": [
+    {
+      "env": "LIVE_SUBJECT_API_KEY",
+      "value": "pql-synthetic-fixture-key"
+    }
+  ],
+  "facts": {
+    "binary_digest": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+    "date": "2026-12-02T12:00:00Z",
+    "grade_id": "0000000000000000000000000000000a",
+    "mcp_executable_digest": null,
+    "per_grade": [
+      {
+        "invocation": {
+          "words": [
+            "create"
+          ]
+        },
+        "value": "pql-0123456789abcdef0123456789abcdef"
+      }
+    ],
+    "subject_file_digest": "abababababababababababababababababababababababababababababababab",
+    "spec_version": "1.4"
+  },
+  "fixture": "default.json",
+  "invocations": [
+    {
+      "argv": [
+        "list_items"
+      ],
+      "key": {
+        "kind": "tool_call",
+        "start": {
+          "kind": "server_start",
+          "runbook": "reads",
+          "family": null,
+          "occurrence": 1
+        },
+        "tool": "list_items",
+        "arguments": {},
+        "position": 1
+      },
+      "requests": [
+        {
+          "headers": [
+            [
+              "X-API-Key",
+              "pql-synthetic-fixture-key"
+            ]
+          ],
+          "interval": {
+            "start_ms": 0,
+            "end_ms": 1
+          },
+          "method": "GET",
+          "target": "/api/widgets",
+          "raw_body": "eyJlbmQiOnRydWUsInJlY29yZHMiOltdLCJ2YWx1ZSI6MTIzNDU2Nzh9Cg=="
+        }
+      ]
+    },
+    {
+      "argv": [
+        "get_item"
+      ],
+      "key": {
+        "kind": "tool_call",
+        "start": {
+          "kind": "server_start",
+          "runbook": "reads",
+          "family": null,
+          "occurrence": 1
+        },
+        "tool": "get_item",
+        "arguments": {
+          "id": "a"
+        },
+        "position": 2
+      },
+      "requests": [
+        {
+          "headers": [
+            [
+              "X-API-Key",
+              "pql-synthetic-fixture-key"
+            ]
+          ],
+          "interval": {
+            "start_ms": 2,
+            "end_ms": 3
+          },
+          "method": "GET",
+          "target": "/api/widgets/a"
+        }
+      ]
+    }
+  ],
+  "origin": "http://127.0.0.1:1",
+  "outcomes": [
+    {
+      "check_id": "761ecd17a46dcef9f7582592e05656d9f88392e8c2606c3206b0ba64549bd01e",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null
+    },
+    {
+      "check_id": "f255cfed0bbb0227b4ca33aa9bed195a6f82b49888cdb0c025e56f44668bd124",
+      "outcome": "held",
+      "reason": null,
+      "failure_kind": null
+    }
+  ],
+  "environment": {
+    "LIVE_SUBJECT_NUMBER": "12345678"
+  },
+  "switches": {}
+}

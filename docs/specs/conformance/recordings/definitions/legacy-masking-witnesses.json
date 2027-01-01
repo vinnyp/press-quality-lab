@@ -1,0 +1,569 @@
+[
+  {
+    "set": "legacy-guarded-red",
+    "source": {
+      "key": {
+        "kind": "probe",
+        "family": "byte_bound",
+        "probe": null,
+        "words": [
+          "get",
+          "a"
+        ],
+        "occurrence": 1
+      },
+      "position": 1
+    },
+    "check": {
+      "id": "83270f82b90bb305b9811d18d72d63bb763c12778fead17edada7fe49997aa9b",
+      "family": "response_equal",
+      "judged": [
+        {
+          "kind": "probe",
+          "family": "byte_bound",
+          "probe": null,
+          "words": [
+            "get",
+            "a"
+          ],
+          "occurrence": 1
+        }
+      ],
+      "earlier": [],
+      "compared": [],
+      "computation": []
+    },
+    "replay": {
+      "outcome": "not_held",
+      "binary_digest": "dededededededededededededededededededededededededededededededede",
+      "mcp_executable_digest": null
+    },
+    "body_shape": "broken_mask",
+    "content_type": "application/json",
+    "live_outcome": "held",
+    "replay_outcome": "not_held",
+    "guard": true,
+    "mark": false,
+    "dependency": "judged",
+    "spec_version": "1.2",
+    "recording_version": "1"
+  },
+  {
+    "set": "legacy-guarded-hold",
+    "source": {
+      "key": {
+        "kind": "probe",
+        "family": "byte_bound",
+        "probe": null,
+        "words": [
+          "list"
+        ],
+        "occurrence": 1
+      },
+      "position": 1
+    },
+    "check": {
+      "id": "f84480b333d74ec0eedd1c8d6c4b197eeafa7d8c1049e55613a4e92924f2e8ad",
+      "family": "response_equal",
+      "judged": [
+        {
+          "kind": "probe",
+          "family": "byte_bound",
+          "probe": null,
+          "words": [
+            "list"
+          ],
+          "occurrence": 1
+        }
+      ],
+      "earlier": [],
+      "compared": [],
+      "computation": []
+    },
+    "replay": {
+      "outcome": "held",
+      "binary_digest": "dededededededededededededededededededededededededededededededede",
+      "mcp_executable_digest": null
+    },
+    "body_shape": "broken_mask",
+    "content_type": "application/json",
+    "live_outcome": "held",
+    "replay_outcome": "held",
+    "guard": true,
+    "mark": false,
+    "dependency": "judged",
+    "spec_version": "1.3",
+    "recording_version": "1"
+  },
+  {
+    "set": "legacy-live-outcome-stands",
+    "source": {
+      "key": {
+        "kind": "probe",
+        "family": "byte_bound",
+        "probe": null,
+        "words": [
+          "get",
+          "a"
+        ],
+        "occurrence": 1
+      },
+      "position": 1
+    },
+    "check": {
+      "id": "83270f82b90bb305b9811d18d72d63bb763c12778fead17edada7fe49997aa9b",
+      "family": "response_equal",
+      "judged": [
+        {
+          "kind": "probe",
+          "family": "byte_bound",
+          "probe": null,
+          "words": [
+            "get",
+            "a"
+          ],
+          "occurrence": 1
+        }
+      ],
+      "earlier": [],
+      "compared": [],
+      "computation": []
+    },
+    "replay": {
+      "outcome": "not_held",
+      "binary_digest": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "mcp_executable_digest": null
+    },
+    "body_shape": "broken_mask",
+    "content_type": "application/json",
+    "live_outcome": "not_held",
+    "replay_outcome": "not_held",
+    "guard": false,
+    "mark": true,
+    "dependency": "judged",
+    "spec_version": "1.4",
+    "recording_version": "1"
+  },
+  {
+    "set": "legacy-broken-before",
+    "source": {
+      "key": {
+        "kind": "probe",
+        "family": "byte_bound",
+        "probe": null,
+        "words": [
+          "get",
+          "a"
+        ],
+        "occurrence": 1
+      },
+      "position": 1
+    },
+    "check": {
+      "id": "83270f82b90bb305b9811d18d72d63bb763c12778fead17edada7fe49997aa9b",
+      "family": "response_equal",
+      "judged": [
+        {
+          "kind": "probe",
+          "family": "byte_bound",
+          "probe": null,
+          "words": [
+            "get",
+            "a"
+          ],
+          "occurrence": 1
+        }
+      ],
+      "earlier": [],
+      "compared": [],
+      "computation": []
+    },
+    "replay": {
+      "outcome": "not_held",
+      "binary_digest": "dededededededededededededededededededededededededededededededede",
+      "mcp_executable_digest": null
+    },
+    "body_shape": "broken_before",
+    "content_type": "application/json",
+    "live_outcome": "not_held",
+    "replay_outcome": "not_held",
+    "guard": false,
+    "mark": true,
+    "dependency": "judged",
+    "spec_version": "1.2",
+    "recording_version": "1"
+  },
+  {
+    "set": "legacy-marked",
+    "source": {
+      "key": {
+        "kind": "probe",
+        "family": "byte_bound",
+        "probe": null,
+        "words": [
+          "get",
+          "a"
+        ],
+        "occurrence": 1
+      },
+      "position": 1
+    },
+    "check": {
+      "id": "dad83ab7efb8f5a7f39cd8563524248504eb975b34e8d1ec8880f20677a9353b",
+      "family": "response_equal",
+      "judged": [
+        {
+          "kind": "probe",
+          "family": "byte_bound",
+          "probe": null,
+          "words": [
+            "get",
+            "a"
+          ],
+          "occurrence": 1
+        }
+      ],
+      "earlier": [],
+      "compared": [],
+      "computation": []
+    },
+    "replay": {
+      "outcome": "not_held",
+      "binary_digest": "dededededededededededededededededededededededededededededededede",
+      "mcp_executable_digest": null
+    },
+    "body_shape": "json_mask",
+    "content_type": "application/json",
+    "live_outcome": "held",
+    "replay_outcome": "not_held",
+    "guard": false,
+    "mark": true,
+    "dependency": "judged",
+    "spec_version": "1.3",
+    "recording_version": "1"
+  },
+  {
+    "set": "legacy-judged",
+    "source": {
+      "key": {
+        "kind": "probe",
+        "family": "byte_bound",
+        "probe": null,
+        "words": [
+          "get",
+          "a"
+        ],
+        "occurrence": 1
+      },
+      "position": 1
+    },
+    "check": {
+      "id": "83270f82b90bb305b9811d18d72d63bb763c12778fead17edada7fe49997aa9b",
+      "family": "response_equal",
+      "judged": [
+        {
+          "kind": "probe",
+          "family": "byte_bound",
+          "probe": null,
+          "words": [
+            "get",
+            "a"
+          ],
+          "occurrence": 1
+        }
+      ],
+      "earlier": [],
+      "compared": [],
+      "computation": []
+    },
+    "replay": {
+      "outcome": "not_held",
+      "binary_digest": "dededededededededededededededededededededededededededededededede",
+      "mcp_executable_digest": null
+    },
+    "body_shape": "broken_mask",
+    "content_type": "application/json",
+    "live_outcome": "held",
+    "replay_outcome": "not_held",
+    "guard": true,
+    "mark": false,
+    "dependency": "judged",
+    "spec_version": "1.4",
+    "recording_version": "1"
+  },
+  {
+    "set": "legacy-earlier",
+    "source": {
+      "key": {
+        "kind": "step",
+        "runbook": "masking",
+        "step": "fetch",
+        "position": 1,
+        "words": [
+          "get",
+          "a"
+        ],
+        "env": [
+          "LIVE_SUBJECT_NUMBER"
+        ]
+      },
+      "position": 1
+    },
+    "check": {
+      "id": "a2163989fbe50f0a4e0d052a64c7a857b1da76bde691f16dc13307fb0121dc11",
+      "family": "response_equal",
+      "judged": [
+        {
+          "kind": "step",
+          "runbook": "masking",
+          "step": "read",
+          "position": 2,
+          "words": [
+            "get",
+            "a"
+          ],
+          "env": [
+            "LIVE_SUBJECT_NUMBER"
+          ]
+        }
+      ],
+      "earlier": [
+        {
+          "kind": "step",
+          "runbook": "masking",
+          "step": "fetch",
+          "position": 1,
+          "words": [
+            "get",
+            "a"
+          ],
+          "env": [
+            "LIVE_SUBJECT_NUMBER"
+          ]
+        }
+      ],
+      "compared": [],
+      "computation": []
+    },
+    "replay": {
+      "outcome": "not_held",
+      "binary_digest": "dededededededededededededededededededededededededededededededede",
+      "mcp_executable_digest": null
+    },
+    "body_shape": "broken_mask",
+    "content_type": "application/json",
+    "live_outcome": "held",
+    "replay_outcome": "not_held",
+    "guard": true,
+    "mark": false,
+    "dependency": "earlier",
+    "spec_version": "1.2",
+    "recording_version": "1"
+  },
+  {
+    "set": "legacy-compared",
+    "source": {
+      "key": {
+        "kind": "step",
+        "runbook": "masking",
+        "step": "fetch",
+        "position": 1,
+        "words": [
+          "get",
+          "a"
+        ],
+        "env": [
+          "LIVE_SUBJECT_NUMBER"
+        ]
+      },
+      "position": 1
+    },
+    "check": {
+      "id": "d4f8ed2d2c8398b839e968d93ac914c9a108582a08b53c2e41596dd62b132e56",
+      "family": "response_equal",
+      "judged": [
+        {
+          "kind": "step",
+          "runbook": "masking",
+          "step": "read",
+          "position": 2,
+          "words": [
+            "get",
+            "a"
+          ],
+          "env": [
+            "LIVE_SUBJECT_NUMBER"
+          ]
+        }
+      ],
+      "earlier": [],
+      "compared": [
+        {
+          "kind": "step",
+          "runbook": "masking",
+          "step": "fetch",
+          "position": 1,
+          "words": [
+            "get",
+            "a"
+          ],
+          "env": [
+            "LIVE_SUBJECT_NUMBER"
+          ]
+        }
+      ],
+      "computation": []
+    },
+    "replay": {
+      "outcome": "not_held",
+      "binary_digest": "dededededededededededededededededededededededededededededededede",
+      "mcp_executable_digest": null
+    },
+    "body_shape": "broken_mask",
+    "content_type": "application/json",
+    "live_outcome": "held",
+    "replay_outcome": "not_held",
+    "guard": true,
+    "mark": false,
+    "dependency": "compared",
+    "spec_version": "1.3",
+    "recording_version": "1"
+  },
+  {
+    "set": "legacy-computation",
+    "source": {
+      "key": {
+        "kind": "step",
+        "runbook": "masking",
+        "step": "fetch",
+        "position": 1,
+        "words": [
+          "get",
+          "a"
+        ],
+        "env": [
+          "LIVE_SUBJECT_NUMBER"
+        ]
+      },
+      "position": 1
+    },
+    "check": {
+      "id": "47492b2c24f3186976e12a4fcb35ea203cbcfe8a8199feb7fca95d4756f3f5f0",
+      "family": "response_equal",
+      "judged": [
+        {
+          "kind": "step",
+          "runbook": "masking",
+          "step": "read",
+          "position": 2,
+          "words": [
+            "get",
+            "a"
+          ],
+          "env": [
+            "LIVE_SUBJECT_NUMBER"
+          ]
+        }
+      ],
+      "earlier": [],
+      "compared": [],
+      "computation": [
+        {
+          "kind": "step",
+          "runbook": "masking",
+          "step": "fetch",
+          "position": 1,
+          "words": [
+            "get",
+            "a"
+          ],
+          "env": [
+            "LIVE_SUBJECT_NUMBER"
+          ]
+        }
+      ]
+    },
+    "replay": {
+      "outcome": "not_held",
+      "binary_digest": "dededededededededededededededededededededededededededededededede",
+      "mcp_executable_digest": null
+    },
+    "body_shape": "broken_mask",
+    "content_type": "Application/PQL+JSON; charset=utf-8",
+    "live_outcome": "held",
+    "replay_outcome": "not_held",
+    "guard": true,
+    "mark": false,
+    "dependency": "computation",
+    "spec_version": "1.4",
+    "recording_version": "1"
+  },
+  {
+    "set": "legacy-tool-exception",
+    "source": {
+      "key": {
+        "kind": "tool_call",
+        "start": {
+          "kind": "server_start",
+          "runbook": "reads",
+          "family": null,
+          "occurrence": 1
+        },
+        "tool": "list_items",
+        "arguments": {},
+        "position": 1
+      },
+      "position": 1
+    },
+    "check": {
+      "id": "761ecd17a46dcef9f7582592e05656d9f88392e8c2606c3206b0ba64549bd01e",
+      "family": "response_equal",
+      "judged": [
+        {
+          "kind": "tool_call",
+          "start": {
+            "kind": "server_start",
+            "runbook": "reads",
+            "family": null,
+            "occurrence": 1
+          },
+          "tool": "get_item",
+          "arguments": {
+            "id": "a"
+          },
+          "position": 2
+        }
+      ],
+      "earlier": [
+        {
+          "kind": "tool_call",
+          "start": {
+            "kind": "server_start",
+            "runbook": "reads",
+            "family": null,
+            "occurrence": 1
+          },
+          "tool": "list_items",
+          "arguments": {},
+          "position": 1
+        }
+      ],
+      "compared": [],
+      "computation": []
+    },
+    "replay": {
+      "outcome": "held",
+      "binary_digest": "dededededededededededededededededededededededededededededededede",
+      "mcp_executable_digest": null
+    },
+    "body_shape": "broken_mask",
+    "content_type": "application/json",
+    "live_outcome": "held",
+    "replay_outcome": "held",
+    "guard": false,
+    "mark": false,
+    "dependency": "tool_exception",
+    "spec_version": "1.4",
+    "recording_version": "1"
+  }
+]
