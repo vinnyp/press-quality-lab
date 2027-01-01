@@ -10,7 +10,7 @@ import (
 
 // QE1, QR5: assertions below cover the rules named in the proof ledger.
 func TestBaselineFormatVersions(t *testing.T) {
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.3/examples/baseline-06.json")
+	data, err := os.ReadFile("../../testdata/formats/baseline/1.3/live.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestBaselineFormatVersions(t *testing.T) {
 }
 
 func TestBaselineNewPreimages(t *testing.T) {
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.3/examples/baseline-06.json")
+	data, err := os.ReadFile("../../testdata/formats/baseline/1.3/live.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestBaselineNewPreimages(t *testing.T) {
 }
 
 func TestBaselineLivePreimages(t *testing.T) {
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.4/examples/baseline-10.json")
+	data, err := os.ReadFile("../../testdata/formats/baseline/1.4/live.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestBaselineLaneCurrent(t *testing.T) {
 }
 
 func TestBaselineNewParameterGuards(t *testing.T) {
-	data, err := os.ReadFile("../../docs/specs/conformance-collection-1.3/examples/baseline-06.json")
+	data, err := os.ReadFile("../../testdata/formats/baseline/1.3/live.json")
 	if err != nil {
 		t.Fatal(err)
 	}

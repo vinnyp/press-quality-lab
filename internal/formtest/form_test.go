@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -27,7 +28,15 @@ func TestChangedFormRejected(t *testing.T) {
 		return
 	}
 	root := t.TempDir()
-	for _, name := range []string{"go.mod", "testdata/collection-subject/main.go", "testdata/collection-subject/form_known_good.go", kitpath.Certified + "/behaviour/known-good.json"} {
+	sources, err := filepath.Glob("../../testdata/offline-subject/*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{"go.mod", kitpath.Current + "/recordings/known-good.json"}
+	for _, source := range sources {
+		names = append(names, strings.TrimPrefix(filepath.ToSlash(source), "../../"))
+	}
+	for _, name := range names {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			t.Fatal(err)
@@ -36,7 +45,7 @@ func TestChangedFormRejected(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if name == "testdata/collection-subject/main.go" {
+		if name == "testdata/offline-subject/main.go" {
 			b = append(b, []byte("\n// altered synthetic source\n")...)
 		}
 		if err := os.WriteFile(path, b, 0600); err != nil {

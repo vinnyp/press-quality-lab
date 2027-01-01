@@ -16,7 +16,7 @@ import (
 	"github.com/vinnyp/press-quality-lab/internal/judge"
 )
 
-const offlineKit = "../../" + kitpath.Certified
+const offlineKit = "../../" + kitpath.Current
 const currentKit = "../../" + kitpath.Current
 const currentJudge = "../../docs/specs/judge"
 
@@ -96,7 +96,6 @@ func TestJudgeSchemaCopies(t *testing.T) {
 	}
 }
 func TestSchemaEnums(t *testing.T) {
-	kitRun(t, "offline", func(t *testing.T) { testSchemaEnums(t, offlineKit) })
 	kitRun(t, "current", func(t *testing.T) { testSchemaEnums(t, currentKit) })
 }
 func testSchemaEnums(t *testing.T, schemaKit string) {

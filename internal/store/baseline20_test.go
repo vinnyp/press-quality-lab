@@ -12,7 +12,7 @@ import (
 // QE4, QL4, QR5: a new live baseline round trips beside a legacy baseline;
 // selection follows timestamps within the lane rather than format version.
 func TestBaseline20LiveLane(t *testing.T) {
-	raw, err := os.ReadFile("../../docs/specs/conformance-collection-1.5/cases/case-468/baseline.json")
+	raw, err := os.ReadFile("../../testdata/formats/baseline/1.5/live.json")
 	if err != nil {
 		t.Fatal(err)
 	}

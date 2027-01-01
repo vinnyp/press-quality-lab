@@ -30,14 +30,14 @@ func read(t testing.TB, path string) []byte {
 // repository root; form uses the recording's hyphenated name.
 func Build(t testing.TB, root, form string) (string, []byte) {
 	t.Helper()
-	recording := read(t, filepath.Join(root, kitpath.Certified+"/behaviour", form+".json"))
+	recording := read(t, filepath.Join(root, kitpath.Current+"/recordings", form+".json"))
 	var record struct {
 		FormSHA string `json:"form_sha256"`
 	}
 	if err := json.Unmarshal(recording, &record); err != nil {
 		t.Fatal(err)
 	}
-	source := filepath.Join(root, "testdata/collection-subject")
+	source := filepath.Join(root, "testdata/offline-subject")
 	binary := filepath.Join(t.TempDir(), "subject")
 	var digest string
 	if form == "not-executable" {
@@ -49,7 +49,7 @@ func Build(t testing.TB, root, form string) (string, []byte) {
 	} else {
 		tag := "form_" + strings.ReplaceAll(form, "-", "_")
 		var info struct{ GoFiles []string }
-		if err := json.Unmarshal(suitebuild.List(t, root, suitebuild.RecordingEnv(), "-tags", tag, "-json", "./testdata/collection-subject"), &info); err != nil {
+		if err := json.Unmarshal(suitebuild.List(t, root, suitebuild.RecordingEnv(), "-tags", tag, "-json", "./testdata/offline-subject"), &info); err != nil {
 			t.Fatal(err)
 		}
 		if len(info.GoFiles) == 0 {
@@ -68,7 +68,7 @@ func Build(t testing.TB, root, form string) (string, []byte) {
 		if digest != record.FormSHA {
 			t.Fatal("form source digest differs from recording")
 		}
-		suitebuild.Build(t, "testdata/collection-subject", tag, binary)
+		suitebuild.Build(t, "testdata/offline-subject", tag, binary)
 	}
 	if digest != record.FormSHA {
 		t.Fatal("form source digest differs from recording")

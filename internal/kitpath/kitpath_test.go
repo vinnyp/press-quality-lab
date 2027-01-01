@@ -18,7 +18,7 @@ func TestResolve(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, directory := range []string{".", ".."} {
-		for _, kit := range []string{Current, Collection10} {
+		for _, kit := range []string{Current} {
 			got := Resolve(directory, kit)
 			if !filepath.IsAbs(got) {
 				t.Fatalf("relative result: %s", got)
@@ -131,8 +131,8 @@ func TestLegacyReferenceSpellings(t *testing.T) {
 }
 
 func TestSteeringScriptKitPath(t *testing.T) {
-	if Steering != "docs/specs/steering" || Steering12Dir != "docs/specs/steering-collection-1.2" {
-		t.Fatal("current steering path or sealed predecessor changed")
+	if Steering != "docs/specs/steering" {
+		t.Fatal("current steering path changed")
 	}
 	data, err := os.ReadFile("../../scripts/steering-kitpath.txt")
 	if err != nil {

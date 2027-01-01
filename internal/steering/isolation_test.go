@@ -383,7 +383,7 @@ func TestMCPServiceStatus(t *testing.T) {
 }
 
 func TestSealedCaptureIsolation(t *testing.T) {
-	paths, err := filepath.Glob("../../docs/specs/steering-collection-1.0/captures/*/meta.json")
+	paths, err := filepath.Glob("../../docs/specs/steering/captures/*/meta.json")
 	if err != nil || len(paths) == 0 {
 		t.Fatalf("capture inventory: %v", err)
 	}

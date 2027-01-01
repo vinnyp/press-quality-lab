@@ -82,13 +82,13 @@ func TestErrors(t *testing.T) {
 	}
 }
 
-const kit = "../../" + kitpath.Collection10
+const kit = "../../" + kitpath.Current
 
 func TestWorkedIDs(t *testing.T) {
 	// Collection contract QE2: the four preimages exactly as written in the sealed text.
 	text := read(t, filepath.Join(kit, "collection-contract.md"))
 	preimages := regexp.MustCompile(`(?m)^\s*(\{"bookkeeping"[^\n]+)\s*$`).FindAllSubmatch(text, -1)
-	wants := []string{"46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7", "c7823c4ab628d3eac5e2b51de1d41e12293d3e017f60df678eaf92532e7832f7", "40b08dbef70438992c53f14fee9f5e1297277bc94bb35cb5e2b435758df22993", "181431d07ae5e61a4a5fde89d6a606708476067a3dcdfad263b473f33adb98ba"}
+	wants := []string{"46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7", "c7823c4ab628d3eac5e2b51de1d41e12293d3e017f60df678eaf92532e7832f7", "40b08dbef70438992c53f14fee9f5e1297277bc94bb35cb5e2b435758df22993", "181431d07ae5e61a4a5fde89d6a606708476067a3dcdfad263b473f33adb98ba", "1908c57c77c8c7e408a76a261a31fb82ac91476fd5d5e354baf6014e29971f2c", "37f85109251599a0369b19f10e8a907385e386cf67c52c85f118e833656a1de4", "51512a720ee6edac6f3cab441ef0475f8c59aeb81ce32ad9b8257de055618133", "352ab168dfd19832980d24255aa7cc707c5a40766873c1625e3a07d0c37bd015"}
 	if len(preimages) != len(wants) {
 		t.Fatalf("worked preimages: %d", len(preimages))
 	}

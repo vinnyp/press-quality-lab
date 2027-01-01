@@ -38,7 +38,7 @@ func TestSealedExamples(t *testing.T) {
 
 func TestBaselineIntegerSpelling(t *testing.T) {
 	// QE4, X12: entry counts use the judge contract's spelling, including accepted negative zero.
-	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/examples/baseline-01.json")
+	data, err := os.ReadFile("../../testdata/formats/baseline/1.0/sample.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestBaselineIntegerSpelling(t *testing.T) {
 
 func TestBaselineStandingRefusals(t *testing.T) {
 	// QR5: schema and key equality checks each have a held twin.
-	data, err := os.ReadFile("../../" + kitpath.Current + "/examples/baseline-06.json")
+	data, err := os.ReadFile("../../testdata/formats/baseline/1.3/live.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestBaselineStandingRefusals(t *testing.T) {
 }
 
 func TestBaselineVersionPairs(t *testing.T) {
-	data, err := os.ReadFile("../../" + kitpath.Current + "/examples/baseline-01.json")
+	data, err := os.ReadFile("../../testdata/formats/baseline/1.3/offline.json")
 	if err != nil {
 		t.Fatal(err)
 	}

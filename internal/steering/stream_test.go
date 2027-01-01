@@ -252,7 +252,7 @@ func TestStreamCaptures(t *testing.T) {
 		{"derived-usage-limit", "", "harness_stop", "", "usage_limit"},
 	} {
 		t.Run(strings.ReplaceAll(tc.name, "-", "_"), func(t *testing.T) {
-			data, err := os.ReadFile(filepath.Join("../../docs/specs/steering-collection-1.0/captures", tc.name, "stream.jsonl"))
+			data, err := os.ReadFile(filepath.Join("../../docs/specs/steering/captures", tc.name, "stream.jsonl"))
 			if err != nil {
 				t.Fatal(err)
 			}

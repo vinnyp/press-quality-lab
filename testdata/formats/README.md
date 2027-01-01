@@ -92,3 +92,9 @@ Every file below is copied byte for byte from commit `4ff02e28714688d65055ab0f06
 | `recording-spec/2.0/facts.json` | `docs/specs/conformance/examples/recording-set-110.json` | `eb3f5a3d3367cd21bb18b703b8dbf6c98d66cb8170e5d4546c2aa4f278102ef9` |
 | `recording-spec/2.0/recording-set.schema.json` | `docs/specs/conformance/schema/recording-set.schema.json` | `e64062b5cd1b6ba77d9ca9ec92b33aef4512ab1df14472149724ab2a6472ae01` |
 | `baseline/1.3/offline.json` | `docs/specs/conformance-collection-1.3/examples/baseline-01.json` | `85eb7b9443f3c5e9a7f5c2efdfc29e6c109c6bd6f97e08b0816f1541e4c18f8a` |
+| `baseline/1.3/live.json` | `docs/specs/conformance-collection-1.3/examples/baseline-06.json` | `a2b099a521364b663e501b194064cd96d26e115b0793467d192af40eb47ef4a2` |
+| `baseline/1.4/live.json` | `docs/specs/conformance-collection-1.4/examples/baseline-10.json` | `d7acb4b95475fbc406e4d59e7ec21fe2ff1786c0fb5eb54c46289f4fbdb34be2` |
+| `baseline/1.5/offline.json` | `docs/specs/conformance-collection-1.5/examples/baseline-01.json` | `85eb7b9443f3c5e9a7f5c2efdfc29e6c109c6bd6f97e08b0816f1541e4c18f8a` |
+| `baseline/1.5/live.json` | `docs/specs/conformance-collection-1.5/cases/case-468/baseline.json` | `483a0d91ed3fda0909c9dbb2bf0fd872ae118d77cd74164c0f04183e10b39e2d` |
+| `subject/1.0/probes.json` | `docs/specs/conformance-collection-1.0/cases/case-001/subject.json` | `f7e739405d8dcbec121840546c1b6580897d046ad99e1b024194e15d54662fa6` |
+| `suite-manifest/unversioned/sample.json` | `docs/specs/conformance-collection-1.5/suite/manifest.json` | `344c37943ae75931473f927617dcd67030ab943a5bfb1c1651d12e10bc24eeb3` |

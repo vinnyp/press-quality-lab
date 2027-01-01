@@ -6,8 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
 // CheckScale validates the suite input for packages whose tests use no scaled
@@ -25,7 +23,7 @@ func CheckScale() error {
 	if err != nil {
 		return err
 	}
-	data, err := os.ReadFile(filepath.Join(root, kitpath.Certified, "suite/manifest.json"))
+	data, err := os.ReadFile(filepath.Join(root, "testdata/formats/suite-manifest/unversioned/sample.json"))
 	if err != nil {
 		return err
 	}

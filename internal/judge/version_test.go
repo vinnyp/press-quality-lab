@@ -9,13 +9,13 @@ import (
 	"testing"
 )
 
-// The sealed expectations are the compatibility oracle; no old judge is run.
-func TestJudge11MatchesStored10(t *testing.T) {
-	inputs, err := filepath.Glob("../../docs/specs/judge-1.0/cases/*/input.json")
+// The current kit supplies the expected decisions independently of the judge.
+func TestJudgeCurrentMatchesStoredCases(t *testing.T) {
+	inputs, err := filepath.Glob("../../docs/specs/judge/cases/*/input.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(inputs) != 383 {
+	if len(inputs) != 488 {
 		t.Fatalf("case count %d", len(inputs))
 	}
 	for _, path := range inputs {
@@ -23,21 +23,6 @@ func TestJudge11MatchesStored10(t *testing.T) {
 			data, err := os.ReadFile(path)
 			if err != nil {
 				t.Fatal(err)
-			}
-			input, valid := readDocument(data, nil)
-			if valid {
-				for _, c := range maybeArray(maybeObject(input)["required"]) {
-					for _, key := range []string{"not_run", "surface"} {
-						if _, exists := maybeObject(c)[key]; exists {
-							t.Skip("uses a new field")
-						}
-					}
-				}
-				for _, e := range maybeArray(maybeObject(maybeObject(input)["baseline"])["entries"]) {
-					if maybeObject(e)["rulebook_version"] != "1.0" {
-						t.Skip("baseline uses another version")
-					}
-				}
 			}
 			output, code := Judge(data)
 			value, ok := readDocument(output, nil)
@@ -47,12 +32,6 @@ func TestJudge11MatchesStored10(t *testing.T) {
 			actual := maybeObject(value)
 			if actual["rulebook_version"] != "1.1" {
 				t.Fatal("wrong version")
-			}
-			actual["rulebook_version"] = "1.0"
-			for _, e := range maybeArray(maybeObject(maybeObject(actual["anchor"])["baseline"])["entries"]) {
-				if maybeObject(e)["rulebook_version"] == "1.1" {
-					maybeObject(e)["rulebook_version"] = "1.0"
-				}
 			}
 			data, err = os.ReadFile(filepath.Join(filepath.Dir(path), "case.json"))
 			if err != nil {

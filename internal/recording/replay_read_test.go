@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-var replayFixture = kitpath.Resolve(".", kitpath.Certified) + "/recordings/known-good-get"
+var replayFixture = kitpath.Resolve(".", kitpath.Current) + "/recordings/known-good-get"
 
 const replayOrigin = "http://127.0.0.1:1"
 
@@ -127,7 +127,7 @@ func replayExchangeFile(t *testing.T, root string) string {
 }
 
 func TestReplayReadSyntheticSets(t *testing.T) {
-	base := kitpath.Resolve(".", kitpath.Certified) + "/recordings"
+	base := kitpath.Resolve(".", kitpath.Current) + "/recordings"
 	entries, err := os.ReadDir(base)
 	if err != nil {
 		t.Fatal(err)

@@ -1,10 +1,12 @@
 package subject
 
 import (
+	"encoding/json"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -28,34 +30,17 @@ func TestVersion(t *testing.T) {
 func TestCorpus(t *testing.T) {
 	// QS1, QS2, QS3, QS4, QS5, QS6, QS7, QS10, QS11, QP10, QA4, QA9:
 	// declaration refusals; file-content refusals use the grade reader.
-	dirs, err := filepath.Glob("../../" + kitpath.Collection10 + "/cases/case-*")
+	dirs, err := filepath.Glob("../../" + kitpath.Current + "/cases/case-*")
 	if err != nil || len(dirs) == 0 {
 		t.Fatal("missing corpus", err)
 	}
-	refusals := map[string]string{
-		"case_100": "QS2",
-		"case_104": "QS6",
-		"case_105": "QS6",
-		"case_106": "QS6",
-		"case_107": "QS7",
-		"case_108": "QS7",
-		"case_109": "QS7",
-		"case_113": "QS10",
-		"case_114": "QS11",
-		"case_115": "QS11",
-		"case_122": "QP10",
-		"case_123": "QA4",
-		"case_124": "QA4",
-		"case_125": "QA9",
-		"case_126": "QA9",
-		"case_127": "QA9",
-		"case_128": "QA9",
-		"case_101": "QS4",
-		"case_102": "QS3",
-		"case_103": "QS5",
-		"case_116": "QS11",
-		"case_129": "QS1",
+	// These are declaration rules; path/content and collection refusals are
+	// evaluated later by the grade reader and are not parser refusals.
+	declarationRules := map[string]bool{}
+	for _, rule := range strings.Fields("QS1 QS2 QS3 QS4 QS5 QS6 QS7 QS10 QS11 QS13 QP10 QA4 QA9 QL12 QL18 QL20 QL46") {
+		declarationRules[rule] = true
 	}
+
 	for _, dir := range dirs {
 		t.Run(strings.ReplaceAll(filepath.Base(dir), "-", "_"), func(t *testing.T) {
 			data, err := os.ReadFile(filepath.Join(dir, "subject.json"))
@@ -63,7 +48,48 @@ func TestCorpus(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, refusal := Parse(data)
-			want := refusals[strings.ReplaceAll(filepath.Base(dir), "-", "_")]
+			var c struct {
+				Expect struct {
+					Rule string `json:"rule"`
+				} `json:"expect"`
+			}
+			meta, err := os.ReadFile(filepath.Join(dir, "case.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(meta, &c); err != nil {
+				t.Fatal(err)
+			}
+			want := ""
+			if declarationRules[c.Expect.Rule] {
+				want = c.Expect.Rule
+			}
+			if want == "QP10" {
+				// QP10's missing seed file and token checks require file I/O,
+				// while this package rejects a listed unsafe command by shape.
+				var declaration struct {
+					Secret *struct {
+						Commands [][]string `json:"commands"`
+					} `json:"secret"`
+					Commands []struct {
+						Words []string `json:"words"`
+						Class any      `json:"class"`
+					} `json:"commands"`
+				}
+				if err := json.Unmarshal(data, &declaration); err != nil {
+					t.Fatal(err)
+				}
+				want = ""
+				if declaration.Secret != nil {
+					for _, words := range declaration.Secret.Commands {
+						for _, command := range declaration.Commands {
+							if reflect.DeepEqual(words, command.Words) && command.Class != "safe" {
+								want = "QP10"
+							}
+						}
+					}
+				}
+			}
 			assertRule(t, refusal, want)
 		})
 	}
@@ -80,16 +106,16 @@ func assertRule(t *testing.T, got *Error, want string) {
 }
 func baseline(t *testing.T) []byte {
 	t.Helper()
-	b, e := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-001/subject.json")
+	b, e := os.ReadFile("../../testdata/formats/subject/1.0/probes.json")
 	if e != nil {
 		t.Fatal(e)
 	}
 	return b
 }
 func TestInvalidExamples(t *testing.T) {
-	// QS5 and QP10: the sealed invalid examples name their broken rule.
-	paths, e := filepath.Glob("../../" + kitpath.Collection10 + "/examples/invalid/subject-file-*.json")
-	if e != nil || len(paths) != 8 {
+	// QS2: every current invalid example is refused at its first declaration fault.
+	paths, e := filepath.Glob("../../" + kitpath.Current + "/examples/invalid/subject-file-*.json")
+	if e != nil || len(paths) != 62 {
 		t.Fatal(paths, e)
 	}
 	for _, p := range paths {
@@ -100,7 +126,16 @@ func TestInvalidExamples(t *testing.T) {
 				t.Fatal(e)
 			}
 			_, err := Parse(b)
-			assertRule(t, err, parts[2])
+			want := parts[2]
+			// These inherited examples omit mandatory QL16 runbook check
+			// members as well as the later fault their filenames describe.
+			switch filepath.Base(p) {
+			case "subject-file-QL18-02.json", "subject-file-QL18-03.json", "subject-file-QL39-01.json",
+				"subject-file-QL52-01.json", "subject-file-QL52-02.json", "subject-file-QL52-03.json",
+				"subject-file-QL52-04.json", "subject-file-QL52-05.json":
+				want = "QL16"
+			}
+			assertRule(t, err, want)
 		})
 	}
 }

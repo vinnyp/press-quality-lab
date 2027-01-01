@@ -83,7 +83,7 @@ func TestCaseSplitControls(t *testing.T) {
 				}
 			}
 			write("go.mod", "module fixture\n")
-			write(kitpath.Certified+"/cases/foreign/case.json", `{"id":"foreign"}`)
+			write("docs/specs/foreign-kit"+"/cases/foreign/case.json", `{"id":"foreign"}`)
 			if fault != "empty" {
 				write(kitpath.Current+"/cases/case-001/case.json", `{"id":"case-001"}`)
 			}
