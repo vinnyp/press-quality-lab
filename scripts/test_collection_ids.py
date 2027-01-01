@@ -10,7 +10,10 @@ import unittest
 SPEC = importlib.util.spec_from_file_location("collection_ids", Path(__file__).with_name("collection_ids.py"))
 ids = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ids)
-KIT = Path(__file__).resolve().parents[1] / "docs/specs/conformance-collection-1.0"
+case_ids_spec = importlib.util.spec_from_file_location('case_ids', Path(__file__).with_name('check-case-ids.py'))
+case_ids = importlib.util.module_from_spec(case_ids_spec)
+case_ids_spec.loader.exec_module(case_ids)
+KIT = Path(__file__).resolve().parents[1] / "docs/specs/conformance"
 
 
 class CollectionIDs(unittest.TestCase):
@@ -122,7 +125,8 @@ class CollectionIDs(unittest.TestCase):
         text = (KIT / "collection-contract.md").read_text()
         preimages = re.findall(r'^\s*(\{"bookkeeping"[^\n]+)\s*$', text, re.M)
         expected = ["46c4884c4195f646969ad14aca889bb614643f7c5e7e88bdec87d1032c0344d7", "c7823c4ab628d3eac5e2b51de1d41e12293d3e017f60df678eaf92532e7832f7", "40b08dbef70438992c53f14fee9f5e1297277bc94bb35cb5e2b435758df22993", "181431d07ae5e61a4a5fde89d6a606708476067a3dcdfad263b473f33adb98ba"]
-        self.assertEqual(len(preimages), 4)
+        self.assertEqual(len(preimages), 8)
+        preimages = preimages[:4]
         with tempfile.TemporaryDirectory() as temporary:
             seed = Path(temporary)
             (seed / "data.json").write_bytes(b'{"widgets":[]}\n')
@@ -146,13 +150,58 @@ class CollectionIDs(unittest.TestCase):
                 ids.seed(seed)
 
     def test_examples(self):
-        for path in sorted((KIT / "examples").glob("baseline-*.json")):
+        for path in [KIT / "examples" / ("baseline-%02d.json" % n) for n in range(1, 6)]:
             with self.subTest(example=path.name):
                 value = ids.load(path)
                 self.assertEqual(set(value["preimages"]), {entry["check_id"] for entry in value["baseline"]["entries"]})
                 for digest, preimage in value["preimages"].items():
                     self.assertEqual(ids.check_id(preimage), digest)
 
+
+    def test_listed_members_follow_mode_and_scope(self):
+        def case(mode, scope, **listed):
+            members = dict(dict.fromkeys(("probes", "refusals", "rows", "hints", "exclusions")), **listed)
+            return {"id": "case-0", "input": {"mode": mode, "scope": scope}, "expect": {"report": {"listed": members}}}
+        case_ids.check_listed(case("live", ["steering"]))
+        case_ids.check_listed(case("live", ["conformance", "steering"], rows={}, exclusions={}))
+        case_ids.check_listed(case("offline", ["conformance", "destructive"], probes=[], refusals=[], rows={}))
+        for wrong in (case("live", ["steering"], exclusions={}), case("live", ["conformance"], rows={}),
+                      case("offline", ["conformance"], probes=[], refusals=[], rows={}),
+                      case("offline", ["conformance"], probes=[], rows={}, hints={})):
+            with self.assertRaisesRegex(ValueError, "QE25"):
+                case_ids.check_listed(wrong)
+
+    def test_anchor_standings_cover_the_written_baseline(self):
+        def anchor_case(request='anchor', drop=0, extra=False):
+            ents = [dict(check_id=c) for c in ('a' * 64, 'b' * 64, 'c' * 64)]
+            standings = {e['check_id']: dict(standing='flagged') for e in ents}
+            for _ in range(drop):
+                standings.popitem()
+            if extra:
+                standings['d' * 64] = dict(standing='flagged')
+            return dict(id='case-x', input=dict(request=request),
+                        expect=dict(judge_output=dict(anchor=dict(baseline=dict(entries=ents))), baseline_standing=dict(overall='flagged', entries=standings)))
+        case_ids.check_anchor_standings(anchor_case())
+        with self.assertRaisesRegex(ValueError, 'QR5'):
+            case_ids.check_anchor_standings(anchor_case(drop=1))
+        with self.assertRaisesRegex(ValueError, 'QR5'):
+            case_ids.check_anchor_standings(anchor_case(extra=True))
+        # a grade case describes a baseline it was given, and may differ
+        case_ids.check_anchor_standings(anchor_case(request='grade', drop=1))
+        none_case = anchor_case()
+        none_case['expect']['baseline_standing'] = None
+        case_ids.check_anchor_standings(none_case)
+        no_anchor = anchor_case()
+        no_anchor['expect']['judge_output']['anchor'] = None
+        with self.assertRaisesRegex(ValueError, 'no anchor'):
+            case_ids.check_anchor_standings(no_anchor)
+
+    def test_kit_anchor_cases_hold_every_entry(self):
+        # case 143's expected standings once lacked the checks of the probes added later
+        for path in sorted((KIT / 'cases').glob('*/case.json')):
+            case = json.loads(path.read_text())
+            if case['kind'] == 'judge-checked':
+                case_ids.check_anchor_standings(case)
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,9 +9,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / (Path(__file__).with_name('certified-kitpath.txt').read_text().strip())
+KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 CHECK = runpy.run_path(str(ROOT / 'scripts/check-recordings.py'))
 
 
@@ -23,6 +25,27 @@ class CheckRecordingsTest(unittest.TestCase):
         result = subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts/check-recordings.py'),
                                  *map(str, paths)], capture_output=True, text=True)
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
+
+    def test_tracked_scan_reads_only_current_folder(self):
+        names = [KIT.relative_to(ROOT) / 'recordings/known-good.json',
+                 Path('docs/specs/retired-fixture/recordings/missing.json')]
+        listing = SimpleNamespace(stdout=b'\0'.join(str(p).encode() for p in names) + b'\0')
+        with mock.patch.object(CHECK['subprocess'], 'run', return_value=listing) as command:
+            self.assertEqual(CHECK['check_tracked'](), [])
+        self.assertEqual(command.call_args.args[0],
+                         ['git', 'ls-files', '-z', '--', KIT.relative_to(ROOT).as_posix()])
+
+    def test_current_folder_mutation_is_caught(self):
+        path = ROOT / 'scripts/check-recordings.py'
+        source = path.read_text()
+        old = 'not relative.is_relative_to(KIT.relative_to(ROOT))'
+        self.assertIn(old, source)
+        namespace = {'__file__':str(path), '__name__':'recordings_mutant'}
+        exec(compile(source.replace(old, 'False'), '<recordings-mutant>', 'exec'), namespace)
+        outcome = unittest.TestResult()
+        with mock.patch.dict(globals(), CHECK=namespace):
+            CheckRecordingsTest('test_tracked_scan_reads_only_current_folder').run(outcome)
+        self.assertTrue(outcome.failures or outcome.errors)
 
     def test_single_mutation_rows(self):
         source = KIT / 'recordings/known-good-get'

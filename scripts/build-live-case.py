@@ -16,7 +16,6 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-OFFLINE_KIT = ROOT / Path(__file__).with_name("certified-kitpath.txt").read_text().strip()
 KIT = ROOT / (Path(__file__).with_name('current-kitpath.txt').read_text().strip())
 SPECS = ROOT / 'scripts/live-cases'
 PROFILES = ROOT / 'scripts/live-profiles'
@@ -204,7 +203,7 @@ def refusal_row(refusal):
 def recording_digest(name):
     if not name or name == 'twin' or Path(name).name != name:
         raise ValueError('baseline requires a set under recordings/, never twin')
-    value = (OFFLINE_KIT / 'recordings' / name / 'COMPLETE').read_text().strip()
+    value = (KIT / 'recordings' / name / 'COMPLETE').read_text().strip()
     if not re.fullmatch('[0-9a-f]{64}', value):
         raise ValueError('invalid recording digest')
     return value
@@ -289,7 +288,7 @@ def check_spec(spec):
         rows, info = [], None
     else:
         subject, rows, info = enumerate_spec(spec)
-    if spec['form'] not in ids.load(OFFLINE_KIT / 'subjects/live-forms.json'):
+    if spec['form'] not in ids.load(KIT / 'subjects/live-forms.json'):
         raise ValueError('unknown live form: ' + spec['form'])
     if 'LIVE_SUBJECT_ACCOUNT_HOME' in subject.get('live', {}).get('env', {}):
         raise ValueError('LIVE_SUBJECT_ACCOUNT_HOME belongs in the account-home seam, not live.env')

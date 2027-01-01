@@ -12,15 +12,15 @@ SPEC.loader.exec_module(CHECKER)
 
 class RequiredKeysTest(unittest.TestCase):
     def test_required_invocation(self):
-        source = Path(__file__).resolve().parents[1] / "docs/specs/conformance-collection-1.3"
-        recording = json.loads((source / "behaviour/known-good.json").read_text())
+        source = Path(__file__).resolve().parents[1] / "docs/specs/conformance"
+        recording = json.loads((source / "recordings/known-good.json").read_text())
         required = {"known-good": [entry["key"] for entry in recording["invocations"]]}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "schema").mkdir()
-            (root / "behaviour").mkdir()
+            (root / "recordings").mkdir()
             (root / "schema/behaviour.schema.json").write_bytes((source / "schema/behaviour.schema.json").read_bytes())
-            target = root / "behaviour/known-good.json"
+            target = root / "recordings/known-good.json"
             target.write_text(json.dumps(recording))
             CHECKER.check(root, required)
             missing = recording["invocations"].pop()["key"]

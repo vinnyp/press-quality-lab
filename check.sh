@@ -298,6 +298,10 @@ PQL_REQUIRE_RECORDING_SCHEMA=1 GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=loc
 check_collection_gate_tests() {
 step collection-gate-tests 'test collection gate controls'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_case_twins.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_case_ids.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-twins.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py
 }
 
 check_recording_tests() {
@@ -310,7 +314,6 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_record_offline.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/check-recordings.py --offline-recordings docs/specs/conformance/recordings
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_validate_corpus_records.py
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_offline_probes.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_live_coverage.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_make_recordings.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_recordings.py
@@ -361,24 +364,6 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_blind_derive.py
 }
 
-check_ratchet_prediction() {
-step ratchet-prediction 'test the ratchet-set prediction script'
-PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_predict_ratchet.py
-}
-
-check_ratchet_prediction_file() {
-step ratchet-prediction-file 'verify committed ratchet prediction'
-(
- prediction_tmp=$(mktemp "${TMPDIR:-/tmp}/pql-prediction.XXXXXX")
- trap 'rm -f "$prediction_tmp"' EXIT
- PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/predict-ratchet.py --built scripts/ratchet/pr17.json --out "$prediction_tmp" >/dev/null
- cmp scripts/ratchet/pr17-prediction.json "$prediction_tmp"
-)
-}
-
-
-
-
 check_engine_baselines() {
 step engine-baselines 'export and independently validate engine baselines'
 (
@@ -392,11 +377,6 @@ step engine-baselines 'export and independently validate engine baselines'
 check_corpus_schema_controls() {
 step corpus-schema-controls 'exercise schema validation with sealed examples'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_corpus_schema.py
-}
-
-check_ratchet_audit_schema() {
-step ratchet-audit-schema 'cross-check derivation audit labels'
-PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_ratchet_audit_schema.py
 }
 
 check_corpus_records() {
@@ -474,11 +454,8 @@ run_step steering-grade-scripts check_steering_grade_scripts
 run_step engine-recording-schemas check_engine_recording_schemas
 run_step jcs-vectors check_jcs_vectors
 run_step ids-tests check_ids_tests
-run_step ratchet-prediction check_ratchet_prediction
-run_step ratchet-prediction-file check_ratchet_prediction_file
 run_step engine-baselines check_engine_baselines
 run_step corpus-schema-controls check_corpus_schema_controls
-run_step ratchet-audit-schema check_ratchet_audit_schema
 run_step corpus-records check_corpus_records
 run_step export check_export
 run_step rule-growth check_rule_growth

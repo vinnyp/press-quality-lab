@@ -425,7 +425,8 @@ class Oracle:
                            for i in range(len(targets))]
             if not target_rows:
                 target_rows = [dict(kind='invocation', id='$check', tier='live')]
-            artifact = self.subject.get('store') if coordinate.get('probe') == 'store_unchanged' else None
+            # QE8: the store is a target only when an invocation used it.
+            artifact = self.subject.get('store') if targets and coordinate.get('probe') == 'store_unchanged' else None
             if coordinate.get('probe') == 'planted_secret' and isinstance(self.subject.get('secret'), dict):
                 artifact = self.subject['secret'].get('path')
             if isinstance(artifact, str):

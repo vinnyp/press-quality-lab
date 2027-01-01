@@ -140,13 +140,14 @@ def check_offline(path, source):
 
 
 def check_tracked():
-    result = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, check=True, capture_output=True)
+    result = subprocess.run(['git', 'ls-files', '-z', '--', KIT.relative_to(ROOT).as_posix()], cwd=ROOT, check=True, capture_output=True)
     findings = []
     for raw in result.stdout.split(b'\0'):
         if not raw:
             continue
         relative = Path(raw.decode())
-        if 'recordings' not in relative.parts or relative.suffix != '.json':
+        if (not relative.is_relative_to(KIT.relative_to(ROOT))
+                or 'recordings' not in relative.parts or relative.suffix != '.json'):
             continue
         path = ROOT / relative
         try:

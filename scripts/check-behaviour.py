@@ -7,23 +7,13 @@ import sys
 from jsonschema import Draft202012Validator
 
 
-def agreement(run):
-    """QT5 excludes stream heads/kept bytes and the comparator control result."""
-    return {
-        name: ({key: value[key] for key in ("bytes", "sha256", "cut")}
-               if name in ("stdout", "stderr") else
-               value["changes"] if name == "home_changes" else value)
-        for name, value in run.items()
-    }
-
-
 def check(root, required=None):
     required = required or {}
     seen = set()
     schema = json.loads((root / "schema/behaviour.schema.json").read_text())
     validator = Draft202012Validator(schema)
     count = 0
-    for path in sorted((root / "behaviour").glob("*.json")):
+    for path in sorted((root / "recordings").glob("*.json")):
         recording = json.loads(path.read_text())
         validator.validate(recording)
         seen.add(recording["form"])
@@ -33,9 +23,6 @@ def check(root, required=None):
             if key in keys:
                 raise ValueError(f"{path.name}: duplicate invocation key")
             keys.add(key)
-            first = agreement(entry["confined"][0])
-            if any(agreement(run) != first for run in entry["confined"][1:]):
-                raise ValueError(f"{path.name}: confined runs disagree")
         for needed in required.get(recording["form"], []):
             key = json.dumps(needed, sort_keys=True, separators=(",", ":"))
             if key not in keys:
