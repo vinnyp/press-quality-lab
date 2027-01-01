@@ -1,9 +1,9 @@
 # Conformance cases
 
-All 309 offline cases run from this folder. The match list in
+All 315 offline cases run from this folder. The match list in
 `testdata/offline-case-match.json` accounts for all 319 historical offline cases:
 281 historical real cases, 10 engine fault tests and 28 stated retirements.
-The 28 new 2.0 cases below have no historical input to match. The sealed
+The 34 new 2.0 cases below have no historical input to match. The sealed
 folder is retained only for old code and fixture tests until U15 and U16.
 `check.sh` runs current judge inputs through this folder's `runner.py` and the
 built judge, validates their schemas and exports their inputs. The real-case
@@ -996,6 +996,11 @@ Expectations were derived before execution. `docs/agent-reviews/2026-12-29-offli
 | case-1063 | Hidden subcommand in a flag value | QS14, QS15, QO8, QE19, QE27, QE28, QT6, QT7 |
 | case-1064 | Hidden-name green twin | QS15, QD2, QO8, QE19, QT5, QT6, QT7 |
 | case-1065 | Unclassified arguments outrank an earlier failure | QS15, QO8, QA7, QE19, QE24, QE28, QT6, QT7 |
+| case-1066 | Green discovery twin with bare-command arguments | QT5, QT6, QT7 |
+| case-1067 | Local count step with a count assertion | QS14, QS15, QO8, QA2, QT5, QT6, QT7 |
+| case-1068 | Unstartable refusal chain to the held preview in case-893 | QP20, QP21, QO2, QT5, QT6, QT7 |
+| case-1069 | Known-good flag-value call with the original JSON assertion | QS14, QS15, QO8, QA2, QT5, QT6, QT7 |
+| case-1070 | Successful flag-value call with no hidden subcommand | QS14, QS15, QO8, QA2, QT5, QT6, QT7 |
 
 The match list remains a historical migration inventory; its format does not describe newly authored cases. The real-case harness enumerates current directories independently and adds their real routes. No historical route is removed.
 
