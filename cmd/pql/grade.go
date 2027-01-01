@@ -44,12 +44,6 @@ type commandOptions struct {
 	Baseline                           string
 	Retired                            string
 	Accept                             string
-	Verifier                           string
-	Host                               string
-	Behaviour                          string
-	NamedList                          string
-	NamedListSet                       bool
-	ValidateEntry                      func() error
 }
 
 type rejectionError struct {
@@ -72,12 +66,11 @@ func (e *collectionExit) Error() string {
 	return ""
 }
 
-var productionBuilder grade.Builder
-
 var collectionDependencies = func(o commandOptions) grade.Dependencies {
-	d := grade.Dependencies{ReadStoreRoot: store.ApplicationSupportRoot, Builder: productionBuilder}
+	d := grade.Dependencies{ReadStoreRoot: store.ApplicationSupportRoot}
 	d.Source = func(p grade.Planned, w *throwaway.Workspace) (source observe.Source, close func() error, err error) {
-		return buildGradeSource(o, p, w, d.Builder)
+		source, err = newOfflineSource(p, w)
+		return source, func() error { return nil }, err
 	}
 	prepareGradeDependencies(o, &d)
 	prepareLiveDependencies(o, &d)
@@ -122,29 +115,13 @@ func executeCollection(o commandOptions, anchor bool) error {
 	if o.Result != nil {
 		d.Result = o.Result
 	}
-	prepare := d.Prepare
-	if o.ValidateEntry != nil {
-		d.Prepare = func() (func() error, error) {
-			if err := o.ValidateEntry(); err != nil {
-				var e *rejectionError
-				if errors.As(err, &e) {
-					return nil, &grade.Error{Code: e.code, Rule: e.rule, Cause: e.cause}
-				}
-				return nil, err
-			}
-			if prepare != nil {
-				return prepare()
-			}
-			return nil, nil
-		}
-	}
 	if o.Masker != nil {
 		d.Masker = o.Masker
 	}
 	if d.Stderr == nil {
 		d.Stderr = o.Diagnostic
 	}
-	code, err := grade.Run(grade.Options{Agent: o.Agent, AgentScript: o.AgentScript, SteeringCap: o.SteeringCap, TrialStore: o.TrialStore, Mode: plan.Mode(o.Mode), RecordTo: o.RecordTo, ReplayFrom: o.ReplayFrom, PlanOnly: o.PlanOnly, Approve: o.Approve, ApproveSet: o.ApproveSet, SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON, NamedListSet: o.NamedListSet, Scripted: o.Verifier == "scripted"}, d, o.Output)
+	code, err := grade.Run(grade.Options{Agent: o.Agent, AgentScript: o.AgentScript, SteeringCap: o.SteeringCap, TrialStore: o.TrialStore, Mode: plan.Mode(o.Mode), RecordTo: o.RecordTo, ReplayFrom: o.ReplayFrom, PlanOnly: o.PlanOnly, Approve: o.Approve, ApproveSet: o.ApproveSet, SubjectFile: o.SubjectFile, BaselineSet: o.BaselineSet, RetiredSet: o.RetiredSet, AcceptSet: o.AcceptSet, Scope: o.Scope, Baseline: o.Baseline, Retired: o.Retired, Accept: o.Accept, Anchor: anchor, JSON: o.JSON}, d, o.Output)
 	return &collectionExit{code, err}
 }
 
@@ -196,17 +173,12 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 			}
 			options.SubjectFile = args[0]
 			options.ApproveSet = cmd.Flags().Changed("approve")
-			options.NamedListSet = cmd.Flags().Changed("named-list")
 			options.BaselineSet = cmd.Flags().Changed("baseline")
 			options.RetiredSet = cmd.Flags().Changed("retired")
 			options.AcceptSet = cmd.Flags().Changed("accept")
 			options.Input = cmd.InOrStdin()
 			options.Output = cmd.OutOrStdout()
 			options.Diagnostic = cmd.ErrOrStderr()
-			if options.Verifier != "real" && options.Verifier != "scripted" {
-				return validateTestEntry(cmd, options)
-			}
-			options.ValidateEntry = func() error { return validateTestEntry(cmd, options) }
 			options.Scope = strings.Split(scope, ",")
 			if options.Mode != "offline" {
 				options.Scope = strings.Split(scope, "+")
@@ -237,6 +209,12 @@ func collectionCommandDecision(name string, result *grade.Result, jsonDecision *
 		command.Flags().StringVar(&options.Accept, "accept", "", "Acceptance file")
 	}
 	command.Flags().BoolVar(&options.JSON, "json", false, "Print the judge output as one JSON line instead of the scorecard")
-	addTestEntryFlags(command, &options)
 	return command
+}
+
+func prepareGradeDependencies(o commandOptions, d *grade.Dependencies) {
+	d.BinaryCommit = binaryCommit
+	if o.Mode == "offline" || o.Mode == "" {
+		d.OfflineApproval = func(p grade.Planned) error { return approveOffline(o, p) }
+	}
 }

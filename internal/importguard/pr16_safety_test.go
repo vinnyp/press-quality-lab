@@ -17,8 +17,8 @@ import (
 
 // Files importing os/exec or suitebuild, or referencing os.StartProcess, syscall.ForkExec or
 // syscall.Exec are pinned for review. This inventory does not find every way
-// to start a process. Untagged grades use runner_test.go's --verifier scripted;
-// cmd/pql's process tests run hidden modes, judge, create, help or invalid input.
+// to start a process. Offline grades use synthetic subjects and test-owned homes;
+// command process tests also cover hidden modes, judge, create, help and invalid input.
 // macos_evidence is excluded: those tests explicitly authorize native process evidence.
 var reviewedProcessTests = map[string]string{
 	"cmd/pql/release_boundary_test.go":                        "d071fb7867821b5242a736b5634dc9ed1a5e17b5d1ef058e708cfd290cfe1b27",
@@ -149,7 +149,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/formtest/suitebuild/build_test.go":       "f565919e16c6940292d0a38360edb6669eb785ebb00feea33f165041007d5df0",
 	"internal/corpusrunner/main_test.go":               "465c4ce60aece6daf21dfda7ae5de2e429c282a6a863e93e285d178ee6aed231",
 	"cmd/pql/main_isolation_test.go":                   "d0d3ea0ab45d084e11094b63f3419376f12a240ec92dba3ec5ebc0d2f634729a",
-	"internal/importguard/outcomes_test.go":            "76d61f37e5ad5b849651e8141a48691bcd0568dbdd228946a963e55bfc7196af",
+	"internal/importguard/outcomes_test.go":            "0fdf65c69f920d878215542f595bb0690faa2a7bc22a00a921b3ec2e5607afba",
 	"cmd/pql/initlist_test.go":                         "3319cf326d8c44eb9270b8b72c507ea55c47f657f6523597ef5ed78fc225a36a",
 	"internal/collectionkit/gate_test.go":              "94db9e57fa4cd5e034c7bcd1474e72f1a8f378bb050ecf3e7cfae4579e2a99c9",
 	"cmd/pql/create_test.go":                           "2d705183ce18944486b0e145ac9812c83dd86f8bf5917c5ec03469f167e5aeb4",

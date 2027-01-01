@@ -167,9 +167,6 @@ func TestEveryCaseAssembles(t *testing.T) {
 			} else if l.Baseline != "" {
 				t.Fatal("unexpected baseline")
 			}
-			if filepath.Dir(l.Trace) != filepath.Dir(l.Subject) {
-				t.Fatal("trace inside subject")
-			}
 			if c.ID == "case-112" {
 				target, err := os.Readlink(filepath.Join(l.Subject, "seed/linked.json"))
 				if err != nil || target != "data.json" {

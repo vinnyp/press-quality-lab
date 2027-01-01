@@ -37,7 +37,6 @@ func (e *usageError) Unwrap() error { return e.err }
 var footprintEnabled bool
 
 func main() {
-	setProductionBuilder()
 	if footprintEnabled {
 		_ = relaywire.NewReader(os.Stdin, 0)
 		_ = recording.Digest(nil)

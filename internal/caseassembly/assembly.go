@@ -26,7 +26,6 @@ type Case struct {
 		SubjectFile string                                `json:"subject_file"`
 		Form        string                                `json:"form"`
 		Request     string                                `json:"request"`
-		Verifier    string                                `json:"verifier"`
 		Host        map[string]any                        `json:"host"`
 		Baseline    *string                               `json:"baseline"`
 		Fixtures    []struct{ Kind, Path, Detail string } `json:"fixtures"`
@@ -58,14 +57,14 @@ func Read(path string, value any) error {
 }
 
 // Layout keeps all ambient paths outside Subject, including the durable store.
-type Layout struct{ Subject, Home, Work, Config, Baseline, Trace string }
+type Layout struct{ Subject, Home, Work, Config, Baseline string }
 
 // Assemble copies only QT6's inputs; oracle files cannot enter Subject.
 // Real-verifier execution must replace the sentinel with the built form.
 func Assemble(t *testing.T, kit, source string, c Case) Layout {
 	t.Helper()
 	parent := t.TempDir()
-	l := Layout{Subject: filepath.Join(parent, "subject"), Home: filepath.Join(parent, "home"), Work: filepath.Join(parent, "work"), Config: filepath.Join(parent, "config"), Trace: filepath.Join(parent, "trace.json")}
+	l := Layout{Subject: filepath.Join(parent, "subject"), Home: filepath.Join(parent, "home"), Work: filepath.Join(parent, "work"), Config: filepath.Join(parent, "config")}
 	for _, p := range []string{l.Subject, l.Home, l.Work, l.Config, filepath.Join(l.Subject, "bin")} {
 		if err := os.MkdirAll(p, 0700); err != nil {
 			t.Fatal(err)

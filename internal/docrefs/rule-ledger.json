@@ -137,6 +137,11 @@
         "kind": "test",
         "file": "internal/decide/u44_test.go",
         "function": "TestCouldNotStartCodes"
+      },
+      {
+        "kind": "test",
+        "file": "internal/decide/offline_reader_proofs_test.go",
+        "function": "TestInvocationAttributionObservations"
       }
     ],
     "QO4": [
@@ -144,6 +149,11 @@
         "kind": "test",
         "file": "internal/decide/u44_test.go",
         "function": "TestBudgetControl"
+      },
+      {
+        "kind": "test",
+        "file": "internal/decide/offline_reader_proofs_test.go",
+        "function": "TestInvocationAttributionObservations"
       }
     ],
     "QP1": [
@@ -263,6 +273,11 @@
         "kind": "test",
         "file": "internal/decide/refusal_test.go",
         "function": "TestRefusalResolveTableOrder"
+      },
+      {
+        "kind": "test",
+        "file": "internal/decide/offline_reader_proofs_test.go",
+        "function": "TestArgumentDecisionObservations"
       }
     ],
     "QA2": [
@@ -480,7 +495,7 @@
       },
       {
         "kind": "test",
-        "file": "internal/scripted/pr10_controls_test.go",
+        "file": "internal/decide/offline_reader_proofs_test.go",
         "function": "TestProbeControlFacts"
       }
     ],
@@ -531,6 +546,11 @@
         "kind": "test",
         "file": "internal/throwaway/refusal_home_test.go",
         "function": "TestRefusalPartialInspection"
+      },
+      {
+        "kind": "test",
+        "file": "internal/collect/home_inspection_decision_test.go",
+        "function": "TestHomeInspectionDecision"
       }
     ],
     "QP5": [
@@ -1208,6 +1228,11 @@
       {
         "kind": "case",
         "case": "case-813"
+      },
+      {
+        "kind": "test",
+        "file": "internal/decide/offline_reader_proofs_test.go",
+        "function": "TestArgumentDecisionObservations"
       }
     ],
     "QP16": [
@@ -2399,6 +2424,11 @@
         "kind": "test",
         "file": "internal/plan/remote_test.go",
         "function": "TestHelpKeepsFileExclusion"
+      },
+      {
+        "kind": "test",
+        "file": "internal/grade/anchor_scope_observations_test.go",
+        "function": "TestAnchorScopeObservations"
       }
     ],
     "QE7": [
@@ -3061,6 +3091,11 @@
         "kind": "test",
         "file": "internal/grade/result_agreement_test.go",
         "function": "TestCrashSignalNamedBesideCheck"
+      },
+      {
+        "kind": "test",
+        "file": "internal/decide/offline_reader_proofs_test.go",
+        "function": "TestInvocationAttributionObservations"
       }
     ],
     "QO8": [
@@ -3152,6 +3187,11 @@
         "kind": "test",
         "file": "cmd/pql/current_qp_test.go",
         "function": "TestCurrentQP21Pipeline"
+      },
+      {
+        "kind": "test",
+        "file": "internal/collect/home_inspection_decision_test.go",
+        "function": "TestHomeInspectionDecision"
       }
     ],
     "QE4": [

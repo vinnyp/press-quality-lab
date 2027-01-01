@@ -17,7 +17,7 @@ type Host struct {
 	SubjectVariant, ComputationVariant                   observe.VariantResult
 }
 
-// System is the nullable QR1 snapshot; scripted runs supply it verbatim.
+// System is the nullable QR1 host snapshot.
 type System struct {
 	Kind                     string
 	OSVersion, OSBuild, Arch *string
@@ -52,6 +52,3 @@ type Planned struct {
 	Launcher          string
 	Diagnostic        io.Writer
 }
-
-// Builder is supplied as a value; nil leaves the real verifier unarmed.
-type Builder func(Planned, Host, *throwaway.Workspace, string) (observe.Source, error)

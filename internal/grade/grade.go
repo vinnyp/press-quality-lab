@@ -55,8 +55,7 @@ type Options struct {
 	SubjectFile                        string
 	Scope                              []string
 	Baseline, Retired, Accept          string
-	Anchor, Scripted, JSON             bool
-	NamedListSet                       bool
+	Anchor, JSON                       bool
 	BaselineSet, RetiredSet, AcceptSet bool
 }
 
@@ -91,17 +90,13 @@ type Dependencies struct {
 	ReadReplay       func(string, string, string) (*ReplaySet, error)
 	ReplaySetRemoved func(string) (bool, error)
 	BinaryCommit     func() string
-	// Prepare reads scripted inputs before the subject (QE23).
-	Prepare       func() (func() error, error)
-	Result        *Result
-	CollectorWait time.Duration // Zero uses the five-second production bound.
-	EndGroups     func(*throwaway.Workspace, io.Writer) error
-	Remove        func(*throwaway.Workspace) error
+	Result           *Result
+	CollectorWait    time.Duration // Zero uses the five-second production bound.
+	EndGroups        func(*throwaway.Workspace, io.Writer) error
+	Remove           func(*throwaway.Workspace) error
 	// Workspace is constructed after root refusal, inside the exit funnel.
-	Workspace func() (*throwaway.Workspace, error)
-	Host      func() (Host, error)
-	// Builder is carried for command wiring; grade.Run never reads it.
-	Builder     Builder
+	Workspace   func() (*throwaway.Workspace, error)
+	Host        func() (Host, error)
 	PathCreated func(string)
 	Stderr      io.Writer
 	Masker      *record.Masker
@@ -496,15 +491,6 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		return 70, failure(70, "QR20", rulesErr.Error())
 	}
 	result.Rules = &rules
-	if d.Prepare != nil {
-		closeSource, err = d.Prepare()
-		if err != nil {
-			return 2, err
-		}
-	}
-	if o.NamedListSet {
-		return 2, failure(2, "QR6", "named list override refused")
-	}
 	workspace, err = d.Workspace()
 	if err != nil {
 		return 70, err
@@ -846,9 +832,6 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		}
 	}
 	tier := "live"
-	if o.Scripted {
-		tier = "scripted"
-	}
 	{
 		pre := strictjson.Object{"request": request, "scope": scopes, "claimed_tier": tier, "subject_facts": facts, "markers": s["markers"], "required": required, "evidence": strictjson.Array{}, "baseline": baselineValue(chosen), "retired": retired, "accepted_regressions": accepted, "trials": strictjson.Array{}}
 		preOutput, _, err := callJudge(d.Judge, strictjson.Write(pre))
@@ -923,7 +906,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 			}
 			result.Offline["compared"] = compared
 		}
-		input, names, err := record.Build(record.Input{Mode: o.Mode, Plan: p, Results: results, Request: request, Scope: scopes, SubjectFacts: facts, Markers: markers, Scripted: o.Scripted, Masker: d.Masker})
+		input, names, err := record.Build(record.Input{Mode: o.Mode, Plan: p, Results: results, Request: request, Scope: scopes, SubjectFacts: facts, Markers: markers, Masker: d.Masker})
 		if err != nil {
 			return 70, err
 		}

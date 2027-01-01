@@ -47,9 +47,6 @@ func exportImporter(t *testing.T) types.Importer {
 }
 func restrictedOutcomeFile(path string, f *ast.File) bool {
 	path = filepath.ToSlash(path)
-	if path == "internal/scripted/reader.go" {
-		return false
-	}
 	name := filepath.Base(path)
 	stem := strings.TrimSuffix(strings.TrimSuffix(name, ".go"), "_test")
 	parts := strings.Split(stem, "_")
@@ -209,7 +206,7 @@ func TestOutcomeBoundaryControls(t *testing.T) {
 		{"Unsupported", "internal/fake/source_other.go", "package fake\nimport . \"" + module + "/internal/decide\"\nvar _ Outcome\n", true},
 		{"Linux", "internal/fake/source_linux.go", "package fake\nimport d \"" + module + "/internal/decide\"\nvar _ d.Reason\n", true},
 		{"Untagged", "internal/fake/source.go", "package fake\nimport d \"" + module + "/internal/decide\"\nvar _ = d.NotObserved\n", false},
-		{"Reader", "internal/scripted/reader.go", "//go:build scripted\npackage scripted\nimport d \"" + module + "/internal/decide\"\nvar _ = d.NotObserved\n", false},
+		{"Reader", "internal/scripted/reader.go", "//go:build scripted\npackage scripted\nimport d \"" + module + "/internal/decide\"\nvar _ = d.NotObserved\n", true},
 		{"AttributionDarwin", "internal/fake/source_darwin.go", "package fake\nimport o \"" + module + "/internal/observe\"\nvar _ = o.Unconfined\n", true},
 		{"RawFacts", "internal/fake/source_darwin.go", "package fake\nimport o \"" + module + "/internal/observe\"\nvar _ o.Run\n", false},
 	} {
@@ -221,7 +218,7 @@ func TestOutcomeBoundaryControls(t *testing.T) {
 			var want []string
 			if row.bad {
 				want = []string{row.path + ":3: decision value in source-specific file"}
-				if row.name == "Tagged" {
+				if row.name == "Tagged" || row.name == "Reader" {
 					want = []string{row.path + ":4: decision value in source-specific file"}
 				}
 			}
