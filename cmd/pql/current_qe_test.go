@@ -146,7 +146,7 @@ func TestCurrentForeignRefusalEdits(t *testing.T) {
 	if err := os.WriteFile(file, strictjson.Write(sub), 0600); err != nil {
 		t.Fatal(err)
 	}
-	baseline, err := os.ReadFile("../../docs/specs/conformance-collection-1.0/examples/baseline-01.json")
+	baseline, err := os.ReadFile("../../testdata/formats/baseline/1.0/sample.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -39,6 +39,9 @@ func kitLedgerRules(root, kit string, definition *regexp.Regexp, loosePattern st
 	if err != nil {
 		return nil, err
 	}
+	if len(files) == 0 {
+		return nil, fmt.Errorf("no rule files in %s", kit)
+	}
 	rules := map[string]bool{}
 	loose := map[string]bool{}
 	for _, file := range files {
@@ -359,6 +362,9 @@ func ledgerProblems(root, cases string, rules map[string]bool, mapping map[strin
 func ledgerProblemsWithPolicy(root, cases string, rules map[string]bool, mapping map[string][]ruleProof, pending map[string]bool, portable bool) []string {
 	var problems []string
 	gr15 := gr15Rules(cases)
+	if portable {
+		gr15 = currentEvidenceRules(cases)
+	}
 	for id := range rules {
 		proofs := mapping[id]
 		if len(proofs) == 0 && !pending[id] {
@@ -369,7 +375,7 @@ func ledgerProblemsWithPolicy(root, cases string, rules map[string]bool, mapping
 		}
 		if gr15[id] && !pending[id] {
 			kind := "macos_evidence"
-			if portable && (id == "QH12" || id == "QH13" || id == "QH23" || id == "QE18") {
+			if portable {
 				kind = "test"
 			}
 			evidence := false
@@ -409,6 +415,28 @@ func ledgerProblemsWithPolicy(root, cases string, rules map[string]bool, mapping
 	return problems
 }
 
+// Current host/process and masking proofs require engine tests rather than
+// a healthy corpus observation. Keep their source in the current case guide.
+func currentEvidenceRules(cases string) map[string]bool {
+	out := map[string]bool{}
+	_, section, _ := strings.Cut(cases, "## Not expressible as a case")
+	section, _, _ = strings.Cut(section, "\n## ")
+	for _, line := range strings.Split(section, "\n") {
+		if !strings.HasPrefix(line, "- ") {
+			continue
+		}
+		heading, _, _ := strings.Cut(line, ":")
+		for _, id := range clauseToken.FindAllString(heading, -1) {
+			switch id {
+			case "QE18", "QH12", "QH13", "QH23":
+				out[id] = true
+			}
+		}
+	}
+
+	return out
+}
+
 // QS1: ledger control fixture cites a binding rule without claiming its proof.
 func TestRuleLedger(t *testing.T) {
 	root := "../.."
@@ -434,11 +462,11 @@ func TestRuleLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	pending := listEntries(string(data))
-	cases, err := os.ReadFile(filepath.Join(root, kitpath.Certified+"/CASES.md"))
+	cases, err := os.ReadFile(filepath.Join(root, kitpath.Current+"/CASES.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	gr15 := gr15Rules(string(cases))
+	gr15 := currentEvidenceRules(string(cases))
 	checked, err := os.ReadFile("gr15-rules.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -770,7 +798,7 @@ func TestCurrentPortableProofPolicy(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(root, "proof_test.go"), []byte(source), 0600); err != nil {
 			t.Fatal(err)
 		}
-		cases := "and the cases do not cite them:\n\n- " + id + ": rule\n"
+		cases := "and the cases do not cite them:\n\n- " + id + ": rule\n\n## Not expressible as a case\n- " + id + ": rule\n"
 		rules := map[string]bool{id: true}
 		mapping := map[string][]ruleProof{id: {{Kind: "test", File: "proof_test.go", Function: "TestProof"}}}
 		if got := ledgerProblemsWithPolicy(root, cases, rules, mapping, nil, true); len(got) != 0 {
@@ -782,5 +810,40 @@ func TestCurrentPortableProofPolicy(t *testing.T) {
 		if got := ledgerProblemsWithPolicy(root, cases, rules, nil, nil, true); !reflect.DeepEqual(got, []string{id + ": neither mapped nor listed", id + ": test required"}) {
 			t.Fatal(got)
 		}
+	}
+}
+
+func TestCurrentEvidenceRules(t *testing.T) {
+	cases := "## Not expressible as a case\n- QE17, QE18: masking\n- QH12, QH13: environment and descriptors\n- QH23: group termination\n"
+	want := listEntries("QE18\nQH12\nQH13\nQH23")
+	if got := currentEvidenceRules(cases); !reflect.DeepEqual(got, want) {
+		t.Fatal(got)
+	}
+	for _, id := range []string{"QE18", "QH12", "QH13", "QH23"} {
+		changed := strings.ReplaceAll(cases, id, "QS99")
+		if currentEvidenceRules(changed)[id] {
+			t.Fatalf("missing %s still counted", id)
+		}
+	}
+	if got := currentEvidenceRules("- QE18: outside section"); len(got) != 0 {
+		t.Fatal(got)
+	}
+}
+
+func TestCurrentEvidenceRuleBoundaries(t *testing.T) {
+	for _, cases := range []string{
+		"## Not expressible as a case\n- QE180: other id",
+		"## Not expressible as a case\n## Other\n- QE18: other section",
+		"## Not expressible as a case\n- QS1: cites QE18 in explanation",
+	} {
+		if got := currentEvidenceRules(cases); len(got) != 0 {
+			t.Fatal(got)
+		}
+	}
+}
+
+func TestLedgerRejectsEmptyKit(t *testing.T) {
+	if _, err := ledgerRules(t.TempDir()); err == nil {
+		t.Fatal("empty kit accepted")
 	}
 }

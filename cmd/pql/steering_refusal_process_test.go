@@ -186,7 +186,7 @@ func newReleasedSteering(t *testing.T) releasedSteering {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"stream.jsonl", "meta.json"} {
-		data, err := os.ReadFile(filepath.Join("../../docs/specs/steering-collection-1.0/captures/t01-task", name))
+		data, err := os.ReadFile(filepath.Join("../../docs/specs/steering/captures/t01-task", name))
 		if err != nil {
 			t.Fatal(err)
 		}

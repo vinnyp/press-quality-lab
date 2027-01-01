@@ -1,5 +1,4 @@
 # Sealed kit constant and digest verification.
-internal/kitpath/kitpath.go
 check.sh
 # Migration history reproduces the sealed predecessor.
 scripts/migrate-collection-1.2.py
@@ -9,3 +8,6 @@ scripts/test_migrate_collection.py
 internal/docrefs/u19_guards_test.go
 # The executable-mode control builds the sealed predecessor beside the active kit.
 scripts/test_collection_gate.py
+
+# Named historical citation exceptions; this file reads no removed folder.
+internal/docrefs/rootdocs_test.go

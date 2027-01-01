@@ -3061,7 +3061,7 @@
       {
         "kind": "limit",
         "section": "Not expressible as a case",
-        "route": "- QP14: each limit it states is something the engine cannot observe, so no recording can show it. `TestSourceEOFRead`."
+        "route": "- QP14: unobserved routes for a leak are stated limits, not measurable case inputs; the result must disclose them. `TestOfflineResultStatements`."
       }
     ],
     "QP20": [

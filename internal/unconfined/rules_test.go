@@ -190,6 +190,7 @@ func (s *controlStub) RunControl() (time.Duration, int, error) {
 	s.calls++
 	return s.elapsed, s.code, s.err
 }
+
 // QL38: the five-run known-fast bound remains portable in the current rules.
 func TestKnownFast(t *testing.T) {
 	for _, d := range []time.Duration{time.Second, 2 * time.Second, 2*time.Second + 1} {

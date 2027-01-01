@@ -16,7 +16,7 @@ func TestCurrentMaskingProofPolicy(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "proof_test.go"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	cases := "and the cases do not cite them:\n\n- QE18: masking\n"
+	cases := "and the cases do not cite them:\n\n- QE18: masking\n\n## Not expressible as a case\n- QE18: masking\n"
 	rules := map[string]bool{"QE18": true}
 	mapping := map[string][]ruleProof{"QE18": {{Kind: "test", File: "proof_test.go", Function: "TestProof"}}}
 	if got := ledgerProblemsWithPolicy(root, cases, rules, mapping, nil, true); len(got) != 0 {

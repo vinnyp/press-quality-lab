@@ -2,9 +2,11 @@
 check.sh
 internal/docrefs/parts_test.go
 internal/docrefs/u19_guards_test.go
-internal/kitpath/kitpath.go
 internal/store/formats14_test.go
 scripts/migrate-collection-1.4.py
 scripts/test_check_promotion.py
 scripts/test_live_required.py
 scripts/test_migrate_collection.py
+
+# Named historical citation exceptions; this file reads no removed folder.
+internal/docrefs/rootdocs_test.go

@@ -212,7 +212,7 @@ func copyFakeFile(t *testing.T, from, to string, mode os.FileMode) {
 }
 func fakeCapture(t *testing.T, name string) string {
 	t.Helper()
-	p, err := filepath.Abs(filepath.Join("../../docs/specs/steering-collection-1.0/captures", name))
+	p, err := filepath.Abs(filepath.Join("../../docs/specs/steering/captures", name))
 	if err != nil {
 		t.Fatal(err)
 	}

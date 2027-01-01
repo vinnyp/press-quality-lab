@@ -130,7 +130,7 @@ func object(v any) map[string]any {
 	return m
 }
 
-const offlineKit = "../../" + kitpath.Certified
+const offlineKit = "../../" + kitpath.Current
 
 func ratchet(pending bool, failure error) error {
 	if pending && failure == nil {

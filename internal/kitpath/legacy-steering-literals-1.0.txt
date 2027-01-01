@@ -1,11 +1,7 @@
 # Sealed captures, historical derivation tools, migration controls, and version constants.
 check.sh
-cmd/pql/steering_live_grade_scripted_test.go
-cmd/pql/steering_refusal_process_test.go
-internal/corpusrunner/fakeclaude_test.go
 internal/docrefs/parts_test.go
 internal/docrefs/rootdocs_test.go
-internal/kitpath/kitpath.go
 internal/steering/isolation_test.go
 internal/steering/stream_test.go
 scripts/check-steering-captures.py
