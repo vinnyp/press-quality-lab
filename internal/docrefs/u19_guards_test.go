@@ -40,7 +40,7 @@ printf '%s' "$dir"`)
 	}
 	var problems []string
 	for _, name := range []string{"facts.json", "refusals.jsonl", "COMPLETE", "exchanges/part.jsonl"} {
-		for _, prefix := range []string{"private/", "docs/specs/conformance-collection-1.2/recordings/set/"} {
+		for _, prefix := range []string{"private/", "docs/specs/conformance/recordings/set/", "docs/specs/conformance-collection-1.2/recordings/set/"} {
 			file := prefix + name
 			cmd := exec.Command("git", "-C", dir, "check-ignore", "--no-index", "--", file)
 			out, err := cmd.CombinedOutput()

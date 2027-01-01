@@ -28,6 +28,10 @@ facts.json
 refusals.jsonl
 COMPLETE
 exchanges/
+!/docs/specs/conformance/recordings/**/facts.json
+!/docs/specs/conformance/recordings/**/refusals.jsonl
+!/docs/specs/conformance/recordings/**/COMPLETE
+!/docs/specs/conformance/recordings/**/exchanges/
 !/docs/specs/conformance-collection-1.2/recordings/**/facts.json
 !/docs/specs/conformance-collection-1.2/recordings/**/refusals.jsonl
 !/docs/specs/conformance-collection-1.2/recordings/**/COMPLETE
