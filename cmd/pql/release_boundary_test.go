@@ -3,7 +3,6 @@ package main
 import (
 	"debug/macho"
 	"encoding/json"
-	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -15,7 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vinnyp/press-quality-lab/internal/confine"
 	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 	"github.com/vinnyp/press-quality-lab/internal/grade"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
@@ -23,11 +21,6 @@ import (
 
 func TestDarwinSourceReleaseBoundary(t *testing.T) {
 	// QH8, KTD21: the Darwin release links the offline source without test-only constructors.
-	_, err := refusingCLI(t).Observe(nil, observe.Spec{})
-	var refused *grade.Error
-	if !errors.As(err, &refused) || refused.Code != 70 || refused.Rule != "QO1" || refused.Cause != "real source must never observe without verified confinement" {
-		t.Fatalf("released refusal %v", err)
-	}
 	for _, name := range []string{"example/internal/confine.NewSourceForTest", "example/internal/confine.SourceControlsForTest", "example/internal/collect.Serve", "example/internal/collect.CollectWithOptions", "example/internal/relay.NewHandlerForTest", "example/internal/unconfined.NewSourceForTest"} {
 		if !sourceReleaseSymbol(name) {
 			t.Fatalf("planted source symbol allowed: %s", name)
@@ -234,13 +227,17 @@ func TestCollectionTestAPIBoundary(t *testing.T) {
 	}
 }
 
+// refusingCLI supplies unavailable controls to pipeline fault tests. It never runs a subject.
 func refusingCLI(t *testing.T) observe.Source {
 	t.Helper()
-	s, err := confine.NewSource(grade.Planned{}, grade.Host{}, nil, "", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
+	return unavailableTestSource{}
+}
+
+type unavailableTestSource struct{}
+
+func (unavailableTestSource) Controls() (observe.Controls, error) { return observe.Controls{}, nil }
+func (unavailableTestSource) Observe(observe.Key, observe.Spec) (observe.Run, error) {
+	return observe.Run{}, &grade.Error{Code: 70, Rule: "QO1", Cause: "synthetic source unavailable"}
 }
 
 func liveBoundaryEnvironment() []string {

@@ -100,6 +100,9 @@ func dependencyProblems(packages []listedPackage, target string) []string {
 				(slices.Contains(footprint, local) && slices.Contains([]string{"judge", "store"}, d)) {
 				problems = append(problems, name+": forbidden footprint dependency "+dep)
 			}
+			if name == module+"/cmd/pql" && dep == module+"/internal/confine" {
+				problems = append(problems, name+": forbidden confinement dependency")
+			}
 			if name == module+"/cmd/pql" && dep == module+"/internal/relay" {
 				problems = append(problems, name+": forbidden relay dependency")
 			}
@@ -239,7 +242,7 @@ func forbiddenDependencies(deps []string) []string {
 }
 
 func TestCommandDependencies(t *testing.T) {
-	// QL61: the frozen darwin dependency list guards the launcher evidence boundary.
+	// Pin the released command dependency set, including the absence of confinement.
 	root := moduleRoot(t)
 	for _, target := range []string{"linux", "darwin"} {
 		plain := strings.Fields(string(goOutput(t, root, target, "", "0", "list", "-deps", "./cmd/pql")))
@@ -259,7 +262,7 @@ func TestCommandDependencies(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !dependencyListMatches(want, plain) {
-				t.Error("darwin dependency list changed; update requires launcher evidence")
+				t.Error("darwin dependency list changed; review and update the dependency inventory")
 			}
 			confined := append(append([]string(nil), plain...), strings.Fields(string(goOutput(t, root, target, "", "0", "list", "-deps", "./internal/confine")))...)
 			if got := forbiddenDependencies(confined); len(got) != 0 {
@@ -407,7 +410,7 @@ func sourceProblems(root string) ([]string, error) {
 			if dep == "C" {
 				problems = append(problems, filepath.ToSlash(rel)+": import C")
 			}
-			if dep == module+"/internal/scripted" || (dep == module+"/internal/confine" && !hiddenOnly(file, imp)) {
+			if dep == module+"/internal/scripted" || dep == module+"/internal/confine" {
 				selects = true
 			}
 		}
@@ -421,41 +424,6 @@ func sourceProblems(root string) ([]string, error) {
 	}
 	slices.Sort(problems)
 	return problems, err
-}
-
-// hiddenOnly exempts uses by identifier, independent of the file name.
-func hiddenOnly(file *ast.File, imp *ast.ImportSpec) bool {
-	name := "confine"
-	if imp.Name != nil {
-		name = imp.Name.Name
-	}
-	seen, only := false, true
-	allowed := map[string]bool{
-		"HiddenPrefix":         true,
-		"SelfTestMode":         true,
-		"SelfTestHidden":       true,
-		"DecoyMode":            true,
-		"CensusMode":           true,
-		"CensusHidden":         true,
-		"ValidCensusOperation": true,
-		"DecoyHidden":          true,
-		"LauncherMode":         true,
-		"FastMode":             true,
-		"LauncherArgs":         true,
-		"Hidden":               true,
-	}
-	ast.Inspect(file, func(n ast.Node) bool {
-		if sel, ok := n.(*ast.SelectorExpr); ok {
-			if id, ok := sel.X.(*ast.Ident); ok && id.Name == name {
-				seen = true
-				if !allowed[sel.Sel.Name] {
-					only = false
-				}
-			}
-		}
-		return true
-	})
-	return seen && only
 }
 
 func TestModuleSource(t *testing.T) {
@@ -919,12 +887,12 @@ func TestGateDarwinArchitectureControl(t *testing.T) {
 }
 
 func TestPR16HiddenSelector(t *testing.T) {
-	// KTD11: hidden dispatch alone is exempt, while a mixed file still selects.
+	// KTD11: every confinement import counts as source selection.
 	for _, row := range []struct {
 		name, body string
 		want       int
 	}{
-		{"HiddenOnly", `var _ = c.Hidden`, 0},
+		{"HiddenOnly", `var _ = c.Hidden`, 1},
 		{"Mixed", `var _ = c.Hidden; var _ = c.NewSource`, 1},
 		{"Builder", `var _ = c.Hidden; var _ = c.ProductionBuilder`, 1},
 	} {
@@ -1021,6 +989,9 @@ func TestFootprintDependencyRules(t *testing.T) {
 			var want []string
 			if name != module+"/cmd/pql" {
 				want = []string{name + ": source selected outside cmd/pql"}
+			}
+			if name == module+"/cmd/pql" && target == "confine" {
+				want = []string{name + ": forbidden confinement dependency"}
 			}
 			if got := dependencyProblems([]listedPackage{p}, "darwin"); !reflect.DeepEqual(got, want) {
 				t.Fatalf("got %v want %v", got, want)
@@ -1140,6 +1111,27 @@ func TestSteeringDependencies(t *testing.T) {
 			slices.Sort(want)
 			if got := dependencyProblems([]listedPackage{p}, "darwin"); !reflect.DeepEqual(got, want) {
 				t.Fatalf("%s transitive %t: got %v want %v", dep, transitive, got, want)
+			}
+		}
+	}
+}
+
+func TestCommandConfinementDependencyControl(t *testing.T) {
+	for _, target := range []string{"darwin", "linux"} {
+		for _, transitive := range []bool{false, true} {
+			p := listedPackage{ImportPath: module + "/cmd/pql"}
+			if got := dependencyProblems([]listedPackage{p}, target); len(got) != 0 {
+				t.Fatal(got)
+			}
+			if transitive {
+				p.Deps = []string{module + "/internal/confine"}
+			} else {
+				p.Imports = []string{module + "/internal/confine"}
+			}
+			got := dependencyProblems([]listedPackage{p}, target)
+			want := []string{module + "/cmd/pql: forbidden confinement dependency"}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("%s transitive=%v: %v want %v", target, transitive, got, want)
 			}
 		}
 	}

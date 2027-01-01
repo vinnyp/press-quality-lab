@@ -145,14 +145,14 @@ func TestAllowanceProbeReleaseBoundary(t *testing.T) {
 			if !main {
 				t.Fatal("main symbol missing")
 			}
-			if probe != (tags == "necessity_test") {
+			if probe {
 				t.Fatalf("tags=%q allowance probe=%t", tags, probe)
 			}
 			b, err := os.ReadFile(binary)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tags != "necessity_test" && bytes.Contains(b, []byte("u16_allowance")) {
+			if bytes.Contains(b, []byte("u16_allowance")) {
 				t.Fatal("release contains allowance dispatcher")
 			}
 		})
@@ -272,8 +272,6 @@ func TestSuiteScaleReleaseBoundary(t *testing.T) {
 		t.Fatal("release scan missing repository packages")
 	}
 	for _, control := range []struct{ pkg, file string }{
-		{"internal/confine", "census_darwin.go"},
-		{"internal/confine", "allowance_disabled.go"},
 		{"cmd/pql", "grade_released.go"},
 	} {
 		files, ok := scanned[control.pkg]
