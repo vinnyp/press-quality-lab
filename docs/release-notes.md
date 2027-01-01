@@ -56,6 +56,6 @@ An older build stops, with exit 70 and `invalid stored baseline`, on the first b
    ```
 
 3. Restore your copies of the subject files from step 1 of the upgrade. An older build rejects a version 1.5 file.
-4. Build and install `pql` and `pql-relay` from the last commit on `main` before this change.
+4. Build and install `pql` and `pql-relay` from commit `5ca6e942c4a10d717736fed2a95b9b7aede51393`, the last one on `main` that grades with the sandbox.
 
 The older build cannot replay a recording set made by the newer one. It also grades offline only on an Apple silicon Mac, with the sandbox it had.
