@@ -22,7 +22,7 @@ from unittest.mock import patch
 PATH = Path(__file__).with_name('expected_outcomes.py')
 SCHEMA_DIR = PATH.parent.parent / 'docs/specs/conformance/schema'
 SUBJECT_SCHEMA = json.loads((SCHEMA_DIR / 'subject-file.schema.json').read_text())
-BEHAVIOUR_SCHEMA = json.loads((PATH.parent / 'testdata/behaviour-2.0.schema.json').read_text())
+BEHAVIOUR_SCHEMA = json.loads((SCHEMA_DIR / 'behaviour.schema.json').read_text())
 SUBJECT_VALIDATOR = jsonschema.Draft202012Validator(SUBJECT_SCHEMA)
 BEHAVIOUR_VALIDATOR = jsonschema.Draft202012Validator(BEHAVIOUR_SCHEMA)
 

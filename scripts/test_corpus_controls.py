@@ -48,7 +48,7 @@ class CorpusControls(unittest.TestCase):
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 case_ids.check(cases)
-            self.assertEqual(output.getvalue(), '3 judge-checked cases cross-checked\n')
+            self.assertEqual(output.getvalue(), '3 judge-checked cases cross-checked; 41 offline evidence rows compared\n')
             path = cases / 'synthetic-live/input.json'
             record = json.loads(path.read_text())
             record['evidence'].append(record['evidence'][0])
@@ -79,22 +79,22 @@ class CorpusControls(unittest.TestCase):
             path.write_text(json.dumps(case))
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
-                case_ids.check(cases)
-            self.assertEqual(output.getvalue(), '1 judge-checked cases cross-checked\n')
+                with self.assertRaisesRegex(ValueError, '^no offline evidence rows compared$'):
+                    case_ids.check(cases)
+            self.assertEqual(output.getvalue(), '')
 
     def test_growth(self):
-        for base, current, runner, expected in [
-            ('case-001\ncase-002\n', 'case-002\ncase-001\n', True, []),
-            ('case-001\ncase-002\n', 'case-001\n', True, []),
-            ('case-001\n', 'case-001\ncase-002\n', True, ['pending case added: case-002']),
-            ('case-001\n', 'case-002\n', True, ['pending case added: case-002']),
-            ('case-001\n', None, True, ['pending case list removed']),
-            (None, 'case-001\n', True, ['base runner has no pending case list']),
-            (None, 'case-001\n', False, []),
-            (None, None, False, ['pending case list removed']),
+        for base, current, expected in [
+            ('case-001\ncase-002\n', 'case-002\ncase-001\n', []),
+            ('case-001\ncase-002\n', 'case-001\n', []),
+            ('case-001\n', 'case-001\ncase-002\n', ['pending case added: case-002']),
+            ('case-001\n', 'case-002\n', ['pending case added: case-002']),
+            ('case-001\n', None, ['pending case list removed']),
+            (None, 'case-001\n', []),
+            (None, None, ['pending case list removed']),
         ]:
-            with self.subTest(base=base, current=current, runner=runner):
-                self.assertEqual(growth.compare_pending(base, current, runner), expected)
+            with self.subTest(base=base, current=current):
+                self.assertEqual(growth.compare_pending(base, current), expected)
 
     def test_missing_ci_base(self):
         for event, key in [('pull_request', 'RULE_PR_BASE'), ('push', 'RULE_PUSH_BEFORE')]:

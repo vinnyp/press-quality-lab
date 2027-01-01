@@ -308,7 +308,6 @@ PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_expected_outcomes.py
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/check-recordings.py --tracked
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_masking_recordings.py
-PYTHONDONTWRITEBYTECODE=1 uv run --offline --with jsonschema==4.23.0 python -I -B scripts/test_check_behaviour.py
 }
 
 check_steering_captures() {
@@ -406,6 +405,11 @@ step export 'export blind collection inputs and check for leaks'
 )
 }
 
+check_history() {
+step history 'verify sealed specification history'
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-history.py
+}
+
 check_rule_growth() {
 step rule-growth 'check rule and pending-case ratchets'
 need python3
@@ -437,5 +441,6 @@ run_step engine-baselines check_engine_baselines
 run_step corpus-schema-controls check_corpus_schema_controls
 run_step corpus-records check_corpus_records
 run_step export check_export
+run_step history check_history
 run_step rule-growth check_rule_growth
 if [[ "$LIST_STEPS" == 0 ]]; then echo 'CHECK PASSED'; fi

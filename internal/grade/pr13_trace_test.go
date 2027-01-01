@@ -61,7 +61,13 @@ func TestAE24Unclassified(t *testing.T) {
 			}
 			var got []map[string]any
 			for _, key := range keys {
-				words, _ := key["words"].([]any)
+				if key["words"] == nil {
+					continue // Computation calls have no subject command.
+				}
+				words, ok := key["words"].([]any)
+				if !ok {
+					t.Fatal("call words are not an array")
+				}
 				if len(words) > 0 && words[0] == row.command {
 					got = append(got, key)
 				}

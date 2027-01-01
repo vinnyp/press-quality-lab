@@ -259,7 +259,7 @@ class CurrentSchemasTest(unittest.TestCase):
             self.assertEqual(CHECK['check_offline'](source, source),
                              (0, ['recordings path is not a directory']))
             folder = root / 'recordings'
-            self.assertEqual(CHECK['check_offline'](folder, source), (0, []))
+            self.assertEqual(CHECK['check_offline'](folder, source), (0, ['nothing was evaluated: no offline recordings']))
             folder.mkdir()
             d = recording()
             d['form_sha256'] = hashlib.sha256(source.read_bytes()).hexdigest()

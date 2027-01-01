@@ -136,7 +136,11 @@ func collectInspectionFixture(t *testing.T, inspection, change string) (plan.Pla
 	for _, key := range keys {
 		role := ""
 		if r, ok := key["refusal"].(plan.Object); ok {
-			role, _ = r["role"].(string)
+			var valid bool
+			role, valid = r["role"].(string)
+			if !valid {
+				t.Fatal("refusal role is not a string")
+			}
 		}
 		out, code := "rows", 0
 		if role == "" {

@@ -124,8 +124,8 @@ func ciWorkflowProblems(text string) []string {
 			problems = append(problems, "job run "+job)
 		}
 	}
-	if strings.Count(strings.Join(fields["job.cases-part.body"], "\n"), "          fetch-depth: 0") != 1 {
-		problems = append(problems, "cases checkout tags")
+	if !regexp.MustCompile(`(?m)^(?:      - |        )uses: actions/checkout@[^\n]+\n        with:\n          fetch-depth: 0\n          persist-credentials: false$`).MatchString(strings.Join(fields["job.cases-part.body"], "\n")) {
+		problems = append(problems, "cases checkout history")
 	}
 	// The race job is advisory: nothing requires it, and it must still fail red.
 	raceBody := strings.Join(fields["job.race.body"], "\n") + "\n"
@@ -310,7 +310,8 @@ func TestCIWorkflowControls(t *testing.T) {
 
 		{"gate command", `GATE_PART="${{ matrix.part }}" ./gate.sh`, "true", "job run gate-part"},
 		{"cases_command", `CHECK_SKIP_GATE=1 CHECK_PART="${{ matrix.part }}" ./check.sh`, "true", "job run cases-part"},
-		{"cases_tags_absent", "          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-go@", "          fetch-depth: 1\n          persist-credentials: false\n      - uses: actions/setup-go@", "cases checkout tags"},
+		{"cases_tags_absent", "          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-go@", "          fetch-depth: 1\n          persist-credentials: false\n      - uses: actions/setup-go@", "cases checkout history"},
+		{"cases_history_depth_missing", "          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-go@", "          persist-credentials: false\n      - uses: actions/setup-go@", "cases checkout history"},
 		{"cases_matrix_kits3_absent", "kits-2, kits-3, corpus-1", "kits-2, corpus-1", "job strategy cases-part"},
 		{"cases_matrix_corpus4_absent", "corpus-3, corpus-4]", "corpus-3]", "job strategy cases-part"},
 		{"cases_matrix_part_absent", "part: [kits-1, kits-2,", "part: [kits-1,", "job strategy cases-part"},

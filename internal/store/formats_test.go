@@ -254,19 +254,19 @@ func checkTrialFormat[T store.TrialFile](t *testing.T, form string) {
 	}
 }
 func TestFormatStoredSteering(t *testing.T) {
-	t.Run("launch-record", func(t *testing.T) { checkTrialFormat[store.LaunchRecord](t, "launch-record") })
-	t.Run("process-record", func(t *testing.T) { checkTrialFormat[store.ProcessRecord](t, "process-record") })
-	t.Run("prompt-sent", func(t *testing.T) { checkTrialFormat[store.PromptSent](t, "prompt-sent") })
-	t.Run("observation-record", func(t *testing.T) { checkTrialFormat[store.ObservationRecord](t, "observation-record") })
-	t.Run("transcript-line", func(t *testing.T) { checkTrialFormat[store.TranscriptLine](t, "transcript-line") })
-	t.Run("transcript-reference", func(t *testing.T) { checkTrialFormat[store.TranscriptReference](t, "transcript-reference") })
-	t.Run("deletion-tombstone", func(t *testing.T) { checkTrialFormat[store.DeletionTombstone](t, "deletion-tombstone") })
-	t.Run("deletion-list", func(t *testing.T) { checkTrialFormat[store.DeletionList](t, "deletion-list") })
-	t.Run("frozen-list", func(t *testing.T) { checkTrialFormat[store.FrozenList](t, "frozen-list") })
-	t.Run("pool-sequence", func(t *testing.T) { checkTrialFormat[store.PoolSequence](t, "pool-sequence") })
-	t.Run("pool-entry", func(t *testing.T) { checkTrialFormat[store.PoolEntry](t, "pool-entry") })
-	t.Run("pool-counts", func(t *testing.T) { checkTrialFormat[store.PoolCounts](t, "pool-counts") })
-	t.Run("earlier-pool", func(t *testing.T) { checkTrialFormat[store.EarlierPool](t, "earlier-pool") })
+	t.Run("launch_record", func(t *testing.T) { checkTrialFormat[store.LaunchRecord](t, "launch-record") })
+	t.Run("process_record", func(t *testing.T) { checkTrialFormat[store.ProcessRecord](t, "process-record") })
+	t.Run("prompt_sent", func(t *testing.T) { checkTrialFormat[store.PromptSent](t, "prompt-sent") })
+	t.Run("observation_record", func(t *testing.T) { checkTrialFormat[store.ObservationRecord](t, "observation-record") })
+	t.Run("transcript_line", func(t *testing.T) { checkTrialFormat[store.TranscriptLine](t, "transcript-line") })
+	t.Run("transcript_reference", func(t *testing.T) { checkTrialFormat[store.TranscriptReference](t, "transcript-reference") })
+	t.Run("deletion_tombstone", func(t *testing.T) { checkTrialFormat[store.DeletionTombstone](t, "deletion-tombstone") })
+	t.Run("deletion_list", func(t *testing.T) { checkTrialFormat[store.DeletionList](t, "deletion-list") })
+	t.Run("frozen_list", func(t *testing.T) { checkTrialFormat[store.FrozenList](t, "frozen-list") })
+	t.Run("pool_sequence", func(t *testing.T) { checkTrialFormat[store.PoolSequence](t, "pool-sequence") })
+	t.Run("pool_entry", func(t *testing.T) { checkTrialFormat[store.PoolEntry](t, "pool-entry") })
+	t.Run("pool_counts", func(t *testing.T) { checkTrialFormat[store.PoolCounts](t, "pool-counts") })
+	t.Run("earlier_pool", func(t *testing.T) { checkTrialFormat[store.EarlierPool](t, "earlier-pool") })
 }
 
 // Assemble the published examples without changing their JSON values. COMPLETE
@@ -303,8 +303,14 @@ func formatRecording(t *testing.T, version string, edit func(strictjson.Object))
 	if err := os.WriteFile(filepath.Join(root, "COMPLETE"), []byte(digest+"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	origin, _ := facts["origin"].(string)
-	basePath, _ := facts["base_path"].(string)
+	origin, ok := facts["origin"].(string)
+	if !ok {
+		t.Fatal("recording origin is not a string")
+	}
+	basePath, ok := facts["base_path"].(string)
+	if !ok {
+		t.Fatal("recording base path is not a string")
+	}
 	set, err := recording.ReadReplay(root, origin, basePath)
 	if err != nil {
 		t.Fatal(err)

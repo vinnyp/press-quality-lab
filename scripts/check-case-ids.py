@@ -1,4 +1,4 @@
-"""Cross-check current case identities, targets, calls and recorded streams."""
+"""Cross-check current case identities, evidence, targets, calls and recorded streams."""
 import argparse
 import importlib.util
 import json
@@ -96,18 +96,30 @@ def check_offline(directory, case, record, preimages, root):
         if pre['seed'] != seed:
             raise ValueError('seed digest mismatch: ' + digest)
     recording = outcomes.strict_json((root / 'recordings' / (case['input']['form'] + '.json')).read_bytes())
-    # QT8 supplies healthy host facts. Only the oracle's semantic call and target
-    # projection is used here; this checker does not compare outcomes or verdicts.
+    # QT8 supplies healthy host facts. The independent oracle supplies calls,
+    # semantic rows and evidence fields; verdicts remain the judge's decision.
     projection = outcomes.derive_case(subject, {'scope': case['input']['scope']}, recording, form)
     if projection['calls'] != case['expect']['calls']:
         raise ValueError('implied invocations differ from expected calls')
     rows = {coordinate(row): row for row in projection['checks'] if not row.get('left_out')}
+    actual = [coordinate(preimages[row['check_id']]) for row in record['evidence']]
+    if len(actual) != len(set(actual)) or set(actual) != set(rows):
+        raise ValueError('semantic evidence rows must pair one-to-one with derived rows')
+    omitted = {coordinate(row): row['not_run'] for row in projection['checks'] if row.get('left_out')}
+    not_run = [(coordinate(preimages[row['id']]), row['not_run'])
+               for row in record['required'] if row.get('not_run') is not None]
+    if len(not_run) != len(dict(not_run)) or dict(not_run) != omitted:
+        raise ValueError('not_run entries differ from derived left_out reasons')
     for evidence in record['evidence']:
         digest = evidence['check_id']
         row = rows.get(coordinate(preimages[digest]))
         if row is None:
             raise ValueError('missing semantic check: ' + digest)
         expected = row['evidence']
+        for field in ('outcome', 'reason', 'failure_kind', 'target_size', 'precondition_observed'):
+            if expected[field] != evidence[field]:
+                raise ValueError(field + ' differs: ' + digest + ': derived ' + repr(expected[field])
+                                 + ', recorded ' + repr(evidence[field]))
         targets = [dict(target, id=target['id'].replace('$check', digest))
                    if target['kind'] == 'invocation' else target for target in expected['targets']]
         if sorted(targets, key=lambda v: json.dumps(v, sort_keys=True)) != sorted(evidence['targets'], key=lambda v: json.dumps(v, sort_keys=True)):
@@ -126,9 +138,12 @@ def check_offline(directory, case, record, preimages, root):
                     for field in ('bytes', 'sha256')) for run in runs):
                 raise ValueError('stream differs from recording: ' + digest)
 
+    return len(actual)
+
 
 def check(cases, offline_only=False):
     checked = 0
+    evidence_rows = 0
     for path in sorted(cases.glob('*/case.json')):
         case = ids.load(path)
         if offline_only and case['input'].get('mode', 'offline') != 'offline':
@@ -145,12 +160,14 @@ def check(cases, offline_only=False):
             raise ValueError(case['id'] + ': preimage keys differ from required')
         if case['input'].get('mode', 'offline') == 'offline':
             try:
-                check_offline(path.parent, case, record, preimages, cases.parent)
+                evidence_rows += check_offline(path.parent, case, record, preimages, cases.parent)
             except (ValueError, OSError, KeyError) as error:
                 raise ValueError(case['id'] + ': ' + str(error)) from None
     if not checked:
         raise ValueError('no judge-checked cases checked')
-    print(f'{checked} judge-checked cases cross-checked')
+    if not evidence_rows:
+        raise ValueError('no offline evidence rows compared')
+    print(f'{checked} judge-checked cases cross-checked; {evidence_rows} offline evidence rows compared')
 
 
 def main():

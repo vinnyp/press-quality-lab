@@ -29,7 +29,7 @@ func TestRejectedJSONReport(t *testing.T) {
 	}{
 		{"UnknownFlag", []string{"grade", "--json", "--unknown"}, 64, true},
 		{"UnknownVerifier", []string{"grade", "--json", "--verifier", "unknown", "missing"}, 64, true},
-		{"NamedList", []string{"grade", "--json", "--named-list", "x", "missing"}, 2, true},
+		{"NamedList", []string{"grade", "--json", "--named-list", "x", "missing"}, 64, true},
 		{"MissingValue", []string{"grade", "--json", "--named-list"}, 64, true},
 		{"JSONTrue", []string{"grade", "--json=true", "missing"}, 64, false},
 		{"JSONFalse", []string{"grade", "--json=false", "missing"}, 64, false},
@@ -39,12 +39,8 @@ func TestRejectedJSONReport(t *testing.T) {
 		{"AfterSeparator", []string{"grade", "--", "--json", "extra"}, 64, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			if row.name == "NamedList" && newCollectionCommand("grade").Flags().Lookup("named-list") == nil {
-				row.code = 64
-			}
 			var out, diagnostic bytes.Buffer
 			code := run(row.args, strings.NewReader(""), &out, &diagnostic)
-			// Root refusal may precede named-list refusal; parsing failures remain 64.
 			if code != row.code {
 				t.Fatal(code, diagnostic.String())
 			}
@@ -65,7 +61,7 @@ func TestRejectedJSONReport(t *testing.T) {
 			}
 			reportSchema(t, report)
 			wantMode := "not_determined"
-			if (row.name == "NamedList" && newCollectionCommand("grade").Flags().Lookup("named-list") != nil) || (row.name == "UnknownVerifier" && newCollectionCommand("grade").Flags().Lookup("verifier") != nil) {
+			if row.name == "UnknownVerifier" && newCollectionCommand("grade").Flags().Lookup("verifier") != nil {
 				wantMode = "offline"
 			}
 			if report["mode"] != wantMode {
@@ -139,10 +135,7 @@ func TestU10NilCommandResult(t *testing.T) {
 	command.SetOut(io.Discard)
 	command.SetErr(&diagnostic)
 	command.SetArgs([]string{"--named-list", "x", "missing"})
-	want := "QR6: named list override refused"
-	if command.Flags().Lookup("named-list") == nil {
-		want = "unknown flag: --named-list"
-	}
+	want := "unknown flag: --named-list"
 	if e := command.Execute(); e == nil || !strings.Contains(e.Error(), want) {
 		t.Fatal(e)
 	}

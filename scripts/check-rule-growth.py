@@ -11,7 +11,6 @@ STEERING_LIST = 'internal/docrefs/steering-unmapped-rules.txt'
 STEERING_LEDGER = 'internal/docrefs/steering-rule-ledger.json'
 KITS = [('conformance', LIST, LEDGER), ('steering', STEERING_LIST, STEERING_LEDGER)]
 PENDING = 'internal/corpusrunner/pending.txt'
-RUNNER = 'internal/corpusrunner/runner_test.go'
 
 
 def entries(text):
@@ -27,11 +26,11 @@ def compare(base, current, base_has_ledger):
     return ['unmapped rule added: ' + rule for rule in sorted(entries(current) - entries(base))]
 
 
-def compare_pending(base, current, base_has_runner, path=PENDING):
+def compare_pending(base, current):
     if current is None:
         return ['pending case list removed']
     if base is None:
-        return ['base runner has no pending case list'] if base_has_runner else []
+        return []
     return ['pending case added: ' + case for case in sorted(entries(current) - entries(base))]
 
 
@@ -76,8 +75,7 @@ def main():
         problems += [(family + ': ' if family == 'steering' else '') + p for p in failures]
     for listing in (PENDING,):
         current = Path(listing).read_text() if Path(listing).exists() else None
-        problems += compare_pending(at_base(base, listing), current,
-                                    at_base(base, RUNNER) is not None, listing)
+        problems += compare_pending(at_base(base, listing), current)
     if problems:
         raise ValueError('\n'.join(problems))
     print('rule growth: no unmapped rules or pending cases added')

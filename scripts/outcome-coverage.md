@@ -64,7 +64,7 @@ no collector output is used to calculate the expected outcome.
 
 | Control | Rule | Current witness or disposition |
 |---|---|---|
-| `test_check_behaviour.py:test_required_invocation` | QT5 required call coverage | Retained, reading current `recordings/` and the current behaviour schema |
+| `test_check_behaviour.py:test_required_invocation` | QT5 required call coverage | Moved to `test_check_recordings.py:test_required_invocations`: missing keys and missing forms. Schema and duplicate-key checks remain in `test_current_collection_schemas.py:test_recording_shape` and `test_publication`; `test_check_case_ids.py:test_calls_are_complete` checks case call inventories. The standalone checker and its test are removed. |
 | corpus `testOutcomeModes` | only offline outcomes derived; no invented live results | `test_empty_probes_opt_outs_and_offline_evidence`; independent twin and id CLIs |
 | corpus `testReadCalibration` | QH26, QP11, retired read-trap | QT8 moves calibration faults to engine tests; `test_planted_secret_all_qo7_steps` covers the healthy recording path |
 | corpus `testFixedHelpLimit` | QD5 fixed UTF-8 request limit | Retired byte/encoding prefilter: current `collection-rules.md` QD2 bounds only request count and depth; QO2 represents a request the system cannot start. The count/depth rules remain in `test_discovery_bounds_signal_and_missing_section`. |
@@ -85,3 +85,28 @@ no collector output is used to calculate the expected outcome.
 The `KIT.sha256` integrity controls exercise temporary current-kit copies:
 `check-draft.py`'s collection and judge sealed controls; `test_collection_gate.py`'s
 `test_sealed_integrity` and `test_sealed_kit_function_integrity`.
+
+## Whole-corpus evidence comparison
+
+`check-case-ids.py` derives every offline judge-checked case independently with
+`expected_outcomes.py` and compares `outcome`, `reason`, `failure_kind`,
+`target_size` and `precondition_observed`, as well as calls, targets, tiers and
+recorded stream metadata. It compares both directions of the semantic evidence
+row inventory, rejects repetitions, and pairs every `not_run` entry with a
+left-out row and its reason. It prints the number of evidence rows compared and
+refuses a run that compared none. The current corpus compares 8,179 evidence rows
+without disagreements.
+
+| Rule | Planted-defect control in `test_check_case_ids.py` |
+|---|---|
+| Each of the five evidence fields agrees with the oracle | `test_evidence_fields`, one field changed at a time |
+| Every derived evidence row occurs exactly once, with no extra | `test_semantic_row_pairing`, separate missing, extra and repeated rows |
+| A local row cannot become a remote omission | `test_local_cannot_be_marked_remote`, evidence removed and required entry marked remote |
+| Required omission marks match derived left-out reasons both ways | `test_not_run_reasons`, extra, missing, wrong-reason and repeated marks |
+| Nonempty comparison and exact reported count | `test_no_evidence_compared`, `test_compared_count` |
+
+`test_rule_mutations_are_caught` disables each field comparison separately and
+breaks each inventory condition and the nonempty floor. Each mutant must fail
+its witness. `test_check_recordings.py` separately controls missing and empty
+offline folders, a tracked scan with no recordings, and missing required calls
+or forms; its mutation controls remove each corresponding guard.

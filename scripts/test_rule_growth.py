@@ -46,7 +46,7 @@ class GrowthTest(unittest.TestCase):
             for path, data in [(growth.LIST, 'QH1\nQH2\n'),
                                (growth.PENDING, 'case-001\ncase-002\n'),
                                (growth.STEERING_LIST, 'LS1\n'), (growth.STEERING_LEDGER, '{}'),
-                               (growth.LEDGER, '{}'), (growth.RUNNER, '// fixture')]:
+                               (growth.LEDGER, '{}')]:
                 target = root / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(data)

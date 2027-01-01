@@ -39,11 +39,23 @@ class CaseIDsTest(unittest.TestCase):
     def write(self, path, value):
         path.write_text(json.dumps(value))
 
+    def test_compared_count(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            checker.check(self.root / 'cases')
+        self.assertEqual(output.getvalue(),
+                         '1 judge-checked cases cross-checked; 41 offline evidence rows compared\n')
+
     def test_empty_cases_fail(self):
         empty = self.root / 'empty'
         empty.mkdir()
         with self.assertRaisesRegex(ValueError, 'no judge-checked cases checked'):
             checker.check(empty)
+
+    def test_no_evidence_compared(self):
+        with patch.object(checker, 'check_offline', return_value=0):
+            with self.assertRaisesRegex(ValueError, '^no offline evidence rows compared$'):
+                self.check()
 
     def test_pairing_and_preimage_set(self):
         for mutation in ('drop', 'duplicate', 'required', 'preimage'):
@@ -132,6 +144,84 @@ class CaseIDsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'evidence tier differs'):
             self.check()
 
+    def test_evidence_fields(self):
+        for field, replacement in [('outcome', 'not_held'), ('reason', 'precondition_unmet'),
+                                   ('failure_kind', 'crashed'), ('target_size', 987654),
+                                   ('precondition_observed', True)]:
+            with self.subTest(field=field):
+                value = copy.deepcopy(self.record)
+                value['evidence'][0][field] = replacement
+                self.write(self.record_path, value)
+                digest = value['evidence'][0]['check_id']
+                expected = (field + ' differs: ' + digest + ': derived '
+                            + repr(self.record['evidence'][0][field]) + ', recorded ' + repr(replacement))
+                with self.assertRaises(ValueError) as caught:
+                    self.check()
+                self.assertEqual(str(caught.exception), self.case['id'] + ': ' + expected)
+
+    def offline(self, record, preimages=None):
+        if preimages is None:
+            preimages = json.loads((self.directory / 'preimages.json').read_text())
+        return checker.check_offline(self.directory, self.case, record, preimages, self.root)
+
+    def test_semantic_row_pairing(self):
+        for mutation in ('missing', 'extra', 'repeated'):
+            with self.subTest(mutation=mutation):
+                record = copy.deepcopy(self.record)
+                preimages = json.loads((self.directory / 'preimages.json').read_text())
+                if mutation == 'missing':
+                    record['evidence'].pop()
+                elif mutation == 'extra':
+                    extra = copy.deepcopy(record['evidence'][0])
+                    pre = dict(preimages[extra['check_id']], probe='invented')
+                    extra['check_id'] = checker.ids.check_id(pre)
+                    preimages[extra['check_id']] = pre
+                    record['evidence'].append(extra)
+                else:
+                    record['evidence'].append(copy.deepcopy(record['evidence'][0]))
+                with self.assertRaises(ValueError) as caught:
+                    self.offline(record, preimages)
+                self.assertEqual(str(caught.exception),
+                                 'semantic evidence rows must pair one-to-one with derived rows')
+
+    def test_local_cannot_be_marked_remote(self):
+        record = copy.deepcopy(self.record)
+        missing = record['evidence'].pop()['check_id']
+        next(row for row in record['required'] if row['id'] == missing)['not_run'] = 'remote'
+        self.write(self.record_path, record)
+        with self.assertRaises(ValueError) as caught:
+            self.check()
+        self.assertEqual(str(caught.exception), self.case['id']
+                         + ': semantic evidence rows must pair one-to-one with derived rows')
+
+    def test_not_run_reasons(self):
+        # A spurious mark must fail even when evidence remains present.
+        record = copy.deepcopy(self.record)
+        record['required'][0]['not_run'] = 'remote'
+        with self.assertRaises(ValueError) as caught:
+            self.offline(record)
+        self.assertEqual(str(caught.exception), 'not_run entries differ from derived left_out reasons')
+        # Real remote checks must also be marked with exactly their left-out reason.
+        directory = self.root / 'remote'
+        shutil.copytree(checker.KIT / 'cases/case-1036', directory)
+        case = json.loads((directory / 'case.json').read_text())
+        original = json.loads((directory / 'input.json').read_text())
+        preimages = json.loads((directory / 'preimages.json').read_text())
+        checker.check_offline(directory, case, original, preimages, self.root)
+        for mutation in ('missing', 'wrong', 'repeated'):
+            with self.subTest(mutation=mutation):
+                record = copy.deepcopy(original)
+                row = next(row for row in record['required'] if row.get('not_run'))
+                if mutation == 'missing':
+                    del row['not_run']
+                elif mutation == 'wrong':
+                    row['not_run'] = 'invented'
+                else:
+                    record['required'].append(copy.deepcopy(row))
+                with self.assertRaises(ValueError) as caught:
+                    checker.check_offline(directory, case, record, preimages, self.root)
+                self.assertEqual(str(caught.exception), 'not_run entries differ from derived left_out reasons')
+
     def test_observed_streams(self):
         for field, replacement in [('bytes', 1), ('sha256', '0' * 64)]:
             value = copy.deepcopy(self.record)
@@ -160,6 +250,18 @@ class CaseIDsTest(unittest.TestCase):
             ("and entry.get(\"not_run\") != \"remote\"", '', 'test_pairing_and_preimage_set'),
             ("if not checked:", 'if False:', 'test_empty_cases_fail'),
         ]
+        rows += [
+            ("len(actual) != len(set(actual)) or ", '', 'test_semantic_row_pairing'),
+            ("set(actual) != set(rows)", 'False', 'test_semantic_row_pairing'),
+            ("len(not_run) != len(dict(not_run)) or ", '', 'test_not_run_reasons'),
+            ("dict(not_run) != omitted", 'False', 'test_not_run_reasons'),
+            ("if not evidence_rows:", 'if False:', 'test_no_evidence_compared'),
+            ("return len(actual)", 'return 1', 'test_compared_count'),
+        ]
+        for field in ('outcome', 'reason', 'failure_kind', 'target_size', 'precondition_observed'):
+            rows.append(("if expected[field] != evidence[field]:",
+                         "if field != " + repr(field) + " and expected[field] != evidence[field]:",
+                         'test_evidence_fields'))
         for old, new, witness in rows:
             with self.subTest(mutation=old):
                 self.assertIn(old, source)
