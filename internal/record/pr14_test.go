@@ -82,7 +82,7 @@ func TestPR14BeforeBound(t *testing.T) {
 
 func TestPR14BoundJudgeAuthority(t *testing.T) {
 	// QE10, QE14, QE19: bounding display values cannot change any field of the judge's output.
-	data, err := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-020/input.json")
+	data, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-020/input.json")
 	if err != nil {
 		t.Fatal(err)
 	}

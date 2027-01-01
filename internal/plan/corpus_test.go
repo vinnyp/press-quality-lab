@@ -167,8 +167,8 @@ func TestCorpus(t *testing.T) {
 
 		})
 	}
-	if checked != 240 {
-		t.Fatalf("judge-checked cases %d; want 240", checked)
+	if checked != 245 {
+		t.Fatalf("judge-checked cases %d; want 245", checked)
 	}
 }
 

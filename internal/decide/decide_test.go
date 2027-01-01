@@ -14,7 +14,7 @@ import (
 
 func corpusPlan(t *testing.T, name string) plan.Plan {
 	t.Helper()
-	root := "../../" + kitpath.Certified
+	root := "../../" + kitpath.Current
 	b, err := os.ReadFile(filepath.Join(root, "cases", name, "subject.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -45,9 +45,15 @@ func corpusPlan(t *testing.T, name string) plan.Plan {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(in.Files) == 0 {
+		t.Fatal("no computation fixtures")
+	}
 	p, err := plan.Build(in)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(p.Checks) == 0 {
+		t.Fatal("no planned checks")
 	}
 	return p
 }
@@ -71,7 +77,7 @@ func TestTriggers(t *testing.T) {
 	// QO6: expected computation, precondition or capture.
 	// QO2: invocation-level rules only for a check with invocations.
 	// QA9: own rule is always reached when earlier levels pass.
-	p := corpusPlan(t, "case-004")
+	p := corpusPlan(t, "case-069")
 	generated := first(t, p, func(c plan.Check) bool { return c.Preimage["probe"] != nil })
 	authored := first(t, p, func(c plan.Check) bool { return c.Preimage["probe"] == nil })
 	for _, row := range []struct {
@@ -98,7 +104,7 @@ func TestOwnRuleNames(t *testing.T) {
 	// QD2: discovery's own rule faults when discovery evidence is absent.
 	kinds := map[any]bool{nil: true, "discovery": true, "bare": true, "byte_bound": true, "exit_codes": true, "store_unchanged": true, "planted_secret": true, "unknown_flag": true, "flag_named": true, "long_argument": true}
 	seen := map[any]bool{}
-	for _, ch := range corpusPlan(t, "case-004").Checks {
+	for _, ch := range corpusPlan(t, "case-069").Checks {
 		probe := ch.Preimage["probe"]
 		seen[probe] = true
 		if !kinds[probe] {
@@ -116,7 +122,7 @@ func TestOwnRuleNames(t *testing.T) {
 
 func TestInvocationTriggers(t *testing.T) {
 	// QO7, QO2, QP15: discovery and shared probes require their run facts.
-	for _, ch := range corpusPlan(t, "case-004").Checks {
+	for _, ch := range corpusPlan(t, "case-069").Checks {
 		if ch.Preimage["probe"] == "discovery" {
 			assertPlanFault(t, "QO7", func() { level7(ch, passing(), Evidence{}) })
 		} else if argumentProbe(ch) {

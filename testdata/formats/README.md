@@ -97,3 +97,16 @@ Every file below is copied byte for byte from commit `4ff02e28714688d65055ab0f06
 | `baseline/1.5/offline.json` | `docs/specs/conformance-collection-1.5/examples/baseline-01.json` | `85eb7b9443f3c5e9a7f5c2efdfc29e6c109c6bd6f97e08b0816f1541e4c18f8a` |
 | `baseline/1.5/live.json` | `docs/specs/conformance-collection-1.5/cases/case-468/baseline.json` | `483a0d91ed3fda0909c9dbb2bf0fd872ae118d77cd74164c0f04183e10b39e2d` |
 | `subject/1.0/probes.json` | `docs/specs/conformance-collection-1.0/cases/case-001/subject.json` | `f7e739405d8dcbec121840546c1b6580897d046ad99e1b024194e15d54662fa6` |
+
+Additional historical case samples (copied from the source paths below):
+
+| File | Source path | SHA-256 |
+| --- | --- | --- |
+| `steering-pool/1.0/case.json` | `docs/specs/steering-collection-1.0/cases/case-018/case.json` | `b9540ab7ca0456ddccf86f3702b88d1dc8de80f5e2fcd966752b23aadf03029c` |
+| `steering-pool/1.0/subject.json` | `docs/specs/steering-collection-1.0/cases/case-018/subject.json` | `a290d7d3fa5efe2a7c5c290834f32f55b345a82218384df007a37b69192cefe7` |
+| `steering-pool/1.1/case.json` | `docs/specs/steering-collection-1.1/cases/case-018/case.json` | `b9540ab7ca0456ddccf86f3702b88d1dc8de80f5e2fcd966752b23aadf03029c` |
+| `steering-pool/1.1/subject.json` | `docs/specs/steering-collection-1.1/cases/case-018/subject.json` | `a290d7d3fa5efe2a7c5c290834f32f55b345a82218384df007a37b69192cefe7` |
+| `steering-pool/1.2/case.json` | `docs/specs/steering-collection-1.2/cases/case-018/case.json` | `b9540ab7ca0456ddccf86f3702b88d1dc8de80f5e2fcd966752b23aadf03029c` |
+| `steering-pool/1.2/subject.json` | `docs/specs/steering-collection-1.2/cases/case-018/subject.json` | `a290d7d3fa5efe2a7c5c290834f32f55b345a82218384df007a37b69192cefe7` |
+| `baseline/1.2/live-baseline.json` | `docs/specs/conformance-collection-1.5/cases/case-468/baseline.json` | `483a0d91ed3fda0909c9dbb2bf0fd872ae118d77cd74164c0f04183e10b39e2d` |
+| `baseline/1.2/live-input.json` | `docs/specs/conformance-collection-1.5/cases/case-468/input.json` | `7cd7ae50dd0df826ae7598b2cb7c62e2e534f22063909c47fa99ccffb687866f` |

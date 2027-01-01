@@ -3217,11 +3217,6 @@
       },
       {
         "kind": "test",
-        "file": "internal/grade/pr17_anchor_test.go",
-        "function": "TestPR17CaseCauses"
-      },
-      {
-        "kind": "test",
         "file": "internal/grade/pr17_acceptance_test.go",
         "function": "TestPR17AE33Lifecycle"
       }

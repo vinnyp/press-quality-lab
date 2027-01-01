@@ -95,7 +95,7 @@ func TestNextActionsSealed(t *testing.T) {
 	if !reflect.DeepEqual(got, fromContract) {
 		t.Fatal(got, fromContract)
 	}
-	rulebook := read("../../docs/specs/judge-1.0/rulebook.md")
+	rulebook := read("../../docs/specs/judge/rulebook.md")
 	list := strings.Split(strings.Split(rulebook, "**Reasons a family may report with `not_observed`:**")[1], "\n")[0]
 	fromJudge := map[string]bool{}
 	for _, token := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(list, -1) {

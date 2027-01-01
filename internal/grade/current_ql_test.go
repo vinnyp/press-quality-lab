@@ -125,7 +125,7 @@ func TestCurrentQLCarriedStanding(t *testing.T) {
 // LS0: bytes published by steering 1.2 still populate the current pool. The
 // fixture is restored as written, without rewriting it through today's writer.
 func TestCurrentQLHistoricalSteering12(t *testing.T) {
-	const fixture = "../../docs/specs/steering-collection-1.2/cases/case-018"
+	const fixture = "../../testdata/formats/steering-pool/1.2"
 	raw, err := os.ReadFile(fixture + "/case.json")
 	if err != nil {
 		t.Fatal(err)

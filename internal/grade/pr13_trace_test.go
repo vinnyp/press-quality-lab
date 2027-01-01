@@ -18,7 +18,7 @@ func TestAE24Unclassified(t *testing.T) {
 	// AE24, QS5, QD3, QT5: unclassified commands receive discovery help only.
 	for _, row := range []struct{ name, command string }{{"case_022", "export"}, {"case_063", "account"}} {
 		t.Run(row.name, func(t *testing.T) {
-			const kit = "../../" + kitpath.Certified
+			const kit = "../../" + kitpath.Current
 			path := anchorSubject(t, kit, "case-"+row.name[len("case_"):])
 			data, err := os.ReadFile(path)
 			if err != nil {

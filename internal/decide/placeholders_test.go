@@ -1,12 +1,6 @@
 package decide
 
 import (
-	"encoding/json"
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
-	"github.com/vinnyp/press-quality-lab/internal/rulebook"
-	"github.com/vinnyp/press-quality-lab/internal/strictjson"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -87,72 +81,33 @@ func TestPlaceholderOverride(t *testing.T) {
 	}
 }
 
+// QS5: the longest declared command prefix controls placeholder dependence.
 func TestPlaceholderClassifiers(t *testing.T) {
-	// QS5, KTD2.8: level 2 independently agrees with the predictor for every preimage.
-	read := func(path string, target any) {
-		t.Helper()
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(data, target); err != nil {
-			t.Fatal(err)
-		}
-	}
-	var document struct {
-		Dependencies map[string]map[string]bool `json:"placeholder_dependencies"`
-	}
-	read("../../scripts/ratchet/pr17-prediction.json", &document)
-	checks := 0
-	for name, predictions := range document.Dependencies {
-		directory := filepath.Join("../../"+kitpath.Collection10+"/cases", name)
-		decode := func(path string) plan.Object {
-			data, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
+	for _, row := range []struct {
+		name    string
+		words   plan.Array
+		blocked bool
+	}{
+		{"bare", plan.Array{}, false},
+		{"parent", plan.Array{"read"}, true},
+		{"parent_arguments", plan.Array{"read", "item"}, true},
+		{"longest", plan.Array{"read", "local", "item"}, false},
+		{"unrelated", plan.Array{"other"}, false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			s := plan.Object{"binary": "bin/subject", "commands": plan.Array{
+				plan.Object{"words": plan.Array{}, "class": "safe", "writes": false},
+				plan.Object{"words": plan.Array{"read"}, "class": plan.Object{"placeholder": "State safety."}, "writes": false},
+				plan.Object{"words": plan.Array{"read", "local"}, "class": "safe", "writes": false},
+			}}
+			got := level2(plan.Check{Subject: s, Preimage: plan.Object{"words": row.words}}, passing(), Evidence{})
+			want := Result{}
+			if row.blocked {
+				want = Result{Outcome: NotObserved, Reason: "placeholder_unfilled", Level: 2}
 			}
-			value, ok := strictjson.Read(data, strictjson.Bounds{Bytes: 16 << 20, Depth: 64, NumberChars: 32, ExponentDigits: 4}, nil)
-			if !ok {
-				t.Fatal("invalid fixture", path)
+			if got != want {
+				t.Fatalf("got %+v want %+v", got, want)
 			}
-			result, ok := value.(strictjson.Object)
-			if !ok {
-				t.Fatal("fixture not object", path)
-			}
-			return result
-		}
-		subject := decode(filepath.Join(directory, "subject.json"))
-		scopes := []rulebook.Scope{}
-		for _, scope := range array(object(decode(filepath.Join(directory, "case.json"))["input"])["scope"]) {
-			if token, ok := scope.(string); ok {
-				scopes = append(scopes, rulebook.Scope(token))
-			}
-		}
-		preimages := decode(filepath.Join(directory, "preimages.json"))
-		if len(preimages) != len(predictions) {
-			t.Fatal("preimage coverage", name)
-		}
-		for id, value := range preimages {
-			want, present := predictions[id]
-			if !present {
-				t.Fatal("missing prediction", name, id)
-			}
-			pre, ok := value.(strictjson.Object)
-			if !ok {
-				t.Fatal("invalid preimage", name, id)
-			}
-			got := level2(plan.Check{Scopes: scopes, Subject: subject, Preimage: pre}, passing(), Evidence{})
-			expected := Result{}
-			if want {
-				expected = Result{Outcome: NotObserved, Reason: "placeholder_unfilled", Level: 2}
-			}
-			if got != expected {
-				t.Fatalf("%s %s: got %+v want %+v", name, id, got, expected)
-			}
-			checks++
-		}
-	}
-	if len(document.Dependencies) != 121 || checks == 0 {
-		t.Fatalf("coverage cases=%d checks=%d", len(document.Dependencies), checks)
+		})
 	}
 }

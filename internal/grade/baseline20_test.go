@@ -228,7 +228,7 @@ func TestBaseline20LegacyCompare(t *testing.T) {
 			t.Run(mode+"_"+strings.ReplaceAll(version, ".", "_"), func(t *testing.T) {
 				read := func(name string) strictjson.Object {
 					t.Helper()
-					data, err := os.ReadFile("../../docs/specs/conformance-collection-1.5/cases/case-468/" + name)
+					data, err := os.ReadFile("../../testdata/formats/baseline/1.2/live-" + name)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -346,7 +346,7 @@ func TestBaseline20ConfinedInLiveModes(t *testing.T) {
 // QL4, E2: prompt entries from each steering-capable baseline format keep
 // their condition, counts and comparable judge version.
 func TestBaseline20LegacySteering(t *testing.T) {
-	raw, err := os.ReadFile("../../docs/specs/steering-collection-1.2/cases/case-018/case.json")
+	raw, err := os.ReadFile("../../testdata/formats/steering-pool/1.2/case.json")
 	if err != nil {
 		t.Fatal(err)
 	}

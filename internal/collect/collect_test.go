@@ -33,7 +33,7 @@ func TestPlanningBeforeCollection(t *testing.T) {
 }
 func TestLoop(t *testing.T) {
 	// QO1: sequence every planned check, without requesting invocation keys.
-	b, err := os.ReadFile("../../" + kitpath.Collection10 + "/cases/case-004/subject.json")
+	b, err := os.ReadFile("../../" + kitpath.Current + "/cases/case-069/subject.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,18 +43,21 @@ func TestLoop(t *testing.T) {
 	}
 	// Supply the declared computation contents without starting any computation.
 	files := map[string][]byte{}
-	entries, err := os.ReadDir("../../" + kitpath.Collection10 + "/subjects/known-good/computations")
+	entries, err := os.ReadDir("../../" + kitpath.Current + "/subjects/known-good/computations")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, entry := range entries {
 		if !entry.IsDir() {
-			data, err := os.ReadFile("../../" + kitpath.Collection10 + "/subjects/known-good/computations/" + entry.Name())
+			data, err := os.ReadFile("../../" + kitpath.Current + "/subjects/known-good/computations/" + entry.Name())
 			if err != nil {
 				t.Fatal(err)
 			}
 			files["computations/"+entry.Name()] = data
 		}
+	}
+	if len(files) == 0 {
+		t.Fatal("no computation fixtures")
 	}
 	s := &fake{controls: observe.Controls{}}
 	sub["subject_file_version"] = "1.5"
@@ -63,7 +66,7 @@ func TestLoop(t *testing.T) {
 		discoveryObject(v)["takes_arguments"] = true
 	}
 	checks, err := Build(plan.Input{Subject: sub, Scopes: []rulebook.Scope{rulebook.ConformanceScope}, Files: files}, s)
-	if err != nil || len(checks) != 44 || s.calls != 1 || s.observations != 0 {
+	if err != nil || len(checks) != 41 || s.calls != 1 || s.observations != 0 {
 		t.Fatalf("checks %d err %v source %+v", len(checks), err, s)
 	}
 	for _, ch := range checks {
