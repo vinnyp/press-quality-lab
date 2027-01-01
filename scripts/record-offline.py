@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Manually generate QT5 recorder plans and record the real-route forms.
 
-No engine is invoked. The tagged Go helper exposes caseassembly's independent
+No engine is invoked. The Go helper exposes the independent
 started-call oracle. Plans use case declarations, never the old form plans.
 Run with --scratch NEW_DIRECTORY; --record explicitly enables subject execution.
 Two runs per distinct budget are checked before any recording is published. Existing
@@ -18,7 +18,7 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = ROOT / 'docs/specs/conformance-collection-1.5'
+KIT = ROOT / 'docs/specs/conformance'
 R = runpy.run_path(str(ROOT / 'scripts/record.py'))
 C = runpy.run_path(str(ROOT / 'scripts/check-recordings.py'))
 ROLES = ['read_first', 'unconfirmed', 'read_refused', 'flag', 'confirmed',
@@ -245,13 +245,11 @@ def main():
     args.scratch.mkdir(exist_ok=True)
     for name in ('plans', 'first', 'second', 'temp'):
         (args.scratch / name).mkdir()
-    result = subprocess.run(['go', 'run', '-tags', 'scripted', './scripts/record-plan-inputs'],
+    result = subprocess.run(['go', 'run', './scripts/record-plan-inputs'],
                             cwd=ROOT, capture_output=True, check=True)
     (args.scratch / 'inputs.json').write_bytes(result.stdout)
-    routes = json.loads((ROOT / 'testdata/offline-case-match.json').read_text())
-    real = {r['id'] for r in routes['cases'] if r['route'] == 'real'}
-    rows = [r for r in json.loads(result.stdout) if r['id'] in real
-            and (args.form is None or r['form'] == args.form)]
+    rows = [r for r in json.loads(result.stdout)
+            if args.form is None or r['form'] == args.form]
     generated, findings = plans(rows)
     for form, plan in generated.items():
         for item in plan.get('multiple_budgets', []):

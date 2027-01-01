@@ -1,6 +1,4 @@
-//go:build scripted
-
-package caseassembly
+package main
 
 import (
 	"encoding/base64"
@@ -14,11 +12,11 @@ import (
 func discoveryRecording(words []any, text string, exit int) any {
 	return map[string]any{
 		"key": map[string]any{"home": "empty", "words": words},
-		"confined": []any{map[string]any{
+		"run": map[string]any{
 			"end":    map[string]any{"kind": "exit", "code": exit},
 			"stdout": map[string]any{"bytes": len(text), "kept": base64.StdEncoding.EncodeToString([]byte(text))},
 			"stderr": map[string]any{"bytes": 0, "kept": ""},
-		}},
+		},
 	}
 }
 

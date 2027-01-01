@@ -1,5 +1,3 @@
-//go:build scripted || necessity_test || (darwin && macos_evidence)
-
 // Package caseassembly supplies the QT6 fixture layout to collection test harnesses.
 package caseassembly
 
@@ -11,8 +9,6 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
-
-	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 )
 
 // Case is the harness-owned part of QT6. The engine never receives this object.
@@ -73,12 +69,6 @@ func Assemble(t *testing.T, kit, source string, c Case) Layout {
 	b, err := os.ReadFile(filepath.Join(source, c.Input.SubjectFile))
 	if err != nil {
 		t.Fatal(err)
-	}
-	if filepath.Base(filepath.Clean(kit)) == filepath.Base(kitpath.Certified) {
-		b, err = CompleteOfflineSubject(c, b)
-		if err != nil {
-			t.Fatal(err)
-		}
 	}
 	if err := os.WriteFile(filepath.Join(l.Subject, c.Input.SubjectFile), b, 0600); err != nil {
 		t.Fatal(err)

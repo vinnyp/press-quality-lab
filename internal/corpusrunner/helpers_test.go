@@ -218,7 +218,7 @@ func clone(t *testing.T, m map[string]any) map[string]any {
 
 func fixture(t *testing.T, id string) (caseassembly.Case, map[string]any, map[string]any, map[string]any) {
 	t.Helper()
-	return fixtureAt(t, offlineKit, id)
+	return fixtureAt(t, "../../"+kitpath.Current, id)
 }
 
 func fixtureAt(t *testing.T, kit, id string) (caseassembly.Case, map[string]any, map[string]any, map[string]any) {
@@ -231,17 +231,6 @@ func fixtureAt(t *testing.T, kit, id string) (caseassembly.Case, map[string]any,
 	if c.Kind == "judge-checked" {
 		read(t, filepath.Join(source, "input.json"), &input)
 		read(t, filepath.Join(source, "preimages.json"), &pre)
-	}
-	if filepath.Clean(kit) == filepath.Clean(offlineKit) {
-		var baseline map[string]any
-		if c.Input.Baseline != nil {
-			if err := caseassembly.Read(filepath.Join(source, *c.Input.Baseline), &baseline); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if err := caseassembly.CompleteOfflineExpectation(&c, input, subject, pre, baseline); err != nil {
-			t.Fatal(err)
-		}
 	}
 	return c, input, subject, pre
 }

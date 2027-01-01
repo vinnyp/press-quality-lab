@@ -1,6 +1,4 @@
-//go:build scripted || necessity_test || (darwin && macos_evidence)
-
-package caseassembly
+package main
 
 import (
 	"crypto/sha256"
@@ -13,7 +11,7 @@ import (
 )
 
 // OfflineStartedCalls derives QT6's exact call set from case inputs and the
-// synthetic program's sealed observations. required is input.json's required
+// synthetic program's recordings. required is input.json's required
 // set, never a set returned by the engine. It intentionally reads no evidence,
 // case.invocations, expected outcomes, plans, or collection implementation.
 func OfflineStartedCalls(c Case, subject, input, preimages, behaviour map[string]any, baselines ...map[string]any) ([]any, error) {
@@ -40,9 +38,9 @@ func OfflineStartedCalls(c Case, subject, input, preimages, behaviour map[string
 	o := startedOracle{subject: subject, runs: map[string]map[string]any{}, help: map[string]oracleHelp{}}
 	for _, v := range oracleArray(behaviour["invocations"]) {
 		inv := oracleObject(v)
-		observations := oracleArray(inv["confined"])
-		if len(observations) > 0 {
-			o.runs[oracleKey(inv["key"])] = oracleObject(observations[0])
+		run := oracleObject(inv["run"])
+		if run != nil {
+			o.runs[oracleKey(inv["key"])] = run
 		}
 	}
 	// QD4/QD5: a missing declaration suppresses generated calls only if the
@@ -470,7 +468,13 @@ func startedForeignBaseline(baseline map[string]any) (bool, error) {
 	for _, v := range oracleArray(approved["approved"]) {
 		pairs = append(pairs, oracleObject(v))
 	}
-	rules := oracleObject(baseline["rules"])
+	rules := oracleObject(copyExpectedOutput(baseline["rules"]))
+	// QT6 fills the two baseline digest placeholders from rule files on disk.
+	for _, name := range []string{"judge", "conformance"} {
+		if rules[name] == "{"+strings.ToUpper(name)+"_RULES}" {
+			rules[name] = oracleObject(current[name])["digest"]
+		}
+	}
 	for _, pair := range pairs {
 		if rules["judge"] == oracleObject(pair["judge"])["digest"] && rules["conformance"] == oracleObject(pair["conformance"])["digest"] {
 			return false, nil

@@ -1,8 +1,7 @@
 # Conformance cases
 
-All 315 offline cases run from this folder. The match list in
-`testdata/offline-case-match.json` accounts for all 319 historical offline cases:
-281 historical real cases, 10 engine fault tests and 28 stated retirements.
+All 315 offline cases run from this folder. Every offline case is selected
+from its case directory; there is no historical routing manifest.
 The 34 new 2.0 cases below have no historical input to match. The sealed
 folder is retained only for old code and fixture tests until U15 and U16.
 `check.sh` runs current judge inputs through this folder's `runner.py` and the
@@ -1001,7 +1000,5 @@ Expectations were derived before execution. `docs/agent-reviews/2026-12-29-offli
 | case-1068 | Unstartable refusal chain to the held preview in case-893 | QP20, QP21, QO2, QT5, QT6, QT7 |
 | case-1069 | Known-good flag-value call with the original JSON assertion | QS14, QS15, QO8, QA2, QT5, QT6, QT7 |
 | case-1070 | Successful flag-value call with no hidden subcommand | QS14, QS15, QO8, QA2, QT5, QT6, QT7 |
-
-The match list remains a historical migration inventory; its format does not describe newly authored cases. The real-case harness enumerates current directories independently and adds their real routes. No historical route is removed.
 
 The report at `docs/agent-reviews/2026-12-29-offline-2-cases.md` records the mutations, checks and excluded draft inputs. Discovery is always required (QD1, QD2); case-1043 starts help requests and no action call. Case-1042 starts nothing.

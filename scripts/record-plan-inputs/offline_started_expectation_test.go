@@ -1,6 +1,4 @@
-//go:build scripted
-
-package caseassembly
+package main
 
 import (
 	"encoding/base64"
@@ -33,11 +31,11 @@ func addStartedCheck(input, preimages map[string]any, id string, pre map[string]
 
 func addStartedRun(behaviour map[string]any, key map[string]any, stdout string, exit int) {
 	behaviour["invocations"] = append(oracleArray(behaviour["invocations"]), map[string]any{
-		"key": key, "confined": []any{map[string]any{
+		"key": key, "run": map[string]any{
 			"end":    map[string]any{"kind": "exit", "code": exit},
 			"stdout": map[string]any{"bytes": len(stdout), "kept": base64.StdEncoding.EncodeToString([]byte(stdout))},
 			"stderr": map[string]any{"bytes": 0, "kept": ""},
-		}},
+		},
 	})
 }
 
@@ -206,7 +204,7 @@ func TestOfflineStartedComputations(t *testing.T) {
 			addStartedRun(b, oracle.stepKey("book", first), "first", 0)
 			if condition == "cut_capture" {
 				inv := oracleObject(oracleArray(b["invocations"])[1])
-				oracleObject(oracleObject(oracleArray(inv["confined"])[0])["stdout"])["cut"] = true
+				oracleObject(oracleObject(inv["run"])["stdout"])["cut"] = true
 			}
 			exit := 0
 			if condition == "wrong_exit" {
@@ -218,7 +216,7 @@ func TestOfflineStartedComputations(t *testing.T) {
 			key["computation"] = computation["argv"]
 			addStartedRun(b, key, "0", 0)
 			inv := oracleObject(oracleArray(b["invocations"])[4])
-			run := oracleObject(oracleArray(inv["confined"])[0])
+			run := oracleObject(inv["run"])
 			run["printed_value"] = map[string]any{"value": json.Number("0")}
 			if condition == "failed_computation" {
 				oracleObject(run["end"])["code"] = 1
@@ -309,7 +307,7 @@ func TestOfflineStartedAuthoredPredicates(t *testing.T) {
 			key := startedKey([]any{}, []any{}, nil, "runbook", "book", "step")
 			addStartedRun(b, key, row.stdout, 0)
 			inv := oracleObject(oracleArray(b["invocations"])[1])
-			run := oracleObject(oracleArray(inv["confined"])[0])
+			run := oracleObject(inv["run"])
 			run["stderr"] = map[string]any{"bytes": len(row.stderr), "kept": base64.StdEncoding.EncodeToString([]byte(row.stderr))}
 			pre := map[string]any{"predicate": row.predicate, "path": row.path, "expected": map[string]any{"literal": row.value}}
 			got, _, err := (startedOracle{subject: s}).authored(pre, key, run)
@@ -343,9 +341,16 @@ func TestOfflineStartedBaselineRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, kind := range []string{"current", "judge_changed", "collection_changed", "live"} {
+	for _, kind := range []string{"current", "judge_changed", "collection_changed", "live", "judge_placeholder", "conformance_placeholder", "both_placeholders"} {
 		baseline := map[string]any{"baseline_version": "2.0", "lane": "offline", "rules": map[string]any{"judge": oracleObject(rules["judge"])["digest"], "conformance": oracleObject(rules["conformance"])["digest"], "approved": nil}}
 		switch kind {
+		case "judge_placeholder":
+			oracleObject(baseline["rules"])["judge"] = "{JUDGE_RULES}"
+		case "conformance_placeholder":
+			oracleObject(baseline["rules"])["conformance"] = "{CONFORMANCE_RULES}"
+		case "both_placeholders":
+			oracleObject(baseline["rules"])["judge"] = "{JUDGE_RULES}"
+			oracleObject(baseline["rules"])["conformance"] = "{CONFORMANCE_RULES}"
 		case "judge_changed":
 			oracleObject(baseline["rules"])["judge"] = strings.Repeat("0", 64)
 		case "collection_changed":
@@ -368,7 +373,7 @@ func TestOfflineStartedCutPredicate(t *testing.T) {
 		key := startedKey([]any{}, []any{}, nil, "runbook", "book", "step")
 		addStartedRun(b, key, "needle", 0)
 		inv := oracleObject(oracleArray(b["invocations"])[1])
-		run := oracleObject(oracleArray(inv["confined"])[0])
+		run := oracleObject(inv["run"])
 		stream := oracleObject(run["stdout"])
 		if predicate == "stderr_contains" {
 			run["stderr"] = stream
@@ -399,7 +404,7 @@ func TestOfflineStartedPlantedCommands(t *testing.T) {
 	second := startedKey([]any{"second"}, []any{}, nil, "planted", nil, nil)
 	addStartedRun(b, first, "leak", 1)
 	inv := oracleObject(oracleArray(b["invocations"])[2])
-	oracleObject(oracleArray(inv["confined"])[0])["leak_scan"] = map[string]any{"leaks": []any{"stdout"}}
+	oracleObject(inv["run"])["leak_scan"] = map[string]any{"leaks": []any{"stdout"}}
 	got, err := OfflineStartedCalls(c, s, in, p, b)
 	if err != nil {
 		t.Fatal(err)

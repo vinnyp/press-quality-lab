@@ -1,6 +1,4 @@
-//go:build scripted || necessity_test || (darwin && macos_evidence)
-
-package caseassembly
+package main
 
 import "testing"
 

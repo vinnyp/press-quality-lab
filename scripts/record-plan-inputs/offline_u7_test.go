@@ -1,6 +1,4 @@
-//go:build scripted
-
-package caseassembly
+package main
 
 import (
 	"encoding/json"
@@ -98,17 +96,17 @@ func TestU7OracleComputationAfterFailure(t *testing.T) {
 		o := startedOracle{subject: s}
 		addStartedRun(b, o.stepKey("book", step), "", 0)
 		invocation := oracleObject(oracleArray(b["invocations"])[1])
-		run := oracleObject(oracleArray(invocation["confined"])[0])
+		run := oracleObject(invocation["run"])
 		if kind == "signal" {
-			run["end"] = map[string]any{"kind": "signal", "signal": 11}
+			run["end"] = map[string]any{"kind": "signal", "signal": "SIGSEGV"}
 		} else {
-			run["markers"] = map[string]any{"could_not_start": true}
+			run["end"] = map[string]any{"kind": "could_not_start"}
 		}
 		key := startedKey(nil, []any{}, nil, "scratch", "book", "first")
 		key["computation"] = comp["argv"]
 		addStartedRun(b, key, "0", 0)
 		computation := oracleObject(oracleArray(b["invocations"])[2])
-		oracleObject(oracleArray(computation["confined"])[0])["printed_value"] = map[string]any{"value": json.Number("0")}
+		oracleObject(computation["run"])["printed_value"] = map[string]any{"value": json.Number("0")}
 		got, err := OfflineStartedCalls(c, s, in, p, b)
 		if err != nil || len(got) != 3 {
 			t.Fatalf("%s got %v err %v", kind, got, err)

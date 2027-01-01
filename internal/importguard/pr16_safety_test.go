@@ -26,7 +26,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/run_directory_removed_scripted_test.go":          "ed728143ae09b5c4e2aafd998328d45e0f40e55a65b8a9a70beb15628572f8bb",
 	"cmd/pql/run_directory_removed_test.go":                   "610880929f3a87c6dddba49966cb5eeab13d07a412737595473ea41652135f94",
 
-	"cmd/pql/real_cases_test.go":                            "d35ba1afd33ef324d6bd06aec26988dddaa3d9c7001adc9ad15a3e8954c70edc",
+	"cmd/pql/real_cases_test.go":                            "2c7c71cb738368199251e4eaaa800dcd8750ea23967b69d855bde666f3c767d1",
 	"cmd/pql/home_case_computation_test.go":                 "3365a044014abbd694b3a346785ce3d0c743c310c3707653a22d599656f7903c",
 	"cmd/pql/u15_integration_test.go":                       "8825d87e4ade3cbeb080294aa67f8f227e269adc029e07e73b362bda56c88484",
 	"cmd/pql/used_home_grade_test.go":                       "b718957b9f6d577b1059f93ca56ac7377023d7037d6214b30aa84996907b36f8",
@@ -148,7 +148,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql-relay/certificates_test.go":               "8cf0b6523bb9a8932e054833a4ddd7accea50542f8230f2020f26a8dffef5767",
 	"internal/formtest/suitebuild/build_test.go":       "1c39c2db0755e77f3df12d643a5bbab641d662c3ab41e5b287f9c531438f6ed3",
 	"internal/importguard/outcomes_test.go":            "0fdf65c69f920d878215542f595bb0690faa2a7bc22a00a921b3ec2e5607afba",
-	"cmd/pql/initlist_test.go":                         "3319cf326d8c44eb9270b8b72c507ea55c47f657f6523597ef5ed78fc225a36a",
+	"cmd/pql/initlist_test.go":                         "a01bc86553f3a1d4445bf232b8a792f5125ab16ec9018896010ad3f50038861f",
 
 	"cmd/pql/create_test.go":                   "2d705183ce18944486b0e145ac9812c83dd86f8bf5917c5ec03469f167e5aeb4",
 	"cmd/pql/create_grade_test.go":             "8fe314532802e04e05ae10735ecb3db4e0670548b6c4eb97f763ad9409229167",

@@ -170,7 +170,7 @@ func forbiddenReleaseSymbol(name string, private map[string]bool) bool {
 func TestReleaseSymbolControl(t *testing.T) {
 	// KTD12: planted symbols must be detected, and ordinary symbols allowed.
 	private := exclusiveSymbols(t)
-	for _, name := range []string{"validateScriptedEntry", "checkCLI", "TestGradeMalformed"} {
+	for _, name := range []string{"parseLiveSeams", "checkCLI", "TestGradeMalformed"} {
 		if !private[name] {
 			t.Fatalf("missing private declaration %s", name)
 		}

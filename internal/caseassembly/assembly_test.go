@@ -1,5 +1,3 @@
-//go:build scripted
-
 package caseassembly
 
 import (
@@ -15,15 +13,13 @@ import (
 )
 
 func TestEveryCaseAssembles(t *testing.T) {
-	// QT6: every sealed case assembles its declared inputs and fixture paths.
-	kit := "../../" + kitpath.Collection10
+	// QT6: live and replay cases assemble their declared inputs and fixtures.
+	kit := "../../" + kitpath.Current
 	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 152 {
-		t.Fatalf("case count %d", len(entries))
-	}
+	assembled := 0
 	for _, entry := range entries {
 		t.Run(strings.ReplaceAll(entry.Name(), "-", "_"), func(t *testing.T) {
 			source := filepath.Join(kit, "cases", entry.Name())
@@ -31,6 +27,10 @@ func TestEveryCaseAssembles(t *testing.T) {
 			if err := Read(filepath.Join(source, "case.json"), &c); err != nil {
 				t.Fatal(err)
 			}
+			if c.Input.Mode == "offline" {
+				return
+			}
+			assembled++
 			var raw map[string]any
 			if err := Read(filepath.Join(source, "case.json"), &raw); err != nil {
 				t.Fatal(err)
@@ -175,11 +175,14 @@ func TestEveryCaseAssembles(t *testing.T) {
 			}
 		})
 	}
+	if assembled == 0 {
+		t.Fatal("no live or replay cases assembled")
+	}
 }
 
 func TestFixtureKinds(t *testing.T) {
 	// QT6: special-file fixtures become pipes; descriptive-only fixtures create no files.
-	kit := "../../" + kitpath.Collection10
+	kit := "../../" + kitpath.Current
 	source := filepath.Join(kit, "cases/case-001")
 	var c Case
 	if err := Read(filepath.Join(source, "case.json"), &c); err != nil {

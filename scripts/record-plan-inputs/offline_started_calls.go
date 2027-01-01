@@ -1,6 +1,4 @@
-//go:build scripted || necessity_test || (darwin && macos_evidence)
-
-package caseassembly
+package main
 
 import (
 	"encoding/base64"
@@ -14,7 +12,7 @@ import (
 
 // OfflineDiscoveryCalls derives only the discovery portion of expect.calls.
 // OfflineStartedCalls adds the other calls under section 2's call-start rule.
-// behaviour is the sealed form's recording, never an engine observation.
+// behaviour is the form's recording, never an engine observation.
 // Host faults are deliberately ignored, as QT8 requires for real cases.
 func OfflineDiscoveryCalls(c Case, subject, behaviour map[string]any) ([]any, error) {
 	calls := []any{}
@@ -34,11 +32,11 @@ func OfflineDiscoveryCalls(c Case, subject, behaviour map[string]any) ([]any, er
 		if len(words) == 0 || words[len(words)-1] != "--help" {
 			continue
 		}
-		observations := oracleArray(inv["confined"])
-		if len(observations) == 0 {
+		run := oracleObject(inv["run"])
+		if run == nil {
 			return nil, fmt.Errorf("discovery recording has no observation: %v", words)
 		}
-		runs[oracleKey(words)] = oracleObject(observations[0])
+		runs[oracleKey(words)] = run
 	}
 	seen := map[string]bool{}
 	stopped := false
@@ -65,7 +63,7 @@ func OfflineDiscoveryCalls(c Case, subject, behaviour map[string]any) ([]any, er
 		}
 		// QD2/QE8: nonzero exits and cut streams still supply names. Only
 		// a request that could not start supplies none.
-		if oracleObject(run["end"])["kind"] == "could_not_start" || oracleObject(run["markers"])["could_not_start"] == true {
+		if oracleObject(run["end"])["kind"] == "could_not_start" {
 			return nil
 		}
 		stream := oracleObject(run["stdout"])

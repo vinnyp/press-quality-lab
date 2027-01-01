@@ -1,81 +1,86 @@
-//go:build scripted
-
 // record-plan-inputs exposes the independent case oracle to the manual recorder.
 package main
 
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
-
-	"github.com/vinnyp/press-quality-lab/internal/caseassembly"
+	"strings"
 )
 
-func run() error {
-	root := "."
-	if len(os.Args) == 2 {
-		root = os.Args[1]
-	}
-	var routes struct {
-		Cases []struct {
-			ID    string `json:"id"`
-			Route string `json:"route"`
-		} `json:"cases"`
-	}
-	if err := caseassembly.Read(filepath.Join(root, "testdata/offline-case-match.json"), &routes); err != nil {
+func writeInputs(root string, output io.Writer) error {
+	rows := []any{}
+	kit := filepath.Join(root, "docs/specs/conformance")
+	entries, err := os.ReadDir(filepath.Join(kit, "cases"))
+	if err != nil {
 		return err
 	}
-	rows := []any{}
-	kit := filepath.Join(root, "docs/specs/conformance-collection-1.5")
-	for _, route := range routes.Cases {
-		if route.Route != "real" {
+	exceptions := map[string]string{}
+	if err := Read(filepath.Join(root, "testdata/offline-case-match.json"), &exceptions); err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			return fmt.Errorf("case entry is not a directory: %s", entry.Name())
+		}
+		dir := filepath.Join(kit, "cases", entry.Name())
+		var c Case
+		if err := Read(filepath.Join(dir, "case.json"), &c); err != nil {
+			return err
+		}
+		if c.ID != entry.Name() {
+			return fmt.Errorf("case directory %s has id %s", entry.Name(), c.ID)
+		}
+		if c.Input.Mode != "offline" {
 			continue
 		}
-		dir := filepath.Join(kit, "cases", route.ID)
-		var c caseassembly.Case
-		if err := caseassembly.Read(filepath.Join(dir, "case.json"), &c); err != nil {
-			return err
+		seen[c.ID] = true
+		if reason, excluded := exceptions[c.ID]; excluded {
+			if strings.TrimSpace(reason) == "" {
+				return fmt.Errorf("exception %s has no reason", c.ID)
+			}
+			continue
 		}
 		var subject, input, preimages, behaviour, baseline map[string]any
 		calls := []any{}
 		if c.Kind == "judge-checked" {
 			for name, target := range map[string]*map[string]any{c.Input.SubjectFile: &subject, "input.json": &input, "preimages.json": &preimages} {
-				if err := caseassembly.Read(filepath.Join(dir, name), target); err != nil {
+				if err := Read(filepath.Join(dir, name), target); err != nil {
 					return err
 				}
 			}
-			data, err := os.ReadFile(filepath.Join(dir, c.Input.SubjectFile))
-			if err != nil {
-				return err
-			}
-			data, err = caseassembly.CompleteOfflineSubject(c, data)
-			if err != nil {
-				return err
-			}
-			if err := json.Unmarshal(data, &subject); err != nil {
-				return err
-			}
-			if err := caseassembly.Read(filepath.Join(kit, "behaviour", c.Input.Form+".json"), &behaviour); err != nil {
+			if err := Read(filepath.Join(kit, "recordings", c.Input.Form+".json"), &behaviour); err != nil {
 				return err
 			}
 			if c.Input.Baseline != nil {
-				if err := caseassembly.Read(filepath.Join(dir, *c.Input.Baseline), &baseline); err != nil {
+				if err := Read(filepath.Join(dir, *c.Input.Baseline), &baseline); err != nil {
 					return err
 				}
 			}
-			calls, err = caseassembly.OfflineStartedCalls(c, subject, input, preimages, behaviour, baseline)
+			calls, err = OfflineStartedCalls(c, subject, input, preimages, behaviour, baseline)
 			if err != nil {
 				return fmt.Errorf("%s: %w", c.ID, err)
 			}
 		}
 		rows = append(rows, map[string]any{"id": c.ID, "form": c.Input.Form, "calls": calls, "subject": subject})
 	}
-	return json.NewEncoder(os.Stdout).Encode(rows)
+	for id := range exceptions {
+		if !seen[id] {
+			return fmt.Errorf("exception %s has no offline case", id)
+		}
+	}
+	return json.NewEncoder(output).Encode(rows)
 }
 
 func main() {
-	if err := run(); err != nil {
+	root := "."
+	if len(os.Args) == 2 {
+		root = os.Args[1]
+	}
+	if err := writeInputs(root, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

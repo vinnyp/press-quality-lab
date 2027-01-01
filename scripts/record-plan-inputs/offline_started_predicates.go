@@ -1,6 +1,4 @@
-//go:build scripted || necessity_test || (darwin && macos_evidence)
-
-package caseassembly
+package main
 
 import (
 	"encoding/base64"
@@ -24,7 +22,7 @@ func startedStream(run map[string]any, name string) (string, error) {
 
 func startedExit(run map[string]any, codes []any) bool {
 	end := oracleObject(run["end"])
-	if end["kind"] != "exit" || oracleObject(run["markers"])["could_not_start"] == true {
+	if end["kind"] != "exit" {
 		return false
 	}
 	for _, code := range codes {
