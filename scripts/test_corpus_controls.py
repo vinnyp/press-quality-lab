@@ -49,6 +49,14 @@ class CorpusControls(unittest.TestCase):
             with contextlib.redirect_stdout(output):
                 case_ids.check(cases)
             self.assertEqual(output.getvalue(), '3 judge-checked cases cross-checked; 41 offline evidence rows compared\n')
+            preimage_path = cases / 'synthetic-live/preimages.json'
+            original = preimage_path.read_bytes()
+            preimages = json.loads(original)
+            preimages['synthetic-extra'] = {}
+            preimage_path.write_text(json.dumps(preimages))
+            with self.assertRaisesRegex(ValueError, '^synthetic-live: preimage keys differ from required$'):
+                case_ids.check(cases)
+            preimage_path.write_bytes(original)
             path = cases / 'synthetic-live/input.json'
             record = json.loads(path.read_text())
             record['evidence'].append(record['evidence'][0])

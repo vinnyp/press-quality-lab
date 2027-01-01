@@ -16,6 +16,14 @@ import (
 func TestComparatorMutations(t *testing.T) {
 	_, want, _, _ := fixture(t, "case-001")
 	assertError(t, compareInput(clone(t, want), want), "")
+	for _, field := range []string{"claimed_tier", "subject_facts"} {
+		t.Run(field, func(t *testing.T) {
+			got := clone(t, want)
+			got[field] = "mutated"
+			assertError(t, compareInput(got, want), "field "+field+" differs or is absent")
+		})
+	}
+
 	for _, field := range []string{"check_id", "outcome", "reason", "failure_kind", "target_size", "precondition_observed", "tier"} {
 		t.Run(field, func(t *testing.T) {
 			got := clone(t, want)

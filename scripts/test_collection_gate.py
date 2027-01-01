@@ -148,7 +148,7 @@ uv() { :; }
             kit.mkdir()
             (kit / 'CASES.md').write_text('Corpus: incomplete\n')
             (kit / 'common.py').write_text('def draft(root): return 0\n')
-            (kit / 'runner.py').write_text('import sys\nassert sys.argv[1:] == ["--draft"], sys.argv\nprint("steering draft evaluated")\n')
+            (kit / 'runner.py').write_text('from pathlib import Path\nimport sys\nassert sys.argv[1:] == ["--draft"], sys.argv\np = Path(__file__).with_name("runner-called")\np.write_text(p.read_text() + "called\\n" if p.exists() else "called\\n")\nprint("steering draft evaluated")\n')
             scratch = root / 'scratch'
             scratch.mkdir()
             # A local uv shim keeps the fixture independent of package downloads.
@@ -166,7 +166,8 @@ uv() { :; }
             self.assertFalse((kit / 'KIT.sha256').exists())
             controls = subprocess.run([sys.executable, '-I', '-B', str(SCRIPTS / 'check-draft.py'), str(kit)], env=dict(os.environ, PATH=str(tools) + ':' + os.environ['PATH']), capture_output=True, text=True, check=False)
             self.assertEqual(controls.returncode, 0, controls.stdout + controls.stderr)
-            self.assertIn('active integrity and runner passed', controls.stdout)
+            self.assertIn('active integrity passed; draft runner runs in the collection-schemas step', controls.stdout)
+            self.assertEqual((kit / 'runner-called').read_text(), 'called\n')
             (kit / 'KIT.sha256').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.name + '\n' for p in sorted(kit.iterdir()) if p.name != 'KIT.sha256'))
             result = run()
             self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
@@ -245,7 +246,9 @@ uv() { :; }
         prepare = prepare[:prepare.index('\n}\n') + 3]
         with tempfile.TemporaryDirectory(prefix='pql-missing-') as temporary:
             root = Path(temporary)
-            shutil.copytree(SCRIPTS, root / 'scripts', ignore=shutil.ignore_patterns('__pycache__'))
+            (root / 'scripts').mkdir()
+            for name in ('kit-state.sh', 'current-kitpath.txt', 'steering-kitpath.txt'):
+                shutil.copyfile(SCRIPTS / name, root / 'scripts' / name)
             conformance = (SCRIPTS / 'current-kitpath.txt').read_text().strip()
             (root / conformance).mkdir(parents=True)
             command = 'ROOT="$PWD"; PART=all; STEP=; step() { STEP="$1"; }\n' + prepare + 'check_collection_state\necho prepared\n'

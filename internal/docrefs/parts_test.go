@@ -521,3 +521,30 @@ func TestCheckBaselineExportCommand(t *testing.T) {
 		t.Fatalf("baseline export command: %q; want %q", got, want)
 	}
 }
+
+// These commands must run against the repository defaults, not a fixture subset.
+func TestCheckCorpusCommands(t *testing.T) {
+	data, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, script := range []string{"check-case-twins.py", "check-case-ids.py", "check-history.py"} {
+		t.Run(strings.NewReplacer("-", "_", ".", "_").Replace(script), func(t *testing.T) {
+			want := "PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/" + script
+			count := 0
+			for _, line := range strings.Split(string(data), "\n") {
+				if line == want {
+					count++
+				}
+			}
+			if count != 1 {
+				t.Fatalf("want exactly one %q; got %d", want, count)
+			}
+		})
+	}
+	want := ` PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B runner.py --draft`
+	block := strings.SplitN(strings.SplitN(string(data), "step collection-schemas ", 2)[1], "step collection-controls ", 2)[0]
+	if !strings.Contains(block, "\n"+want+"\n") {
+		t.Fatal("collection-schemas must validate the active draft")
+	}
+}

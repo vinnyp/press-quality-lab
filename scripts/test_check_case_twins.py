@@ -141,6 +141,7 @@ class TwinTests(unittest.TestCase):
 
     def test_evidence_and_report_and_causes(self):
         for filename, mutate, field in [
+            ('input.json', lambda d: d['evidence'][0].update(target_size=987654), 'record'),
             ('input.json', lambda d: d['evidence'][0].update(expected='different'), 'record'),
             ('input.json', lambda d: d['evidence'][0].update(observed='different'), 'record'),
             ('case.json', lambda d: d['expect']['report']['live'].update(statements=['other statement']), 'expect'),
@@ -198,6 +199,13 @@ class TwinTests(unittest.TestCase):
             self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
         self.change('input.json', lambda d: d['evidence'][0].update(outcome='not_held'))
         self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+
+    def test_unknown_exemption_does_not_skip_comparison(self):
+        self.write_spec({'exempt': 'synthetic-unknown'})
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs), [])
+        self.change('input.json', lambda d: d['evidence'][0].update(outcome='not_held'))
+        self.assertEqual(outcomes.twin_problems(self.cases, self.specs),
+                         ['renamed-live / renamed-replay: record differs'])
 
     def test_target_set_order(self):
         def reverse_targets(document):

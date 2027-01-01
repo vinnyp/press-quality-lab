@@ -20,6 +20,38 @@ sealed_checks = check_script.split("step collection-kit ", 1)[1].split("step col
 sealed_checks = sealed_checks[sealed_checks.index("(\n") + 2:sealed_checks.rindex("\n)")]
 sealed_checks = sealed_checks.replace(' cd "$COLLECTION_KIT"\n', "", 1)
 
+def copy_runner_kit(source, target, minimal_examples=False, cases=()):
+    """Keep the real runner and schemas; omit cases these controls never read."""
+    selected = set(cases)
+    examples = None
+    if minimal_examples:
+        # One valid example per schema gets draft() through its schema inventory.
+        # These controls inspect the banner and invalid-example rejection, not
+        # the full subschema-coverage result (collection-schemas checks that).
+        examples = {'case-200.json', 'subject-file.json'}
+        # plan_derivation reads these pairs even when the other examples are omitted.
+        for number in ('11', '13', '14', '103', '104'):
+            examples.add('subject-file-' + number + '.json')
+        for number in ('01', '02', '03', '100', '101'):
+            examples.add('stated-plan-' + number + '.json')
+        kinds = set()
+        for path in sorted((source / 'examples').glob('*.json')):
+            kind = path.name.rsplit('-', 1)[0]
+            if kind not in kinds:
+                examples.add(path.name)
+                kinds.add(kind)
+    def ignore(directory, names):
+        relative = Path(directory).relative_to(source).as_posix()
+        if relative == 'cases':
+            return set(names) - selected
+        if relative == 'examples' and examples is not None:
+            return set(names) - examples - {'invalid'}
+        if relative == 'examples/invalid' and examples is not None:
+            return set(names) - {'subject-file-QP10-01.json'}
+        return set()
+    shutil.copytree(source, target, symlinks=True, ignore=ignore)
+
+
 if len(sys.argv) == 1:
     result = subprocess.run(["bash", "-eu", "-c", 'source "$1"; active_kits "$2"',
                              "kits", str(scripts / "kit-state.sh"), str(scripts.parent)],
@@ -46,7 +78,9 @@ with tempfile.TemporaryDirectory(prefix="pql-active-controls-") as temporary:
     if result.returncode:
         raise RuntimeError("active integrity: " + result.stdout + result.stderr)
     draft = not (active / "KIT.sha256").exists() and not (active / "KIT.sha256").is_symlink()
-    if active.name == "steering" and (active / "KIT.sha256").exists():
+    if draft:
+        print("active integrity passed; draft runner runs in the collection-schemas step")
+    elif active.name == "steering" and (active / "KIT.sha256").exists():
         print("active integrity passed; steering runner runs in the cases step")
     else:
         judge = shlex.quote(str(scripts.parent / "bin/pql")) + " judge"
@@ -67,7 +101,7 @@ if '"must_not_run"' not in json.dumps(schema):
 else:
     with tempfile.TemporaryDirectory(prefix="pql-ql12-controls-") as temporary:
         root = Path(temporary) / "kit"
-        shutil.copytree(active, root, symlinks=True)
+        copy_runner_kit(active, root, cases=("case-884", "case-886"))
         cases = Path(temporary) / "cases"
         cases.mkdir()
         for number in ("884", "886"):
@@ -210,7 +244,7 @@ for mutation, message in (("unchanged", ""), ("pipe", "unlisted file: schema/pip
 
 with tempfile.TemporaryDirectory(prefix="pql-draft-controls-") as temporary:
     root = Path(temporary) / "kit"
-    shutil.copytree(source, root, symlinks=True)
+    copy_runner_kit(source, root, minimal_examples=True)
 
     # The earlier draft step fills the uv cache used by --offline here.
     def run():
@@ -233,8 +267,9 @@ with tempfile.TemporaryDirectory(prefix="pql-draft-controls-") as temporary:
     refused()
     seal.unlink()
     normal = run()
-    if normal.returncode != 0:
-        raise RuntimeError(normal.stderr)
+    if normal.returncode != 1 or not normal.stderr.splitlines() or not all(
+            line.startswith("unreached subschema: ") for line in normal.stderr.splitlines()):
+        raise RuntimeError("minimal draft coverage: " + normal.stderr)
     if not normal.stdout.startswith("UNSEALED\n"):
         raise RuntimeError("missing first-line banner")
     invalid = root / "examples/invalid/subject-file-QP10-01.json"
@@ -242,7 +277,9 @@ with tempfile.TemporaryDirectory(prefix="pql-draft-controls-") as temporary:
     repaired["secret"]["reason"] = "Reading the seeded token proves the file was read."
     invalid.write_text(json.dumps(repaired) + "\n")
     accepted = run()
-    if accepted.returncode != 1 or "accepted invalid example: subject-file-QP10-01.json" not in accepted.stderr:
+    diagnostic = "accepted invalid example: subject-file-QP10-01.json"
+    if (accepted.returncode != 1 or diagnostic not in accepted.stderr.splitlines()
+            or accepted.stderr.replace(diagnostic + "\n", "") != normal.stderr):
         raise RuntimeError("draft accepted a valid negative fixture: " + str(accepted.returncode) + " " + accepted.stderr)
 print("draft controls: repaired invalid example refused")
 print("draft controls: regular seal refused; dangling seal refused; UNSEALED first")
@@ -250,7 +287,7 @@ print("draft controls: regular seal refused; dangling seal refused; UNSEALED fir
 # Case controls use the informative examples, not a second judge oracle.
 with tempfile.TemporaryDirectory(prefix="pql-case-controls-") as temporary:
     root = Path(temporary) / "kit"
-    shutil.copytree(source, root, symlinks=True)
+    copy_runner_kit(source, root)
     (root / "KIT.sha256").unlink(missing_ok=True)
     cases = Path(temporary) / "cases"
     directory = cases / "case-001"

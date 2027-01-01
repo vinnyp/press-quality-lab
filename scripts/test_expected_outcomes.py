@@ -406,6 +406,21 @@ class OutcomesTest(unittest.TestCase):
             self.add(o, key, value)
         return o, c, keys, rows
 
+    def test_refusal_call_order(self):
+        o, c, keys, _ = self.refusal()
+        self.assertEqual([k['refusal']['role'] for k in keys],
+                         ['read_first', 'unconfirmed', 'read_refused', 'flag',
+                          'confirmed', 'read_confirmed', 'read_last', 'read_repeat'])
+        del c['refusal']['read_back']
+        self.assertEqual([k['refusal']['role'] for k in o.refusal_keys(c)],
+                         ['unconfirmed', 'flag', 'confirmed'])
+
+    def test_removed_store_is_not_a_data_file_change(self):
+        o, c, keys, runs = self.refusal()
+        self.check_result(o.refusal(c, keys))
+        runs['unconfirmed']['home_changes'] = [change(action='removed')]
+        self.check_result(o.refusal(c, keys), 'not_held', failure='predicate')
+
     def test_refusal_every_healthy_row(self):
         # Each negative recording starts from a hold and changes the result.
         mutations = [

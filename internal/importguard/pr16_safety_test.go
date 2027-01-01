@@ -21,7 +21,7 @@ import (
 // command process tests also cover hidden modes, judge, create, help and invalid input.
 // macos_evidence is excluded: those tests explicitly authorize native process evidence.
 var reviewedProcessTests = map[string]string{
-	"internal/kitpath/versioned_test.go":                      "858c425fa0a700e4a0167f75b850b8d39a2976da8d6a2cf43816cbbccae91452",
+	"internal/kitpath/versioned_test.go":                      "d36ff3a29f6210a59ddd81f96b0f9bdf29398ea833732ab9e296a1cda9a25f67",
 	"cmd/pql/release_boundary_test.go":                        "d071fb7867821b5242a736b5634dc9ed1a5e17b5d1ef058e708cfd290cfe1b27",
 	"internal/throwaway/run_directory_cleanup_darwin_test.go": "1fee303e40a0a2a7a880ab0ccb365f4099011258c035f4ca584a2b2210807b11",
 	"cmd/pql/run_directory_removed_scripted_test.go":          "ed728143ae09b5c4e2aafd998328d45e0f40e55a65b8a9a70beb15628572f8bb",
@@ -98,7 +98,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/gateway/server_process_test.go":          "5d86e5e4d5826e1e221b28c09a3a836627518a92770ede1e46a4d83a3549a714",
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
 	"internal/docrefs/u19_guards_test.go":              "00d47f4d972a5e0a88d1e8687ad350a6efc6ecb85644f4419676ffa32f833b7f",
-	"internal/docrefs/parts_test.go":                   "c41e6653054aee2e75cd7dd6a06dcdccd6d3f150406e22322a30480ee84f1973",
+	"internal/docrefs/parts_test.go":                   "fa631c08339b5db75eff63af493174a935c089dae4d6c38663a673a87ee8ab0e",
 	"cmd/pql/u19h_test.go":                             "ea3a1a19866c7ac1e2afaa52154cd733939e7e0df10c5fd264c71683f2872a04",
 	"internal/corpusrunner/u19_execution_test.go":      "ffff7e006a8c7883dd3a3891269e709d721b195125d197a98cc497caa73142f7",
 	"cmd/pql/u18_release_fixture_test.go":              "20fcffb9cb4126b806121627358f4fc8ef474dbb4ddcc6f85a63de4c17794279",
@@ -157,7 +157,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/main_test.go":                     "02b175c6c6e3aca2dbc6300f12b21b9aae12d2d2e48cadeb64f4781381225d86",
 	"cmd/pql/pipeline_test.go":                 "6a6b31b7648a397a09805b3bfe1c2e5d88691bbe021d9d5ac0a216adad1d33d3",
 	"internal/collectionkit/subject_test.go":   "6c34b3108786357da0882f892ad2f2ff9f9443cac18b343cb171abb6760ef5c5",
-	"internal/corpusrunner/controls_test.go":   "6fcfde2f00f9aef40cee4709308745b9b43878697facdfc8d9b7d56b00c7d16f",
+	"internal/corpusrunner/controls_test.go":   "fba0df4318ffd10080ceec8ff811fcba9bbf54677c5fbbad087471de4408ccd3",
 	"internal/corpusrunner/fakeclaude_test.go": "7963576f9ca0393d9020400c71ffba87862e2f0122c01b87ee7e38e011a5f6c1",
 	"internal/docrefs/ledger_test.go":          "5ae87f0ed99b584a8d5d7b303f400d7ed059cac7b900e8ba76b7b41c9be6da86",
 	"internal/formtest/form_test.go":           "718308147317d1a80a64af94b613ea0e765757e8ad4ba6630dc5356b8e87b571",

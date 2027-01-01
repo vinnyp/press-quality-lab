@@ -1,12 +1,10 @@
 package docrefs
 
 import (
-	"errors"
 	"fmt"
 	"github.com/vinnyp/press-quality-lab/internal/kitpath"
 	"io/fs"
 	"os"
-	"path"
 	"reflect"
 	"regexp"
 	"sort"
@@ -103,48 +101,10 @@ func findClauseCitations(text string) []citation {
 	return found
 }
 
-// Only these removed specification directories may remain as path citations in
-// dated historical documents. Errata beside them and arbitrary versions are not exempt.
-var removedSpecificationFolders = []string{
-	"docs/specs/judge-1.0",
-	"docs/specs/conformance-collection-1.0", "docs/specs/conformance-collection-1.1",
-	"docs/specs/conformance-collection-1.2", "docs/specs/conformance-collection-1.3",
-	"docs/specs/conformance-collection-1.4", "docs/specs/conformance-collection-1.5",
-	"docs/specs/steering-collection-1.0", "docs/specs/steering-collection-1.1",
-	"docs/specs/steering-collection-1.2",
-}
-
-func historicalSpecificationPath(fsys fs.FS, document, cited string) bool {
-	if !fs.ValidPath(document) || !regexp.MustCompile(`^docs/(plans|agent-reviews|solutions|spikes)/.+\.md$`).MatchString(document) {
-		return false
-	}
-	dated := regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}-`).MatchString(path.Base(document))
-	if !dated {
-		data, err := fs.ReadFile(fsys, document)
-		if err == nil && strings.HasPrefix(string(data), "---\n") {
-			header, _, closed := strings.Cut(string(data[4:]), "\n---\n")
-			dated = closed && regexp.MustCompile(`(?m)^date: [0-9]{4}-[0-9]{2}-[0-9]{2}$`).MatchString(header)
-		}
-	}
-	if !dated {
-		return false
-	}
-
-	if !fs.ValidPath(strings.TrimSuffix(cited, "/")) {
-		return false
-	}
-	for _, folder := range removedSpecificationFolders {
-		if strings.TrimSuffix(cited, "/") == folder || strings.HasPrefix(cited, folder+"/") {
-			return true
-		}
-	}
-	return false
-}
-
 func documentPathProblems(fsys fs.FS, document string, paths []citation) []string {
 	var ps []string
 	for _, c := range paths {
-		if _, err := fs.Stat(fsys, strings.TrimSuffix(c.id, "/")); err != nil && !(errors.Is(err, fs.ErrNotExist) && historicalSpecificationPath(fsys, document, c.id)) {
+		if _, err := fs.Stat(fsys, strings.TrimSuffix(c.id, "/")); err != nil {
 			ps = append(ps, fmt.Sprintf("%s:%d: %s repository path does not resolve: %v; correct the cited path", document, c.line, c.id, err))
 		}
 	}
@@ -603,51 +563,5 @@ func TestSteeringSpecificationDirectories(t *testing.T) {
 				t.Fatalf("got %v, want %v", ps, row.want)
 			}
 		})
-	}
-}
-
-func TestHistoricalSpecificationPaths(t *testing.T) {
-	for _, folder := range removedSpecificationFolders {
-		for _, document := range []string{"docs/plans/2026-12-31-work.md", "docs/agent-reviews/2026-12-31-review.md", "docs/solutions/tests/2026-12-31-fix.md", "docs/spikes/2026-12-31-spike.md"} {
-			if got := documentPathProblems(fstest.MapFS{}, document, []citation{{id: folder + "/rules.md", line: 1}}); len(got) != 0 {
-				t.Fatal(got)
-			}
-		}
-	}
-	for _, row := range []struct{ document, cited string }{
-		{"AGENTS.md", removedSpecificationFolders[0] + "/rules.md"},
-		{"docs/plans/current.md", removedSpecificationFolders[0] + "/rules.md"},
-		{"docs/guide/2026-12-31-guide.md", removedSpecificationFolders[0] + "/rules.md"},
-		{"docs/plans/2026-12-31-work.md", "docs/specs/conformance-collection-9.9/rules.md"},
-		{"docs/plans/2026-12-31-work.md", "docs/specs/judge-1.0-extra/rules.md"},
-		{"docs/plans/2026-12-31-work.md", "docs/specs/judge-1.0/../../missing.md"},
-		{"docs/plans/2026-12-31-work.md", "docs/specs/judge-1.0-errata.md"},
-		{"docs/plans/2026-12-31-work.md", "docs/missing.md"},
-	} {
-		if got := documentPathProblems(fstest.MapFS{}, row.document, []citation{{id: row.cited, line: 1}}); len(got) != 1 {
-			t.Fatalf("%+v: %v", row, got)
-		}
-	}
-}
-
-func TestHistoricalFrontmatterDate(t *testing.T) {
-	for _, directory := range []string{"plans", "agent-reviews", "solutions/tests", "spikes"} {
-		for _, row := range []struct {
-			text    string
-			allowed bool
-		}{
-			{"---\ntitle: Previous rules\ndate: 2026-12-31\n---\nA historical note.\n", true},
-			{"---\ntitle: Current note\n---\n", false},
-			{"date: 2026-12-31\n", false},
-			{"---\ndate: 2026-12-31\n", false},
-			{"---\n---\ndate: 2026-12-31\n", false},
-		} {
-			document := "docs/" + directory + "/previous-rules.md"
-			f := fstest.MapFS{document: {Data: []byte(row.text)}}
-			got := documentPathProblems(f, document, []citation{{id: removedSpecificationFolders[0] + "/rules.md", line: 1}})
-			if (len(got) == 0) != row.allowed {
-				t.Fatalf("%s %q: %v", document, row.text, got)
-			}
-		}
 	}
 }

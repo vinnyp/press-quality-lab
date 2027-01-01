@@ -51,9 +51,21 @@ class HistoryTest(unittest.TestCase):
             history.check(root, '\n'.join(duplicate))
         with self.assertRaisesRegex(ValueError, 'malformed history row'):
             history.check(root, page().replace(' | `', ' | invalid `', 1))
+        with self.assertRaisesRegex(ValueError, '^history must list ten distinct folders; got 11$'):
+            history.check(root, page() + '\n' + page().splitlines()[1])
         for count in (0, 9):
             with self.subTest(count=count), self.assertRaisesRegex(ValueError, 'ten distinct folders'):
                 history.check(root, page(count=count))
+        extra = root / ('docs/specs/judge-' + '10.0')
+        extra.mkdir()
+        (extra / 'rules.md').write_bytes(b'rules\n')
+        (extra / 'KIT.sha256').write_text(manifest)
+        git('add', '.')
+        git('commit', '-qm', 'test: eleventh synthetic folder')
+        eleven_tip = git('rev-parse', 'HEAD')
+        eleven = page(archive=eleven_tip) + '\n| `docs/specs/judge-' + '10.0/` | `' + eleven_tip + '` | `' + trees[0] + '` | `' + digest + '` |'
+        with self.assertRaisesRegex(ValueError, '^history must list ten distinct folders; got 11$'):
+            history.check(root, eleven)
         for data, message in [
             (page(archive=seal, sealing=tip), 'not an ancestor'),
             (page(tree='0' * 40), 'git tree differs'),
@@ -61,8 +73,10 @@ class HistoryTest(unittest.TestCase):
             (page(archive='0' * 40), 'could not evaluate'),
             (page(sealing='0' * 40), 'could not evaluate'),
         ]:
-            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message) as caught:
                 history.check(root, data)
+            if message != 'could not evaluate':
+                self.assertTrue(str(caught.exception).startswith(folders[0] + ': '), str(caught.exception))
         with self.assertRaisesRegex(ValueError, 'malformed history row'):
             history.check(root, page() + '\n| extra unparsed row |')
         # Each commit changes one rule; tree and outer digest stay truthful.
@@ -82,22 +96,33 @@ class HistoryTest(unittest.TestCase):
                 elif fault in ('duplicate', 'empty', 'seal_digest'):
                     (target / 'KIT.sha256').write_text(manifest * 2 if fault == 'duplicate' else '' if fault == 'empty' else manifest.replace('  ', ' *'))
                 elif fault == 'symlink':
+                    (target / 'KIT.sha256').write_text(hashlib.sha256(b'KIT.sha256').hexdigest() + '  rules.md\n')
                     (target / 'rules.md').unlink()
                     (target / 'rules.md').symlink_to('KIT.sha256')
+                if fault == 'empty':
+                    (target / 'rules.md').unlink()
                 git('add', '.')
                 git('commit', '-qm', 'test: synthetic fault ' + fault)
                 current = git('rev-parse', 'HEAD')
                 changed_tree = git('rev-parse', current + ':' + folders[0].rstrip('/'))
                 changed_digest = hashlib.sha256((target / 'KIT.sha256').read_bytes()).hexdigest()
-                text = page(archive=current).replace(trees[0], changed_tree)
-                # Only this row's outer digest changes. Other rows stay valid.
-                lines = text.splitlines()
-                lines[1] = lines[1].replace(digest, changed_digest)
-                if fault != 'seal_digest':
-                    with self.assertRaises(ValueError):
-                        history.verify_tree(root, current, folders[0], changed_digest)
-                with self.assertRaises(ValueError):
+                lines = page(archive=current).splitlines()
+                # Identical fixture trees must not change another folder's row.
+                lines[1] = lines[1].replace(trees[0], changed_tree).replace(digest, changed_digest)
+                if fault not in ('changed', 'unlisted', 'missing', 'seal_digest'):
+                    lines[1] = lines[1].replace(seal, current)
+                messages = {
+                    'changed': 'tree files differ from KIT.sha256 at ' + current,
+                    'unlisted': 'tree files differ from KIT.sha256 at ' + current,
+                    'missing': 'tree files differ from KIT.sha256 at ' + current,
+                    'duplicate': 'invalid or duplicate manifest path: rules.md',
+                    'empty': 'empty manifest',
+                    'symlink': 'not a regular file: rules.md',
+                    'seal_digest': 'KIT.sha256 digest differs at ' + seal,
+                }
+                with self.assertRaises(ValueError) as caught:
                     history.check(root, '\n'.join(lines))
+                self.assertEqual(str(caught.exception), folders[0] + ': ' + messages[fault])
                 # Restore only fixture-owned files for the next independent fault.
                 if (target / 'rules.md').is_symlink():
                     (target / 'rules.md').unlink()

@@ -13,9 +13,9 @@ import (
 
 var versionedFolder = regexp.MustCompile(`(?:judge|conformance-collection|steering-collection)-[0-9]+\.[0-9]+(?:-[a-z]+\.md)?`)
 
-// Each exception describes retained historical text, never a reader of an old kit.
+// Synthetic historical citations test that only the current kit supplies definitions.
 var historicalNames = map[string]string{
-	"internal/docrefs/rootdocs_test.go": "historical-citation inventory and its positive and negative controls",
+	"internal/docrefs/rootdocs_test.go": "synthetic historical-citation fixtures",
 }
 
 func versionedProblems(files map[string][]byte, exceptions map[string]string) []string {
@@ -78,6 +78,8 @@ func TestNoVersionedSpecificationReaders(t *testing.T) {
 func TestVersionedSpecificationControls(t *testing.T) {
 	old := "judge-" + "1.0"
 	for _, row := range []struct{ name, source string }{
+		{"gate.sh", old},
+		{"scan.sh", old},
 		{"internal/sample.go", `package p; var x = "docs/specs/` + old + `"`},
 		{"scripts/sample.py", `p = "docs/specs/` + old + `"`},
 		{"scripts/sample.sh", `cat docs/specs/` + old + `/rules.md`},
