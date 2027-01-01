@@ -1,9 +1,5 @@
 {
-  "covers": [
-    "row:QP16.5",
-    "row:QP17.2",
-    "row:QP18.3"
-  ],
+  "covers": [],
   "expect": {
     "exit_code": 2,
     "report": {
@@ -119,7 +115,7 @@
   "invocations": [],
   "kind": "derivation-only",
   "live_expect": null,
-  "named_check": "75eb9c1d754937fea7c21637f7fcb1b8f2024d31f84d4c3e46376ede8e15b26a",
+  "named_check": null,
   "rules": [
     "QE4",
     "QL6",

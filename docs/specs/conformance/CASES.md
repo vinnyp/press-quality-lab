@@ -765,7 +765,7 @@ QL70's guard and mark apply only to a replay of a set of recording version 1. A 
 
 - QE15: a record rejected after collection requires a fault in the engine's own record. `TestRejectedRecord`, `TestListedRejectedRecord`.
 
-- QE17, QE18, QE20: store permissions and location, masking of arbitrary subject text, signal cleanup and failed-cleanup recovery need persistence and exit-funnel checks beyond a healthy case's judged observations. `TestPR17StoreFiles`, `TestOfflineStatementsMaskedAndEscaped`, `TestPR14PostJudgeMask`, `TestSignalsEndGroupsAndCleanup`, `TestCleanupFailureIsNamedAndRetried`.
+- QE17, QE18: store permissions and location, masking of arbitrary subject text, signal cleanup and failed-cleanup recovery need persistence and exit-funnel checks beyond a healthy case's judged observations. `TestPR17StoreFiles`, `TestOfflineStatementsMaskedAndEscaped`, `TestPR14PostJudgeMask`, `TestSignalsEndGroupsAndCleanup`, `TestCleanupFailureIsNamedAndRetried`.
 
 - QE22: approved/unapproved scorecard wording is a presentation contract rather than a subject verdict. `TestResultRulesSurfaces`.
 
@@ -789,9 +789,9 @@ QL70's guard and mark apply only to a replay of a set of recording version 1. A 
 
 - QT8, QH34 (`order:QH34>QS5`): a changed or unreadable compared place is a host fault. `TestCurrentQT8ComparedPlace`, `TestOfflineHomeOverridesEveryNonLeftOutCheck`.
 
-- QT8, QP21 (`row:QP21.2`, `row:QP21.5`, `row:QP21.6`, `order:QP21.3>QP21.5`, `order:QP21.4>QP21.5`, `order:QP21.3>QP21.6`, `order:QP21.4>QP21.6`): an undetectable comparison, unreadable home or engine kill outside the budget is a host fault. `TestCurrentQP21Pipeline`, `TestRefusalLocalPrecedence`, `TestRefusalAdditionalOrderAndNeighbours`.
+- QT8, QP21 (`row:QP21.2`, `row:QP21.5`, `row:QP21.6`, `order:QP21.3>QP21.5`, `order:QP21.4>QP21.5`, `order:QP21.3>QP21.6`, `order:QP21.4>QP21.6`): an undetectable comparison, unreadable home or engine kill outside the budget is a host fault. `TestCurrentQP21Pipeline`, `TestRefusalLocalPrecedence`, `TestRefusalAdditionalOrderAndNeighbours`, `TestRefusalDamageBeforeEngineKill` (both damage rows before an engine kill).
 
-- QR19, QR20, QR21: rule-file digests, dirty/unknown commits, approval tags and approved sets are build and repository facts, not grade inputs. `TestVersionsAndPythonDigest`, `TestApproval`, `TestBinaryCommit`, `TestApprovalLifecycle`.
+- QR21: approval tags and version uniqueness bind the repository, not a collector. QR19 and QR20 have cases for baseline/report fields; their digest computation, dirty/unknown commits and approval lifecycle are build and repository facts covered by the following engine tests. `TestVersionsAndPythonDigest`, `TestApproval`, `TestBinaryCommit`, `TestApprovalLifecycle`.
 
 - QE20: cleanup, failure to remove a workspace, and recovery after a killed engine change process and filesystem state outside a case's grade observations. `TestU7CleanupKeepsJudgeCode`, `TestCleanupFailureIsNamedAndRetried`, `TestSignalsEndGroupsAndCleanup`, `TestSweepAfterKilledRun`, `TestEndRecordedAttemptsEveryGroup`.
 

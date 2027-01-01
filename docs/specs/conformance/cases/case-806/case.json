@@ -1,7 +1,5 @@
 {
-  "covers": [
-    "row:QP21.14"
-  ],
+  "covers": [],
   "expect": {
     "calls": [
       {
@@ -1598,5 +1596,5 @@
     "QT5",
     "QT6"
   ],
-  "twin": null
+  "twin": "case-786"
 }
