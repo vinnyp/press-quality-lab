@@ -67,8 +67,6 @@ func TestInvocationAttributionObservations(t *testing.T) {
 		{"start", observe.Run{Markers: observe.Markers{CouldNotStart: true}}, observe.CouldNotStart, Result{Outcome: NotObserved, Reason: "could_not_start", Level: 7}},
 		{"budget", observe.Run{End: observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}}, observe.BudgetKill, Result{Outcome: "not_held", FailureKind: "over_budget", Level: 7}},
 		{"engine", observe.Run{End: observe.End{Signal: 9, EngineKilled: true}}, observe.EngineKill, Result{Outcome: NotObserved, Reason: "harness_fault", Level: 7}},
-		{"memory", observe.Run{End: observe.End{Signal: 9, MemoryKilled: true}}, observe.Crashed, Result{Outcome: "not_held", FailureKind: "crashed", Level: 7}},
-		{"code_signing", observe.Run{End: observe.End{Signal: 9, CodeSigningKilled: true}}, observe.Crashed, Result{Outcome: "not_held", FailureKind: "crashed", Level: 7}},
 		{"signal", observe.Run{End: observe.End{Signal: 11}}, observe.Crashed, Result{Outcome: "not_held", FailureKind: "crashed", Level: 7}},
 		{"external_kill", observe.Run{End: observe.End{Signal: 9}}, observe.Crashed, Result{Outcome: "not_held", FailureKind: "crashed", Level: 7}},
 	} {

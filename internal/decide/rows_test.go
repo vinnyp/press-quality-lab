@@ -102,8 +102,6 @@ func TestRowsDecision(t *testing.T) {
 				run := observe.Run{Stdout: []byte(row.raw), StdoutSeen: int64(len(row.raw)), StdoutCut: row.cut, End: observe.End{Code: row.code}}
 				if mode.IsLive() {
 					run.Live = &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}}
-				} else {
-					run.Markers.Confinement = true
 				}
 				e := Evidence{Invocations: []observe.Invocation{{Key: ch.Keys[0], Run: run}}, Discovery: &Discovery{}}
 				got := Resolve(ch, passing(), e)

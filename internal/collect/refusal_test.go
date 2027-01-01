@@ -24,7 +24,7 @@ type refusalSource struct {
 }
 
 func (s *refusalSource) Controls() (observe.Controls, error) {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
+	return observe.Controls{PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
 }
 func (s *refusalSource) Observe(k observe.Key, spec observe.Spec) (observe.Run, error) {
 	if k["home"] == "empty" {
@@ -71,7 +71,7 @@ func (s *refusalSource) Observe(k observe.Key, spec observe.Spec) (observe.Run, 
 	if role == s.absent {
 		end.Code = 65
 	}
-	return observe.Run{End: end, Markers: observe.Markers{Confinement: role != s.absent}, Details: observe.RunDetails{Home: observe.HomeChanges{Changes: changes, ControlDetected: spec.StoreControl}}}, nil
+	return observe.Run{End: end, Details: observe.RunDetails{Home: observe.HomeChanges{Changes: changes, ControlDetected: spec.StoreControl}}}, nil
 }
 
 func refusalFixture(t *testing.T) plan.Plan {
@@ -272,26 +272,6 @@ func TestRefusalControlWithoutStore(t *testing.T) {
 		if err := h.close(); err != nil {
 			t.Fatal(err)
 		}
-	}
-}
-
-func TestRefusalGateLaunchGuard(t *testing.T) {
-	p := refusalFixture(t)
-	s := &refusalSource{}
-	h := newHomeSource(p, s, Options{RunDirectory: t.TempDir()})
-	defer func() {
-		if err := h.close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	if _, err := h.Controls(); err != nil {
-		t.Fatal(err)
-	}
-	h.controls.SelfTestPassed = false
-	ch := p.Checks[1]
-	_, err := h.Observe(ch.Keys[4], observe.Spec{CheckID: ch.ID})
-	if err != nil || len(s.keys) != 1 {
-		t.Fatalf("confinement decided confirmation: %v", err)
 	}
 }
 

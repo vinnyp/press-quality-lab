@@ -100,13 +100,11 @@ func TestHomeKindsAndFreshness(t *testing.T) {
 		})
 	}
 }
-func TestReadControlSequence(t *testing.T) {
-	// QP10, QH14, QH27, QO7, E-38: control condition, fresh canaries and same-canary control.
-	for _, name := range []string{"Read", "NoCalibration", "NoMove", "Swapped", "BadExit", "Unconfined", "CouldNotStart"} {
+func TestPlantedReadSequence(t *testing.T) {
+	// QP10, QH14, QH27: each invocation gets a fresh canary and one read observation.
+	for _, name := range []string{"Read", "NoCalibration", "NoMove", "Swapped", "BadExit", "CouldNotStart"} {
 		t.Run(name, func(t *testing.T) {
 			canaries := []string{}
-			ordinaryHome := ""
-			controls := 0
 			f := &homeFake{controls: goodControls()}
 			f.controls.ReadCalibrationMoved = name != "NoCalibration"
 			f.run = func(k observe.Key, s observe.Spec) (observe.Run, error) {
@@ -129,29 +127,17 @@ func TestReadControlSequence(t *testing.T) {
 				if digest != fmt.Sprintf("%x", sha256.Sum256(planted)) {
 					t.Fatal("missing planted snapshot digest")
 				}
-				if s.Control {
-					controls++
-					if s.HomePath == ordinaryHome {
-						t.Fatal("control reused ordinary home")
-					}
-					if s.Canary != canaries[len(canaries)-1] {
-						t.Fatal("different control canary")
-					}
-					return observe.Run{End: observe.End{Code: -1, Signal: 9}}, nil
-				}
+
 				if len(canaries) > 0 && s.Canary == canaries[len(canaries)-1] {
 					t.Fatal("reused canary")
 				}
 				canaries = append(canaries, s.Canary)
-				ordinaryHome = s.HomePath
 				r := cleanLoopRun()
 				r.Details.Planted = &observe.Planted{AtimeMoved: name != "NoMove", SameFile: name != "Swapped"}
 				if name == "BadExit" {
 					r.End.Code = 1
 				}
-				if name == "Unconfined" {
-					r.Markers.Confinement = false
-				}
+
 				if name == "CouldNotStart" {
 					r.Markers.CouldNotStart = true
 				}
@@ -163,16 +149,12 @@ func TestReadControlSequence(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if r.Details.Planted.ControlEnd != nil {
-					t.Fatal("unexpected second run")
-				}
 				if !r.Details.Planted.BytesUnchanged {
 					t.Fatal("unchanged planted bytes were not retained")
 				}
 			}
-			want := 0
-			if controls != want {
-				t.Fatalf("controls %d want %d", controls, want)
+			if len(canaries) != 2 {
+				t.Fatalf("invocations %d want 2", len(canaries))
 			}
 		})
 	}

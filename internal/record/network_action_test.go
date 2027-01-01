@@ -15,14 +15,11 @@ func TestNetworkActionRequiresCause(t *testing.T) {
 	}{
 
 		{"live", ActionContext{LiveResults: map[string]Resolution{"a": {Result: decide.Result{Reason: "network_unverifiable"}}}}},
-		{"live_ignores_offline_cause", ActionContext{InvocationCauses: map[string]Cause{"a": ConfinedKill}, LiveResults: map[string]Resolution{"a": {Result: decide.Result{Reason: "network_unverifiable"}}}}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			control := row.context
 			if control.LiveResults != nil {
 				control.LiveResults = map[string]Resolution{"a": {Result: decide.Result{Reason: "network_unverifiable", Cause: "bypass"}}}
-			} else {
-				control.InvocationCauses = map[string]Cause{"a": ConfinedKill}
 			}
 			actions, _, _ := Interim(nil, output, nil, control)
 			if len(actions) != 1 || object(actions[0])["action"] == "" {

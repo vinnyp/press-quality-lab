@@ -20,7 +20,7 @@ type observationSource struct {
 }
 
 func (s *observationSource) Controls() (observe.Controls, error) {
-	return observe.Controls{KnownFastWithin: true, ReadCalibrationMoved: true, StoreControlDetected: true, PrivateCopyUnchanged: true}, nil
+	return observe.Controls{KnownFastWithin: true, ReadCalibrationMoved: true, PrivateCopyUnchanged: true}, nil
 }
 func (s *observationSource) Required(v any) error { return s.event("required", v) }
 func (s *observationSource) event(kind string, v any) error {

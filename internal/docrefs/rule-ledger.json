@@ -267,11 +267,6 @@
       {
         "kind": "test",
         "file": "internal/decide/refusal_test.go",
-        "function": "TestRefusalAllRunsConfinement"
-      },
-      {
-        "kind": "test",
-        "file": "internal/decide/refusal_test.go",
         "function": "TestRefusalResolveTableOrder"
       },
       {
@@ -589,7 +584,7 @@
       {
         "kind": "test",
         "file": "internal/collect/pr15_test.go",
-        "function": "TestReadControlSequence"
+        "function": "TestPlantedReadSequence"
       },
       {
         "kind": "test",
@@ -611,7 +606,7 @@
       {
         "kind": "test",
         "file": "internal/collect/pr15_test.go",
-        "function": "TestReadControlSequence"
+        "function": "TestPlantedReadSequence"
       },
       {
         "kind": "test",

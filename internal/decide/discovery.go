@@ -41,7 +41,7 @@ func (d *Discovery) hasDiscoveryRequest() bool {
 	return false
 }
 
-// DiscoveryInvocation decides only QO1 to QO4, leaving every other end to QD5.
+// DiscoveryInvocation decides only QO2 and QO4, leaving every other end to QD5.
 func DiscoveryInvocation(ch plan.Check, c observe.Controls, run observe.Run) Result {
 	if run.HomeUnavailable {
 		return Result{Outcome: NotObserved, Reason: "harness_fault", Level: 7}
@@ -62,8 +62,6 @@ func DiscoveryInvocation(ch plan.Check, c observe.Controls, run observe.Run) Res
 		return InvocationOutcome(ch, c, run)
 	case observe.Exited, observe.EngineKill, observe.Crashed:
 		return Result{}
-	case observe.Unconfined, observe.ConfinementKill:
-		panic("legacy confinement attribution in offline grade")
 	default:
 		panic("unknown discovery attribution")
 	}

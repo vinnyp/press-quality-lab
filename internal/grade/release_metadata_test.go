@@ -6,14 +6,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
-	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/judge"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
@@ -113,40 +111,8 @@ func TestGateFactsSurviveCollectionError(t *testing.T) {
 			if code, err := Run(o, d, io.Discard); code != 70 || err == nil {
 				t.Fatal(code, err)
 			}
-			if result.Standing.Standing != "none" || result.Standing.Cause != nil || !result.Host.SubjectVariant.Applied || !result.Host.ComputationVariant.Applied {
+			if result.Standing.Standing != "none" || result.Standing.Cause != nil {
 				t.Fatalf("lost host/control facts: %+v", result)
-			}
-		})
-	}
-}
-
-func TestInvocationCauseRelevantRuns(t *testing.T) {
-	// QE12: 65 precedes 71; only the invocations examined by QO1 contribute.
-	inv := func(code int, marker bool) observe.Invocation {
-		return observe.Invocation{Run: observe.Run{End: observe.End{Code: code}, Markers: observe.Markers{Confinement: marker}}}
-	}
-	killed := inv(0, true)
-	killed.Run.End.Signal = int(syscall.SIGKILL)
-	killed.Run.End.SignalName = "SIGKILL"
-	for _, row := range []struct {
-		name           string
-		level          int
-		runs, captures []observe.Invocation
-		want           string
-	}{
-		{"RejectedWins", 1, []observe.Invocation{inv(71, false), inv(65, false)}, nil, "invocation_rejected"},
-		{"MissingMarkerWins", 1, []observe.Invocation{killed, inv(1, false)}, nil, "not_applied"},
-		{"ComputationIgnored", 1, []observe.Invocation{{Key: observe.Key{"computation": []string{"tool"}}, Run: inv(65, false).Run}, inv(71, false)}, nil, "nested_sandbox"},
-		{"Capture", 1, []observe.Invocation{inv(0, true)}, []observe.Invocation{{Key: observe.Key{"runbook": "book", "step": "earlier"}, Run: inv(65, false).Run}}, "invocation_rejected"},
-		{"UnrelatedCapture", 1, []observe.Invocation{inv(71, false)}, []observe.Invocation{{Key: observe.Key{"runbook": "other", "step": "earlier"}, Run: inv(65, false).Run}}, "nested_sandbox"},
-		{"QO3", 7, []observe.Invocation{killed}, nil, "confined_kill"},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			pre := plan.Object{"runbook": "book", "expected": plan.Object{"computation": plan.Object{"captures": plan.Array{"earlier"}}}}
-			check := collect.Check{Plan: plan.Check{ID: "id", Preimage: pre}, Result: decide.Result{Reason: "network_unverifiable", Level: row.level}, Invocations: row.runs, Captures: row.captures}
-			context := actionContext(Result{}, []collect.Check{check}, observe.Controls{})
-			if string(context.InvocationCauses["id"]) != row.want {
-				t.Fatal(context)
 			}
 		})
 	}
@@ -213,16 +179,6 @@ func TestJudgeReceivesOnlyBaseline(t *testing.T) {
 	}
 	if calls != 2 {
 		t.Fatal(calls)
-	}
-}
-
-func TestConfinementInvocationSelection(t *testing.T) {
-	// QO1/QH8: a changed copy has no launch facts and contributes no invocation cause.
-	ch := plan.Check{Preimage: plan.Object{}}
-	made := observe.Invocation{Key: observe.Key{"step": "made"}, Run: observe.Run{Markers: observe.Markers{Confinement: true}}}
-	got := decide.ConfinementInvocations(ch, decide.Evidence{Invocations: []observe.Invocation{{Run: observe.Run{CopyChanged: true}}, made}})
-	if !reflect.DeepEqual(got, []observe.Invocation{made}) {
-		t.Fatal(got)
 	}
 }
 

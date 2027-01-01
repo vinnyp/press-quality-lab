@@ -1,18 +1,14 @@
 // Package observe holds invocation facts and untagged derivations, without verdicts.
 package observe
 
-import "bytes"
-
 // End records the system's end and the engine's own actions, before attribution.
 type End struct {
-	SignalName                      string
-	MemoryKilled, CodeSigningKilled bool
-	Code                            int
-	Signal                          int
-	ExitDetail                      uint32
-	EngineKilled                    bool
-	BudgetExpired                   bool
-	RunningAtBudget                 bool
+	SignalName      string
+	Code            int
+	Signal          int
+	EngineKilled    bool
+	BudgetExpired   bool
+	RunningAtBudget bool
 }
 
 // Run holds invocation facts after protocol removal. Seen counts exclude
@@ -23,38 +19,18 @@ type Run struct {
 	// HomeUnavailable means the identity-checked home could not be opened.
 	HomeUnavailable bool
 	Live            *LiveFacts
-	// BytesDropped marks deliberately discarded capture bytes; this run cannot be projected.
-	BytesDropped   bool
-	Details        RunDetails
-	End            End
-	Stdout, Stderr []byte
-	Markers        Markers
-	CopyChanged    bool
+	Details         RunDetails
+	End             End
+	Stdout, Stderr  []byte
+	Markers         Markers
+	CopyChanged     bool
 	// OutputCutAfterExit records a drain deadline with inherited writers still open.
 	OutputCutAfterExit     bool
 	StdoutSeen, StderrSeen int64
 	StdoutCut, StderrCut   bool
 }
 
-type Markers struct{ Confinement, CouldNotStart bool }
-
-// ParseMarkers accepts only complete, adjacent protocol lines with the expected
-// invocation value. Prefixes come from the launcher's shared protocol constants.
-func ParseMarkers(stderr []byte, marker, failure string) (Markers, []byte) {
-	var seen Markers
-	first := []byte(marker + "\n")
-	if !bytes.HasPrefix(stderr, first) {
-		return seen, stderr
-	}
-	seen.Confinement = true
-	stderr = stderr[len(first):]
-	second := []byte(failure + "\n")
-	if bytes.HasPrefix(stderr, second) {
-		seen.CouldNotStart = true
-		stderr = stderr[len(second):]
-	}
-	return seen, stderr
-}
+type Markers struct{ CouldNotStart bool }
 
 // CopySnapshot is the identity checked before each private-copy use (QH8).
 // Times are split into seconds and nanoseconds to preserve system precision.

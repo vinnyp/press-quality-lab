@@ -111,13 +111,13 @@ func TestListedRowDecisionOrder(t *testing.T) {
 				}
 				facts := decide.Evidence{Discovery: &decide.Discovery{}}
 				for _, raw := range raws {
-					run := observe.Run{Stdout: []byte(raw), StdoutSeen: int64(len(raw)), Markers: observe.Markers{Confinement: true}}
+					run := observe.Run{Stdout: []byte(raw), StdoutSeen: int64(len(raw))}
 					if mode.IsLive() {
 						run.Live = &observe.LiveFacts{Timing: observe.LiveTiming{Budget: time.Second}, Exchanges: []observe.Exchange{{Position: 1, Ordinal: 1, Method: "GET", Path: "/items", Class: "answered", Status: 200, ResponseBody: []byte(`[1]`)}}}
 					}
 					facts.Invocations = append(facts.Invocations, observe.Invocation{Key: ch.Keys[0], Run: run})
 				}
-				controls := observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true}
+				controls := observe.Controls{PrivateCopyUnchanged: true}
 				r := decide.Resolve(ch, controls, facts)
 				wantOutcome := decide.Outcome("held")
 				if family == "determinism" {

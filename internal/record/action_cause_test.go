@@ -2,14 +2,9 @@ package record
 
 import "testing"
 
-// QE13: offline checks cannot carry network reasons, even with an old gate cause.
+// QE13: offline checks cannot carry network reasons.
 func TestActionCause(t *testing.T) {
-	for cause := range GateActions() {
-		assertOfflineNetworkRejected(t, ActionContext{GateCause: Cause(cause)})
-	}
-	for cause := range InvocationActions() {
-		assertOfflineNetworkRejected(t, ActionContext{InvocationCauses: map[string]Cause{"a": Cause(cause)}})
-	}
+	assertOfflineNetworkRejected(t, ActionContext{})
 }
 
 func assertOfflineNetworkRejected(t *testing.T, context ActionContext) {

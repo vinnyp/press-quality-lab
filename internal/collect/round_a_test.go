@@ -43,9 +43,6 @@ func TestRoundAAttribution(t *testing.T) {
 	for _, kind := range []string{"seed", "planted"} {
 		t.Run(kind, func(t *testing.T) {
 			f := &homeFake{run: func(_ observe.Key, spec observe.Spec) (observe.Run, error) {
-				if spec.Control {
-					t.Fatal("inconsistent end triggered read control")
-				}
 				r := cleanLoopRun()
 				r.End.RunningAtBudget = true
 				r.Details.Planted = &observe.Planted{AtimeMoved: true, SameFile: true}

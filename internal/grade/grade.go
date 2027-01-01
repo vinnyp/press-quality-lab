@@ -786,21 +786,13 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	notRun := "not_run"
 	result.Standing.Cause = &notRun
-	launcher, launcherErr := os.Executable()
-	if launcherErr != nil {
-		return 70, launcherErr
-	}
-	launcher, launcherErr = physicalSubjectPath(launcher)
-	if launcherErr != nil {
-		return 70, launcherErr
-	}
 	if o.Mode == plan.LiveMode && o.RecordTo != "" {
 		o.RecordTo, err = resolveRecordingTarget(o.RecordTo)
 		if err != nil {
 			return 2, failure(2, "QL24", "recording_location")
 		}
 	}
-	planned := Planned{SteeringScript: o.steeringPlan.Script, RecordTo: o.RecordTo, MCPExecutable: in.MCPExecutable, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Plan: p, Subject: s, Binary: in.Binary, SeedDirectory: in.SeedDirectory, SubjectDirectory: in.SubjectDirectory, Executables: in.Executables, DeclaredFiles: in.DeclaredFiles, Host: hostValue, Launcher: launcher, Diagnostic: d.Stderr}
+	planned := Planned{SteeringScript: o.steeringPlan.Script, RecordTo: o.RecordTo, MCPExecutable: in.MCPExecutable, SubjectFileDigest: fmt.Sprintf("%x", sha256.Sum256(data)), Plan: p, Subject: s, Binary: in.Binary, SeedDirectory: in.SeedDirectory, SubjectDirectory: in.SubjectDirectory, Executables: in.Executables, DeclaredFiles: in.DeclaredFiles, Host: hostValue, Diagnostic: d.Stderr}
 	buildSource := func() (observe.Source, func() error, error) {
 		if d.Source == nil {
 			return nil, nil, failure(70, "QE16", "source hook required")
@@ -873,7 +865,6 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 		if o.Mode.IsLive() {
 			result.Live["causes"] = liveCheckCauses(checks)
 		}
-		hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
 		live := result.Live
 		recovery := result.recovery
 		result = Result{Rules: result.Rules, Offline: result.Offline, ForeignBaseline: result.ForeignBaseline, Listed: listedFacts(p, o.Mode, s, checks, d.Masker), Steering: result.Steering, recovery: recovery, Mode: gradeMode(o.Mode), Live: live, Host: hostValue, Standing: Standing{Standing: "none"}}
@@ -1267,8 +1258,7 @@ func Run(o Options, d Dependencies, out io.Writer) (code int, err error) {
 	}
 	tracked := &controlsSource{Source: source}
 	refreshGate = func() {
-		if controls, known := tracked.snapshot(); known {
-			hostValue.SubjectVariant, hostValue.ComputationVariant = controls.SubjectVariant, controls.ComputationVariant
+		if tracked.snapshot() {
 			result.Host = hostValue
 			if !o.Mode.IsLive() {
 				result.Standing = Standing{Standing: "none"}
@@ -1496,27 +1486,26 @@ func terminalJSON(raw []byte) []byte {
 	return []byte(b.String())
 }
 
-// controlsSource preserves the gate's completed facts on collection faults.
+// controlsSource records whether controls completed before a collection fault.
 type controlsSource struct {
 	observe.Source
-	mu       sync.Mutex
-	known    bool
-	controls observe.Controls
+	mu    sync.Mutex
+	known bool
 }
 
 func (s *controlsSource) Controls() (observe.Controls, error) {
 	c, err := s.Source.Controls()
 	if err == nil {
 		s.mu.Lock()
-		s.known, s.controls = true, c
+		s.known = true
 		s.mu.Unlock()
 	}
 	return c, err
 }
-func (s *controlsSource) snapshot() (observe.Controls, bool) {
+func (s *controlsSource) snapshot() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.controls, s.known
+	return s.known
 }
 
 func (s *controlsSource) BeforeHome() error {

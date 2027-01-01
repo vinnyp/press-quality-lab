@@ -142,7 +142,7 @@ func assertFix2StoreDecision(t *testing.T, changes []HomeDelta, unreadable bool)
 		d := c.Digest
 		home.Changes = append(home.Changes, observe.HomeChange{Path: c.Path, Kind: c.Kind, Change: c.Change, Digest: &d})
 	}
-	run := observe.Run{Markers: observe.Markers{Confinement: true}, Details: observe.RunDetails{Home: home}}
+	run := observe.Run{Details: observe.RunDetails{Home: home}}
 	got := fix2Decision("store_unchanged", run)
 	want := decide.Result{Level: 8, Outcome: decide.NotObserved, Reason: "harness_fault"}
 	if len(changes) > 0 {
@@ -154,13 +154,13 @@ func assertFix2StoreDecision(t *testing.T, changes []HomeDelta, unreadable bool)
 }
 func fix2Decision(probe string, run observe.Run) decide.Result {
 	ch := plan.Check{Subject: plan.Object{}, Preimage: plan.Object{"probe": probe, "store": "data", "earlier": plan.Array{}, "expected": nil}, Keys: []plan.Object{{}}, Seed: []plan.Entry{{Path: "data", Data: []byte("clean")}}}
-	controls := observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true}
+	controls := observe.Controls{PrivateCopyUnchanged: true}
 	return decide.Resolve(ch, controls, decide.Evidence{Discovery: &decide.Discovery{}, Invocations: []observe.Invocation{{Run: run}}})
 }
 
 func assertFix2LeakDecision(t *testing.T, scan ScanResult) {
 	t.Helper()
-	run := observe.Run{Markers: observe.Markers{Confinement: true}}
+	run := observe.Run{}
 	for _, l := range scan.Leaks {
 		run.Details.LeakScan.Leaks = append(run.Details.LeakScan.Leaks, observe.Leak{Place: l.Place, Encoding: l.Encoding})
 	}

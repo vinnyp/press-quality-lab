@@ -56,7 +56,7 @@ func TestLoop(t *testing.T) {
 			files["computations/"+entry.Name()] = data
 		}
 	}
-	s := &fake{controls: observe.Controls{ConfinementApplied: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}}}
+	s := &fake{controls: observe.Controls{}}
 	sub["subject_file_version"] = "1.5"
 	for _, v := range discoveryArray(sub["commands"]) {
 		discoveryObject(v)["changes_remote"] = false

@@ -16,7 +16,7 @@ type probeSource struct {
 }
 
 func (s *probeSource) Controls() (observe.Controls, error) {
-	return observe.Controls{SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true}, nil
+	return observe.Controls{PrivateCopyUnchanged: true}, nil
 }
 func (s *probeSource) Observe(k observe.Key, spec observe.Spec) (observe.Run, error) {
 	if k["home"] == "empty" {
@@ -27,7 +27,7 @@ func (s *probeSource) Observe(k observe.Key, spec observe.Spec) (observe.Run, er
 	}
 	s.keys = append(s.keys, k)
 	s.homes = append(s.homes, spec.HomePath)
-	return observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: 2}}, nil
+	return observe.Run{End: observe.End{Code: 2}}, nil
 }
 
 // QP5, QP15: assertions below cover the rules named in the proof ledger.

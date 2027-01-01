@@ -68,7 +68,7 @@ func mustFault(t *testing.T, f func()) {
 func computedCheck(p string, v any) (plan.Check, Evidence) {
 	c := plan.Object{"argv": plan.Array{"/bin/echo"}, "captures": plan.Array{}}
 	ch := plan.Check{Subject: plan.Object{}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{}, "predicate": p, "expected": plan.Object{"computation": c}}}
-	e := Evidence{Invocations: []observe.Invocation{{Key: observe.Key{"computation": c["argv"]}, Run: observe.Run{Markers: observe.Markers{Confinement: true}, Details: observe.RunDetails{Printed: &observe.PrintedValue{Value: v}}}}}}
+	e := Evidence{Invocations: []observe.Invocation{{Key: observe.Key{"computation": c["argv"]}, Run: observe.Run{Details: observe.RunDetails{Printed: &observe.PrintedValue{Value: v}}}}}}
 	return ch, e
 }
 func TestComputationTypes(t *testing.T) {
@@ -119,13 +119,11 @@ func TestComputationEnds(t *testing.T) {
 	}{
 
 		{"CouldNotStart", func(r *observe.Run) { r.Markers.CouldNotStart = true }},
-		{"Confinement", func(r *observe.Run) { r.End.Signal = 9 }},
+		{"ExternalKill", func(r *observe.Run) { r.End.Signal = 9 }},
 		{"Budget", func(r *observe.Run) {
 			r.End = observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}
 		}},
 		{"EngineOutsideBudget", func(r *observe.Run) { r.End = observe.End{Signal: 9, EngineKilled: true} }},
-		{"Memory", func(r *observe.Run) { r.End = observe.End{Signal: 9, MemoryKilled: true} }},
-		{"CodeSigning", func(r *observe.Run) { r.End = observe.End{Signal: 9, CodeSigningKilled: true} }},
 		{"OtherSignal", func(r *observe.Run) { r.End.Signal = 11 }},
 		{"ExitOne", func(r *observe.Run) { r.End.Code = 1 }},
 		{"InvalidValue", func(r *observe.Run) { r.Details.Printed = nil }},
@@ -156,7 +154,7 @@ func TestComputationGuards(t *testing.T) {
 	c := object(object(ch.Preimage["expected"])["computation"])
 	c["captures"] = plan.Array{"earlier"}
 	mustFault(t, func() { level6(ch, passing(), e) })
-	e.Captures = []observe.Invocation{{Key: observe.Key{"step": "earlier"}, Run: observe.Run{Markers: observe.Markers{Confinement: true}, StdoutCut: true, End: observe.End{Code: 7}}}}
+	e.Captures = []observe.Invocation{{Key: observe.Key{"step": "earlier"}, Run: observe.Run{StdoutCut: true, End: observe.End{Code: 7}}}}
 	e.Invocations = nil
 	if r := BeforeComputations(ch, passing(), e); r.Reason != "harness_fault" {
 		t.Fatal(r)
@@ -212,7 +210,7 @@ func TestRunbookStopping(t *testing.T) {
 		Stopped([]string{"a"}, map[string]Result{"a": {}}, map[string]bool{"a": true})
 	})
 	mustFault(t, func() { Stopped([]string{"a"}, nil, nil) })
-	for _, name := range []string{"Runs", "Stopped", "Placeholder", "Confinement", "SelfTest", "SubjectVariant", "ComputationVariant", "Copy"} {
+	for _, name := range []string{"Runs", "Stopped", "Placeholder", "Copy"} {
 		t.Run(name, func(t *testing.T) {
 			ch := plan.Check{Subject: plan.Object{}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{}}}
 			ch.Keys = []plan.Object{{}}
@@ -223,18 +221,11 @@ func TestRunbookStopping(t *testing.T) {
 			case "Placeholder":
 				ch.Preimage["words"] = plan.Array{"read"}
 				ch.Subject["commands"] = plan.Array{plan.Object{"words": plan.Array{"read"}, "class": plan.Object{"placeholder": "supply class"}}}
-			case "Confinement":
-				f.Controls.ConfinementApplied = false
-			case "SelfTest":
-				f.Controls.SelfTestPassed = false
-			case "SubjectVariant":
-				f.Controls.SubjectVariant.Applied = false
-			case "ComputationVariant":
-				f.Controls.ComputationVariant.Applied = false
+
 			case "Copy":
 				f.Controls.PrivateCopyUnchanged = false
 			}
-			if StepRuns(f) != (name == "Runs" || name == "Confinement" || name == "SelfTest" || name == "SubjectVariant" || name == "ComputationVariant") {
+			if StepRuns(f) != (name == "Runs") {
 				t.Fatal(f)
 			}
 		})
@@ -249,8 +240,8 @@ func TestExitExpected(t *testing.T) {
 			ch.Preimage["expected"] = plan.Object{"literal": strictjson.Number("7")}
 			e.Invocations = nil
 		}
-		e.Invocations = append(e.Invocations, observe.Invocation{Run: observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: 7}}})
-		e.Captures = []observe.Invocation{{Run: observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: 99}}}}
+		e.Invocations = append(e.Invocations, observe.Invocation{Run: observe.Run{End: observe.End{Code: 7}}})
+		e.Captures = []observe.Invocation{{Run: observe.Run{End: observe.End{Code: 99}}}}
 		if r := Resolve(ch, passing(), e); r.Outcome != "held" {
 			t.Fatal(r)
 		}
@@ -426,7 +417,7 @@ func TestPreconditionsAndSizes(t *testing.T) {
 		ex["precondition"] = plan.Object{"computation": ex["computation"]}
 		delete(ex, "computation")
 		ex["literal"] = nil
-		e.Invocations = append(e.Invocations, observe.Invocation{Run: observe.Run{Markers: observe.Markers{Confinement: true}}})
+		e.Invocations = append(e.Invocations, observe.Invocation{Run: observe.Run{}})
 		for _, code := range []int{0, 1} {
 			e.Invocations[1].Run.End.Code = code
 			r := Resolve(ch, passing(), e)
@@ -447,7 +438,7 @@ func TestPreconditionsAndSizes(t *testing.T) {
 		case "row_count":
 			ch.Preimage["path"] = ""
 		}
-		run := observe.Run{Markers: observe.Markers{Confinement: true}}
+		run := observe.Run{}
 		if p == "row_count" {
 			run.Stdout = []byte("[]")
 		}
@@ -505,7 +496,7 @@ func TestExpectedSourcesForPredicates(t *testing.T) {
 					ch.Preimage["expected"] = plan.Object{"literal": row.v}
 					e.Invocations = nil
 				}
-				e.Invocations = append(e.Invocations, observe.Invocation{Run: observe.Run{Stdout: []byte(row.out), Stderr: []byte(row.out), StdoutSeen: int64(len(row.out)), Markers: observe.Markers{Confinement: true}}})
+				e.Invocations = append(e.Invocations, observe.Invocation{Run: observe.Run{Stdout: []byte(row.out), Stderr: []byte(row.out), StdoutSeen: int64(len(row.out))}})
 				r := Resolve(ch, passing(), e)
 				if r.Outcome != "held" || !strictjson.EqualJSON(r.Expected, row.v) {
 					t.Fatal(computed, r)
@@ -544,7 +535,7 @@ func TestComputedRowCountMissingArray(t *testing.T) {
 	for _, out := range []string{`{"a":1}`, `{"b":[]}`, `not_json`} {
 		ch, e := computedCheck("row_count", strictjson.Number("0"))
 		ch.Preimage["path"] = "/a"
-		e.Invocations = append(e.Invocations, observe.Invocation{Run: observe.Run{Stdout: []byte(out), Markers: observe.Markers{Confinement: true}}})
+		e.Invocations = append(e.Invocations, observe.Invocation{Run: observe.Run{Stdout: []byte(out)}})
 		r := Resolve(ch, passing(), e)
 		if r.FailureKind != "predicate" || r.TargetSize != nil {
 			t.Fatal(r)
@@ -587,7 +578,7 @@ func TestNotContainsTargetSize(t *testing.T) {
 	// QA9, QE8: evaluated byte sizes are retained for held and predicate failures only.
 	ch := plan.Check{Subject: plan.Object{}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{}, "predicate": "stdout_not_contains", "expected": plan.Object{"literal": "x"}}}
 	for _, out := range []string{"abc", "x"} {
-		e := Evidence{Invocations: []observe.Invocation{{Run: observe.Run{Stdout: []byte(out), StdoutSeen: int64(len(out)), Markers: observe.Markers{Confinement: true}}}}}
+		e := Evidence{Invocations: []observe.Invocation{{Run: observe.Run{Stdout: []byte(out), StdoutSeen: int64(len(out))}}}}
 		r := Resolve(ch, passing(), e)
 		if r.TargetSize == nil || *r.TargetSize != int64(len(out)) || (r.Outcome == "held") != (out == "abc") {
 			t.Fatal(r)
@@ -631,24 +622,18 @@ func TestStepContextRequired(t *testing.T) {
 }
 
 func TestNamedCaptureScope(t *testing.T) {
-	// E-53, QA4: only named runs in the same runbook affect confinement and cut captures.
+	// E-53, QA4: only named runs in the same runbook affect cut captures.
 	ch, e := computedCheck("stdout_json_equals", nil)
 	ch.Preimage["runbook"] = "book"
 	object(object(ch.Preimage["expected"])["computation"])["captures"] = plan.Array{"first"}
 	e.Captures = []observe.Invocation{
-		{Key: observe.Key{"runbook": "book", "step": "first"}, Run: observe.Run{Markers: observe.Markers{Confinement: true}}},
+		{Key: observe.Key{"runbook": "book", "step": "first"}, Run: observe.Run{}},
 		{Key: observe.Key{"runbook": "book", "step": "other"}, Run: observe.Run{StdoutCut: true}},
 		{Key: observe.Key{"runbook": "other", "step": "first"}, Run: observe.Run{StdoutCut: true}},
-	}
-	if r := level1(ch, passing(), e); r.Level != 0 {
-		t.Fatal(r)
 	}
 	if r := cutCaptures(ch, e); r.Level != 0 {
 		t.Fatal(r)
 	}
 	e.Captures = e.Captures[1:]
-	if r := level1(ch, passing(), e); r.Level != 0 {
-		t.Fatal(r)
-	}
 	mustFault(t, func() { cutCaptures(ch, e) })
 }

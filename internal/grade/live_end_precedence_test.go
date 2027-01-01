@@ -125,7 +125,7 @@ func TestRelayEndUnorderedChecks(t *testing.T) {
 
 func TestRelayEndLiveControls(t *testing.T) {
 	ch := plan.Check{ID: "one", Mode: plan.LiveMode, Subject: plan.Object{"binary": "synthetic", "commands": plan.Array{}}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{}}}
-	controls := observe.Controls{SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true}
+	controls := observe.Controls{PrivateCopyUnchanged: true}
 	want := decide.Result{Outcome: "not_observed", Reason: "harness_fault", Cause: "relay_fault", Level: 8}
 	for _, control := range []observe.Controls{{}, controls} {
 		got := completeRelayEndChecks(plan.Plan{Checks: []plan.Check{ch}}, nil, "relay_fault", control)

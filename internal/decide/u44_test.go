@@ -15,7 +15,7 @@ func TestCouldNotStartCodes(t *testing.T) {
 		t.Run(fmt.Sprintf("Code%d", code), func(t *testing.T) {
 			ch := plan.Check{Preimage: plan.Object{"predicate": "exit_code", "expected": plan.Object{"literal": strictjson.Number("0")}}}
 			for _, marker := range []bool{false, true} {
-				e := Evidence{Invocations: []observe.Invocation{{Run: observe.Run{Markers: observe.Markers{Confinement: true, CouldNotStart: marker}, End: observe.End{Code: code}}}}}
+				e := Evidence{Invocations: []observe.Invocation{{Run: observe.Run{Markers: observe.Markers{CouldNotStart: marker}, End: observe.End{Code: code}}}}}
 				got := level7(ch, passing(), e)
 				if marker {
 					if got != (Result{Outcome: "not_observed", Reason: "could_not_start", Level: 7}) {
@@ -42,7 +42,7 @@ func TestBudgetControl(t *testing.T) {
 			t.Run(fmt.Sprintf("Running%tFast%t", running, fast), func(t *testing.T) {
 				c := passing()
 				c.KnownFastWithin = fast
-				e := Evidence{Invocations: []observe.Invocation{{Run: observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: running}}}}}
+				e := Evidence{Invocations: []observe.Invocation{{Run: observe.Run{End: observe.End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: running}}}}}
 				want := Result{Outcome: "not_observed", Reason: "harness_fault", Level: 7}
 				if running && fast {
 					want = Result{Outcome: "not_held", FailureKind: "over_budget", Level: 7}
@@ -107,7 +107,7 @@ func TestAcceptedExitCodes(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			ch := plan.Check{Preimage: row.pre, Subject: row.subject}
 			for _, code := range []int{row.accept, 99} {
-				got := InvocationOutcome(ch, passing(), observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: code}})
+				got := InvocationOutcome(ch, passing(), observe.Run{End: observe.End{Code: code}})
 				want := Result{}
 				if code != row.accept {
 					want = Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}
@@ -121,7 +121,7 @@ func TestAcceptedExitCodes(t *testing.T) {
 }
 
 func TestOtherInvocationEnds(t *testing.T) {
-	// QO3, QO5: confinement kills are not crashes; other signals and unsuccessful exits are.
+	// QO5: external signals crash; an engine kill outside the budget is a harness fault.
 	for _, row := range []struct {
 		name   string
 		end    observe.End
@@ -130,13 +130,11 @@ func TestOtherInvocationEnds(t *testing.T) {
 	}{
 		{"ExternalKill", observe.End{Signal: 9}, "not_held", "crashed"},
 		{"Crash", observe.End{Signal: 11}, "not_held", "crashed"},
-		{"Memory", observe.End{Signal: 9, ExitDetail: 0x20000}, "not_held", "crashed"},
-		{"Signing", observe.End{Signal: 9, ExitDetail: 0x40000}, "not_held", "crashed"},
 		{"EngineOutsideBudget", observe.End{Signal: 9, EngineKilled: true}, "not_observed", "harness_fault"},
 		{"PanicExit", observe.End{Code: 2}, "not_held", "wrong_exit"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			got := InvocationOutcome(plan.Check{Preimage: plan.Object{}}, passing(), observe.Run{Markers: observe.Markers{Confinement: true}, End: row.end})
+			got := InvocationOutcome(plan.Check{Preimage: plan.Object{}}, passing(), observe.Run{End: row.end})
 			want := Result{Outcome: row.out, Level: 7}
 			if row.out == "not_held" {
 				want.FailureKind = string(row.reason)
@@ -151,16 +149,14 @@ func TestOtherInvocationEnds(t *testing.T) {
 }
 
 func TestExit71MarkerResults(t *testing.T) {
-	// QH6, QH7, QO1, QO2: marker twins separate confinement refusal from start failure.
+	// QO2: a failed start differs from a program that exits 71.
 	for _, row := range []struct {
 		name    string
 		markers observe.Markers
 		want    Result
 	}{
-		{"CouldNotStart", observe.Markers{Confinement: true, CouldNotStart: true}, Result{Outcome: NotObserved, Reason: "could_not_start", Level: 7}},
-		{"ProgramExitTwin", observe.Markers{Confinement: true}, Result{Expected: strictjson.Number("0"), Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}},
-		{"ConfinementNotApplied", observe.Markers{}, Result{Expected: strictjson.Number("0"), Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}},
-		{"CouldNotStartWithoutConfinement", observe.Markers{CouldNotStart: true}, Result{Outcome: NotObserved, Reason: "could_not_start", Level: 7}},
+		{"CouldNotStart", observe.Markers{CouldNotStart: true}, Result{Outcome: NotObserved, Reason: "could_not_start", Level: 7}},
+		{"ProgramExitTwin", observe.Markers{}, Result{Expected: strictjson.Number("0"), Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			ch := plan.Check{Subject: plan.Object{}, Preimage: plan.Object{"probe": nil, "earlier": plan.Array{}, "predicate": "exit_code", "expected": plan.Object{"literal": strictjson.Number("0")}}}

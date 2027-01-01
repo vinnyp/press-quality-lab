@@ -6,7 +6,6 @@ import (
 
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
-	"github.com/vinnyp/press-quality-lab/internal/strictjson"
 )
 
 func offlineCheck(probe any) plan.Check {
@@ -111,88 +110,6 @@ func TestOfflineBudgetControl(t *testing.T) {
 }
 
 // QO5: every confinement-only input is irrelevant for every offline check kind.
-func TestOfflineConfinementInvariant(t *testing.T) {
-	probes := []any{"bare", "exit_codes", "byte_bound", "store_unchanged", "planted_secret", "refusal", "unknown_flag", "flag_named", "long_argument", "discovery", nil}
-	for _, probe := range probes {
-		name := "authored"
-		if probe != nil {
-			name = requireFixtureType[string](t, probe)
-		}
-		t.Run(name, func(t *testing.T) {
-			ch := offlineCheck(probe)
-			c := passing()
-			c.ReadCalibrationMoved = true
-			c.KnownFastWithin = true
-			e := Evidence{Discovery: &Discovery{Ran: true}, Invocations: []observe.Invocation{{Run: observe.Run{}}}}
-			ch.Subject["declared_count"] = strictjson.Number("0")
-			if probe == "byte_bound" {
-				object(ch.Preimage["parameters"])["bound"] = strictjson.Number("100")
-			}
-			if probe == "planted_secret" {
-				e.Invocations[0].Run.Details.Planted = &observe.Planted{AtimeMoved: true, SameFile: true, BytesUnchanged: true}
-			}
-			if probe == "store_unchanged" {
-				ch.Preimage["store"] = "store"
-				ch.Seed = []plan.Entry{{Path: "store", Data: []byte("data")}}
-				yes := true
-				e.Invocations[0].Run.Details.Home.ControlDetected = &yes
-			}
-			if ArgumentProbe(ch) {
-				e.Invocations = append(e.Invocations, observe.Invocation{Run: observe.Run{End: observe.End{Code: 2}, Stderr: []byte("pql-no-such-flag-7b3e")}})
-			}
-			if probe == "refusal" {
-				ch, e.Refusal = refusalFixture()
-				ch.Subject = plan.Object{}
-				ch.Preimage["earlier"] = plan.Array{}
-				ch.Preimage["expected"] = nil
-				e.Invocations = nil
-			}
-			if probe == nil {
-				ch.Preimage["predicate"] = "stdout_equals"
-				ch.Preimage["expected"] = plan.Object{"literal": ""}
-			}
-			want := Resolve(ch, c, e)
-			for _, flip := range []bool{false, true} {
-				c.ConfinementApplied = flip
-				c.SelfTestPassed = flip
-				c.SubjectVariant = observe.VariantResult{Applied: flip}
-				c.ComputationVariant = observe.VariantResult{Applied: flip}
-				c.ReadControlKilled = flip
-				status := 65
-				c.SandboxExecExit = &status
-				c.SubjectVariant.SandboxExecExit = &status
-				c.ComputationVariant.SandboxExecExit = &status
-				c.KillControls = []observe.KillControl{{Memory: flip, CodeSigning: flip, Engine: flip}}
-				mutate := func(r *observe.Run) {
-					r.Markers.Confinement = flip
-					r.End.MemoryKilled = flip
-					r.End.CodeSigningKilled = flip
-					if flip {
-						r.End.ExitDetail = 0x60000
-					} else {
-						r.End.ExitDetail = 0
-					}
-					if r.Details.Planted != nil {
-						r.Details.Planted.ControlEnd = &observe.InvocationProtocol{Markers: observe.Markers{Confinement: flip}, End: observe.End{Signal: 9}}
-					}
-				}
-				for i := range e.Invocations {
-					mutate(&e.Invocations[i].Run)
-				}
-				if e.Refusal != nil {
-					for _, inv := range refusalRuns(e.Refusal) {
-						if inv != nil {
-							mutate(&inv.Run)
-						}
-					}
-				}
-				if got := Resolve(ch, c, e); !reflect.DeepEqual(got, want) {
-					t.Fatalf("flip=%t got %+v want %+v", flip, got, want)
-				}
-			}
-		})
-	}
-}
 
 // QO7 chooses the first invocation decided by QH23, QO2 or QO4 in listing order.
 func TestOfflinePlantedInvocationOrder(t *testing.T) {

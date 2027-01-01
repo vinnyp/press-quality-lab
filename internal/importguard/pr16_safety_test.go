@@ -44,7 +44,7 @@ var reviewedProcessTests = map[string]string{
 	"cmd/pql/offline_decision_test.go":                     "2b8cf180ab93cb0f723a1167c2f342a0fceb80aef00772ec7509d21f87724129",
 	"cmd/pql/offline_faults_test.go":                       "db83ae5e69b94c16858aa69f52f245c0de8ef49026e89d42f506f91eff2832e2",
 	"cmd/pql/offline_safety_test.go":                       "2529163a10dac16cb5458b9d87892efe75e377ad92b14113974925c1a61ffaf1",
-	"cmd/pql/offline_source_test.go":                       "2b1ae256d81330ae5d86eef41dc8f4f9ea35848714023a72869404ca408c774f",
+	"cmd/pql/offline_source_test.go":                       "a3ea6bd2e3d6edf3e1c8e191f9c1fa0614375617a8ac7414e6c3a4041da42ee7",
 	"internal/throwaway/groups_test.go":                    "5b9ab181141a09688567e6acbfa5f3c0243d79be1ab62653aaab654db5771fad",
 	"internal/unconfined/offline_test.go":                  "85cc2788039568b810874a177c021852d639ef915c95716f45498c189ba43080",
 	"cmd/pql/replay_mcp_start_test.go":                     "f2ca60f1353ab7fe6315befc033841c46e02e3565be96b762aca7d024baeef2f",
@@ -147,7 +147,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/livesubjecttest/live_test.go":            "56d804d7cc21f11d360a59b68980bbf486e346fc41abee6e1adc00d42f7ac9de",
 	"cmd/pql-relay/certificates_test.go":               "8cf0b6523bb9a8932e054833a4ddd7accea50542f8230f2020f26a8dffef5767",
 	"internal/formtest/suitebuild/build_test.go":       "1c39c2db0755e77f3df12d643a5bbab641d662c3ab41e5b287f9c531438f6ed3",
-	"internal/importguard/outcomes_test.go":            "0fdf65c69f920d878215542f595bb0690faa2a7bc22a00a921b3ec2e5607afba",
+	"internal/importguard/outcomes_test.go":            "fd63025128aab1eb006fa2947755e1e8d2739b851734a6331c4595b68b044693",
 	"cmd/pql/initlist_test.go":                         "a01bc86553f3a1d4445bf232b8a792f5125ab16ec9018896010ad3f50038861f",
 
 	"cmd/pql/create_test.go":                   "2d705183ce18944486b0e145ac9812c83dd86f8bf5917c5ec03469f167e5aeb4",

@@ -25,7 +25,7 @@ type roundASource struct {
 }
 
 func (s *roundASource) Controls() (observe.Controls, error) {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
+	return observe.Controls{PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
 }
 func (s *roundASource) Observe(_ observe.Key, spec observe.Spec) (observe.Run, error) {
 	text := "Usage: subject\n"
@@ -39,7 +39,7 @@ func (s *roundASource) Observe(_ observe.Key, spec observe.Spec) (observe.Run, e
 			text = spec.Canary
 		}
 	}
-	return observe.Run{Markers: observe.Markers{Confinement: true}, Stdout: []byte(text), StdoutSeen: int64(len(text))}, nil
+	return observe.Run{Stdout: []byte(text), StdoutSeen: int64(len(text))}, nil
 }
 
 func TestRoundACanaryMasking(t *testing.T) {
@@ -127,7 +127,7 @@ func (s *releasedReady) Observe(key observe.Key, spec observe.Spec) (observe.Run
 }
 
 func (releasedReady) Controls() (observe.Controls, error) {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true}, nil
+	return observe.Controls{PrivateCopyUnchanged: true}, nil
 }
 
 func TestRoundAGradeHomeWorkspace(t *testing.T) {
@@ -161,7 +161,7 @@ type workspaceSource struct {
 }
 
 func (*workspaceSource) Controls() (observe.Controls, error) {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
+	return observe.Controls{PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
 }
 func (s *workspaceSource) Observe(_ observe.Key, spec observe.Spec) (observe.Run, error) {
 	s.calls++
@@ -169,7 +169,7 @@ func (s *workspaceSource) Observe(_ observe.Key, spec observe.Spec) (observe.Run
 	if err != nil || !filepath.IsLocal(rel) {
 		s.t.Fatalf("home outside workspace: %s %v", rel, err)
 	}
-	return observe.Run{Markers: observe.Markers{Confinement: true}, Stdout: []byte("Usage: subject\n"), StdoutSeen: 15}, nil
+	return observe.Run{Stdout: []byte("Usage: subject\n"), StdoutSeen: 15}, nil
 }
 
 func TestRoundAGradeSeedChanged(t *testing.T) {
@@ -208,8 +208,8 @@ func TestRoundAGradeSeedChanged(t *testing.T) {
 type seedSource struct{}
 
 func (seedSource) Controls() (observe.Controls, error) {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
+	return observe.Controls{PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
 }
 func (seedSource) Observe(observe.Key, observe.Spec) (observe.Run, error) {
-	return observe.Run{Markers: observe.Markers{Confinement: true}, Stdout: []byte("Usage: subject\n"), StdoutSeen: 15}, nil
+	return observe.Run{Stdout: []byte("Usage: subject\n"), StdoutSeen: 15}, nil
 }

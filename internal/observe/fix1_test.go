@@ -26,21 +26,10 @@ func TestHelpWrittenBytesAndCut(t *testing.T) {
 	}
 }
 
-func TestProjectionAttributionOrder(t *testing.T) {
-	// QH21, QO4, QT5: engine budget kills take precedence over memory details.
-	for _, memory := range []bool{false, true} {
-		e := End{Signal: 9, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true, MemoryKilled: memory}
-		want := map[string]any{"kind": "signal", "signal": "SIGKILL", "by": "budget"}
-		if got, err := ProjectEnd(e, Markers{Confinement: true}); err != nil || !reflect.DeepEqual(got, want) {
-			t.Fatal(got)
-		}
-	}
-}
-
 func TestExitRacingEngineKill(t *testing.T) {
-	// QO5, QH21: a sent group kill cannot replace the leader's observed normal exit.
+	// QO5: a sent group kill cannot replace the leader's observed normal exit.
 	for _, code := range []int{0, 2} {
-		a, err := Attribute(Run{Markers: Markers{Confinement: true}, End: End{Code: code, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}})
+		a, err := OfflineAttribute(Run{End: End{Code: code, EngineKilled: true, BudgetExpired: true, RunningAtBudget: true}})
 		if err != nil || a != Exited {
 			t.Fatal(a, err)
 		}

@@ -25,7 +25,7 @@ func (s *servingSource) Observe(k observe.Key, _ observe.Spec) (observe.Run, err
 
 func TestInvocationServing(t *testing.T) {
 	// QS6, QE8, QO1, QH8, QA7, QA8, QO6, QO7: steps serve once; probes retain their own keys.
-	for _, name := range []string{"Ordered", "UnconfinedInvocation", "GradeWide", "Placeholder", "DiscoveryWalk", "Destructive", "ChangedCopy", "Computation", "NoInvocation", "SourceFault", "Unscheduled"} {
+	for _, name := range []string{"Ordered", "UnconfinedInvocation", "Placeholder", "DiscoveryWalk", "Destructive", "ChangedCopy", "Computation", "NoInvocation", "SourceFault", "Unscheduled"} {
 		t.Run(name, func(t *testing.T) {
 			ch := plan.Check{ID: "synthetic", Subject: plan.Object{"commands": plan.Array{}, "runbooks": plan.Array{}}, Preimage: plan.Object{"probe": nil, "predicate": "stdout_equals", "earlier": plan.Array{}, "words": plan.Array{"read"}, "expected": plan.Object{"literal": "value"}}, Keys: []plan.Object{{"home": "runbook", "words": plan.Array{"read"}, "computation": nil}}}
 			p := plan.Plan{Checks: []plan.Check{ch}, Runbooks: []plan.Runbook{{Steps: []plan.Step{{Key: ch.Keys[0], Required: []int{0}}}}}}
@@ -36,8 +36,7 @@ func TestInvocationServing(t *testing.T) {
 			case "UnconfinedInvocation":
 				source.run = observe.Run{End: observe.End{Signal: 11}}
 				level = 7
-			case "GradeWide":
-				source.controls.SelfTestPassed = false
+
 			case "Placeholder":
 				ch.Subject["binary"] = plan.Object{"placeholder": "supply binary"}
 				want = nil

@@ -52,7 +52,7 @@ func corpusPlan(t *testing.T, name string) plan.Plan {
 	return p
 }
 func passing() observe.Controls {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true}
+	return observe.Controls{PrivateCopyUnchanged: true}
 }
 func first(t *testing.T, p plan.Plan, match func(plan.Check) bool) plan.Check {
 	t.Helper()
@@ -84,85 +84,13 @@ func TestTriggers(t *testing.T) {
 		{"Generated", 3, generated, &authored, "QD4"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			assertPlanFault(t, row.rule, func() { levels[row.n-1](row.yes, passing(), Evidence{}) })
+			assertPlanFault(t, row.rule, func() { levels[row.n-2](row.yes, passing(), Evidence{}) })
 			if row.no != nil {
-				if r := levels[row.n-1](*row.no, passing(), Evidence{}); r != (Result{}) {
+				if r := levels[row.n-2](*row.no, passing(), Evidence{}); r != (Result{}) {
 					t.Fatalf("negative: %+v", r)
 				}
 			}
 		})
-	}
-}
-func TestPassingHost(t *testing.T) {
-	// QO1: a passing host does not itself decide a check.
-	c := passing()
-	c.ConfinementApplied = false
-	for _, ch := range corpusPlan(t, "case-004").Checks {
-		if r := level1(ch, c, Evidence{}); r != (Result{}) {
-			t.Fatal(r)
-		}
-	}
-}
-func TestGradeWide(t *testing.T) {
-	// QO1: the grade-wide conditions, including E-15's no-run check.
-	// QH2: both variant facts are required independently.
-	// QH9: failed self-test decides all 41 case-004 checks.
-	p := corpusPlan(t, "case-004")
-	if len(p.Checks) != 41 {
-		t.Fatalf("checks %d", len(p.Checks))
-	}
-	p.Checks = append(p.Checks, plan.Check{Preimage: plan.Object{"probe": "byte_bound", "words": nil}, Required: plan.Object{}})
-	for _, name := range []string{"SelfTest", "SubjectVariant", "ComputationVariant"} {
-		t.Run(name, func(t *testing.T) {
-			c := passing()
-			switch name {
-			case "Confinement":
-				c.ConfinementApplied = false
-			case "SelfTest":
-				c.SelfTestPassed = false
-			case "SubjectVariant":
-				c.SubjectVariant.Applied = false
-			case "ComputationVariant":
-				c.ComputationVariant.Applied = false
-			}
-			for _, ch := range p.Checks {
-				if r := level1(ch, c, Evidence{}); r != (Result{}) {
-					t.Fatalf("confinement control decided: %+v", r)
-				}
-			}
-		})
-	}
-}
-func TestInvocationConfinement(t *testing.T) {
-	// QO1, QH6, E-28: any end before the marker applies only to a subject run that happened.
-	ch := corpusPlan(t, "case-004").Checks[0]
-	for _, row := range []struct {
-		name        string
-		run         observe.Run
-		computation any
-		want        bool
-	}{
-		{"ExitWithoutMarker", observe.Run{}, nil, true},
-		{"KilledBeforeMarker", observe.Run{End: observe.End{Signal: 9}}, nil, true},
-		{"MarkedExit", observe.Run{Markers: observe.Markers{Confinement: true}}, nil, false},
-		{"MarkedKill", observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9, EngineKilled: true}}, nil, false},
-		{"OtherSignal", observe.Run{End: observe.End{Signal: 11, EngineKilled: true}}, nil, true},
-		{"Computation", observe.Run{}, plan.Array{"/bin/echo"}, false},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			e := Evidence{Invocations: []observe.Invocation{{Key: observe.Key{"computation": row.computation}, Run: row.run}}}
-			r := level1(ch, passing(), e)
-			if row.want {
-				if r != (Result{}) {
-					t.Fatalf("%+v", r)
-				}
-			} else if r != (Result{}) {
-				t.Fatalf("%+v", r)
-			}
-		})
-	}
-	if r := level1(ch, passing(), Evidence{}); r != (Result{}) {
-		t.Fatalf("absent run %+v", r)
 	}
 }
 

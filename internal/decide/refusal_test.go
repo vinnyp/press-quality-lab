@@ -11,10 +11,10 @@ import (
 
 func refusalFixture() (plan.Check, *observe.RefusalFacts) {
 	run := func(code int, out string) *observe.Invocation {
-		return &observe.Invocation{Run: observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Code: code}, Stdout: []byte(out)}}
+		return &observe.Invocation{Run: observe.Run{End: observe.End{Code: code}, Stdout: []byte(out)}}
 	}
 	yes := true
-	return plan.Check{Preimage: plan.Object{"probe": "refusal", "parameters": plan.Object{"text": "confirmation required", "read_back": plan.Object{}}}}, &observe.RefusalFacts{SeedHasContent: true, Unconfirmed: run(2, "confirmation required"), Flag: run(2, "unknown flag"), Confirmed: &observe.Invocation{Run: observe.Run{Markers: observe.Markers{Confinement: true}, End: observe.End{Signal: 9}}}, ReadFirst: run(0, "rows"), ReadLast: run(0, "rows"), ReadRepeat: run(0, "rows"), ReadRefused: run(0, "rows"), ReadConfirmed: run(0, "rows"), UnconfirmedHome: &observe.RefusalComparison{ControlDetected: &yes}, ConfirmedHome: &observe.RefusalComparison{ControlDetected: &yes, RemovedSeedPaths: []string{"record"}}}
+	return plan.Check{Preimage: plan.Object{"probe": "refusal", "parameters": plan.Object{"text": "confirmation required", "read_back": plan.Object{}}}}, &observe.RefusalFacts{SeedHasContent: true, Unconfirmed: run(2, "confirmation required"), Flag: run(2, "unknown flag"), Confirmed: &observe.Invocation{Run: observe.Run{End: observe.End{Signal: 9}}}, ReadFirst: run(0, "rows"), ReadLast: run(0, "rows"), ReadRepeat: run(0, "rows"), ReadRefused: run(0, "rows"), ReadConfirmed: run(0, "rows"), UnconfirmedHome: &observe.RefusalComparison{ControlDetected: &yes}, ConfirmedHome: &observe.RefusalComparison{ControlDetected: &yes, RemovedSeedPaths: []string{"record"}}}
 }
 
 // QP21: assertions below cover the rules named in the proof ledger.
@@ -26,7 +26,6 @@ func TestRefusalRows(t *testing.T) {
 		reason         Reason
 		failure, cause string
 	}{
-		{"unconfined", func(_ plan.Check, f *observe.RefusalFacts) { f.ReadRepeat.Run.Markers.Confinement = false }, "held", "", "", ""},
 		{"start", func(_ plan.Check, f *observe.RefusalFacts) { f.Unconfirmed.Run.Markers.CouldNotStart = true }, NotObserved, "could_not_start", "", ""},
 		{"control", func(_ plan.Check, f *observe.RefusalFacts) { v := false; f.UnconfirmedHome.ControlDetected = &v }, NotObserved, "harness_fault", "", "change_not_detectable"},
 		{"other_change", func(_ plan.Check, f *observe.RefusalFacts) { f.UnconfirmedHome.OtherPaths = []string{"record"} }, "not_held", "", "predicate", ""},
@@ -246,17 +245,6 @@ func TestRefusalLocalPrecedence(t *testing.T) {
 }
 
 // QO7, QP21: assertions below cover the rules named in the proof ledger.
-func TestRefusalAllRunsConfinement(t *testing.T) {
-	for i := 0; i < 8; i++ {
-		ch, f := refusalFixture()
-		runs := []*observe.Invocation{f.ReadFirst, f.Unconfirmed, f.ReadRefused, f.Flag, f.Confirmed, f.ReadConfirmed, f.ReadLast, f.ReadRepeat}
-		runs[i].Run.Markers.Confinement = false
-		r := level1(ch, passing(), Evidence{Refusal: f})
-		if r.Level != 0 {
-			t.Fatalf("run %d: %+v", i, r)
-		}
-	}
-}
 
 // QP21: assertions below cover the rules named in the proof ledger.
 func TestRefusalChangedPathsAndNoSeed(t *testing.T) {

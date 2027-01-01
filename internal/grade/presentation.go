@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/vinnyp/press-quality-lab/internal/collect"
-	"github.com/vinnyp/press-quality-lab/internal/decide"
 	"github.com/vinnyp/press-quality-lab/internal/observe"
 	"github.com/vinnyp/press-quality-lab/internal/plan"
 	"github.com/vinnyp/press-quality-lab/internal/record"
@@ -103,7 +102,7 @@ func (r Result) standingNotes() []string {
 }
 
 func actionContext(result Result, checks []collect.Check, controls observe.Controls) record.ActionContext {
-	context := record.ActionContext{Flagged: result.Standing.Standing == "flagged", InvocationCauses: map[string]record.Cause{}}
+	context := record.ActionContext{}
 	context.OfflineChecks = map[string]record.OfflineCheck{}
 	context.RowResults = map[string]record.Resolution{}
 	for _, ch := range checks {
@@ -132,36 +131,6 @@ func actionContext(result Result, checks []collect.Check, controls observe.Contr
 			context.LiveResults[check.Plan.ID] = record.Resolution{Result: check.Result}
 		}
 		return context
-	}
-	if result.Standing.Cause != nil {
-		context.GateCause = record.Cause(*result.Standing.Cause)
-		return context
-	}
-	for _, ch := range checks {
-		if ch.Result.Reason != "network_unverifiable" {
-			continue
-		}
-		cause := record.ConfinedKill
-		if ch.Result.Level != 7 {
-			cause = record.NotApplied
-			runs := decide.ConfinementInvocations(ch.Plan, decide.Evidence{Invocations: ch.Invocations, Captures: ch.Captures})
-			for _, code := range []int{65, 71} {
-				for _, inv := range runs {
-					if !inv.Run.Markers.Confinement && inv.Run.End.Code == code {
-						if code == 65 {
-							cause = record.InvocationRejected
-						} else {
-							cause = record.NestedSandbox
-						}
-						break
-					}
-				}
-				if cause != record.NotApplied {
-					break
-				}
-			}
-		}
-		context.InvocationCauses[ch.Plan.ID] = cause
 	}
 	return context
 }

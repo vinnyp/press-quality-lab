@@ -19,14 +19,14 @@ import (
 type stdinPublicationSource struct{}
 
 func (stdinPublicationSource) Controls() (observe.Controls, error) {
-	return observe.Controls{SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, ConfinementApplied: true, SelfTestPassed: true, PrivateCopyUnchanged: true}, nil
+	return observe.Controls{PrivateCopyUnchanged: true}, nil
 }
 func (stdinPublicationSource) Observe(key observe.Key, _ observe.Spec) (observe.Run, error) {
 	text := "help\n"
 	if key["stdin"] != nil {
 		text = "declared-input"
 	}
-	return observe.Run{Stdout: []byte(text), StdoutSeen: int64(len(text)), Markers: observe.Markers{Confinement: true}}, nil
+	return observe.Run{Stdout: []byte(text), StdoutSeen: int64(len(text))}, nil
 }
 
 // QE18, QE25: no output of a grade shows a declared standard input.

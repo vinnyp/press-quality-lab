@@ -23,7 +23,7 @@ import (
 type actionSource struct{ changed bool }
 
 func (actionSource) Controls() (observe.Controls, error) {
-	return observe.Controls{ConfinementApplied: true, SelfTestPassed: true, SubjectVariant: observe.VariantResult{Applied: true}, ComputationVariant: observe.VariantResult{Applied: true}, PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
+	return observe.Controls{PrivateCopyUnchanged: true, KnownFastWithin: true}, nil
 }
 func (actionSource) Observe(observe.Key, observe.Spec) (observe.Run, error) {
 	return observe.Run{}, fmt.Errorf("unexpected observation")

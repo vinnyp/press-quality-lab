@@ -19,5 +19,5 @@ func TestListedPlaceholderSeedUnknown(t *testing.T) {
 }
 
 func TestProbeKillActionNamesCause(t *testing.T) {
-	assertOfflineNetworkRejected(t, ActionContext{Flagged: true, InvocationCauses: map[string]Cause{"a": ConfinedKill}})
+	assertOfflineNetworkRejected(t, ActionContext{})
 }

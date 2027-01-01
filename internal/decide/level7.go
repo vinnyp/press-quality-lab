@@ -44,8 +44,8 @@ func level7(ch plan.Check, c observe.Controls, e Evidence) Result {
 	return Result{}
 }
 
-// InvocationOutcome decides QO1 to QO5 for a single subject invocation.
-// Discovery limits this helper to QO1 to QO4 in its QO7 combination.
+// InvocationOutcome decides QO2, QO4 and QO5 for a single subject invocation.
+// Discovery limits this helper to QO2 and QO4 in its QO7 combination.
 func InvocationOutcome(ch plan.Check, c observe.Controls, run observe.Run) Result {
 	return invocationOutcome(ch, c, run, Evidence{})
 }
@@ -78,8 +78,6 @@ func invocationOutcome(ch plan.Check, c observe.Controls, run observe.Run, e Evi
 			return Result{Outcome: "not_held", FailureKind: "wrong_exit", Level: 7}
 		}
 		return Result{}
-	case observe.Unconfined, observe.ConfinementKill:
-		panic("legacy confinement attribution in offline grade")
 	default:
 		panic("QO5: unknown attribution")
 	}
