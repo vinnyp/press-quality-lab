@@ -13,6 +13,7 @@ An offline `pql grade` or `pql anchor` now runs your tool with your own privileg
 - **Retired flags.** `--named-list`, `--verifier`, `--host` and `--behaviour` are now unknown flags, exit 64.
 - **New formats.** The `--json` report is version 6, stored records and new baselines are version 2.0, and new recording sets carry specification version 2.0. Offline reports and records have no `standing` or `baseline_standing`. They say which rules the build holds, what was not checked and what was compared.
 - **Old offline baselines are refused.** A grade exits 2 and says to anchor again.
+- **No certification.** `pql-suite`, the list of named macOS releases and the `promotion` check are gone.
 - **Changed checks.** A kill no longer shows that a confirmed delete acted. A delete check runs only when all its calls are local. A tool that starts another program, or uses the network, is judged on what it prints and leaves.
 
 Live, replay and steering grades keep their rules and verdicts, and their older baselines and recording sets still work.
@@ -30,7 +31,7 @@ Do these in order.
 5. Run `pql grade`. Make the edits it lists, including any `takes_arguments`, and run it again.
 6. Run `pql anchor`. It uses nothing from an old offline baseline. Enter your accepted regressions and retired checks again, with `--accept` and `--retired`, where they still apply.
 
-**Do not anchor a live, replay or steering baseline until the next change lands.** Going back would then mean moving those baselines too.
+A live, replay or steering baseline you anchor with this build is version 2.0 too. If you go back later, it has to leave the store with the others.
 
 ### How to go back to an older build
 
