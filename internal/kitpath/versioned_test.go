@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -22,7 +23,8 @@ func versionedProblems(files map[string][]byte, exceptions map[string]string) []
 	used := map[string]bool{}
 	count := 0
 	for name, data := range files {
-		if !(strings.HasPrefix(name, "internal/") || strings.HasPrefix(name, "cmd/") || strings.HasPrefix(name, "scripts/") || strings.HasPrefix(name, ".github/") || name == "check.sh" || name == "gate.sh" || name == "scan.sh") {
+		specProgram := (strings.HasPrefix(name, "docs/specs/") || strings.HasPrefix(name, "testdata/")) && (filepath.Ext(name) == ".py" || filepath.Ext(name) == ".sh" || filepath.Ext(name) == ".go")
+		if !(specProgram || strings.HasPrefix(name, "internal/") || strings.HasPrefix(name, "cmd/") || strings.HasPrefix(name, "scripts/") || strings.HasPrefix(name, ".github/") || name == "check.sh" || name == "gate.sh" || name == "scan.sh") {
 			continue
 		}
 		count++
@@ -79,6 +81,12 @@ func TestVersionedSpecificationControls(t *testing.T) {
 		{"internal/sample.go", `package p; var x = "docs/specs/` + old + `"`},
 		{"scripts/sample.py", `p = "docs/specs/` + old + `"`},
 		{"scripts/sample.sh", `cat docs/specs/` + old + `/rules.md`},
+		{"docs/specs/sample/sample.py", old},
+		{"docs/specs/sample/sample.sh", old},
+		{"docs/specs/sample/sample.go", old},
+		{"testdata/sample/sample.py", old},
+		{"testdata/sample/sample.sh", old},
+		{"testdata/sample/sample.go", old},
 		{"scripts/parts.py", `p = ("docs", "specs", "` + old + `")`},
 		{".github/workflows/test.yml", "path: " + "steering-collection-" + "1.2"},
 		{"cmd/sample.go", "conformance-collection-" + "1.5"},
@@ -97,6 +105,7 @@ func TestVersionedSpecificationControls(t *testing.T) {
 		want       string
 	}{
 		{map[string][]byte{"scripts/current.py": []byte("current")}, nil, "[]"},
+		{map[string][]byte{"scripts/current.py": []byte("current"), "docs/specs/history.md": []byte(old), "testdata/history.json": []byte(old)}, nil, "[]"},
 		{nil, nil, "[no files scanned]"},
 		{map[string][]byte{"scripts/current.py": []byte("current")}, map[string]string{"scripts/current.py": "history"}, "[scripts/current.py: unused exception]"},
 		{map[string][]byte{"scripts/history.py": []byte(old)}, map[string]string{"scripts/history.py": "history"}, "[]"},

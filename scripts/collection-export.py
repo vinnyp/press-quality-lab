@@ -54,8 +54,7 @@ def export(args, corpus):
     form_ids = {name: f"f{index:02d}" for index, name in enumerate(forms, 1)}
     args.out.mkdir(parents=True)
     (out / "spec").mkdir()
-    isolation = "isolation.md" if (args.kit / "isolation.md").is_file() else "confinement.md"
-    for name in ("collection-rules.md", isolation, "collection-contract.md", "credit-and-routes.md"):
+    for name in ("collection-rules.md", "isolation.md", "collection-contract.md", "credit-and-routes.md"):
         shutil.copyfile(args.kit / name, out / "spec" / name)
     shutil.copytree(args.kit / "schema", out / "spec/schema")
     all_forms = {path.name for path in (fixture_kit / "subjects").iterdir() if path.is_dir()}
@@ -88,7 +87,7 @@ def export(args, corpus):
                 destination = out / "subjects" / identifier / new
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 original.rename(destination)
-        recording = load(local(fixture_kit / ("recordings" if (fixture_kit / "recordings" / (form + ".json")).is_file() else "behaviour"), form + ".json"))
+        recording = load(local(fixture_kit / "recordings", form + ".json"))
         recording["form"] = identifier
         write(out / "behaviour" / (identifier + ".json"), rename_references(recording))
     for number, (index, directory, case) in enumerate(sorted(corpus, key=lambda item: digest(item[2]["id"])), 1):
