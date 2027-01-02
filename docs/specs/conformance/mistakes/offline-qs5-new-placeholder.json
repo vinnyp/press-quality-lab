@@ -1,0 +1,22 @@
+{
+  "id": "offline-qs5-new-placeholder",
+  "rules": [
+    "QS5"
+  ],
+  "fault": "A placeholder in changes_remote of a version 1.5 file is accepted.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/subject/version15.go",
+      "find": "command.fields[\"changes_remote\"] = absent(named(\"QS14\", &shape{kind: \"boolean\"}))",
+      "replace": "command.fields[\"changes_remote\"] = absent(fill(named(\"QS14\", &shape{kind: \"boolean\"})))"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/subject",
+    "name": "TestRemoteDeclarationRefusals/new_placeholder"
+  },
+  "expect": "got rule \"\" want \"QS5\"",
+  "wrong": "\"\""
+}
