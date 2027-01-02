@@ -61,7 +61,7 @@ bash -c 'set -e; root=$PWD; work=$(mktemp -d); source scripts/kit-state.sh
 - `expect`: text that the failure prints, naming the wrong result. Text that any broken engine would print proves nothing;
 - `wrong`: the wrong value itself.
 
-`docs/specs/conformance/mistakes/live-ql66-hint.json` is a short example. A pending mistake has to be made runnable before the version is approved. `go run ./cmd/pql-mistakes --check` says whether your files are well formed and still apply. To show that yours is caught, commit it and run it alone, in a throwaway environment with no credentials. The runner needs a clean tree and the Go version in `.go-version`, and for a case of the corpus also `uv` with `jsonschema` 4.23.0 already downloaded:
+`docs/specs/judge/mistakes/judge-v2-surface.json` is a short example. A pending mistake has to be made runnable before the version is approved. `go run ./cmd/pql-mistakes --check` says whether your files are well formed and still apply. To show that yours is caught, commit it and run it alone, in a throwaway environment with no credentials. The runner needs a clean tree and the Go version in `.go-version`, and for a case of the corpus also `uv` with `jsonschema` 4.23.0 already downloaded:
 
 ```sh
 go build -o bin/pql-mistakes ./cmd/pql-mistakes
