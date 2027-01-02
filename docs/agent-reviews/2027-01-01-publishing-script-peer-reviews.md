@@ -11,7 +11,9 @@ The first two versions looked for private text by decoding every form it might t
 
 Both faults have one cause. The script stayed silent about what it did not understand.
 
-## Design note (revision 5)
+## Design note (revision 6)
+
+**What revision 6 changes.** Revision 5 was built and measured on public cases held out as if private. Its list had 52,807 lines, and 11,373 of them needed an answer. Nobody can read that, so an approval of it would have meant nothing. Most of it was noise the script made: plain text read a second time as UTF-16, paths that differ in a case number, digests, and encoded words beside their decoded text. Revision 6 lists each piece of content once, in the reading that a person can read. Everything is still searched for names in every reading. The price is stated under "What a clean result proves".
 
 **The rule.** Text goes out only if it is already public on `main`, or if it stands on a list that the owner has read. What the script cannot read is on that list too. Decoding helps the reader. It is no longer what keeps a name in.
 
@@ -25,9 +27,11 @@ The script takes every *unit* of the candidate and removes each one that public 
 - **Sentences** are each JSON string, key or value, and each line of other text, that holds at least one separator of any kind. A path, a branch name, a title and a commit header line are each one unit as well, whole.
 - **Reading JSON.** `.json` and `.jsonl` are read by a scanner that visits every key and value, repeated keys included, with escapes decoded. Words are also taken from the raw text. Text that does not parse is read as plain lines and the file is marked `does not parse`.
 - **Decoded text goes through the same rule.** What `private_forms.py` decodes from a word or a declared body is split into units and compared with `main` again, so a clean recorded body disappears and only its new words are listed, with where they came from. Compressed data is read to its last member. Bytes left over are `could not read`.
+- **One listing for each piece of content.** Bytes *read as text* when they are UTF-8 with no control character but tab and line ends. Bytes that do are listed in that reading alone; a UTF-16 reading of the same bytes is searched for names and not listed. Bytes that do not, but are UTF-16 whose characters are all printable and at least half of them ASCII, are listed in that reading. All other bytes are one `could not read` line. An encoded word or body whose bytes are listed in a decoded reading is not also listed encoded: the decoded lines name it as their origin. If nothing new is left after decoding, the encoded word still counts, in one line that gives the number of such words.
 - **`could not read`** is a new word of more than 32 characters made only of an encoding's characters (base64, base32, hex, ascii85, percent) that does not decode to UTF-8 text, or any declared body that does not. Shorter ones are ordinary new words, shown as they are.
 - **Numbered names.** A word of letters, `_` or `-` followed by at most 6 digits, not preceded by a backslash, folds to its name, so `e02119` is `e#`. A name on `main` is public. A new one is one line with its count and its lowest and highest member. Nothing else with digits is folded: addresses, dates, times and telephone numbers are listed.
-- **Digests.** 64 lower-case hex digits fold into one line with a count only after `sha256:` or `sha256-`, under a JSON key that is or ends in `sha256`, `digest` or `hash`, or in a file name. Each must still not read as text in ASCII or UTF-16. Elsewhere each is listed.
+- **Digests.** A run of exactly 64 lower-case hex digits, wherever it stands, that does not read as text in ASCII or UTF-16. By itself it joins one line that gives the count and the files. Inside a longer word it is shown as `<sha256>`, and the rest of the word is a unit as usual, so `<sha256>/37/se` and `<sha256>/38/se` are `<sha256>/#/se`. Its decoded bytes are not a `could not read` line of their own.
+- **Paths of cases.** In a path of the candidate the number in `cases/case-<number>/` folds, so each file name of a case is one line with its count. A path is never `could not read`.
 - **Shown in full.** No unit is cut. A long one is wrapped. Each line names at most three files and the number of others; the whole map is in the JSON report. Characters outside printable ASCII are also shown as escapes.
 
 ### Layer 2: names that must not appear
@@ -67,11 +71,13 @@ It proves that every unit was public already, or was listed and accepted, and th
 - a sentence made of public words is harmless. It is shown; judging it is the owner's part;
 - a list of single public words, each in its own JSON value, is harmless. Only a listed name is found there;
 - a number of at most 6 digits after a public name means nothing;
+- a value of 64 hex digits is a digest. It could be 32 bytes of anything. The list says how many there are and where;
+- bytes that read as text in one way mean nothing in another. Only a listed name is found there;
 - nobody hid something on purpose, in an order or in numbers. The author of the candidate is trusted not to.
 
 ### Could not evaluate
 
-A list, a file, `main` or a scanner that cannot be read is exit 2, never a pass. That includes a case file whose rules cannot be read. Exit 1 is a finding or a missing answer. Nothing shortens the list. Its length is measured on public cases, mistakes and recordings held out as if private, and reported with the build.
+A list, a file, `main` or a scanner that cannot be read is exit 2, never a pass. That includes a case file whose rules cannot be read. Exit 1 is a finding or a missing answer. Nothing shortens the list. Its length is measured on public cases, mistakes and recordings held out as if private, and reported with the build. The goal is under 5,000 lines and under 100 answers for the held-out set of 750 cases; if it is missed, the build says what fills the list and folds nothing more.
 
 ### Controls
 
