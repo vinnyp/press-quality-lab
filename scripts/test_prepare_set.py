@@ -331,16 +331,19 @@ class Prepare(unittest.TestCase):
         self.assertFalse((report / 'approval.json').exists())
         return value
 
-    def scanner_test_limits(self):
+    def scanner_test_limits(self, ordinary, scanner):
         # Scale the real subprocess deadlines, then use an actual slow scanner.
-        # A missing scanner override expires at one second; its own bound is three.
+        # The ordinary limit also bounds every git call, so it must leave a busy
+        # machine room; a scanner without its own limit gets the ordinary one.
         local = self.tmp / 'scanner-helpers'
         shutil.copytree(HELPERS, local)
         self.script = local / 'prepare-set.py'
         code = self.script.read_text()
-        code = code.replace('def run(argv, *, timeout=120, **kwargs):',
-                            'def run(argv, *, timeout=1, **kwargs):')
-        code = code.replace('SCANNER_SECONDS = 300', 'SCANNER_SECONDS = 3')
+        for old, new in (('def run(argv, *, timeout=120, **kwargs):',
+                          f'def run(argv, *, timeout={ordinary}, **kwargs):'),
+                         ('SCANNER_SECONDS = 300', f'SCANNER_SECONDS = {scanner}')):
+            self.assertEqual(code.count(old), 1, old)
+            code = code.replace(old, new)
         self.script.write_text(code)
 
     def baseline_scanner(self, seconds, script=None):
@@ -352,15 +355,15 @@ class Prepare(unittest.TestCase):
         self.prepare()
 
     def test_base_scanner_has_own_deadline(self):
-        self.scanner_test_limits()
-        self.baseline_scanner(1.5)
+        self.scanner_test_limits(ordinary=6, scanner=60)
+        self.baseline_scanner(8)
         result, value, _ = self.cli()
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIsNotNone(value)
         self.assertEqual(value['findings'], ['answers: whole list needs approval'])
 
     def test_scanner_deadline_still_refuses(self):
-        self.scanner_test_limits()
+        self.scanner_test_limits(ordinary=120, scanner=5)
         marker, release = self.tmp / 'scanner-started', self.tmp / 'scanner-release'
         script = ('#!/bin/sh\nexec ' + shlex.quote(sys.executable) + " - <<'SCANNER_PY'\nimport pathlib,time\n" +
                   'marker=pathlib.Path(' + repr(str(marker)) + ')\n' +
@@ -378,12 +381,12 @@ class Prepare(unittest.TestCase):
         process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         returned_before_release = False
         try:
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + 60
             while not marker.exists() and process.poll() is None and time.monotonic() < deadline:
                 time.sleep(.01)
             self.assertTrue(marker.exists(), 'the scanner must actually start')
             try:
-                stdout, stderr = process.communicate(timeout=10)
+                stdout, stderr = process.communicate(timeout=20)
                 returned_before_release = True
             except subprocess.TimeoutExpired:
                 pass
@@ -407,7 +410,7 @@ class Prepare(unittest.TestCase):
                         process.communicate()
 
     def test_decoded_scanner_has_own_deadline(self):
-        self.scanner_test_limits()
+        self.scanner_test_limits(ordinary=6, scanner=60)
         # Only the decoded scanner is slow in this row.
         self.baseline_scanner(0)
         real = shutil.which('gitleaks')
@@ -415,7 +418,7 @@ class Prepare(unittest.TestCase):
         folder.mkdir()
         shim = folder / 'gitleaks'
         shim.write_text('#!' + sys.executable + '\nimport subprocess,sys,time\n' +
-            "if sys.argv[-1].endswith('/decoded'): time.sleep(1.5)\n" +
+            "if sys.argv[-1].endswith('/decoded'): time.sleep(8)\n" +
             'sys.exit(subprocess.run(' + repr([real]) + '+sys.argv[1:]).returncode)\n')
         shim.chmod(0o755)
         result, value, _ = self.cli(env=dict(os.environ, PATH=str(folder) + os.pathsep + os.environ['PATH']))
