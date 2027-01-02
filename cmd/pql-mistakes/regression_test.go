@@ -511,8 +511,8 @@ cat "$2"
 			}
 			for deadline := time.Now().Add(time.Minute); syscall.Kill(child, 0) == nil; time.Sleep(50 * time.Millisecond) {
 				if time.Now().After(deadline) {
-					_ = syscall.Kill(child, syscall.SIGKILL)
-					t.Fatalf("descendant survived signal %s", signal)
+					err := syscall.Kill(child, syscall.SIGKILL)
+					t.Fatalf("descendant survived signal %s; ending it: %v", signal, err)
 				}
 			}
 		})
