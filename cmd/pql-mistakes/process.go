@@ -112,6 +112,22 @@ func executorFromEnvironment(limit time.Duration, original []string) (executor, 
 	if err != nil {
 		return seed, err
 	}
+	pythonDir := value("UV_PYTHON_INSTALL_DIR")
+	if pythonDir == "" {
+		out, err = probe.command(".", "uv", "python", "dir")
+		if err != nil {
+			return seed, fmt.Errorf("uv Python directory: %w", err)
+		}
+		pythonDir = strings.TrimSpace(string(out))
+	}
+	pythonDir, err = filepath.Abs(pythonDir)
+	if err != nil {
+		return seed, err
+	}
+	seed.Env = append(seed.Env, "UV_PYTHON_INSTALL_DIR="+pythonDir)
+	if python := value("UV_PYTHON"); python != "" {
+		seed.Env = append(seed.Env, "UV_PYTHON="+python)
+	}
 	seed.Env = append(seed.Env, "GOCACHE="+caches.GOCACHE, "GOMODCACHE="+caches.GOMODCACHE, "UV_CACHE_DIR="+uvCache, "GOPROXY=off", "GOFLAGS=-mod=readonly", "CGO_ENABLED=0", "PYTHONDONTWRITEBYTECODE=1", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0", "LANG=C", "TZ=UTC")
 	return seed, nil
 }

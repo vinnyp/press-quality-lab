@@ -100,8 +100,8 @@ func execute(o options, out, errOut io.Writer) int {
 		if strings.TrimSpace(string(version)) != "go"+strings.TrimSpace(string(pinned)) {
 			return refuse(out, fmt.Errorf("wrong Go version"))
 		}
-		if output, err := x.command(root, "uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "-c", "import jsonschema, referencing"); err != nil {
-			return refuse(out, fmt.Errorf("offline jsonschema unavailable: %s: %w", output, err))
+		if err := probeJSONSchema(x, root); err != nil {
+			return refuse(out, err)
 		}
 	}
 	ms, waivers, err := readMistakes(root)
@@ -378,4 +378,11 @@ func printLine(w io.Writer, args ...any) {
 	if _, err := fmt.Fprintln(w, args...); err != nil {
 		panic(outputFailure{err})
 	}
+}
+
+func probeJSONSchema(x executor, root string) error {
+	if output, err := x.command(root, "uv", "run", "--offline", "--with", "jsonschema==4.23.0", "python", "-I", "-B", "-c", "import jsonschema, referencing"); err != nil {
+		return fmt.Errorf("offline jsonschema==4.23.0 is missing; fetch it with the network on using uv run --with jsonschema==4.23.0 python -c \"import jsonschema\".\n%s: %w", output, err)
+	}
+	return nil
 }
