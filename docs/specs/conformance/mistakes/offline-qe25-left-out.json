@@ -1,0 +1,22 @@
+{
+  "id": "offline-qe25-left-out",
+  "rules": [
+    "QE25"
+  ],
+  "fault": "A refusal left out as remote is absent from its listing.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/record/listed.go",
+      "find": "if ch.Preimage[\"probe\"] != \"refusal\" {",
+      "replace": "if ch.Preimage[\"probe\"] != \"refusal\" || ch.Remote.LeftOut {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/record",
+    "name": "TestSeededRemoteRefusalListed"
+  },
+  "expect": "QE25 remote refusal listing: checks=0",
+  "wrong": "checks=0"
+}

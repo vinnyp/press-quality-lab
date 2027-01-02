@@ -1,0 +1,22 @@
+{
+  "id": "offline-qh14-open-mode",
+  "rules": [
+    "QH14"
+  ],
+  "fault": "A throwaway home is created with mode 0755.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/throwaway/home_root.go",
+      "find": "return openHomeRoot(parent, name)\n}",
+      "replace": "if err := parent.Chmod(name, 0755); err != nil {\n\t\treturn nil, err\n\t}\n\treturn openHomeRoot(parent, name)\n}"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/throwaway",
+    "name": "TestSeededHomeMode"
+  },
+  "expect": "QH14 throwaway home mode=0755",
+  "wrong": "0755"
+}

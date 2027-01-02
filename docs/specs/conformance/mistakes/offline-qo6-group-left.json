@@ -1,0 +1,22 @@
+{
+  "id": "offline-qo6-group-left",
+  "rules": [
+    "QO6"
+  ],
+  "fault": "An unended computation group is classified as computation_failed.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/decide/level6.go",
+      "find": "if run.GroupLeft {\n\t\t\treturn Result{Outcome: NotObserved, Reason: \"harness_fault\", Level: 6}\n\t\t}",
+      "replace": "if run.GroupLeft {\n\t\t\treturn failed()\n\t\t}"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/decide",
+    "name": "TestSeededComputationGroupLeft"
+  },
+  "expect": "QO6 computation group left: outcome=not_observed reason=computation_failed",
+  "wrong": "computation_failed"
+}

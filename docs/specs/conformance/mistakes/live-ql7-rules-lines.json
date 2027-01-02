@@ -1,0 +1,22 @@
+{
+  "id": "live-ql7-rules-lines",
+  "rules": [
+    "QL7"
+  ],
+  "fault": "A live scorecard omits the approval and digest lines.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/scorecard/scorecard.go",
+      "find": "if rules := obj(doc[\"rules\"]); rules != nil {",
+      "replace": "if rules := obj(doc[\"rules\"]); rules != nil && doc[\"mode\"] == \"offline\" {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/scorecard",
+    "name": "TestSeededLiveRulesLines/live"
+  },
+  "expect": "QL7 live scorecard omitted rules line",
+  "wrong": "omitted rules line"
+}
