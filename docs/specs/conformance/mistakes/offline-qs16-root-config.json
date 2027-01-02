@@ -15,7 +15,7 @@
   "test": {
     "job": "gate",
     "package": "./cmd/pql",
-    "name": "TestOfflineHomeFactsNoPlacesAndRootOrder/root"
+    "name": "TestOfflineHomeFactsNoPlacesAndRootOrder/with_root_paths"
   },
   "expect": "root facts {Compared:[store unused]",
   "wrong": "[store unused]"
