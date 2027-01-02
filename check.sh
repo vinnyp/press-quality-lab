@@ -323,6 +323,7 @@ step steering-grade-scripts 'test the steering grade comparison, extract and pri
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_private_text_scan.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_prepare_set.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_private_forms.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_new_text.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_compare_steering_grade.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_steering_extract.py
 }

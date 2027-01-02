@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -23,8 +24,34 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'scripts/prepare-set.py'
 
 
+def execute(argv, **kwargs):
+    process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               start_new_session=True, **kwargs)
+    try:
+        stdout, stderr = process.communicate(timeout=900)
+    except BaseException:
+        # Give prepare-set its cancellation path so it can reap scanner groups
+        # that it started in their own sessions. Then reap our whole group.
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        try:
+            process.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.communicate()
+        raise
+    return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
+
+
 def run(argv, cwd=None):
-    result = subprocess.run(argv, cwd=cwd, capture_output=True, timeout=900)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_', 'GITLEAKS_'))}
+    env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
+    result = execute(argv, cwd=cwd, env=env)
     if result.returncode:
         raise RuntimeError('fixture operation failed')
     return result.stdout.decode().strip()
@@ -44,7 +71,7 @@ def cli(folder, args, mode, report, extra=()):
     started = time.monotonic()
     darwin = sys.platform == 'darwin'
     command = ['/usr/bin/time', '-l' if darwin else '-v', *argv]
-    result = subprocess.run(command, capture_output=True)
+    result = execute(command)
     elapsed = time.monotonic() - started
     metrics.write_bytes(result.stderr)
     match = re.search(rb'(\d+)\s+maximum resident set size' if darwin else
@@ -73,14 +100,25 @@ def rehearsal(root, kind):
     run(['git', 'clone', '-q', '--bare', str(repo), str(remote)])
     prefix = 'docs/specs/' + kind
     paths = []
-    for collection in (['cases', 'recordings'] if kind == 'conformance' else ['cases']):
+    for collection in (['cases', 'mistakes', 'recordings'] if kind == 'conformance' else ['cases', 'mistakes']):
         source = ROOT / prefix / collection
         target = repo / prefix / collection
         shutil.copytree(source, target)
         paths.extend(str(p.relative_to(repo)) for p in target.rglob('*') if p.is_file())
     manifest = prefix + '/published.json'
-    items = [dict(id='public-rehearsal', kind='case', rules=['X1'], status='published', published_as=sorted(paths))]
-    (repo / manifest).write_text(json.dumps(dict(set=kind, totals=dict(cases=1, mistakes=0), items=items)))
+    items = []
+    for statement in sorted((repo / prefix / 'cases').glob('*/case.json')):
+        value = json.loads(statement.read_bytes())
+        claims = sorted(str(p.relative_to(repo)) for p in statement.parent.rglob('*') if p.is_file())
+        items.append(dict(id=value['id'], kind='case', rules=value['rules'], status='published', published_as=claims))
+    for statement in sorted((repo / prefix / 'mistakes').glob('*.json')):
+        value = json.loads(statement.read_bytes())
+        items.append(dict(id=value['id'], kind='mistake', rules=value['rules'], status='published',
+                          published_as=[str(statement.relative_to(repo))]))
+    claimed = {p for item in items for p in item['published_as']}
+    items[0]['published_as'].extend(sorted(set(paths) - claimed))
+    expected = Counter(item['kind'] for item in items)
+    (repo / manifest).write_text(json.dumps(dict(set=kind, items=items)))
     git(repo, 'add', '.')
     git(repo, 'commit', '-qm', 'publish synthetic rehearsal')
     commit = git(repo, 'rev-parse', 'HEAD')
@@ -90,17 +128,25 @@ def rehearsal(root, kind):
     pr = folder / 'pr'
     pr.write_text('Publish public synthetic cases for a local rehearsal.')
     common = dict(repo=repo, commit=commit, public_url=remote, branch='public-rehearsal',
-                  pr_title='Public rehearsal', pr_text=pr, deny_list=deny)
+                  pr_title='Public rehearsal', pr_text=pr, deny_list=deny,
+                  expected_cases=expected['case'], expected_mistakes=expected['mistake'])
     report = folder / 'first'
     result, first = cli(folder, common, 'check', report,
         ['--base', base, '--manifest', manifest, '--report', str(report)])
     value = json.loads((report / 'report.json').read_bytes())
-    if any('deny-list' in hit for item in value['items'] for hit in item.get('hits', [])):
-        raise RuntimeError('public cases produced a false name hit')
-    groups = Counter((item['path'], d['chain']) for item in value['items'] for d in item.get('doubtful', []))
+    if any(line['stop'] for line in value['lines']):
+        raise RuntimeError('public inputs produced a false name stop')
+    exceptional = [line for line in value['lines'] if line['needs_answer']] + value['exceptions']
     answers = folder / 'answers.json'
-    answers.write_text(json.dumps([dict(path=p, chain=c, count=n, reason='Reviewed made-up public fixture')
-                                   for (p, c), n in sorted(groups.items(), key=lambda row: str(row[0]))]))
+    answers.write_text(json.dumps(dict(list_digest=value['digest'], answers=[
+        dict(digest=line['digest'], reason='Rehearsal only: reviewed made-up public fixture',
+             **(dict(path=line['path'], sha256=line['sha256']) if line['kind'] == 'file' else {})) for line in exceptional]), indent=2))
+    answer_counts = Counter(line['kind'] for line in exceptional)
+    answer_counts['whole_list'] = 1
+    # The rehearsal simulates the owner's answers openly. It is never an
+    # unattended approval policy for a private set.
+    print(kind + ': rehearsal answers written to ' + str(answers), flush=True)
+    print(kind + ': answers by kind ' + json.dumps(dict(answer_counts), sort_keys=True), flush=True)
     approved = folder / 'approved'
     result, checked = cli(folder, common, 'check', approved,
         ['--base', base, '--manifest', manifest, '--report', str(approved), '--dispositions', str(answers)])
@@ -116,24 +162,27 @@ def rehearsal(root, kind):
     if result.returncode:
         raise RuntimeError('before-push refused')
     measurements = dict(first=first, check=checked, before_push=pushed,
-                        files=len(paths), groups=json.loads(answers.read_text()),
+                        files=len(paths), answers=json.loads(answers.read_text()), answers_by_kind=dict(answer_counts),
+                        new_list_counts=value['counts'], expected_totals=dict(expected),
                         report_bytes=(approved / 'report.json').stat().st_size)
     (folder / 'metrics.json').write_text(json.dumps(measurements, indent=2))
     if kind == 'conformance':
-        recording = next((repo / prefix / 'recordings').glob('*.json'))
-        value = json.loads(recording.read_bytes())
-        # Put the synthetic name in an actual response body in the recording.
-        def plant(node):
-            if isinstance(node, dict):
-                if 'body' in node:
-                    node['body'] = base64.b64encode(gzip.compress(entries[0].encode(), mtime=0)).decode()
-                    node['body_encoding'] = 'base64'
-                    return True
-                return any(plant(v) for v in node.values())
-            return isinstance(node, list) and any(plant(v) for v in node)
-        if not plant(value):
-            raise RuntimeError('no recording body')
-        recording.write_text(json.dumps(value))
+        recording = None
+        for path in sorted((repo / prefix / 'recordings').glob('*/exchanges/*.jsonl')):
+            rows = [json.loads(row) for row in path.read_bytes().splitlines()]
+            for row in rows:
+                response = row.get('response')
+                if isinstance(response, dict) and isinstance(response.get('body'), str):
+                    response['body'] = base64.b64encode(gzip.compress(entries[0].encode(), mtime=0)).decode()
+                    response['body_encoding'] = 'base64'
+                    response.setdefault('headers', []).append(['content-encoding', 'gzip'])
+                    recording = path
+                    break
+            if recording is not None:
+                path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+                break
+        if recording is None:
+            raise RuntimeError('no recorded response body in exchange JSONL')
         git(repo, 'add', '.')
         tree = git(repo, 'write-tree')
         common['commit'] = git(repo, 'commit-tree', tree, '-p', base, '-m', 'synthetic planted recording')
@@ -141,9 +190,8 @@ def rehearsal(root, kind):
         result, measured = cli(folder, common, 'check', planted,
             ['--base', base, '--manifest', manifest, '--report', str(planted)])
         value = json.loads((planted / 'report.json').read_bytes())
-        hits = [dict(path=r['path'], **h) for r in value['items'] for h in r.get('hit_locations', [])
-                if h.get('entry') == 1 and 'gzip' in h['chain']]
-        if not result.returncode or not hits:
+        hits = [line for line in value['lines'] if 1 in line['entries'] and line['stop']]
+        if result.returncode != 1 or not hits:
             raise RuntimeError('planted gzip name was missed')
         measurements['planted'] = dict(**measured, hits=hits, report_bytes=(planted / 'report.json').stat().st_size)
         (folder / 'metrics.json').write_text(json.dumps(measurements, indent=2))

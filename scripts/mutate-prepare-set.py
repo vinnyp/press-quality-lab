@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Opt-in single-guard controls. Copies helpers into caller-owned scratch only.
+"""Single-rule mutations, run in foreground against caller-owned copies only.
 
 Run: python3 -B scripts/mutate-prepare-set.py --scratch ABSOLUTE_DIRECTORY
-Does not run in check.sh. Each mutated helper is tested by its own focused test;
-all mutants must fail an assertion, rather than fail to import or build.
+Each row must produce a failed assertion, never an import error or test error.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
@@ -13,70 +13,99 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-# name, helper, exact replacement, test. One logical fault per row.
+# One logical fault, one assertion-bearing CLI test per row.
 MUTANTS = [
-    ('home_line', 'prepare-set.py', "line=form['line'] + text.count('\\n', 0, match.start()), label='home path'", "line=form['line'], label='home path'", 'test_decoded_locations'),
-    ('email_line', 'prepare-set.py', "line=form['line'] + text.count('\\n', 0, match.start()), label='email'", "line=form['line'], label='email'", 'test_decoded_locations'),
-    ('credential_line', 'prepare-set.py', "line=form['line'] + text.count('\\n', 0, offset), label='credential'", "line=form['line'], label='credential'", 'test_decoded_locations'),
-    ('credential_provenance', 'prepare-set.py', "if not offsets:\n                raise Refused('credential provenance unavailable')", 'if False:\n                pass', 'test_credential_provenance_required'),
-    ('interrupt_passthrough', 'prepare-set.py', 'raise Interrupted()', "raise Refused('interrupted')", 'test_signals_during_scan'),
-    ('declared_promotion', 'private_forms.py', 'guessed = guessed and blob not in declared_blobs', 'guessed = guessed', 'forms:test_declared_control_doubt'),
-    ('ascii_casefold', 'private_forms.py', 'if text.isascii():\n        return text.casefold()', 'if text.isascii():\n        return text', 'forms:test_ascii_normalization'),
-    ('binary_doubt', 'private_forms.py', "or (not guessed and any(ord(c) < 32 and c not in '\\t\\n\\r' for c in text))", "or False", 'test_doubtful_requires_answers'),
-    ('declared_seam', 'prepare-set.py', 'path=path, declared=declared, max_bytes=LIMIT', 'path=path, declared=False, max_bytes=LIMIT', 'test_declared_item_seam'),
-    ('deep_case', 'prepare-set.py', 'except (ValueError, Refused, RecursionError):', 'except (ValueError, Refused):', 'test_deep_public_case'),
-    ('check_self_test', 'prepare-set.py', 'def check(args):\n    require_self_test()', 'def check(args):\n    pass', 'test_search_control'),
-    ('push_self_test', 'prepare-set.py', 'def before_push(args):\n    require_self_test()', 'def before_push(args):\n    pass', 'test_search_control'),
-    ('assignment_address', 'private_forms.py', "r'[A-Za-z0-9+_/-]{4,}={0,2}'", "r'(?<![=A-Za-z0-9+_/-])[A-Za-z0-9+_/-]{4,}={0,2}(?![A-Za-z0-9+_/-])'", 'test_cli_address'),
-    ('assignment_cookie', 'private_forms.py', "r'[A-Za-z0-9+_/-]{4,}={0,2}'", "r'(?<![=A-Za-z0-9+_/-])[A-Za-z0-9+_/-]{4,}={0,2}(?![A-Za-z0-9+_/-])'", 'test_cli_cookie'),
-    ('wrapped', 'private_forms.py', "if '\\n' in text and re.fullmatch", "if False and re.fullmatch", 'test_cli_wrapped'),
-    ('plus', 'private_forms.py', "blob.replace(b'+', b' ')", 'blob', 'test_cli_plus'),
-    ('fields', 'private_forms.py', "if leaves:\n                search(", "if False:\n                search(", 'test_cli_fields'),
-    ('accent', 'private_forms.py', "unicodedata.normalize('NFKC', text).casefold()", 'text.casefold()', 'test_cli_accent'),
-    ('gzip', 'private_forms.py', "child(value, 'gzip')", 'pass', 'test_cli_token_gzip'),
-    ('pr_text', 'prepare-set.py', "(pr_raw, 'pull request text')", "(b'clean', 'pull request text')", 'test_cli_token_pr'),
-    ('message', 'prepare-set.py', "inspect(msg, 'commit message', rev)", "inspect(b'clean', 'commit message', rev)", 'test_cli_token_message'),
-    ('file_name', 'prepare-set.py', "hit = inspect(raw_path, 'path', rev, path)", "hit = inspect(b'clean', 'path', rev)", 'test_cli_token_path'),
-    ('branch', 'prepare-set.py', "(args.branch.encode(), 'branch')", "(b'clean', 'branch')", 'test_cli_branch'),
-    ('private_base', 'prepare-set.py', "if run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', base, main]).returncode:", 'if False:', 'test_cli_below_base'),
-    ('unclaimed', 'prepare-set.py', "if any(name != path and name not in claims for name in changed):", 'if False:', 'test_cli_extra'),
-    ('group_count', 'prepare-set.py', 'if len(selected) != count or any(', 'if not selected or any(', 'test_grouped_dispositions'),
-    ('unanswered', 'prepare-set.py', "if doubtful['answer_key'] not in matched:", 'if False:', 'test_doubtful_requires_answers'),
-    ('omit_hit_text', 'prepare-set.py', "'omitted: search hit' if hits else", "'omitted: search hit' if False else", 'test_locations_warnings_and_omission'),
-    ('short_warnings', 'prepare-set.py', 'if len(private_forms.normalize(e)) < 4]', 'if False]', 'test_locations_warnings_and_omission'),
-    ('provenance', 'prepare-set.py', "locations = [dict(hit, label=", "locations = [dict(hit, pointer='', label=", 'test_locations_warnings_and_omission'),
-    ('source_declaration', 'private_forms.py', 'except (AssertionError, NotImplementedError):\n        return html.unescape(text)', 'except (AssertionError, NotImplementedError):\n        raise', 'forms:test_source_declarations'),
-    ('declared_input', 'private_forms.py', 'if declared and not printable(data)', 'if False and not printable(data)', 'forms:test_declared_input'),
+    ('magic_bytes', "output.write(b'Publication scanner input\\n')", "output.write(b'')", 'test_credential_and_magic_bytes'),
+    ('decoded_coverage', "+ [comparison['decoded']], problems)", "+ [[]], problems)", 'test_decoded_gitleaks'),
+    ('control_report', "if not any(Path(hit['File']).name == '0'", "if False and not any(Path(hit['File']).name == '0'", 'test_gitleaks_report_control'),
+    ('file_answer_fields', "if line.get('kind') == 'file':", "if line.get('kind') == 'file' and set(answer) != {'digest', 'reason'}:", 'test_file_answer_fields'),
+    ('file_digest', "json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(',', ':'))", "json.dumps({k: v for k, v in value.items() if k != 'sha256'}, sort_keys=True, ensure_ascii=True, separators=(',', ':'))", 'test_individual_answers'),
+    ('list_read', 'entries = new_text.load_entries(deny_raw)', "entries = ['Qzxunusedmarker']", 'test_invalid_list'),
+    ('list_answer', "problems.append('answers: whole list needs approval')", 'pass', 'test_empty_list_needs_answer'),
+    ('utf8', "except UnicodeError:\n        reason = 'not UTF-8'", 'except UnicodeError:\n        return None', 'test_layer3_file_bytes'),
+    ('manifest_members', "if not isinstance(value, dict) or set(value) != {'set', 'items'}:", 'if not isinstance(value, dict):', 'test_manifest_duplicates_and_totals'),
+    ('duplicate_json', 'if key in result:', 'if False:', 'test_manifest_duplicates_and_totals'),
+    ('conformance_paths', "manifest['set'] == 'conformance' and", 'False and', 'test_conformance_paths'),
+    ('commit_header_duplicate', "if previous != b'parent' and previous in seen:", 'if False:', 'test_raw_headers'),
+    ('parent', 'if parents != [base]:', 'if False:', 'test_only_parent_is_base'),
+    ('list_digest', "if answers['list_digest'] != result['digest']:", 'if False:', 'test_answer_changed_byte'),
+    ('individual', 'if seen != set(required):', 'if False:', 'test_individual_answers'),
+    ('duplicate_answer', 'if digest not in required or digest in seen:', 'if digest not in required:', 'test_duplicate_answers'),
+    ('bom', "if text.startswith('\\ufeff'):", 'if False:', 'test_layer3_file_bytes'),
+    ('c1_controls', "elif any(unicodedata.category(c) == 'Cc' and c not in '\\n\\r\\t' for c in text):", "elif any((ord(c) < 32 and c not in '\\n\\r\\t') or ord(c) == 127 for c in text):", 'test_layer3_file_bytes'),
+    ('controls', "elif any(unicodedata.category(c) == 'Cc' and c not in '\\n\\r\\t' for c in text):", 'elif False:', 'test_layer3_file_bytes'),
+    ('mode', "if mode != '100644':", 'if False:', 'test_modes_and_scope'),
+    ('scope', 'if not permitted:', 'if False:', 'test_modes_and_scope'),
+    ('case_collision', 'if name in result or folded in folded_names:', 'if name in result:', 'test_case_collisions'),
+    ('strict_objects', "if run(['git', '-C', str(repo), 'fsck', '--strict', '--no-reflogs']).returncode:", 'if False:', 'test_duplicate_tree'),
+    ('counts', 'if counts != expected:', 'if False:', 'test_counts_and_rules'),
+    ('claims', 'if any(name != path and name not in claims for name in changed):', 'if False:', 'test_claims'),
+    ('rule_coverage', "dropped - published - surviving", "set()", 'test_counts_and_rules'),
+    ('base_scanner', "scan_raw = blob(repo, base, 'scan.sh')", "scan_raw = blob(repo, commit, 'scan.sh')", 'test_base_scan_binding'),
+    ('deleted_digest', "'deleted', sha(b'')", "'deleted', sha(b'changed')", 'test_deleted_digest'),
+    ('raw_commit', "inspect(raw, 'raw commit', identity=True)", "inspect(msg, 'raw commit', identity=True)", 'test_commit_crossing'),
+    ('history', 'if len(commits) != 1:', 'if False:', 'test_history'),
+    ('public_base', "if run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', base, main]).returncode:", 'if False:', 'test_private_base'),
+    ('helper_bindings', 'helpers=helper_digests()', 'helpers={}', 'test_approval_and_private_report'),
+    ('signature_binding', 'allow_signature=args.allow_signature, raw_commit_sha256=', 'raw_commit_sha256=', 'test_approval_and_private_report'),
+    ('before_binding', 'if status or actual != approved:', 'if False:', 'test_pr_and_metadata_bound'),
+    ('name_self_test', 'new_text.self_test(entries)', 'pass', 'test_self_tests'),
+    ('case_rules', "rules = evidence.get('rules') if isinstance(evidence, dict) else None", "rules = ['X1']", 'test_unreadable_case_rules'),
+    ('self_check', 'def check(args):\n    require_self_test()', 'def check(args):\n    pass', 'test_self_tests'),
+    ('self_push', 'def before_push(args):\n    require_self_test()', 'def before_push(args):\n    pass', 'test_self_tests'),
+    ('decoded_email', "if any(unapproved_email(raw) for raw in ordinary_decoded):", 'if False:', 'test_encoded_identity_not_exempt'),
+    ('credential', "if credentials:\n                problems.extend", "if False:\n                problems.extend", 'test_credential_search'),
+    ('remote_config', "'refs/heads/' + args.branch], cwd=report)", "'refs/heads/' + args.branch])", 'test_isolated_push'),
+    ('remote_branch', "if args.branch == 'main' or existing.returncode or existing.stdout.strip():", "if args.branch == 'main' or existing.returncode:", 'test_existing_branch'),
+    ('hup', '(signal.SIGINT, signal.SIGTERM, signal.SIGHUP)', '(signal.SIGINT, signal.SIGTERM)', 'test_signals_cleanup'),
+    ('leftovers', 'if folders:', 'if False:', 'test_leftovers'),
+    ('push_hooks', "'core.hooksPath=' + os.devnull", "'core.hooksPath=' + str(Path(args.repo) / '.git/hooks')", 'test_isolated_push'),
+    ('raw_commit_fetch', "git(repo, 'fetch', '--no-tags', '--', str(source), source_commit)", "git(repo, 'fetch', '--no-tags', '--', str(source), args.commit)", 'test_isolated_push'),
+    ('push_source', "git_program, '-C', str(repo), '-c',", "git_program, '-C', str(Path(args.repo)), '-c',", 'test_isolated_push'),
+    ('pr_copy', "write_private(copy, pr)", "write_private(copy, b'Changed request')", 'test_isolated_push'),
+    ('short_entries', "< 5]", "< 0]", 'test_short_entries'),
+    ('binary_credential', "if credentials:\n                problems.extend", "if False:\n                problems.extend", 'test_binary_credential'),
+    ('unicode_view', "reading.append(line['kind'] + ': ' + line['text'])", 'pass', 'test_report_unicode_view'),
+    ('report_limit', "'\\n'.join(wrapped).encode('utf-8', errors='backslashreplace')", "'\\n'.join(wrapped).encode('utf-8', errors='backslashreplace')[:512]", 'test_report_full_long_unit'),
+    ('rehearsal_body', "response['body'] =", "response['unused_body'] =", 'test_rehearsal', 'rehearse-prepare-set.py'),
+    ('rehearsal_silence', "print(kind + ': answers by kind ' + json.dumps(dict(answer_counts), sort_keys=True), flush=True)", 'pass', 'test_rehearsal', 'rehearse-prepare-set.py'),
+    ('private_files', 'os.chmod(path, 0o600)', 'os.chmod(path, 0o644)', 'test_approval_and_private_report'),
 ]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--scratch', type=Path, required=True)
+    parser.add_argument('--only', choices=[r[0] for r in MUTANTS])
     args = parser.parse_args()
     if not args.scratch.is_absolute() or not args.scratch.is_dir():
         parser.error('scratch must be an absolute existing directory')
-    for name, helper, old, new, test in MUTANTS:
+    def one(row):
+        name, old, new, test, *targets = row
+        helper = targets[0] if targets else 'prepare-set.py'
         folder = args.scratch / name
         folder.mkdir()
-        for source in ('prepare-set.py', 'private_forms.py', 'private-text-scan.py'):
-            shutil.copyfile(ROOT / 'scripts' / source, folder / source)
+        for source in ('prepare-set.py', 'private_forms.py', 'private-text-scan.py', 'new_text.py', 'rehearse-prepare-set.py'):
+            path = ROOT / 'scripts' / source
+            if path.exists():
+                shutil.copyfile(path, folder / source)
         path = folder / helper
         text = path.read_text()
         if text.count(old) != 1:
             raise RuntimeError('mutation anchor is not unique: ' + name)
         path.write_text(text.replace(old, new))
-        env = dict(os.environ, PQL_PREPARE_SCRIPT=str(folder / 'prepare-set.py'), TMPDIR=str(folder))
-        if test.startswith('forms:'):
-            shutil.copyfile(ROOT / 'scripts/test_private_forms.py', folder / 'test_private_forms.py')
-            command = [sys.executable, '-B', str(folder / 'test_private_forms.py'), 'PrivateForms.' + test.split(':')[1]]
-        else:
-            command = [sys.executable, '-B', str(ROOT / 'scripts/test_prepare_set.py'), 'Prepare.' + test]
-        result = subprocess.run(command, capture_output=True, env=env, timeout=60)
+        env = dict(os.environ, PQL_PREPARE_SCRIPT=str(folder / 'prepare-set.py'),
+                   PQL_REHEARSE_SCRIPT=str(folder / 'rehearse-prepare-set.py'), TMPDIR=str(folder))
+        result = subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/test_prepare_set.py'), 'Prepare.' + test],
+                                capture_output=True, env=env, timeout=60)
         (folder / 'test.log').write_bytes(result.stdout + result.stderr)
         if result.returncode != 1 or b'FAIL:' not in result.stderr or b'ERROR:' in result.stderr:
-            raise RuntimeError('mutant was not caught by its assertion: ' + name)
-        print(name + ': caught by ' + test, flush=True)
+            raise RuntimeError('mutant not caught by its assertion: ' + name)
+        return name + ': caught by ' + test
+    rows = [r for r in MUTANTS if not args.only or r[0] == args.only]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for outcome in pool.map(one, rows):
+            print(outcome, flush=True)
 
 
 if __name__ == '__main__':

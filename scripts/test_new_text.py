@@ -1,0 +1,545 @@
+#!/usr/bin/env python3
+"""Synthetic revision 5 controls, including independent logical mutations.
+
+Attack identifiers refer to the disposition table, rather than inventing a
+mapping from the unpublished full attack review to its individual payloads.
+"""
+import base64
+import bz2
+import gzip
+import importlib.util
+import io
+import json
+import lzma
+from pathlib import Path
+import unittest
+from unittest import mock
+import zipfile
+import zlib
+
+SPEC = importlib.util.spec_from_file_location('new_text', Path(__file__).with_name('new_text.py'))
+nt = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(nt)
+NAME = 'Zqxvoria Plenwick'
+
+
+def item(data, path='candidate.txt', whole=False):
+    return dict(id='1', kind='file', path=path, data=data, whole=whole)
+
+
+def compare(data, public=b'', entries=None, path='candidate.txt', whole=False):
+    vocabulary = nt.Vocabulary()
+    if public:
+        vocabulary.add(public, path)
+    return nt.compare(vocabulary, entries or [NAME], [item(data, path, whole)])
+
+
+def texts(report, kind=None):
+    return [line['text'] for line in report['lines'] if kind is None or line['kind'] == kind]
+
+
+class NewText(unittest.TestCase):
+    def test_words_and_sentences_design_4(self):
+        # Every listed separator creates sentence context. Colon, URL syntax
+        # and encoded padding remain in a word.
+        for sep in [' ', '\t', ',', ';', '\\', '|', '"', "'", '[', ']', '\u2003', '“', '”']:
+            report = compare(('alpha' + sep + 'beta').encode(), b'alpha\nbeta')
+            self.assertIn('alpha' + sep + 'beta', texts(report, 'sentence'))
+            self.assertNotIn('alpha', texts(report, 'word'))
+            self.assertNotIn('alpha' + sep + 'beta', texts(report, 'word'))
+        self.assertIn('https://example.invalid/a?b=c', texts(compare(b'https://example.invalid/a?b=c'), 'word'))
+        self.assertIn('YWJjZA==', texts(compare(b'YWJjZA=='), 'word'))
+        self.assertIn('brand-new', texts(compare(b'brand-new', whole=True), 'sentence'))
+        path_unit = compare(b'candidate.json', path='candidate.json', whole=True)
+        self.assertIn('candidate.json', texts(path_unit, 'sentence'))
+        self.assertFalse(texts(path_unit, 'unread'))
+        multiline = compare(b'{"x":"alpha\\nbeta"}', b'alpha\nbeta', path='candidate.json')
+        self.assertIn('alpha\nbeta', texts(multiline, 'sentence'))
+
+    def test_public_units_not_public_bag_of_words(self):
+        self.assertEqual(compare(b'alpha beta', b'alpha beta')['lines'], [])
+        self.assertIn('beta alpha', texts(compare(b'beta alpha', b'alpha beta'), 'sentence'))
+        self.assertIn('unknown', texts(compare(b'unknown', b'known')))
+        vocabulary = nt.Vocabulary()
+        vocabulary.add(b'plain', 'public/path')
+        result = nt.compare(vocabulary, [NAME], [item(b'public/path', whole=True)])
+        self.assertEqual(result['lines'], [])
+
+    def test_full_text_and_decoded_layer_design_1(self):
+        long = 'Z' * 260 + 'UnlistedVellwick'
+        report = compare(long.encode())
+        self.assertIn(long, texts(report, 'word'))
+        encoded = base64.b64encode(b'public phrase UnlistedVellwick')
+        report = compare(encoded, b'public phrase')
+        self.assertIn('UnlistedVellwick', texts(report, 'word'))
+        self.assertNotIn('public', texts(report, 'word'))
+        self.assertIn(b'public phrase UnlistedVellwick', report['decoded'])
+        report = compare(base64.b64encode(b'public phrase'), b'public phrase')
+        self.assertNotIn('public phrase', texts(report))
+        self.assertIn('cHVibGljIHBocmFzZQ==', texts(report))
+
+    def test_decoded_json_uses_json_units(self):
+        raw = b'{"x":"Zqxvoria \\u0050lenwick"}'
+        report = compare(base64.b64encode(raw))
+        self.assertGreater(report['counts']['stop'], 0)
+        clean = b'{"x":"ordinary public body"}'
+        vocabulary = nt.Vocabulary()
+        vocabulary.add(clean, 'public.json')
+        report = nt.compare(vocabulary, [NAME], [item(base64.b64encode(clean))])
+        self.assertNotIn(clean.decode(), texts(report, 'sentence'))
+        self.assertNotIn('ordinary public body', texts(report, 'sentence'))
+        self.assertNotIn('ordinary', texts(report, 'word'))
+        report = compare(base64.b64encode(b'{"green":"expect"}'), entries=['Greene'])
+        self.assertEqual(report['counts']['stop'], 0)
+        self.assertEqual(report['counts']['needs_answer'], 0)
+        report = compare(base64.b64encode(b'{"first":"Zqxvoria","last":"Plenwick"}'))
+        self.assertTrue(texts(report, 'crossing'))
+        self.assertEqual(report['counts']['stop'], 0)
+
+    def test_binary_decoded_forms_are_retained(self):
+        raw = b'\xffsynthetic-credential-value\x81'
+        report = compare(base64.b64encode(raw))
+        self.assertIn(raw, report['decoded'])
+        self.assertTrue(texts(report, 'unread'))
+
+    def test_nul_only_guesses_do_not_recurse_as_utf16(self):
+        raw = b'\x00' * 65536
+        encoded = base64.b64encode(raw)
+        result = nt.forms.scan(encoded, ['unused-name'], reading=True)
+        self.assertFalse(result['refused'])
+        self.assertIn(raw, result['decoded_bytes'])
+        self.assertTrue(texts(compare(encoded), 'unread'))
+
+    def test_nested_nonprintable_utf16_is_preserved(self):
+        raw = NAME.encode('utf-16-le').decode('latin-1').encode('utf-16-le')
+        report = compare(base64.b64encode(raw))
+        self.assertGreater(report['counts']['stop'], 0)
+        self.assertIn(NAME.encode(), report['decoded'])
+
+    def test_members_and_trailing_design_2(self):
+        for encode in [lambda b: gzip.compress(b, mtime=0), bz2.compress, lzma.compress, zlib.compress]:
+            encoded = base64.b64encode(encode(b'public text') + encode(NAME.encode()))
+            report = compare(encoded, b'public text')
+            self.assertGreater(report['counts']['stop'], 0)
+            self.assertIn(NAME.encode(), report['decoded'])
+            declared = json.dumps(dict(body=base64.b64encode(encode(b'clean') + b'trailing').decode(), encoding='base64')).encode()
+            self.assertTrue(texts(compare(declared, path='candidate.json'), 'unread'))
+        # Header-only guesses are ordinary short new words, never scanner errors.
+        guess = base64.b64encode(b'\x1f\x8bbroken')
+        self.assertIn(guess.decode(), texts(compare(guess)))
+        self.assertFalse(texts(compare(guess), 'unread'))
+
+    def test_zip_comments_extra_and_members(self):
+        archive = io.BytesIO()
+        info = zipfile.ZipInfo('public.txt')
+        info.comment = NAME.encode()
+        info.extra = b'\xfe\xca' + len(NAME.encode()).to_bytes(2, 'little') + NAME.encode()
+        with zipfile.ZipFile(archive, 'w') as out:
+            out.comment = NAME.encode()
+            out.writestr(info, 'clean')
+            out.writestr('second.txt', NAME)
+        report = compare(base64.b64encode(archive.getvalue()))
+        self.assertGreater(report['counts']['stop'], 0)
+        origins = [origin for row in report['lines'] for origin in row['origins']]
+        for label in ['zip-comment', 'zip-extra', 'zip']:
+            self.assertTrue(any(label in origin for origin in origins), label)
+        declared = json.dumps(dict(kept=base64.b64encode(archive.getvalue() + b'tail').decode())).encode()
+        self.assertTrue(texts(compare(declared, path='candidate.json'), 'unread'))
+
+    def test_zip_comment_locations_are_independent(self):
+        for location in ('archive', 'member', 'empty'):
+            archive = io.BytesIO()
+            info = zipfile.ZipInfo('ordinary.txt')
+            if location == 'member':
+                info.comment = NAME.encode()
+            with zipfile.ZipFile(archive, 'w') as output:
+                if location in ('archive', 'empty'):
+                    output.comment = NAME.encode()
+                if location != 'empty':
+                    output.writestr(info, 'ordinary body')
+            report = compare(base64.b64encode(archive.getvalue()))
+            self.assertGreater(report['counts']['stop'], 0, location)
+
+    def test_zip_central_extra_is_independent(self):
+        archive = io.BytesIO()
+        info = zipfile.ZipInfo('ordinary.txt')
+        info.extra = b'\xfe\xca' + len(NAME.encode()).to_bytes(2, 'little') + NAME.encode()
+        with zipfile.ZipFile(archive, 'w') as output:
+            output.writestr(info, 'ordinary body')
+        raw = bytearray(archive.getvalue())
+        start = 30 + int.from_bytes(raw[26:28], 'little')
+        raw[start + 4:start + 4 + len(NAME)] = b'Q' * len(NAME)
+        report = compare(base64.b64encode(raw))
+        self.assertGreater(report['counts']['stop'], 0)
+        self.assertTrue(any(origin.endswith(' > zip-extra-field') for row in report['lines'] for origin in row['origins']))
+
+    def test_zip_local_extra_is_independent(self):
+        archive = io.BytesIO()
+        info = zipfile.ZipInfo('ordinary.txt')
+        info.extra = b'\xfe\xca' + len(NAME.encode()).to_bytes(2, 'little') + NAME.encode()
+        with zipfile.ZipFile(archive, 'w') as output:
+            output.writestr(info, 'ordinary body')
+        raw = bytearray(archive.getvalue())
+        central = raw.index(b'PK\x01\x02')
+        start = central + 46 + int.from_bytes(raw[central + 28:central + 30], 'little')
+        raw[start + 4:start + 4 + len(NAME)] = b'Q' * len(NAME)
+        report = compare(base64.b64encode(raw))
+        self.assertGreater(report['counts']['stop'], 0)
+        self.assertTrue(any('zip-extra-local-field' in origin for row in report['lines'] for origin in row['origins']))
+
+    def test_numbered_names_design_3(self):
+        result = compare(b'e02119 e00001 e999999')
+        self.assertTrue(texts(result, 'numbered'))
+        row = next(r for r in result['lines'] if r['kind'] == 'numbered')
+        self.assertEqual((row['text'], row['count'], row['first'], row['last']), ('e#', 3, 1, 999999))
+        self.assertNotIn('e#', texts(compare(b'e02119', b'e00001')))
+        for text in [b'192.0.2.19', b'2027-01-01', b'12:34:56', b'+1-555-010-2345', b'e1234567', b'abc12def3']:
+            self.assertIn(text.decode(), texts(compare(text), 'word'))
+        self.assertIn('e02119', texts(compare(b'\\e02119'), 'word'))
+        self.assertIn('alpha_#', texts(compare(b'alpha_12'), 'numbered'))
+
+    def test_digest_context_design_7(self):
+        # Lone surrogate code units in both byte orders make this an opaque
+        # digest rather than plausible ASCII or UTF-16 text.
+        value = ('d8d8' * 16)
+        self.assertTrue(nt._digest_bytes(value))
+        self.assertIn(value, texts(compare(value.encode()), 'word'))
+        for prefix in ['sha256:', 'sha256-']:
+            self.assertTrue(texts(compare((prefix + value).encode()), 'digests'))
+        for key in ['sha256', 'digest', 'hash', 'content_sha256', 'payload_digest', 'body_hash']:
+            self.assertTrue(texts(compare(json.dumps({key: value}).encode(), path='candidate.json'), 'digests'))
+        self.assertIn(value, texts(compare(json.dumps({'key': value}).encode(), path='candidate.json'), 'word'))
+        report = compare(('blob-' + value + '.json').encode(), path='blob-' + value + '.json', whole=True)
+        self.assertTrue(texts(report, 'digests'))
+        for raw in [b'ZqxvoriaPlenwickZqxvoriaPlenwick!!', (NAME[:16]).encode('utf-16-le')]:
+            self.assertFalse(nt._digest_bytes(raw.hex()))
+            self.assertFalse(texts(compare(('sha256:' + raw.hex()).encode()), 'digests'))
+
+    def test_unicode_design_6_and_spelling_C1_M6(self):
+        for text in ['ZQXVORIA_PLENWICK', 'Zqxvoria-Plenwick', 'Plenwick Zqxvoria',
+                     'Zqxvória Plenwick', 'Zqxvo\u200bria Plenwick', 'Ｚｑｘｖｏｒｉａ Plenwick',
+                     'Zqxvоria Plenwick']:
+            report = compare(text.encode())
+            self.assertGreater(report['counts']['stop'], 0, text)
+        self.assertTrue(nt.matches('Cafe\u0301', ['Café']))
+        self.assertFalse(nt.matches('ordinary', [NAME]))
+        self.assertIn('café', texts(compare('café'.encode())))
+        row = next(r for r in compare('café'.encode())['lines'] if r['text'] == 'café')
+        self.assertEqual(row['escaped'], 'caf\\u00e9')
+
+    def test_four_outcomes_design_5(self):
+        self.assertGreater(compare(NAME.encode())['counts']['stop'], 0)
+        report = compare(b'prefixZqxvoriaPlenwicksuffix')
+        self.assertEqual(report['counts']['stop'], 0)
+        self.assertGreater(report['counts']['needs_answer'], 0)
+        self.assertGreater(compare(b'prefixZqxvoriaPlenwickSuffix')['counts']['stop'], 0)
+        self.assertGreater(compare(b'prefixZQXVORIAPLENWICKsuffix')['counts']['stop'], 0)
+        report = compare(NAME.encode(), NAME.encode())
+        self.assertEqual(report['lines'], [])
+        self.assertTrue(report['public_hits'])
+        report = compare(b'new page here', b'page', entries=['page'])
+        self.assertEqual(report['counts']['stop'], 0)
+        self.assertGreater(report['counts']['needs_answer'], 0)
+        report = compare(b'new pages here', b'page', entries=['page'])
+        self.assertEqual(report['counts']['needs_answer'], 0)  # short word boundary
+
+    def test_layer_two_is_needed_for_public_words(self):
+        report = compare(NAME.encode(), b'Zqxvoria\nPlenwick')
+        self.assertNotIn('Zqxvoria', texts(report, 'word'))
+        self.assertNotIn('Plenwick', texts(report, 'word'))
+        self.assertIn(NAME, texts(report, 'sentence'))
+        self.assertGreater(report['counts']['stop'], 0)
+
+    def test_crossings_M7_and_keys(self):
+        for data, path in [(b'Zqxvoria\nPlenwick', 'candidate.txt'),
+                           (b'{"first":"Zqxvoria","last":"Plenwick"}', 'candidate.json')]:
+            report = compare(data, path=path)
+            self.assertTrue(texts(report, 'crossing'))
+            self.assertEqual(report['counts']['stop'], 0)
+            self.assertGreater(report['counts']['needs_answer'], 0)
+            unchanged = compare(data, data, path=path)
+            self.assertEqual(unchanged['lines'], [])
+            self.assertTrue(unchanged['public_hits'])
+        # Raw JSON punctuation must not glue a key to a value.
+        report = compare(b'{"Zqxvoria":"Plenwick"}', path='candidate.json')
+        self.assertEqual(report['counts']['needs_answer'], 0)
+        # The review's exact fragments: JSON keys do not create "Greene".
+        report = compare(b'{"green":"expect"}', path='candidate.json', entries=['Greene'])
+        self.assertEqual(report['counts']['needs_answer'], 0)
+        self.assertEqual(compare(b'Tate_said', entries=['Tate'])['counts']['stop'] > 0, True)
+        self.assertFalse(nt.matches('potatoes', ['Tate']))
+        self.assertFalse(nt.matches('x\u200bTate\u200by', ['Tate']))
+
+    def test_json_jsonl_duplicate_keys_design_8(self):
+        for path, data in [('candidate.json', b'{"x":"clean","x":"Zqxvoria Plenwick"}'),
+                           ('candidate.jsonl', b'{"x":"clean"}\n{"x":"Zqxvoria Plenwick"}\n'),
+                           ('candidate.json', b'{"Zqxvoria Plenwick":"safe","Zqxvoria Plenwick":"safe"}'),
+                           ('candidate.json', b'{"x":"Zqxvoria \\u0050lenwick"}')]:
+            self.assertGreater(compare(data, path=path)['counts']['stop'], 0)
+        for data in [b'{broken', b'\xef\xbb\xbf{"x":"safe"}', b'{"x":NaN}', b'{"x":"safe"} trailing']:
+            self.assertTrue(any(t.startswith('does not parse: ') for t in texts(compare(data, path='candidate.json'), 'unread')))
+        records = nt.forms.json_strings('{"same":"one","same":"two"}')
+        self.assertEqual(sum(r[4] for r in records), 2)
+        with self.assertRaises(nt.CouldNotRead):
+            compare(b'\xff')
+
+    def test_unread_definition_design_9_C2_C6_H2_H4(self):
+        for data in [b'A' * 33, b'F' * 33, b'%' + b'FF%' * 16 + b'FF', b'!' * 33]:
+            self.assertTrue(texts(compare(data), 'unread'), data)
+        self.assertFalse(texts(compare(b'A' * 32), 'unread'))
+        good = base64.b64encode(b'A new ordinary readable sentence')
+        self.assertFalse(texts(compare(good), 'unread'))
+        for data in [b'{"body":"/w==","encoding":"base64"}', b'{"body":"opaque","encoding":"brotli"}', b'{"kept":"AQIDBA=="}']:
+            self.assertTrue(texts(compare(data, path='candidate.json'), 'unread'))
+        # Cut base64, Latin-1, base32, ascii85 and rot13 need not decode:
+        # layer 1 must still show their entire spelling (or its unread line).
+        raw = NAME.encode('latin-1')
+        payloads = [base64.b64encode(raw)[:-3], base64.b32encode(raw), base64.a85encode(raw),
+                    b'Mdkibevn Cyrajvpx', base64.b64encode(b'Zqxv\xf3ria Plenwick')]
+        for payload in payloads:
+            self.assertIn(payload.decode(), texts(compare(payload)))
+
+    def test_clean_H6_M1_and_forms(self):
+        for raw in [b'ordinary English text', b'x marks the spot', b'(read only)', b'8080',
+                    b"pattern = r'(?<![x])'", b'{"kept":"cHVibGljIGJvZHk="}']:
+            report = compare(raw, raw, path='candidate.json' if raw.startswith(b'{') else 'candidate.txt')
+            self.assertEqual(report['lines'], [])
+        for encode in [base64.b64encode, lambda b: b.hex().encode(),
+                       lambda b: nt.forms.urllib.parse.quote_from_bytes(b).encode(),
+                       lambda b: b''.join(('=%02X' % c).encode() for c in b),
+                       lambda b: b''.join(('\\x%02x' % c).encode() for c in b)]:
+            self.assertGreater(compare(encode(NAME.encode()))['counts']['stop'], 0)
+        self.assertFalse(nt.forms.scan(base64.b64encode(b'\x1f\x8bbroken'), [NAME])['refused'])
+        # No short UTF-16 guess on arbitrary fragments.
+        result = nt.forms.scan('Ζξηπ'.encode('utf-16-le'), ['Ζξηπ'])
+        self.assertFalse(result['hits'])
+        long_name = 'Ζξηπ' * 4
+        for codec in ('utf-16-le', 'utf-16-be'):
+            report = compare(base64.b64encode(long_name.encode(codec)), entries=[long_name])
+            self.assertGreater(report['counts']['stop'], 0)
+            self.assertIn(long_name.encode(), report['decoded'])
+
+    def test_unread_units_bind_each_body(self):
+        public = b'{"body":"oldopaque","encoding":"brotli"}'
+        candidate = b'[{"body":"newopaqueA","encoding":"brotli"},{"body":"newopaqueB","encoding":"brotli"}]'
+        report = compare(candidate, public, path='candidate.json')
+        self.assertEqual(set(texts(report, 'unread')), {'newopaqueA', 'newopaqueB'})
+        before = compare(b'{"body":"newopaqueA","encoding":"brotli"}', path='candidate.json')
+        after = compare(b'{"body":"newopaqueB","encoding":"brotli"}', path='candidate.json')
+        left = next(r['digest'] for r in before['lines'] if r['kind'] == 'unread')
+        right = next(r['digest'] for r in after['lines'] if r['kind'] == 'unread')
+        self.assertNotEqual(left, right)
+
+    def test_short_entries_require_word_boundaries(self):
+        for text, entry in [('State', 'Tate'), ('NewTate', 'Tate'), ('PAGECount', 'page')]:
+            self.assertFalse(nt.matches(text, [entry]))
+        self.assertEqual(nt.matches('_Tate-', ['Tate']), {1: True})
+        self.assertEqual(nt.matches('Tate', ['Tate']), {1: True})
+
+    def test_casefolded_visual_aliases_are_conservative(self):
+        for value, entry in [('WaIsh', 'Walsh'), ('PIenwick', 'Plenwick'),
+                             ('Νame', 'Name'), ('Ηale', 'Hale'), ('Υard', 'Yard'),
+                             ('Μark', 'Mark'), ('Ϲafe', 'Cafe')]:
+            self.assertTrue(nt.matches(value, [entry]), value)
+        # A fuzzy match does not turn a different literal public word into an
+        # exemption for the owner's entry.
+        self.assertGreater(compare(b'Walsh', b'Waish', entries=['Walsh'])['counts']['stop'], 0)
+
+    def test_entries_and_self_test_M4(self):
+        self.assertEqual(nt.load_entries(b'Zqxvoria\nPlenwick\n'), ['Zqxvoria', 'Plenwick'])
+        for raw in [b'', b'\xff', b'---', b'valid\n\n', b'\xef\xbb\xbfvalid']:
+            with self.assertRaises(nt.CouldNotRead):
+                nt.load_entries(raw)
+        self.assertTrue(nt.self_test([NAME, 'page', 'Tate', 'Café', 'a', 'ab']))
+        with mock.patch.object(nt, 'matches', return_value={}):
+            with self.assertRaisesRegex(nt.CouldNotRead, '^entry 1$'):
+                nt.self_test([NAME])
+        with mock.patch.object(nt, '_read', side_effect=nt.CouldNotRead('decoder failure')):
+            with self.assertRaisesRegex(nt.CouldNotRead, '^entry 1$'):
+                nt.self_test([NAME])
+        self.assertEqual(compare(b'safe', entries=['page', 'Tate', 'Walsh'])['counts']['short_entries'], [1, 2])
+
+    def test_provenance_digest_and_no_truncation(self):
+        vocabulary = nt.Vocabulary()
+        report = nt.compare(vocabulary, [NAME], [dict(item(b'newword', 'file%d.txt' % n), id=str(n)) for n in range(5)])
+        row = next(r for r in report['lines'] if r['text'] == 'newword')
+        self.assertEqual(row['files'], ['file0.txt', 'file1.txt', 'file2.txt', 'file3.txt', 'file4.txt'])
+        self.assertEqual(row['count'], 5)
+        self.assertNotEqual(compare(b'newword')['digest'], compare(b'newwore')['digest'])
+        self.assertNotEqual(compare(b'newword')['lines'][0]['digest'], compare(b'newwore')['lines'][0]['digest'])
+        moved = compare(b'newword', path='elsewhere.txt')
+        self.assertNotEqual(compare(b'newword')['digest'], moved['digest'])
+        self.assertEqual(compare(b'newword')['digest'], compare(b'newword')['digest'])
+
+    def test_limits_are_not_evaluated(self):
+        with mock.patch.object(nt.forms, 'scan', return_value=dict(decoded=[], refusals=[dict(exception='LimitError')])):
+            with self.assertRaises(nt.CouldNotRead):
+                compare(b'text')
+
+    def test_mutation_controls(self):
+        # Each row breaks one logical guard. Run the actual test under that
+        # mutant; a syntax/import failure is an error and does not count.
+        original_fold = nt._fold
+        mutations = [
+            ('test_words_and_sentences_design_4', nt, 'separator', lambda c: c.isspace()),
+            ('test_words_and_sentences_design_4', nt, '_ASCII_WORD', nt.re.compile(r'\S+')),
+            ('test_words_and_sentences_design_4', nt, '_ASCII_SEPARATOR', nt.re.compile(r'\s')),
+            ('test_public_units_not_public_bag_of_words', nt.Vocabulary, 'add', lambda *a, **k: None),
+            ('test_full_text_and_decoded_layer_design_1', nt, '_plain_units', lambda *a, **k: iter(())),
+            ('test_decoded_json_uses_json_units', nt, '_decoded_json', lambda value: False),
+            ('test_members_and_trailing_design_2', nt.forms, 'compressed_members', lambda blob, label, limit: [b'public text']),
+            ('test_numbered_names_design_3', nt, '_fold', lambda kind, text, *a: (kind, text, None)),
+            ('test_digest_context_design_7', nt, '_digest_bytes', lambda text: False),
+            ('test_unicode_design_6_and_spelling_C1_M6', nt, 'reduced', lambda text, positions=False: (text.lower(), list(range(len(text)))) if positions else text.lower()),
+            ('test_four_outcomes_design_5', nt, '_boundary', lambda *a: False),
+            ('test_layer_two_is_needed_for_public_words', nt, 'matches', lambda *a: {}),
+            ('test_digest_context_design_7', nt, '_digest_bytes', lambda text: True),
+            ('test_casefolded_visual_aliases_are_conservative', nt, '_visual_name', lambda text: text),
+            ('test_crossings_M7_and_keys', nt, 'matches', lambda *a: {}),
+            ('test_json_jsonl_duplicate_keys_design_8', nt, '_valid_json', lambda *a: None),
+            ('test_unread_definition_design_9_C2_C6_H2_H4', nt, '_opaque', lambda *a: False),
+            ('test_entries_and_self_test_M4', nt, 'load_entries', lambda raw: []),
+            ('test_provenance_digest_and_no_truncation', nt, 'digest', lambda value: 'constant'),
+        ]
+        for test, target, name, replacement in mutations:
+            result = unittest.TestResult()
+            with mock.patch.object(target, name, replacement):
+                NewText(test).run(result)
+            self.assertFalse(result.errors, (test, result.errors))
+            self.assertTrue(result.failures, test)
+        # Filter a real zip reader's comment: metadata guard must notice it.
+        result = unittest.TestResult()
+        with mock.patch.object(nt.forms, 'nul_only', lambda data: False):
+            NewText('test_nul_only_guesses_do_not_recurse_as_utf16').run(result)
+        self.assertFalse(result.errors)
+        self.assertTrue(result.failures)
+        result = unittest.TestResult()
+        with mock.patch.object(nt.forms, 'nul_only', lambda data: not nt.forms.printable(data)):
+            NewText('test_nested_nonprintable_utf16_is_preserved').run(result)
+        self.assertFalse(result.errors)
+        self.assertTrue(result.failures)
+        original_decoder = nt.forms.scan
+        def drop_binary(*args, **kwargs):
+            result = original_decoder(*args, **kwargs)
+            result['decoded_bytes'] = []
+            return result
+        result = unittest.TestResult()
+        with mock.patch.object(nt.forms, 'scan', drop_binary):
+            NewText('test_binary_decoded_forms_are_retained').run(result)
+        self.assertFalse(result.errors)
+        self.assertTrue(result.failures)
+        original_boundary = nt._boundary
+        result = unittest.TestResult()
+        with mock.patch.object(nt, '_boundary', lambda text, first, last, case=True: original_boundary(text, first, last, True)):
+            NewText('test_short_entries_require_word_boundaries').run(result)
+        self.assertFalse(result.errors)
+        self.assertTrue(result.failures)
+        def generic_unread(*args, **kwargs):
+            result = original_decoder(*args, **kwargs)
+            for row in result['refusals']:
+                row['data'] = b'could not read'
+            return result
+        result = unittest.TestResult()
+        with mock.patch.object(nt.forms, 'scan', generic_unread):
+            NewText('test_unread_units_bind_each_body').run(result)
+        self.assertFalse(result.errors)
+        self.assertTrue(result.failures)
+        original_json = nt.forms.json_strings
+        def deduplicate_keys(text):
+            seen = set()
+            records = []
+            for row in original_json(text):
+                if row[4] and row[0] in seen:
+                    continue
+                if row[4]:
+                    seen.add(row[0])
+                records.append(row)
+            return records
+        result = unittest.TestResult()
+        with mock.patch.object(nt.forms, 'json_strings', deduplicate_keys):
+            NewText('test_json_jsonl_duplicate_keys_design_8').run(result)
+        self.assertFalse(result.errors)
+        self.assertTrue(result.failures)
+        original_read = nt._read
+        def parse_whole_as_file(data, path, whole=False):
+            return original_read(data, path, False if str(path).endswith('.json') else whole)
+        result = unittest.TestResult()
+        with mock.patch.object(nt, '_read', parse_whole_as_file):
+            NewText('test_words_and_sentences_design_4').run(result)
+        self.assertFalse(result.errors)
+        self.assertTrue(result.failures)
+        original_units = nt._plain_units
+        def truncate_units(*args, **kwargs):
+            for kind, text, origin, escaped, flag in original_units(*args, **kwargs):
+                yield kind, text[:200], origin, escaped, flag
+        result = unittest.TestResult()
+        with mock.patch.object(nt, '_plain_units', truncate_units):
+            NewText('test_full_text_and_decoded_layer_design_1').run(result)
+        self.assertFalse(result.errors)
+        self.assertTrue(result.failures)
+        original_members = nt.forms.compressed_members
+        def ignore_trailing(blob, label, limit):
+            return original_members(blob[:-8] if blob.endswith(b'trailing') else blob, label, limit)
+        result = unittest.TestResult()
+        with mock.patch.object(nt.forms, 'compressed_members', ignore_trailing):
+            NewText('test_members_and_trailing_design_2').run(result)
+        self.assertFalse(result.errors)
+        self.assertTrue(result.failures)
+        original_scan = nt.forms.scan
+        def no_zip_metadata(*args, **kwargs):
+            result = original_scan(*args, **kwargs)
+            result['decoded'] = [d for d in result['decoded'] if 'zip-comment' not in d['chain'] and 'zip-extra' not in d['chain']]
+            return result
+        result = unittest.TestResult()
+        with mock.patch.object(nt.forms, 'scan', no_zip_metadata):
+            NewText('test_zip_comments_extra_and_members').run(result)
+        self.assertFalse(result.errors)
+        self.assertTrue(result.failures)
+        def no_local_extra(*args, **kwargs):
+            result = original_scan(*args, **kwargs)
+            result['decoded'] = [d for d in result['decoded'] if 'zip-extra-local' not in d['chain']]
+            return result
+        result = unittest.TestResult()
+        with mock.patch.object(nt.forms, 'scan', no_local_extra):
+            NewText('test_zip_local_extra_is_independent').run(result)
+        self.assertFalse(result.errors)
+        self.assertTrue(result.failures)
+        result = unittest.TestResult()
+        def no_central_extra(*args, **kwargs):
+            result = original_scan(*args, **kwargs)
+            result['decoded'] = [d for d in result['decoded'] if not d['chain'].endswith(' > zip-extra-field')]
+            return result
+        with mock.patch.object(nt.forms, 'scan', no_central_extra):
+            NewText('test_zip_central_extra_is_independent').run(result)
+        self.assertFalse(result.errors)
+        self.assertTrue(result.failures)
+        original_zip = nt.forms.zipfile.ZipFile
+        for location in ('archive', 'member'):
+            def omit_comment(*args, **kwargs):
+                archive = original_zip(*args, **kwargs)
+                if location == 'archive':
+                    archive.comment = b''
+                else:
+                    for info in archive.infolist():
+                        info.comment = b''
+                return archive
+            result = unittest.TestResult()
+            with mock.patch.object(nt.forms.zipfile, 'ZipFile', omit_comment):
+                NewText('test_zip_comment_locations_are_independent').run(result)
+            self.assertFalse(result.errors)
+            self.assertTrue(result.failures, location)
+        def no_empty_zip(*args, **kwargs):
+            source = args[0]
+            if isinstance(source, io.BytesIO) and source.getvalue().startswith(b'PK\x05\x06'):
+                raise zipfile.BadZipFile()
+            return original_zip(*args, **kwargs)
+        result = unittest.TestResult()
+        with mock.patch.object(nt.forms.zipfile, 'ZipFile', no_empty_zip):
+            NewText('test_zip_comment_locations_are_independent').run(result)
+        self.assertFalse(result.errors)
+        self.assertTrue(result.failures)
+        self.assertIs(nt._fold, original_fold)
+
+
+if __name__ == '__main__':
+    unittest.main()

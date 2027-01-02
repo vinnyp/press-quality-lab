@@ -60,7 +60,7 @@ def normalize(text):
 
 
 def signature(data):
-    return data.startswith((b'\x1f\x8b', b'BZh', b'\xfd7zXZ\x00', b'PK\x03\x04', b'\x28\xb5\x2f\xfd'))
+    return data.startswith((b'\x1f\x8b', b'BZh', b'\xfd7zXZ\x00', b'PK\x03\x04', b'PK\x05\x06', b'\x28\xb5\x2f\xfd'))
 
 
 def printable(data):
@@ -104,7 +104,6 @@ def json_strings(text):
             yield start, text[start:position]
     stack = []
     records = []
-    key_seen = set()
     line, end = 1, 0
     for start, raw in tokens():
         line += text.count('\n', end, start)
@@ -142,10 +141,6 @@ def json_strings(text):
                 node = (frame['path'], value)
             elif frame and frame['object']:
                 frame['fields'][frame['key']] = value
-            if is_key:
-                if value in key_seen:
-                    continue
-                key_seen.add(value)
             parts = []
             while node is not None:
                 node, part = node
@@ -155,16 +150,25 @@ def json_strings(text):
     return records
 
 
+def nul_only(data):
+    """Further UTF-16 readings of NULs cannot reveal a non-NUL character."""
+    return bool(data) and not data.strip(b'\x00')
+
+
 def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
-         max_depth=12, max_children=200000, declared=False):
+         max_depth=12, max_children=200000, declared=False, reading=False):
     """Search bytes and path, retaining provenance and private decoded forms.
 
     A refusal records only an exception class, never its message. Guess failures
     are not errors. Recognized damaged archives and unsupported declarations are.
     The original raw bytes are always searched, including invalid UTF-8.
     Identical byte forms are searched once, retaining the first provenance.
+    reading disables name matching and retains decoded_bytes, including binary
+    guesses, for the caller's credential search. These bytes are private material.
     """
     result = dict(hits=[], doubtful=[], refused=False, refusals=[], decoded=[], warnings=[])
+    if reading:
+        result['decoded_bytes'] = []
     try:
         patterns = [normalize(e) for e in entries]
         if not patterns or any(not p for p in patterns):
@@ -185,7 +189,6 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
         queue.append((str(path).encode('utf-8', 'surrogatepass'), '', 1, ('path',), 0, False))
     seen = set()
     found = set()
-    valid_gzip = []
     masked_keys = set()
     declared_blobs = set()
 
@@ -210,15 +213,22 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
         pointer = safe_pointer(pointer)
         return dict(line=line, pointer=pointer, chain=' > '.join((pointer or '/', *chain)))
 
-    def refuse(pointer, line, chain, error):
+    def refuse(pointer, line, chain, error, source=None, encoding=None):
         result['refused'] = True
-        result['refusals'].append(dict(**location(pointer, line, chain), exception=type(error).__name__))
+        record = dict(**location(pointer, line, chain), exception=type(error).__name__)
+        if reading:
+            record['data'] = blob if source is None else source
+            if encoding is not None:
+                record['encoding'] = encoding
+        result['refusals'].append(record)
 
     def mark_key(pointer, chain):
         if 'JSON key' in chain:
             masked_keys.add(pointer.rsplit('/', 1)[-1])
 
     def search(text, pointer, line, chain, kind=None):
+        if reading:
+            return
         folded = normalize(text)
         for number, (words, variants, required, word_patterns) in enumerate(search_rules, 1):
             for variant in variants:
@@ -256,6 +266,8 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
         if identity in seen:
             continue
         seen.add(identity)
+        if reading and chain:
+            result['decoded_bytes'].append(blob)
         try:
             if len(blob) > max_bytes or depth > max_depth:
                 raise LimitError()
@@ -264,12 +276,12 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
             opaque_guess = guessed and not printable(blob) and not signature(blob) and b'\x00' not in blob
             # Non-Latin UTF-16 may contain no zero byte. Search both byte
             # orders directly, without recursively treating guesses as UTF-16.
-            if b'\x00' not in blob and len(blob) % 2 == 0:
+            if b'\x00' not in blob and len(blob) >= 32 and len(blob) % 2 == 0:
                 for codec in ('utf-16-le', 'utf-16-be'):
                     decoded = blob.decode(codec, 'surrogatepass')
                     before = len(result['hits'])
                     search(decoded, pointer, line, chain + (codec,))
-                    if len(result['hits']) > before:
+                    if reading or len(result['hits']) > before:
                         result['decoded'].append(dict(**location(pointer, line, chain + (codec,)), text=decoded))
 
             def child(value, label, ptr=pointer, source_line=line, guess=False):
@@ -278,20 +290,16 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                         value = value.encode('utf-8', 'surrogateescape')
                     except UnicodeEncodeError:
                         value = value.encode('utf-8', 'surrogatepass')
-                if guess and value.startswith(b'\x1f\x8b'):
-                    try:
-                        probe = zlib.decompressobj(31)
-                        probe.decompress(value, max_bytes + 1)
-                        complete = probe.eof
-                    except zlib.error:
-                        complete = False
-                    if not complete:
-                        search(value.decode('utf-8', 'surrogateescape'), ptr, source_line, chain + (label,))
-                        if not any(complete.startswith(value) for complete in valid_gzip):
-                            refuse(ptr, source_line, chain + (label,), ValueError())
-                        return
-                    valid_gzip.append(value)
+                if reading and label.startswith('utf-16') and nul_only(value):
+                    result['decoded_bytes'].append(value)
+                    return
                 if value in child_seen or value in seen:
+                    if reading and label.startswith('zip'):
+                        try:
+                            repeated = value.decode('utf-8')
+                            result['decoded'].append(dict(**location(ptr, source_line, chain + (label,)), text=repeated))
+                        except UnicodeError:
+                            pass
                     return
                 child_seen.add(value)
                 if value != blob:
@@ -305,47 +313,61 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
             if opaque_guess:
                 search(blob.decode('utf-8', 'surrogateescape'), pointer, line, chain)
                 continue
-            if blob.startswith(b'\x1f\x8b'):
-                decoder = zlib.decompressobj(31)
-                value = decoder.decompress(blob, max_bytes + 1)
-                if not decoder.eof:
-                    if len(value) > max_bytes:
-                        raise LimitError()
-                    raise ValueError()
-                child(value, 'gzip')
-            elif blob.startswith(b'BZh') or blob.startswith(b'\xfd7zXZ\x00'):
-                decoder = bz2.BZ2Decompressor() if blob.startswith(b'BZh') else lzma.LZMADecompressor()
-                value = decoder.decompress(blob, max_length=max_bytes + 1)
-                if len(value) > max_bytes:
-                    raise LimitError()
-                if not decoder.eof:
-                    raise ValueError()
-                child(value, 'bzip2' if blob.startswith(b'BZh') else 'xz')
-            elif blob.startswith(b'PK\x03\x04'):
+            if blob.startswith((b'\x1f\x8b', b'BZh', b'\xfd7zXZ\x00')):
+                label = 'gzip' if blob.startswith(b'\x1f\x8b') else ('bzip2' if blob.startswith(b'BZh') else 'xz')
+                for value in compressed_members(blob, label, max_bytes):
+                    child(value, label)
+            elif blob.startswith((b'PK\x03\x04', b'PK\x05\x06')):
                 with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+                    end = blob.rfind(b'PK\x05\x06')
+                    if end < 0 or end + 22 + int.from_bytes(blob[end + 20:end + 22], 'little') != len(blob):
+                        raise ValueError('trailing zip bytes')
+                    child(archive.comment, 'zip-comment')
                     for info in archive.infolist():
                         child(info.filename, 'zip-name')
+                        child(info.comment, 'zip-comment')
+                        header = info.header_offset
+                        start = header + 30 + int.from_bytes(blob[header + 26:header + 28], 'little')
+                        end = start + int.from_bytes(blob[header + 28:header + 30], 'little')
+                        if end > len(blob):
+                            raise ValueError('incomplete local extra')
+                        for extra, label in ((info.extra, 'zip-extra'), (blob[start:end], 'zip-extra-local')):
+                            child(extra, label)
+                            offset = 0
+                            while offset + 4 <= len(extra):
+                                size = int.from_bytes(extra[offset + 2:offset + 4], 'little')
+                                if offset + 4 + size > len(extra):
+                                    raise ValueError('incomplete extra field')
+                                child(extra[offset + 4:offset + 4 + size], label + '-field')
+                                offset += 4 + size
+                            if offset != len(extra):
+                                raise ValueError('trailing extra bytes')
                         with archive.open(info) as member:
                             child(member.read(max_bytes + 1), 'zip')
             else:
                 try:
                     decoder = zlib.decompressobj()
                     value = decoder.decompress(blob, max_bytes + 1)
-                    if decoder.eof or len(value) > max_bytes:
-                        child(value, 'zlib')
-                        compressed = True
                 except zlib.error:
-                    pass
+                    decoder = None
+                if decoder is not None and (decoder.eof or len(value) > max_bytes):
+                    for value in compressed_members(blob, 'zlib', max_bytes):
+                        child(value, 'zlib')
+                    compressed = True
             if compressed:
                 queue.extendleft(reversed(children))
                 continue
             text = blob.decode('utf-8', 'surrogateescape')
+            if reading and guessed and any(0xDC80 <= ord(c) <= 0xDCFF for c in text) and not blob.startswith((b'\xff\xfe', b'\xfe\xff')) and b'\x00' not in blob:
+                continue
+            if reading and not guessed and chain and any(0xDC80 <= ord(c) <= 0xDCFF for c in text) and not blob.startswith((b'\xff\xfe', b'\xfe\xff')) and b'\x00' not in blob:
+                refuse(pointer, line, chain, UnsupportedEncoding())
             result['decoded'].append(dict(**location(pointer, line, chain), text=text))
             if (guessed and len(blob) >= 16 and printable(blob) and any(0xDC80 <= ord(c) <= 0xDCFF for c in text)) or (not guessed and any(ord(c) < 32 and c not in '\t\n\r' for c in text)):
                 result['doubtful'].append(location(pointer, line, chain))
             if blob.startswith((b'\xff\xfe', b'\xfe\xff')):
                 child(blob.decode('utf-16', 'surrogatepass'), 'utf-16')
-            elif b'\x00' in blob and len(blob) % 2 == 0:
+            elif b'\x00' in blob and len(blob) >= 32 and len(blob) % 2 == 0:
                 for codec in ('utf-16-le', 'utf-16-be'):
                     child(blob.decode(codec, 'surrogatepass'), codec)
             leaves = json_strings(text) if text.lstrip().startswith(('{', '[')) else []
@@ -356,7 +378,7 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                 if not is_key and (ptr.endswith('/kept') or (ptr.endswith('/body') and (fields.get('body_encoding') or fields.get('encoding')))):
                     encoding = fields.get('body_encoding', fields.get('encoding', 'base64')).casefold()
                     if encoding not in ('base64', 'hex', 'utf-8', 'utf8', 'text', 'identity', 'gzip', 'zlib', 'bzip2', 'xz'):
-                        refuse(ptr, line + source_line - 1, chain + ('declared encoding',), UnsupportedEncoding())
+                        refuse(ptr, line + source_line - 1, chain + ('declared encoding',), UnsupportedEncoding(), value.encode('utf-8', 'surrogatepass'), encoding)
                     elif encoding in ('base64', 'hex'):
                         try:
                             raw = (base64.b64decode(re.sub(r'\s+', '', value).translate(str.maketrans('-_', '+/')) + '=' * (-len(re.sub(r'\s+', '', value)) % 4), validate=True)
@@ -368,7 +390,7 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                             if raw.startswith(b'\x28\xb5\x2f\xfd'):
                                 raise UnsupportedEncoding()
                         except Exception as error:
-                            refuse(ptr, line + source_line - 1, chain + ('declared encoding',), error)
+                            refuse(ptr, line + source_line - 1, chain + ('declared encoding',), error, value.encode('utf-8', 'surrogatepass'), encoding)
             cleaned = strip_markup(text)
             if not leaves:
                 child(cleaned, 'markup')
@@ -385,14 +407,14 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
             # Token boundaries include '=', URL separators and newlines. Trying
             # all four alignments also finds encodings glued to a short prefix.
             token_line, previous = line, 0
-            for match in re.finditer(r'[A-Za-z0-9+_/-]{4,}={0,2}', text):
+            for match in re.finditer(r'[A-Za-z0-9+_/-]{%d,}={0,2}' % (2 if reading else 4), text):
                 token_line += text.count('\n', previous, match.start())
                 previous = match.start()
                 token = match.group()
                 for segment in (token, *token.split('/')):
                     for offset in range(4):
                         candidate = segment[offset:]
-                        if len(candidate) < 4:
+                        if len(candidate) < (2 if reading else 4):
                             continue
                         try:
                             value = base64.b64decode(candidate.translate(str.maketrans('-_', '+/')) + '=' * (-len(candidate) % 4), validate=True)
@@ -407,8 +429,30 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                 child(re.sub(r'\s+', '', text), 'unwrap')
             queue.extendleft(reversed(children))
         except Exception as error:
-            refuse(pointer, line, chain, error)
+            if not guessed or isinstance(error, LimitError):
+                refuse(pointer, line, chain, error)
     return result
+
+
+def compressed_members(blob, label, max_bytes):
+    """Read all members, refusing truncation, trailing bytes and oversized output."""
+    values = []
+    total = 0
+    while blob:
+        if label in ('gzip', 'zlib'):
+            decoder = zlib.decompressobj(31 if label == 'gzip' else 15)
+            value = decoder.decompress(blob, max_bytes - total + 1)
+        else:
+            decoder = bz2.BZ2Decompressor() if label == 'bzip2' else lzma.LZMADecompressor()
+            value = decoder.decompress(blob, max_length=max_bytes - total + 1)
+        total += len(value)
+        if total > max_bytes:
+            raise LimitError()
+        if not decoder.eof:
+            raise ValueError('incomplete member')
+        values.append(value)
+        blob = decoder.unused_data
+    return values
 
 
 def self_test():
@@ -451,7 +495,7 @@ def self_test():
     forms += [name.replace('v', '\x1b]8;;https://example.invalid\x07v\x1b]8;;\x07').encode(),
               name.replace('v', '<b title=">">v</b>').encode()]
     for codec in ('utf-16-le', 'utf-16-be'):
-        if not scan('Ζξηπ'.encode(codec), ['Ζξηπ'])['hits']:
+        if not scan(('Ζξηπ' * 4).encode(codec), ['Ζξηπ'])['hits']:
             raise AssertionError('private forms self-test failed')
     for form in forms:
         if not scan(form, [name])['hits']:

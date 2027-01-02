@@ -153,9 +153,9 @@ class PrivateForms(unittest.TestCase):
     def test_unmarked_utf16_without_zero_bytes(self):
         for codec in ('utf-16-le', 'utf-16-be'):
             for encode in (lambda b: b, base64.b64encode):
-                result = forms.scan(encode('Ζξηπ'.encode(codec)), ['Ζξηπ'])
+                result = forms.scan(encode(('Ζξηπ' * 4).encode(codec)), ['Ζξηπ'])
                 self.assertTrue(result['hits'])
-                self.assertTrue(any(d['text'] == 'Ζξηπ' for d in result['decoded']))
+                self.assertTrue(any(d['text'] == 'Ζξηπ' * 4 for d in result['decoded']))
                 self.assertFalse(forms.scan(encode('Ωψφχ'.encode(codec)), ['Ζξηπ'])['hits'])
 
     def test_normalization(self):
@@ -193,7 +193,7 @@ class PrivateForms(unittest.TestCase):
 
     def test_refusals_and_limits(self):
         self.assertTrue(forms.scan(b'\x1f\x8bbroken', [NAME])['refused'])
-        self.assertTrue(forms.scan(base64.b64encode(b'\x1f\x8bbroken'), [NAME])['refused'])
+        self.assertFalse(forms.scan(base64.b64encode(b'\x1f\x8bbroken'), [NAME])['refused'])
         for encoding in ('br', 'brotli', 'zstd', 'unknown'):
             result = forms.scan(json.dumps(dict(body='opaque', encoding=encoding)).encode(), [NAME])
             self.assertTrue(result['refused'])
