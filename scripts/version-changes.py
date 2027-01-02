@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Report specification changes using committed git objects only."""
+"""Report specification changes using committed git objects only.
+
+For each rule, a head row must differ from every base row naming that rule:
+its Cases or Seeded mistake cell must differ with non-reason evidence,
+or its What/Why text and a none: reason must both be new. Header changes
+and prose alone are not evidence.
+Rows at a newly introduced specification path have no base rows.
+"""
 import argparse
 import json
 import re
@@ -15,15 +22,34 @@ OLD_FOLDERS = {
     'steering': 'steering-collection-1.2',
 }
 LIMITS = ('This report compares numbered rule blocks, case ids and expected '
-          'results, changed case inputs, recording file bytes, and removed or '
-          'newly waived mistakes. '
+          'results, changed case inputs, recording file bytes and modes, shared '
+          'inputs, and removed or newly waived mistakes. '
           'It does not judge correctness, run cases or mistakes, compare engine '
-          'code, or cover unnumbered prose, schemas, added cases, added recordings '
+          'code, or cover unnumbered prose, schemas, added cases, new recording sets '
           'and other mistake edits. Whitespace and line wrapping in rule text '
           'are ignored; wording changes are retained. Only committed objects '
           'are read, never working-tree contents.')
 RULE = re.compile(r'^\s*[-*]\s+\*\*([A-Z]+[0-9]+[a-z]*)[.:]')
 RANGE = re.compile(r'([A-Z]+)([0-9]+)([a-z]*)\s*(?:to|through|[-–—])\s*([A-Z]+)?([0-9]+)([a-z]*)')
+
+
+class Number:
+    """A JSON number's original spelling, distinct from a JSON string."""
+
+    def __init__(self, token):
+        self.token = token
+
+
+def canonical(value):
+    """Canonical JSON, sorting object keys while preserving number tokens."""
+    if isinstance(value, Number):
+        return value.token
+    if isinstance(value, dict):
+        return '{' + ','.join(json.dumps(k) + ':' + canonical(v)
+                              for k, v in sorted(value.items())) + '}'
+    if isinstance(value, (list, tuple)):
+        return '[' + ','.join(canonical(v) for v in value) + ']'
+    return json.dumps(value, ensure_ascii=True, separators=(',', ':'))
 
 
 class CannotCompare(Exception):
@@ -86,7 +112,7 @@ class Tree:
 
     def document(self, path):
         try:
-            return json.loads(self.text(path))
+            return json.loads(self.text(path), parse_int=Number, parse_float=Number)
         except ValueError as exc:
             raise CannotCompare(f'{self.commit}:{path}: invalid JSON') from exc
 
@@ -103,7 +129,7 @@ def rule_texts(tree, prefix):
     for path in sorted(tree.files):
         if not path.startswith(prefix) or '/' in path[len(prefix):] or not path.endswith('.md'):
             continue
-        if path.rsplit('/', 1)[1] in ('CHANGES.md', 'CASES.md', 'README.md'):
+        if path.rsplit('/', 1)[1] in ('CHANGES.md', 'CASES.md'):
             continue
         current, lines = None, []
         def save():
@@ -169,7 +195,8 @@ def cases(tree, prefix):
                 extra[filename] = tree.document(path)
             else:
                 inputs[filename] = entry
-        result[ident] = ((expectations(value), extra), (case_inputs(value), inputs))
+        result[ident] = (canonical((expectations(value), extra)),
+                         canonical((case_inputs(value), inputs)))
     return result
 
 
@@ -218,7 +245,8 @@ def change_rows(text):
         if all(re.fullmatch(r'[-: ]+', cell) for cell in cells):
             continue
         if 'rule' in [cell.lower() for cell in cells]:
-            headers = [cell.lower() for cell in cells]
+            headers = ['what' if cell.lower().startswith('what') else cell.lower()
+                       for cell in cells]
         elif headers:
             rows.append(dict(zip(headers, cells + [''] * max(0, len(headers) - len(cells)))))
     return rows
@@ -228,23 +256,46 @@ def reason(cell):
     return bool(re.search(r'\bnone:\s*\S', cell, re.I))
 
 
+def fresh_row(row, previous):
+    evidence = ('cases', 'seeded mistake')
+    text = ('what', 'why')
+    for old in previous:
+        new_text = any(row.get(k, '') and row.get(k, '') != old.get(k, '') for k in text)
+        new_reason = any(reason(row.get(k, '')) and row.get(k, '') != old.get(k, '')
+                         for k in evidence)
+        # A reason-only edit also needs new explanatory text.
+        changed_ids = any(row.get(k, '') != old.get(k, '') and
+                          not reason(row.get(k, '')) for k in evidence)
+        if not (changed_ids or new_text and new_reason):
+            return False
+    return True
+
+
 def compare(base, head):
     specs, errors = {}, []
     old_waivers, new_waivers = waivers(base), waivers(head)
+    all_mistakes = {}
+    for spec in OLD_FOLDERS:
+        all_mistakes.update(mistakes(head, head.folder(spec)))
     for name in OLD_FOLDERS:
         old, new = base.folder(name), head.folder(name)
         change_path = new + 'CHANGES.md'
         old_rows = change_rows(base.text(change_path)) if change_path in base.paths else []
-        rows = [row for row in change_rows(head.text(change_path)) if row not in old_rows]
+        rows = change_rows(head.text(change_path))
         before, after = rule_texts(base, old), rule_texts(head, new)
         changed = sorted(k for k in before.keys() & after.keys() if before[k] != after[k])
         added, removed = sorted(after.keys() - before.keys()), sorted(before.keys() - after.keys())
         old_cases, new_cases = cases(base, old), cases(head, new)
         old_mistakes, new_mistakes = mistakes(base, old), mistakes(head, new)
         def recordings(tree, folder):
-            return {p[len(folder):]: entry[1] for p, entry in tree.files.items()
+            return {p[len(folder):]: entry for p, entry in tree.files.items()
                     if p.startswith(folder + 'recordings/')}
         old_records, new_records = recordings(base, old), recordings(head, new)
+        old_sets = {p.split('/')[1] for p in old_records if len(p.split('/')) > 2}
+        def shared(tree, folder):
+            return {p[len(folder):]: entry for p, entry in tree.files.items()
+                    if p.startswith((folder + 'subjects/', folder + 'captures/'))}
+        old_shared, new_shared = shared(base, old), shared(head, new)
         specs[name] = {
             'rules_changed': changed, 'rules_added': added, 'rules_removed': removed,
             'cases_removed': sorted(old_cases.keys() - new_cases.keys()),
@@ -252,14 +303,21 @@ def compare(base, head):
                                            if old_cases[k][0] != new_cases[k][0]),
             'inputs_changed': sorted(k for k in old_cases.keys() & new_cases.keys()
                                      if old_cases[k][1] != new_cases[k][1]),
-            'recordings_changed': sorted(k for k in old_records.keys() & new_records.keys()
-                                        if old_records[k] != new_records[k]),
+            'recordings_changed': sorted(
+                [k for k in old_records.keys() & new_records.keys()
+                 if old_records[k] != new_records[k]] +
+                [k for k in new_records.keys() - old_records.keys()
+                 if len(k.split('/')) > 2 and k.split('/')[1] in old_sets]),
+            'shared_inputs_changed': sorted(k for k in old_shared.keys() | new_shared.keys()
+                                            if old_shared.get(k) != new_shared.get(k)),
             'recordings_removed': sorted(old_records.keys() - new_records.keys()),
             'mistakes_removed': sorted(old_mistakes.keys() - new_mistakes.keys()),
             'mistakes_waived': sorted(new_mistakes.keys() & (new_waivers.keys() - old_waivers.keys())),
         }
         for rule in sorted(changed + added + removed):
-            matching = [row for row in rows if row_has_rule(row.get('rule', ''), rule)]
+            previous = [row for row in old_rows if row_has_rule(row.get('rule', ''), rule)]
+            matching = [row for row in rows if row_has_rule(row.get('rule', ''), rule)
+                        and fresh_row(row, previous)]
             if not matching:
                 errors.append(f'{name} {rule}: missing CHANGES.md row')
                 continue
@@ -269,7 +327,8 @@ def compare(base, head):
                 case, mistake = row.get('cases', ''), row.get('seeded mistake', '')
                 return bool((case and not re.match(r'^none\b', case, re.I) or reason(case)) and
                             (reason(mistake) or any(re.search(r'(?<![\w-])' + re.escape(ident) + r'(?![\w-])', mistake)
-                                                   for ident in new_mistakes)))
+                                                   for ident, value in all_mistakes.items()
+                                                   if rule in value.get('rules', []))))
             if not any(sufficient(row) for row in matching):
                 errors.append(f'{name} {rule}: CHANGES.md row needs a case or none: reason, '
                               'and a mistake id or none: reason')
