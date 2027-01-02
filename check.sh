@@ -293,6 +293,11 @@ PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-twins.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py
 }
 
+check_version_changes() {
+step version-changes 'report changes since the last approved rules'
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/version-changes.py
+}
+
 check_recording_tests() {
 step recording-tests 'test synthetic recording generator and checker'
 PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B scripts/test_invalid_examples.py
@@ -439,6 +444,7 @@ run_step collection-draft check_collection_draft
 run_step live-coverage check_live_coverage
 run_step approved-tests check_approved_tests
 run_step collection-gate-tests check_collection_gate_tests
+run_step version-changes check_version_changes
 run_step recording-tests check_recording_tests
 run_step steering-captures check_steering_captures
 run_step steering-oracle check_steering_oracle

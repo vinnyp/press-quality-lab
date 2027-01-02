@@ -15,7 +15,8 @@ OLD_FOLDERS = {
     'steering': 'steering-collection-1.2',
 }
 LIMITS = ('This report compares numbered rule blocks, case ids and expected '
-          'results, recording file bytes, and removed or newly waived mistakes. '
+          'results, changed case inputs, recording file bytes, and removed or '
+          'newly waived mistakes. '
           'It does not judge correctness, run cases or mistakes, compare engine '
           'code, or cover unnumbered prose, schemas, added cases, added recordings '
           'and other mistake edits. Whitespace and line wrapping in rule text '
@@ -122,33 +123,53 @@ def rule_texts(tree, prefix):
 
 
 def expectations(value):
-    """Retain expectation positions, including those in multi-step cases."""
-    if isinstance(value, dict):
-        result = {}
-        for key, item in value.items():
-            selected = item if key in ('expect', 'expected', 'claims') else expectations(item)
-            if selected is not None:
-                result[key] = selected
-        return result or None
-    if isinstance(value, list):
-        result = [expectations(v) for v in value]
-        return result if any(v is not None for v in result) else None
-    return None
+    """Read the result positions used by the three case runners.
+
+    Judge and conformance use expect; conformance also uses live_expect.
+    Steering uses each step's expect and the independent literal claims.
+    Input objects may themselves contain an expected member: it is input.
+    """
+    result = {key: value[key] for key in ('expect', 'live_expect', 'claims') if key in value}
+    if 'steps' in value:
+        result['steps'] = [expectations(step) for step in value['steps']]
+    return result
+
+
+def case_inputs(value):
+    result = {key: item for key, item in value.items()
+              if key not in ('expect', 'live_expect', 'claims', 'steps')}
+    if 'steps' in value:
+        result['steps'] = [case_inputs(step) for step in value['steps']]
+    return result
 
 
 def cases(tree, prefix):
-    result = {}
-    for path in sorted(tree.files):
-        if path.startswith(prefix + 'cases/') and path.endswith('/case.json'):
-            value = tree.document(path)
-            ident = value['id']
-            if ident in result:
-                raise CannotCompare(f'{tree.commit}: duplicate case id {ident}')
-            folder = path[:-len('case.json')]
-            extra = {p[len(folder):]: tree.document(p) for p in tree.files
-                     if p.startswith(folder) and
-                     (p.endswith('/expected.json') or p.endswith('.expected.json'))}
-            result[ident] = (expectations(value), extra)
+    result, folders = {}, {}
+    # Index once: walking the complete tree for each case makes large kits slow.
+    for path, entry in tree.files.items():
+        if path.startswith(prefix + 'cases/'):
+            relative = path[len(prefix + 'cases/'):]
+            folder, separator, filename = relative.partition('/')
+            if separator:
+                folders.setdefault(folder, {})[filename] = (path, entry)
+    for files in folders.values():
+        if 'case.json' not in files:
+            continue
+        path, _ = files['case.json']
+        value = tree.document(path)
+        ident = value['id']
+        if ident in result:
+            raise CannotCompare(f'{tree.commit}: duplicate case id {ident}')
+        extra, inputs = {}, {}
+        for filename, (path, entry) in files.items():
+            if filename == 'case.json':
+                continue
+            if (filename == 'expected.json' or filename.endswith('/expected.json') or
+                    filename.endswith('.expected.json')):
+                extra[filename] = tree.document(path)
+            else:
+                inputs[filename] = entry
+        result[ident] = ((expectations(value), extra), (case_inputs(value), inputs))
     return result
 
 
@@ -212,7 +233,9 @@ def compare(base, head):
     old_waivers, new_waivers = waivers(base), waivers(head)
     for name in OLD_FOLDERS:
         old, new = base.folder(name), head.folder(name)
-        rows = change_rows(head.text(new + 'CHANGES.md'))
+        change_path = new + 'CHANGES.md'
+        old_rows = change_rows(base.text(change_path)) if change_path in base.paths else []
+        rows = [row for row in change_rows(head.text(change_path)) if row not in old_rows]
         before, after = rule_texts(base, old), rule_texts(head, new)
         changed = sorted(k for k in before.keys() & after.keys() if before[k] != after[k])
         added, removed = sorted(after.keys() - before.keys()), sorted(before.keys() - after.keys())
@@ -226,7 +249,9 @@ def compare(base, head):
             'rules_changed': changed, 'rules_added': added, 'rules_removed': removed,
             'cases_removed': sorted(old_cases.keys() - new_cases.keys()),
             'expectations_changed': sorted(k for k in old_cases.keys() & new_cases.keys()
-                                           if old_cases[k] != new_cases[k]),
+                                           if old_cases[k][0] != new_cases[k][0]),
+            'inputs_changed': sorted(k for k in old_cases.keys() & new_cases.keys()
+                                     if old_cases[k][1] != new_cases[k][1]),
             'recordings_changed': sorted(k for k in old_records.keys() & new_records.keys()
                                         if old_records[k] != new_records[k]),
             'recordings_removed': sorted(old_records.keys() - new_records.keys()),
@@ -257,7 +282,12 @@ def report(revision='HEAD', base_ref=None):
         raise CannotCompare('shallow checkout: fetch full history with git fetch --unshallow origin and tags with git fetch origin --tags')
     head = Tree(revision)
     if base_ref is None:
-        entries = head.document('docs/specs/approved.json')['approved']
+        approved = head.document('docs/specs/approved.json')
+        if (not isinstance(approved, dict) or not isinstance(approved.get('approved'), list) or
+                any(not isinstance(entry, dict) or not isinstance(entry.get('name'), str) or
+                    not entry['name'].strip() for entry in approved['approved'])):
+            raise CannotCompare('docs/specs/approved.json: expected an approved list of named sets')
+        entries = approved['approved']
         base_ref = 'refs/tags/' + entries[-1]['name'] if entries else PRE_PR2
     return compare(Tree(base_ref), head)
 

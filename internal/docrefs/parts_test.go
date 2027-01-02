@@ -131,7 +131,7 @@ func TestCheckParts(t *testing.T) {
 		t.Fatalf("check parts: script %v, workflow %v", declared, workflowParts)
 	}
 	all := listedSteps(t, "check.sh", "CHECK_PART", "all", false)
-	want := strings.Fields("gate build uv-deps current-judge-controls judge-cases current-judge-kit current-conformance-kit current-steering-kit collection-state conformance-kit conformance-schemas conformance-controls conformance-cases steering-kit steering-schemas steering-controls steering-cases collection-draft live-coverage approved-tests collection-gate-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests engine-baselines corpus-schema-controls corpus-records export history mistakes rule-growth")
+	want := strings.Fields("gate build uv-deps current-judge-controls judge-cases current-judge-kit current-conformance-kit current-steering-kit collection-state conformance-kit conformance-schemas conformance-controls conformance-cases steering-kit steering-schemas steering-controls steering-cases collection-draft live-coverage approved-tests collection-gate-tests version-changes recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests engine-baselines corpus-schema-controls corpus-records export history mistakes rule-growth")
 	if !reflect.DeepEqual(all, want) {
 		t.Fatalf("check inventory: got %v, want %v", all, want)
 	}
@@ -153,7 +153,7 @@ func TestCheckParts(t *testing.T) {
 		t.Fatalf("check partition: got %v, want %v", union, all)
 	}
 	first := strings.Fields("build uv-deps current-judge-controls judge-cases current-judge-kit current-conformance-kit current-steering-kit collection-state conformance-kit conformance-schemas conformance-controls conformance-cases approved-tests")
-	second := strings.Fields("build uv-deps collection-state collection-draft live-coverage collection-gate-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests engine-baselines corpus-schema-controls export history mistakes rule-growth")
+	second := strings.Fields("build uv-deps collection-state collection-draft live-coverage collection-gate-tests version-changes recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests engine-baselines corpus-schema-controls export history mistakes rule-growth")
 	seen := map[string]int{}
 	for i, part := range []string{"kits-1", "kits-2", "kits-3"} {
 		steps := listedSteps(t, "check.sh", "CHECK_PART", part, true)
@@ -535,6 +535,7 @@ func corpusCommandProblems(t *testing.T, text string) []string {
 	var problems []string
 	for _, row := range []struct{ function, step, want string }{
 		{"check_collection_gate_tests", "collection-gate-tests", "-I -B scripts/test_collection_gate.py\n-I -B scripts/test_check_history.py\n-I -B scripts/test_version_changes.py\n-I -B scripts/test_check_case_twins.py\n-I -B scripts/test_check_case_ids.py\n-I -B scripts/check-case-twins.py\n-I -B scripts/check-case-ids.py\n"},
+		{"check_version_changes", "version-changes", "-I -B scripts/version-changes.py\n"},
 		{"check_history", "history", "-I -B scripts/check-history.py\n"},
 	} {
 		line := "run_step " + row.step + " " + row.function
@@ -593,6 +594,8 @@ func TestCheckCorpusCommandControls(t *testing.T) {
 		{"PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py", "unexpected calls in check_collection_gate_tests"},
 		{"PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-history.py", "unexpected calls in check_history"},
 		{"run_step collection-gate-tests check_collection_gate_tests", "missing or duplicate run_step collection-gate-tests check_collection_gate_tests"},
+		{"PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/version-changes.py", "unexpected calls in check_version_changes"},
+		{"run_step version-changes check_version_changes", "missing or duplicate run_step version-changes check_version_changes"},
 		{"run_step history check_history", "missing or duplicate run_step history check_history"},
 	} {
 		line := row.line
@@ -622,5 +625,59 @@ func TestCheckMistakesCommand(t *testing.T) {
 	}
 	if count != 1 {
 		t.Fatalf("want exactly one %q; got %d", want, count)
+	}
+}
+
+// A report that cannot compare (2) blocks the check just like missing evidence
+// for a changed rule (1). Execute the function with each actual process status.
+func versionChangesExitProblems(t *testing.T, text string) []string {
+	t.Helper()
+	block := regexp.MustCompile(`(?ms)^check_version_changes\(\) \{\n.*?^}\n`).FindString(text)
+	if block == "" {
+		return []string{"missing version changes function"}
+	}
+	var problems []string
+	for _, status := range []int{0, 1, 2} {
+		script := fmt.Sprintf("step() { :; }; python3() { return %d; };\n", status) + block + "\ncheck_version_changes\nprintf reached\n"
+		cmd := exec.Command("bash", "-euc", script)
+		out, err := cmd.CombinedOutput()
+		got := 0
+		if err != nil {
+			exit, ok := err.(*exec.ExitError)
+			if !ok {
+				t.Fatal(err)
+			}
+			got = exit.ExitCode()
+		}
+		wantOutput := ""
+		if status == 0 {
+			wantOutput = "reached"
+		}
+		if got != status || string(out) != wantOutput {
+			problems = append(problems, fmt.Sprintf("report exit %d: got %d %q", status, got, out))
+		}
+	}
+	return problems
+}
+
+func TestCheckVersionChangesExit(t *testing.T) {
+	data, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if problems := versionChangesExitProblems(t, text); len(problems) != 0 {
+		t.Fatal(problems)
+	}
+	line := "PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/version-changes.py"
+	for _, status := range []int{1, 2} {
+		t.Run(fmt.Sprintf("ignored_exit_%d", status), func(t *testing.T) {
+			replacement := fmt.Sprintf(`%s || { code=$?; if [[ "$code" == %d ]]; then :; else return "$code"; fi; }`, line, status)
+			mutant := strings.Replace(text, line+"\n", replacement+"\n", 1)
+			want := []string{fmt.Sprintf("report exit %d: got 0 %q", status, "reached")}
+			if got := versionChangesExitProblems(t, mutant); !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %v; want %v", got, want)
+			}
+		})
 	}
 }

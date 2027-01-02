@@ -25,7 +25,10 @@ class VersionChangesTest(unittest.TestCase):
         for name in changes.OLD_FOLDERS:
             self.write(f'docs/specs/{name}/rules.md', '- **X1.** Keep the rule.\n\n- **X2.** Another rule.\n')
             self.write(f'docs/specs/{name}/CHANGES.md', '| Rule | What | Why | Cases | Seeded mistake |\n|---|---|---|---|---|\n')
-            self.write(f'docs/specs/{name}/cases/case-one/case.json', {'id': 'case-one', 'steps': [{'expect': {'exit': 0}}]})
+            case = {'id': 'case-one'}
+            case.update({'steps': [{'expect': {'exit': 0}}]} if name == 'steering'
+                        else {'expect': {'exit': 0}})
+            self.write(f'docs/specs/{name}/cases/case-one/case.json', case)
             self.write(f'docs/specs/{name}/mistakes/synthetic-mistake.json', {'id': 'synthetic-mistake', 'status': 'runnable'})
             self.write(f'docs/specs/{name}/recordings/one.json', {'synthetic': True})
         self.base = self.seal()
@@ -281,6 +284,190 @@ class VersionChangesTest(unittest.TestCase):
         self.assertEqual(self.run_report(code=1)['errors'], [
             'judge X1: CHANGES.md row needs a case or none: reason, and a mistake id or none: reason'])
 
+    def test_live_expect_only(self):
+        self.write('docs/specs/conformance/cases/case-one/case.json',
+                   {'id': 'case-one', 'expect': {'exit_code': 0}, 'live_expect': {'calls': 1}})
+        self.base = self.seal()
+        self.write('docs/specs/conformance/cases/case-one/case.json',
+                   {'id': 'case-one', 'expect': {'exit_code': 0}, 'live_expect': {'calls': 2}})
+        self.seal()
+        self.assert_categories('conformance', {'expectations_changed': ['case-one']})
+
+    def test_claims_only(self):
+        path = 'docs/specs/steering/cases/case-one/case.json'
+        value = {'id': 'case-one', 'steps': [{'expect': {'exit': 0}}],
+                 'claims': [{'step': 1, 'path': 'exit', 'value': 0}]}
+        self.write(path, value)
+        self.base = self.seal()
+        value['claims'][0]['value'] = 1
+        self.write(path, value)
+        self.seal()
+        self.assert_categories('steering', {'expectations_changed': ['case-one']})
+
+    def assert_categories(self, name, expected, code=0):
+        empty = {category: [] for category in CATEGORIES}
+        all_specs = {spec: dict(empty) for spec in changes.OLD_FOLDERS}
+        all_specs[name].update(expected)
+        result = self.run_report(code=code)
+        self.assertEqual(result['specifications'], all_specs)
+        self.assertEqual(result['errors'], [])
+
+    def test_plain_output_and_exit(self):
+        self.change_rule()
+        self.write('docs/specs/judge/cases/case-one/input.json', {'changed': True})
+        self.seal()
+        proc = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), '--base', self.base],
+                              cwd=self.root, text=True, capture_output=True)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertEqual(proc.stderr, '')
+        self.assertEqual(proc.stdout.splitlines(), [
+            f"Comparing {self.base} to {self.git('rev-parse', 'HEAD')}",
+            'judge:', '  rules changed: X1', '  inputs changed: case-one',
+            'conformance:', '  No changes in the reported categories.',
+            'steering:', '  No changes in the reported categories.',
+            'ERROR: judge X1: missing CHANGES.md row', changes.LIMITS])
+
+    def test_later_approved_set(self):
+        self.git('tag', 'rules-1', self.base)
+        self.change_rule()
+        self.row()
+        later = self.seal()
+        self.git('tag', 'rules-2', later)
+        self.write('docs/specs/approved.json',
+                   {'approved': [{'name': 'rules-1'}, {'name': 'rules-2'}]})
+        self.seal()
+        result = self.run_report(base=False)
+        self.assertEqual(result['base'], later)
+        self.assertEqual(result['errors'], [])
+        self.assertFalse(any(any(spec.values()) for spec in result['specifications'].values()))
+
+    def test_suffixed_rules(self):
+        self.write('docs/specs/judge/rules.md', '- **D7a.** Old.\n- **E9b.** Old.\n')
+        self.base = self.seal()
+        self.write('docs/specs/judge/rules.md', '- **D7a.** New.\n- **E9b.** New.\n')
+        self.row(rule='D7a, E9b')
+        self.seal()
+        self.assert_categories('judge', {'rules_changed': ['D7a', 'E9b']})
+
+    def test_duplicate_case_ids(self):
+        self.write('docs/specs/judge/cases/duplicate/case.json', {'id': 'case-one'})
+        self.seal()
+        self.assertIn('duplicate case id case-one', self.run_report(code=2)['error'])
+
+    def test_duplicate_mistake_ids(self):
+        self.write('docs/specs/steering/mistakes/duplicate.json', {'id': 'synthetic-mistake'})
+        self.seal()
+        self.assertIn('duplicate mistake id synthetic-mistake', self.run_report(code=2)['error'])
+
+    def test_missing_base_folder(self):
+        shutil.rmtree(self.root / 'docs/specs/conformance')
+        missing = self.seal()
+        self.assertIn('missing conformance specification',
+                      self.run_report('--base', missing, self.base, code=2)['error'])
+
+    def test_unreadable_blob(self):
+        path = self.root / 'docs/specs/judge/cases/case-one/case.json'
+        path.unlink()
+        path.symlink_to('{"id":"case-one","expect":{"exit":0}}')
+        self.seal()
+        self.assertIn('missing or unreadable file', self.run_report(code=2)['error'])
+
+    def test_malformed_approved(self):
+        for value in ('{', [], {}, {'approved': {}}, {'approved': [None]},
+                      {'approved': [{'name': ''}]}):
+            with self.subTest(value=value):
+                self.write('docs/specs/approved.json', value)
+                self.seal()
+                self.assertIn('approved.json', self.run_report(base=False, code=2)['error'])
+
+    def test_unknown_mistake_words(self):
+        self.change_rule()
+        self.row(mistake='a mistake will be written later')
+        self.seal()
+        self.assertEqual(self.run_report(code=1)['errors'], [
+            'judge X1: CHANGES.md row needs a case or none: reason, and a mistake id or none: reason'])
+
+    def test_none_without_case_reason(self):
+        self.change_rule()
+        self.row(cases='none')
+        self.seal()
+        self.assertEqual(self.run_report(code=1)['errors'], [
+            'judge X1: CHANGES.md row needs a case or none: reason, and a mistake id or none: reason'])
+
+    def test_stale_row(self):
+        self.row()
+        self.base = self.seal()
+        self.change_rule()
+        self.seal()
+        self.assertEqual(self.run_report(code=1)['errors'], ['judge X1: missing CHANGES.md row'])
+
+    def test_stale_row_beside_unrelated_row(self):
+        self.row()
+        self.base = self.seal()
+        self.change_rule()
+        path = self.root / 'docs/specs/judge/CHANGES.md'
+        path.write_text(path.read_text() + '| X2 | changed | reason | case-one | synthetic-mistake |\n')
+        self.seal()
+        self.assertEqual(self.run_report(code=1)['errors'], ['judge X1: missing CHANGES.md row'])
+
+    def test_stale_row_beside_new_row(self):
+        self.row()
+        self.base = self.seal()
+        self.change_rule()
+        path = self.root / 'docs/specs/judge/CHANGES.md'
+        path.write_text(path.read_text() + '| X1 | changed again | reason | none | unknown |\n')
+        self.seal()
+        self.assertEqual(self.run_report(code=1)['errors'], [
+            'judge X1: CHANGES.md row needs a case or none: reason, and a mistake id or none: reason'])
+
+    def test_changed_row_cells(self):
+        self.row()
+        self.base = self.seal()
+        self.change_rule()
+        self.row(cases='case-one, case-two')
+        self.seal()
+        self.assertEqual(self.run_report()['errors'], [])
+
+    def test_missing_base_change_list(self):
+        (self.root / 'docs/specs/judge/CHANGES.md').unlink()
+        self.base = self.seal()
+        self.change_rule()
+        self.row()
+        self.seal()
+        self.assertEqual(self.run_report()['errors'], [])
+
+    def test_row_at_old_path_is_new(self):
+        self.row()
+        (self.root / 'docs/specs/judge').rename(self.root / 'docs/specs/judge-1.0')
+        self.base = self.seal()
+        (self.root / 'docs/specs/judge-1.0').rename(self.root / 'docs/specs/judge')
+        self.change_rule()
+        self.seal()
+        self.assertEqual(self.run_report()['errors'], [])
+
+    def test_case_input_files(self):
+        for action in ('add', 'change', 'remove'):
+            with self.subTest(action=action):
+                path = self.root / 'docs/specs/judge/cases/case-one/input.json'
+                if action == 'change':
+                    self.base = self.git('rev-parse', 'HEAD')
+                    path.write_bytes(b'not JSON: input bytes are compared without parsing')
+                elif action == 'remove':
+                    self.base = self.git('rev-parse', 'HEAD')
+                    path.unlink()
+                else:
+                    path.write_bytes(b'original input')
+                self.seal()
+                self.assert_categories('judge', {'inputs_changed': ['case-one']})
+
+    def test_expected_in_input_is_input(self):
+        path = 'docs/specs/steering/cases/case-one/case.json'
+        self.write(path, {'id': 'case-one', 'steps': [{'edits': [{'expected': 1}], 'expect': {}}]})
+        self.base = self.seal()
+        self.write(path, {'id': 'case-one', 'steps': [{'edits': [{'expected': 2}], 'expect': {}}]})
+        self.seal()
+        self.assert_categories('steering', {'inputs_changed': ['case-one']})
+
     def test_first_approval_fallback(self):
         self.write('unrelated', 'later commit')
         self.seal()
@@ -300,6 +487,62 @@ class VersionChangesTest(unittest.TestCase):
         self.seal()
         report = self.run_report()
         self.assertFalse(any(any(s.values()) for s in report['specifications'].values()))
+
+
+CATEGORIES = ('rules_changed', 'rules_added', 'rules_removed', 'cases_removed',
+              'expectations_changed', 'inputs_changed', 'recordings_changed',
+              'recordings_removed', 'mistakes_removed', 'mistakes_waived')
+
+
+def category_test(name, category):
+    """An independent control for each specification and report category."""
+    def test(self):
+        prefix = f'docs/specs/{name}/'
+        expected = ['case-one']
+        if category.startswith('rules_'):
+            if category == 'rules_changed':
+                text, expected = '- **X1.** Changed.\n- **X2.** Another rule.\n', ['X1']
+            elif category == 'rules_added':
+                text, expected = '- **X1.** Keep the rule.\n- **X2.** Another rule.\n- **X3.** Added.\n', ['X3']
+            else:
+                text, expected = '- **X2.** Another rule.\n', ['X1']
+            self.write(prefix + 'rules.md', text)
+            self.write(prefix + 'CHANGES.md',
+                       '| Rule | Cases | Seeded mistake |\n|---|---|---|\n'
+                       f'| {expected[0]} | case-one | synthetic-mistake |\n')
+        elif category == 'cases_removed':
+            (self.root / (prefix + 'cases/case-one/case.json')).unlink()
+        elif category == 'expectations_changed':
+            case = {'id': 'case-one'}
+            case.update({'steps': [{'expect': {'exit': 1}}]} if name == 'steering'
+                        else {'expect': {'exit': 1}})
+            self.write(prefix + 'cases/case-one/case.json', case)
+        elif category == 'inputs_changed':
+            self.write(prefix + 'cases/case-one/input.json', {'input': 'changed'})
+        elif category == 'recordings_changed':
+            self.write(prefix + 'recordings/one.json', {'synthetic': False})
+            expected = ['recordings/one.json']
+        elif category == 'recordings_removed':
+            (self.root / (prefix + 'recordings/one.json')).unlink()
+            expected = ['recordings/one.json']
+        elif category == 'mistakes_removed':
+            (self.root / (prefix + 'mistakes/synthetic-mistake.json')).unlink()
+            expected = ['synthetic-mistake']
+        else:
+            # Waivers are global ids, so give this spec a distinct id first.
+            self.write(prefix + 'mistakes/synthetic-mistake.json', {'id': 'unique-mistake'})
+            self.base = self.seal()
+            self.write('docs/specs/waived-mistakes.json', {'unique-mistake': 'owner reason'})
+            expected = ['unique-mistake']
+        self.seal()
+        self.assert_categories(name, {category: expected})
+    return test
+
+
+for specification in changes.OLD_FOLDERS:
+    for report_category in CATEGORIES:
+        setattr(VersionChangesTest, f'test_category_{specification}_{report_category}',
+                category_test(specification, report_category))
 
 
 if __name__ == '__main__':
