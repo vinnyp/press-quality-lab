@@ -186,7 +186,7 @@ At e39c5726: 101 mistakes, all runnable. Every one was caught, on two machines. 
 
 ## Build reviews (2027-01-01 and 2027-01-02)
 
-Scope: the runner, the mistakes, the change report, the guide and the change lists. The publishing script has its own record. None of the reviewers wrote the change.
+Scope: the runner, the mistakes, the change report, the guide and the change lists. The publishing script has its own record and its own pull request. None of the reviewers wrote the change.
 
 | Review | Result | What became of it |
 |---|---|---|
