@@ -32,7 +32,7 @@ else
  printf '%s\n%s\n%s\n' "$UV_PYTHON_INSTALL_DIR" "${UV_PYTHON-unset}" "$HOME"
 fi
 `)
-			original := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + filepath.Join(root, "caller"), "GOENV=off", "UV_CACHE_DIR=" + filepath.Join(root, "cache"), "UNTRUSTED_MARKER=fixture"}
+			original := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + testHome(t, filepath.Join(root, "caller")), "GOENV=off", "UV_CACHE_DIR=" + filepath.Join(root, "cache"), "UNTRUSTED_MARKER=fixture"}
 			wantDir := filepath.Join(root, "caller/managed-python")
 			wantPython := "unset"
 			if mode == "explicit" {
@@ -84,4 +84,12 @@ func TestJSONSchemaRefusal(t *testing.T) {
 	if err := probeJSONSchema(x, root); err != nil {
 		t.Fatalf("available dependency refused: %v", err)
 	}
+}
+
+func testHome(t *testing.T, home string) string {
+	t.Helper()
+	for _, config := range []string{".config", "Library/Application Support"} {
+		put(t, home, filepath.Join(config, "go/telemetry/mode"), "off")
+	}
+	return home
 }

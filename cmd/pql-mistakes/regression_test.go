@@ -360,7 +360,7 @@ func TestCleanAndFreshHomeBetweenMistakes(t *testing.T) {
 	}
 	setEnvironment(&e.X, "CALLER_HOME", os.Getenv("HOME"))
 	// Also seed inherited settings: each override must occur exactly once.
-	setEnvironment(&e.X, "HOME", filepath.Join(e.Root, "caller-home"))
+	setEnvironment(&e.X, "HOME", testHome(t, filepath.Join(e.Root, "caller-home")))
 	setEnvironment(&e.X, "TMPDIR", filepath.Join(e.Root, "caller-tmp"))
 	setEnvironment(&e.X, "GOMAXPROCS", "999")
 	second := ms[0]

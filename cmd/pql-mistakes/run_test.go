@@ -110,7 +110,7 @@ func TestSub(t *testing.T){t.Run("Exact",func(t *testing.T){if Dead{t.Fatal("dea
 	}
 	x.Env = environmentWith(x.Env, "GOCACHE", strings.TrimSpace(string(cache)))
 	x.Env = environmentWith(x.Env, "GOMODCACHE", strings.TrimSpace(string(moduleCache)))
-	x.Env = environmentWith(x.Env, "HOME", work)
+	x.Env = environmentWith(x.Env, "HOME", testHome(t, work))
 	if out, err := x.git(root, "init", "--quiet"); err != nil {
 		t.Fatalf("init: %s: %v", out, err)
 	}
@@ -713,7 +713,7 @@ func TestOverlappingMatches(t *testing.T) {
 
 func TestCachesBeforeHome(t *testing.T) {
 	root := scratch(t)
-	original := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + filepath.Join(root, "old-home"), "GOENV=off", "GOPATH=" + filepath.Join(root, "custom-gopath"), "GOCACHE=" + filepath.Join(root, "custom-build-cache"), "UV_CACHE_DIR=" + filepath.Join(root, "uv-cache"), "UNTRUSTED_MARKER=fixture"}
+	original := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + testHome(t, filepath.Join(root, "old-home")), "GOENV=off", "GOPATH=" + filepath.Join(root, "custom-gopath"), "GOCACHE=" + filepath.Join(root, "custom-build-cache"), "UV_CACHE_DIR=" + filepath.Join(root, "uv-cache"), "UNTRUSTED_MARKER=fixture"}
 	x, err := executorFromEnvironment(10*time.Second, original)
 	if err != nil {
 		t.Fatal(err)
@@ -781,10 +781,11 @@ func TestCheckCLI(t *testing.T) {
 			t.Setenv("GOCACHE", strings.TrimPrefix(entry, "GOCACHE="))
 		}
 	}
-	t.Setenv("HOME", filepath.Join(e.Root, "control-home"))
+	t.Setenv("HOME", testHome(t, filepath.Join(e.Root, "control-home")))
 	t.Setenv("GOENV", "off")
 	t.Setenv("GOMODCACHE", filepath.Join(e.Root, "module-cache"))
 	t.Setenv("UV_CACHE_DIR", filepath.Join(e.Root, "uv-cache"))
+	t.Setenv("PATH", toolsWithoutUV(t, scratch(t)))
 	for _, row := range []struct {
 		Args []string
 		Code int

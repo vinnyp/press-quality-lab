@@ -73,6 +73,15 @@ func (x executor) withWork(work string, processors int) (executor, error) {
 			return child, err
 		}
 	}
+	for _, config := range []string{".config", "Library/Application Support"} {
+		mode := filepath.Join(work, "home", config, "go/telemetry/mode")
+		if err := os.MkdirAll(filepath.Dir(mode), 0700); err != nil {
+			return child, err
+		}
+		if err := os.WriteFile(mode, []byte("off"), 0600); err != nil {
+			return child, err
+		}
+	}
 	child.Env = environmentWith(child.Env, "HOME", filepath.Join(work, "home"))
 	child.Env = environmentWith(child.Env, "TMPDIR", filepath.Join(work, "tmp"))
 	child.Env = environmentWith(child.Env, "GOMAXPROCS", strconv.Itoa(processors))
@@ -110,32 +119,37 @@ func executorWithContext(ctx context.Context, limit time.Duration, original []st
 	uvCache := value("UV_CACHE_DIR")
 	if uvCache == "" {
 		out, err = probe.command(".", "uv", "cache", "dir")
-		if err != nil {
+		if err != nil && !errors.Is(err, exec.ErrNotFound) {
 			return seed, fmt.Errorf("uv cache: %w", err)
 		}
 		uvCache = strings.TrimSpace(string(out))
 	}
-	uvCache, err = filepath.Abs(uvCache)
-	if err != nil {
-		return seed, err
+	if uvCache != "" {
+		uvCache, err = filepath.Abs(uvCache)
+		if err != nil {
+			return seed, err
+		}
+		seed.Env = append(seed.Env, "UV_CACHE_DIR="+uvCache)
 	}
 	pythonDir := value("UV_PYTHON_INSTALL_DIR")
 	if pythonDir == "" {
 		out, err = probe.command(".", "uv", "python", "dir")
-		if err != nil {
+		if err != nil && !errors.Is(err, exec.ErrNotFound) {
 			return seed, fmt.Errorf("uv Python directory: %w", err)
 		}
 		pythonDir = strings.TrimSpace(string(out))
 	}
-	pythonDir, err = filepath.Abs(pythonDir)
-	if err != nil {
-		return seed, err
+	if pythonDir != "" {
+		pythonDir, err = filepath.Abs(pythonDir)
+		if err != nil {
+			return seed, err
+		}
+		seed.Env = append(seed.Env, "UV_PYTHON_INSTALL_DIR="+pythonDir)
 	}
-	seed.Env = append(seed.Env, "UV_PYTHON_INSTALL_DIR="+pythonDir)
 	if python := value("UV_PYTHON"); python != "" {
 		seed.Env = append(seed.Env, "UV_PYTHON="+python)
 	}
-	seed.Env = append(seed.Env, "GOCACHE="+caches.GOCACHE, "GOMODCACHE="+caches.GOMODCACHE, "UV_CACHE_DIR="+uvCache, "GOPROXY=off", "GOFLAGS=-mod=readonly", "CGO_ENABLED=0", "PYTHONDONTWRITEBYTECODE=1", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0", "LANG=C", "TZ=UTC")
+	seed.Env = append(seed.Env, "GOCACHE="+caches.GOCACHE, "GOMODCACHE="+caches.GOMODCACHE, "GOPROXY=off", "GOFLAGS=-mod=readonly", "CGO_ENABLED=0", "PYTHONDONTWRITEBYTECODE=1", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0", "LANG=C", "TZ=UTC")
 	return seed, nil
 }
 
