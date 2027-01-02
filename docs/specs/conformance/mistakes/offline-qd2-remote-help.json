@@ -17,6 +17,6 @@
     "package": "./internal/collect",
     "name": "TestRemoteDiscoveryHelp"
   },
-  "expect": "help requests: [[]]",
-  "wrong": "[[]]"
+  "expect": "discovered=[[erase]] help requests=[[]]",
+  "wrong": "help requests=[[]]"
 }

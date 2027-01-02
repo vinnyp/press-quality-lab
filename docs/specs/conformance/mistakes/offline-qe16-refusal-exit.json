@@ -17,6 +17,6 @@
     "package": "./cmd/pql",
     "name": "TestOfflineApprovalMissingAndFlag"
   },
-  "expect": "Code:70",
-  "wrong": "70"
+  "expect": "Code:70, Rule:\"QE26\", Cause:\"approval_missing\"",
+  "wrong": "Code:70"
 }

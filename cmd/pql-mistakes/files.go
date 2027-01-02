@@ -143,7 +143,7 @@ func decodeMistake(data []byte, name string, rules map[string]bool) (mistake, er
 		if err := json.Unmarshal(raw, &m.Wrong); err != nil {
 			return m, err
 		}
-		if m.Wrong == "" {
+		if strings.TrimSpace(m.Wrong) == "" {
 			return m, fmt.Errorf("wrong must not be empty")
 		}
 	} else {

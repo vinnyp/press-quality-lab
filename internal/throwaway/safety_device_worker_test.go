@@ -134,6 +134,9 @@ func TestSafetyDeviceCleanup(t *testing.T) {
 				// Check the protected contents before an error assertion can stop
 				// the test: a cleanup error alone does not prove preservation.
 				data, readErr := os.ReadFile(sentinel)
+				if errors.Is(readErr, os.ErrNotExist) {
+					t.Fatal("mounted file deleted")
+				}
 				if readErr != nil || string(data) != "kept" {
 					t.Fatalf("foreign contents %q: %v", data, readErr)
 				}

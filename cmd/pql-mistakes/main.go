@@ -285,7 +285,7 @@ func checkChanges(root string, ms []mistake) error {
 		}
 		lines := strings.Split(string(data), "\n")
 		separator := regexp.MustCompile(`^[\s|:-]+$`)
-		column, tables := -1, 0
+		column, ruleColumn, tables, allTables := -1, -1, 0, 0
 		for i, line := range lines {
 			if !strings.HasPrefix(strings.TrimSpace(line), "|") {
 				if column >= 0 && strings.TrimSpace(line) != "" {
@@ -296,12 +296,19 @@ func checkChanges(root string, ms []mistake) error {
 			}
 			cells := strings.Split(strings.TrimSpace(line), "|")
 			if i+1 < len(lines) && separator.MatchString(lines[i+1]) {
-				column = -1
+				column, ruleColumn = -1, -1
+				allTables++
 				for index, cell := range cells {
+					if strings.TrimSpace(cell) == "Rule" {
+						ruleColumn = index
+					}
 					if strings.TrimSpace(cell) == "Seeded mistake" {
 						column = index
 						tables++
 					}
+				}
+				if column >= 0 && ruleColumn < 0 {
+					return fmt.Errorf("%s CHANGES.md:%d: missing Rule column", spec, i+1)
 				}
 				continue
 			}
@@ -310,6 +317,9 @@ func checkChanges(root string, ms []mistake) error {
 			}
 			if column >= len(cells)-1 {
 				return fmt.Errorf("%s CHANGES.md:%d: missing Seeded mistake cell", spec, i+1)
+			}
+			if ruleColumn >= len(cells)-1 {
+				return fmt.Errorf("%s CHANGES.md:%d: missing Rule cell", spec, i+1)
 			}
 			cell := cells[column]
 			for _, match := range regexp.MustCompile("`([a-zA-Z0-9][a-zA-Z0-9_-]*-[a-zA-Z0-9_-]*)`").FindAllStringSubmatch(cell, -1) {
@@ -326,9 +336,9 @@ func checkChanges(root string, ms []mistake) error {
 			found := false
 			for id, rules := range ids {
 				if regexp.MustCompile(`(?:^|[^a-zA-Z0-9_-])` + regexp.QuoteMeta(id) + `(?:$|[^a-zA-Z0-9_-])`).MatchString(cell) {
-					matches := !regexp.MustCompile(`\b[A-Z]+[0-9]+[a-z]*\b`).MatchString(cells[1])
+					matches := !regexp.MustCompile(`\b[A-Z]+[0-9]+[a-z]*\b`).MatchString(cells[ruleColumn])
 					for _, rule := range rules {
-						matches = matches || rowHasRule(cells[1], rule)
+						matches = matches || rowHasRule(cells[ruleColumn], rule)
 					}
 					if !matches {
 						return fmt.Errorf("%s CHANGES.md:%d: mistake %s lists no rule from this row", spec, i+1, id)
@@ -341,6 +351,15 @@ func checkChanges(root string, ms []mistake) error {
 			}
 		}
 		if tables == 0 {
+			if allTables == 0 {
+				approved, err := currentVersionApproved(root, spec)
+				if err != nil {
+					return err
+				}
+				if approved {
+					continue
+				}
+			}
 			return fmt.Errorf("%s CHANGES.md: no table with a Seeded mistake column", spec)
 		}
 	}
@@ -400,4 +419,60 @@ func probeJSONSchema(x executor, root string) error {
 		return fmt.Errorf("offline jsonschema==4.23.0 is missing; fetch it with the network on using uv run --with jsonschema==4.23.0 python -c \"import jsonschema\".\n%s: %w", output, err)
 	}
 	return nil
+}
+
+// A sealed version may have no changes to list. Read the version from the
+// specification being checked, rather than the runner's compiled-in rules.
+func currentVersionApproved(root, spec string) (bool, error) {
+	data, err := os.ReadFile(filepath.Join(root, "docs/specs/approved.json"))
+	if err != nil {
+		return false, err
+	}
+	var list struct {
+		Approved []struct {
+			Name        string       `json:"name"`
+			Judge       approvalSpec `json:"judge"`
+			Conformance approvalSpec `json:"conformance"`
+			Steering    approvalSpec `json:"steering"`
+		} `json:"approved"`
+	}
+	if err := strictJSON(data, &list); err != nil {
+		return false, err
+	}
+	if len(list.Approved) == 0 {
+		return false, nil
+	}
+	seen := map[string]bool{}
+	for _, row := range list.Approved {
+		if !regexp.MustCompile(`^rules-[1-9][0-9]*$`).MatchString(row.Name) || seen[row.Name] {
+			return false, fmt.Errorf("invalid approved set name %q", row.Name)
+		}
+		seen[row.Name] = true
+		for _, value := range []approvalSpec{row.Judge, row.Conformance, row.Steering} {
+			if !regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`).MatchString(value.Version) || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(value.Digest) {
+				return false, fmt.Errorf("invalid approved specification version or digest")
+			}
+		}
+	}
+	paths := map[string]string{"judge": "rulebook.md", "conformance": "collection-rules.md", "steering": "steering-rules.md"}
+	data, err = os.ReadFile(filepath.Join(root, "docs/specs", spec, paths[spec]))
+	if err != nil {
+		return false, err
+	}
+	version := regexp.MustCompile("\\*\\*(?:Rulebook|Specification) version:\\*\\* `([^`]+)`").FindSubmatch(data)
+	if len(version) != 2 {
+		return false, fmt.Errorf("%s: missing current specification version", spec)
+	}
+	for _, row := range list.Approved {
+		versions := map[string]approvalSpec{"judge": row.Judge, "conformance": row.Conformance, "steering": row.Steering}
+		if versions[spec].Version == string(version[1]) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+type approvalSpec struct {
+	Version string `json:"version"`
+	Digest  string `json:"digest"`
 }

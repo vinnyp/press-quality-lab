@@ -17,6 +17,6 @@
     "package": "./internal/grade",
     "name": "TestU7CleanupKeepsJudgeCode"
   },
-  "expect": "code 4 err",
-  "wrong": "4"
+  "expect": "cleanup result: code=4 error=rejected: QE20: synthetic removal failure saved=4",
+  "wrong": "code=4 error=rejected: QE20: synthetic removal failure"
 }

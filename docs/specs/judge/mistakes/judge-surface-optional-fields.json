@@ -17,6 +17,6 @@
     "package": "./internal/judge",
     "name": "Test11OptionalFields/Omitted"
   },
-  "expect": "\"outcome\":\"rejected\"",
-  "wrong": "\"outcome\":\"rejected\""
+  "expect": "\"rejected_by\":\"X12\"",
+  "wrong": "\"X12\""
 }

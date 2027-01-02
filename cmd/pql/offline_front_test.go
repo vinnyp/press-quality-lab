@@ -29,7 +29,7 @@ func TestOfflineApprovalMissingAndFlag(t *testing.T) {
 					t.Fatal("refusal does not say how to approve", diagnostic.String())
 				}
 				if !errors.As(err, &refusal) || refusal.Code != 2 || refusal.Rule != "QE26" || refusal.Cause != "approval_missing" {
-					t.Fatalf("refusal=%#v", err)
+					t.Fatalf("approval refusal=%#v", err)
 				}
 			}
 			if !strings.Contains(diagnostic.String(), "The file does not name the binary yet.") {
@@ -87,7 +87,7 @@ func TestOfflineWarningAndEdits(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Count(text, root) != 1 {
-		t.Fatalf("store path occurrences=%d", strings.Count(text, root))
+		t.Fatalf("store path occurrences=%d warning=%q", strings.Count(text, root), text)
 	}
 	for _, fragment := range []string{"Anchor again.", "Accepted regressions and retired checks must be entered again.", `Command ["unknown"]`} {
 		if !strings.Contains(offlineForeignBaselineMessage(offlineEdits(p)), fragment) {

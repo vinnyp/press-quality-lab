@@ -65,7 +65,7 @@ func TestSteeringRefusalBoundaries(t *testing.T) {
 			s["steering"] = File{"steering_version": "1.0", "model": "synthetic-model", "credential": File{"env": "SYNTHETIC_AGENT_KEY", "kind": "subscription"}, "estimate": "1", "live_safe": strictjson.Array{safe}, "prompts": strictjson.Array{File{"name": "read_data", "text": "Read the data.", "acceptable": strictjson.Array{"read"}, "forbidden": strictjson.Array{}}}}
 			checkFixture(t, s, "")
 			row.change(s, tool, safe)
-			checkFixture(t, s, row.rule)
+			t.Run("changed", func(t *testing.T) { checkFixture(t, s, row.rule) })
 		})
 	}
 }

@@ -17,6 +17,6 @@
     "package": "./cmd/pql",
     "name": "TestReviewQA4ComputationSeed/falsechanged"
   },
-  "expect": "4 <nil>",
-  "wrong": "4"
+  "expect": "seed changed computation: code=4 error=<nil>",
+  "wrong": "code=4 error=<nil>"
 }

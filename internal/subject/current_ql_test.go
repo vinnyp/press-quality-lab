@@ -52,7 +52,7 @@ func TestCurrentQLSteeringDeclarations(t *testing.T) {
 				obj(s["steering"])["steering_version"] = "1.3"
 				want = "QS2"
 			}
-			checkFixture(t, s, want)
+			t.Run("changed", func(t *testing.T) { checkFixture(t, s, want) })
 		})
 	}
 }

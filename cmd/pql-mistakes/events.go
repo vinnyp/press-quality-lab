@@ -67,7 +67,11 @@ func observe(reader io.Reader, pkg, name string) (observation, error) {
 			continue
 		}
 		if assertion {
-			result.Assertion += event.Output
+			for _, line := range strings.SplitAfter(event.Output, "\n") {
+				if !strings.HasPrefix(strings.TrimSpace(line), "want") {
+					result.Assertion += line
+				}
+			}
 		}
 		switch event.Action {
 		case "run":

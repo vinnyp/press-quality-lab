@@ -15,7 +15,7 @@
   "test": {
     "job": "gate",
     "package": "./internal/subject",
-    "name": "TestSteeringRefusalBoundaries/version15"
+    "name": "TestSteeringRefusalBoundaries/version15/changed"
   },
   "expect": "got rule \"QS1\" want \"\"",
   "wrong": "\"QS1\""

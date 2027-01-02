@@ -20,11 +20,11 @@ func TestRemoteDiscoveryHelp(t *testing.T) {
 		}
 		return help("Usage: erase\n")
 	}}
-	_, _, err := walk(ch, source.controls, source, nil)
+	discovered, _, err := walk(ch, source.controls, source, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(requested, []plan.Array{{}, {"erase"}}) {
-		t.Fatalf("help requests: %v", requested)
+		t.Fatalf("discovered=%v help requests=%v", discovered.Names, requested)
 	}
 }

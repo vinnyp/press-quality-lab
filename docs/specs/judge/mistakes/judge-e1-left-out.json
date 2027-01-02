@@ -15,7 +15,7 @@
   "test": {
     "job": "gate",
     "package": "./internal/judge",
-    "name": "Test11MissingAndRetirement/plain"
+    "name": "Test11MissingAndRetirement/plain/Comparison"
   },
   "expect": "\"class\":\"not_compared\"",
   "wrong": "not_compared"

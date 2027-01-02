@@ -15,7 +15,7 @@
   "test": {
     "job": "gate",
     "package": "./internal/subject",
-    "name": "TestCurrentQLSteeringDeclarations/absent_safe"
+    "name": "TestCurrentQLSteeringDeclarations/absent_safe/changed"
   },
   "expect": "got rule \"QS2\" want \"\"",
   "wrong": "\"QS2\""

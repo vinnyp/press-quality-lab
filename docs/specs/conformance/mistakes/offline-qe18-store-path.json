@@ -17,6 +17,6 @@
     "package": "./cmd/pql",
     "name": "TestOfflineWarningAndEdits"
   },
-  "expect": "store path occurrences=0",
-  "wrong": "0"
+  "expect": "The store is \\\"\\\".",
+  "wrong": "\\\"\\\""
 }

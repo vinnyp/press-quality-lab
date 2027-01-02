@@ -17,6 +17,6 @@
     "package": "./internal/throwaway",
     "name": "TestSafetyDeviceCleanup/remove"
   },
-  "expect": "foreign contents \"\"",
-  "wrong": "\"\""
+  "expect": "mounted file deleted",
+  "wrong": "deleted"
 }

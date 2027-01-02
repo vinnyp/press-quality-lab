@@ -15,7 +15,7 @@
   "test": {
     "job": "gate",
     "package": "./internal/judge",
-    "name": "Test11MissingAndRetirement/prompt"
+    "name": "Test11MissingAndRetirement/prompt/Comparison"
   },
   "expect": "\"class\":\"set_aside\",\"rule\":\"B2\"",
   "wrong": "set_aside"

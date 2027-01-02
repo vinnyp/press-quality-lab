@@ -17,6 +17,6 @@
     "package": "./internal/judge",
     "name": "Test11MissingAndRetirement/RetiredWithoutBaseline"
   },
-  "expect": "\"outcome\":\"rejected\"",
-  "wrong": "\"outcome\":\"rejected\""
+  "expect": "\"rejected_by\":\"X11\"",
+  "wrong": "\"X11\""
 }

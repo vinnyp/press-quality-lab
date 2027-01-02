@@ -79,7 +79,8 @@ func (e engine) evaluateGroup(ms []mistake, worker string, state *workerState) [
 		return results
 	}
 	ref := first.Test
-	x, err := e.X.withWork(worker, max(1, runtime.NumCPU()/e.Workers))
+	groupWork := filepath.Join(worker, fmt.Sprintf("group_%d", state.Groups))
+	x, err := e.X.withWork(groupWork, max(1, runtime.NumCPU()/e.Workers))
 	failAll := func(step int, err error) []result {
 		rs := append([]result(nil), results...)
 		for _, m := range ms {
@@ -124,13 +125,37 @@ func (e engine) evaluateGroup(ms []mistake, worker string, state *workerState) [
 		state.Cloned = true
 	}
 
+	// Tests may change tracked files as well as leave untracked artifacts.
+	// Restore all three clones before a new group, including failed groups.
+	if state.Groups > 0 {
+		for _, dir := range []string{plain, dead, changed} {
+			if out, err := x.git(dir, "reset", "--hard", e.Commit); err != nil {
+				return failAll(1, fmt.Errorf("reset group: %s: %w", out, err))
+			}
+			if out, err := x.git(dir, "clean", "-fdx"); err != nil {
+				return failAll(1, fmt.Errorf("clean group: %s: %w", out, err))
+			}
+		}
+		state.Broken = false
+	}
+	plainWork := filepath.Join(groupWork, "unchanged")
+	plainX, err := e.X.withWork(plainWork, max(1, runtime.NumCPU()/e.Workers))
+	if err != nil {
+		return failAll(1, err)
+	}
+	deadWork := filepath.Join(groupWork, "broken")
+	deadX, err := e.X.withWork(deadWork, max(1, runtime.NumCPU()/e.Workers))
+	if err != nil {
+		return failAll(1, err)
+	}
+
 	canonical, err := x.topTest(plain, j, ref)
 	if err != nil {
 		return failAll(2, err)
 	}
 	ref.Package = canonical
-	testJob := selectedJob(j, first.Test, worker)
-	base, err := x.test(plain, testJob, ref)
+	testJob := selectedJob(j, first.Test, plainWork)
+	base, err := plainX.test(plain, testJob, ref)
 	if err != nil {
 		return failAll(2, err)
 	}
@@ -158,10 +183,11 @@ func (e engine) evaluateGroup(ms []mistake, worker string, state *workerState) [
 		state.Broken = true
 	}
 
-	if err := x.builds(dead, worker, testJob, e.Commands); err != nil {
+	testJob = selectedJob(j, first.Test, deadWork)
+	if err := deadX.builds(dead, deadWork, testJob, e.Commands); err != nil {
 		return failAll(3, err)
 	}
-	control, err := x.test(dead, testJob, ref)
+	control, err := deadX.test(dead, testJob, ref)
 	if err != nil {
 		return failAll(3, err)
 	}
@@ -171,7 +197,7 @@ func (e engine) evaluateGroup(ms []mistake, worker string, state *workerState) [
 	}
 	for index, m := range ms {
 		start := time.Now()
-		caseWork := filepath.Join(worker, fmt.Sprintf("case_%d_%d", state.Groups, index))
+		caseWork := filepath.Join(groupWork, fmt.Sprintf("case_%d", index))
 		caseX, caseErr := e.X.withWork(caseWork, max(1, runtime.NumCPU()/e.Workers))
 		if caseErr != nil {
 			results = append(results, notEvaluated(m, 1, caseErr.Error()))
