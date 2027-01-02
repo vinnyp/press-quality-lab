@@ -1,0 +1,8 @@
+{
+  "id": "steering-ls11-trial-version",
+  "rules": [
+    "LS11"
+  ],
+  "fault": "The condition rulebook value follows the judge version rather than the trial rules version.",
+  "status": "pending"
+}

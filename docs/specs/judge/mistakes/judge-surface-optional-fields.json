@@ -1,0 +1,8 @@
+{
+  "id": "judge-surface-optional-fields",
+  "rules": [
+    "C0"
+  ],
+  "fault": "An omitted not_run or surface field rejects the request.",
+  "status": "pending"
+}

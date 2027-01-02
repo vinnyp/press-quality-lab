@@ -1,0 +1,8 @@
+{
+  "id": "offline-qh34-absent-path",
+  "rules": [
+    "QH34"
+  ],
+  "fault": "An absent real-home path counts as changed.",
+  "status": "pending"
+}

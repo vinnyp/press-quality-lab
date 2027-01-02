@@ -1,0 +1,8 @@
+{
+  "id": "judge-v2-prompt",
+  "rules": [
+    "V2"
+  ],
+  "fault": "A prompt check satisfies V2.",
+  "status": "pending"
+}

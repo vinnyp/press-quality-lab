@@ -1,0 +1,8 @@
+{
+  "id": "judge-e7-all-versions",
+  "rules": [
+    "E7"
+  ],
+  "fault": "Every baseline rulebook version compares.",
+  "status": "pending"
+}

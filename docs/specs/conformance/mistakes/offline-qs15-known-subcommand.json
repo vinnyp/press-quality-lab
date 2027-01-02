@@ -1,0 +1,8 @@
+{
+  "id": "offline-qs15-known-subcommand",
+  "rules": [
+    "QS15"
+  ],
+  "fault": "A word naming a known subcommand is taken for an argument.",
+  "status": "pending"
+}

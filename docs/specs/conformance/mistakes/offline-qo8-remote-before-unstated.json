@@ -1,0 +1,8 @@
+{
+  "id": "offline-qo8-remote-before-unstated",
+  "rules": [
+    "QO8"
+  ],
+  "fault": "A remote call outranks a missing statement.",
+  "status": "pending"
+}

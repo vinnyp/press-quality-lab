@@ -1,0 +1,8 @@
+{
+  "id": "offline-qd2-remote-help",
+  "rules": [
+    "QD2"
+  ],
+  "fault": "Help is not asked of a remote command.",
+  "status": "pending"
+}

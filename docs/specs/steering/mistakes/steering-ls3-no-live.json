@@ -1,0 +1,8 @@
+{
+  "id": "steering-ls3-no-live",
+  "rules": [
+    "LS3"
+  ],
+  "fault": "A version 1.5 file with a marked tool and no live is rejected.",
+  "status": "pending"
+}

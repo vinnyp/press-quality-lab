@@ -1,0 +1,8 @@
+{
+  "id": "offline-qh34-leak-survives",
+  "rules": [
+    "QH34"
+  ],
+  "fault": "A leak finding survives a real-home change.",
+  "status": "pending"
+}

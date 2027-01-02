@@ -1,0 +1,8 @@
+{
+  "id": "offline-qo8-source-guard",
+  "rules": [
+    "QO8"
+  ],
+  "fault": "The source runs a remote call when planning is bypassed.",
+  "status": "pending"
+}

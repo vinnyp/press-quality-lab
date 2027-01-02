@@ -1,0 +1,8 @@
+{
+  "id": "offline-qr4-dirty-commit",
+  "rules": [
+    "QR4"
+  ],
+  "fault": "A build with changes reports its commit.",
+  "status": "pending"
+}

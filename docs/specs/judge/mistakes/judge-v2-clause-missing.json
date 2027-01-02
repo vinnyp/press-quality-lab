@@ -1,0 +1,8 @@
+{
+  "id": "judge-v2-clause-missing",
+  "rules": [
+    "V2"
+  ],
+  "fault": "A run with left-out checks passes without a held plain crediting nonsurface check on a GREEN or XPASS dimension.",
+  "status": "pending"
+}

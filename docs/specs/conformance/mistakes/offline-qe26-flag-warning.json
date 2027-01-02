@@ -1,0 +1,8 @@
+{
+  "id": "offline-qe26-flag-warning",
+  "rules": [
+    "QE26"
+  ],
+  "fault": "The warning is omitted when the approval flag is given.",
+  "status": "pending"
+}

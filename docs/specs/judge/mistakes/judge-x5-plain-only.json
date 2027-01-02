@@ -1,0 +1,8 @@
+{
+  "id": "judge-x5-plain-only",
+  "rules": [
+    "X5"
+  ],
+  "fault": "Only plain checks are tested for forbidden not_run and surface marks.",
+  "status": "pending"
+}

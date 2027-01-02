@@ -1,0 +1,8 @@
+{
+  "id": "offline-qp11-rewritten-file",
+  "rules": [
+    "QP11"
+  ],
+  "fault": "A rewritten file holds the read check.",
+  "status": "pending"
+}

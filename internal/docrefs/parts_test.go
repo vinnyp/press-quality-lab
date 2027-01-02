@@ -131,7 +131,7 @@ func TestCheckParts(t *testing.T) {
 		t.Fatalf("check parts: script %v, workflow %v", declared, workflowParts)
 	}
 	all := listedSteps(t, "check.sh", "CHECK_PART", "all", false)
-	want := strings.Fields("gate build uv-deps current-judge-controls judge-cases current-judge-kit current-conformance-kit current-steering-kit collection-state conformance-kit conformance-schemas conformance-controls conformance-cases steering-kit steering-schemas steering-controls steering-cases collection-draft live-coverage approved-tests collection-gate-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests engine-baselines corpus-schema-controls corpus-records export history rule-growth")
+	want := strings.Fields("gate build uv-deps current-judge-controls judge-cases current-judge-kit current-conformance-kit current-steering-kit collection-state conformance-kit conformance-schemas conformance-controls conformance-cases steering-kit steering-schemas steering-controls steering-cases collection-draft live-coverage approved-tests collection-gate-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests engine-baselines corpus-schema-controls corpus-records export history mistakes rule-growth")
 	if !reflect.DeepEqual(all, want) {
 		t.Fatalf("check inventory: got %v, want %v", all, want)
 	}
@@ -153,7 +153,7 @@ func TestCheckParts(t *testing.T) {
 		t.Fatalf("check partition: got %v, want %v", union, all)
 	}
 	first := strings.Fields("build uv-deps current-judge-controls judge-cases current-judge-kit current-conformance-kit current-steering-kit collection-state conformance-kit conformance-schemas conformance-controls conformance-cases approved-tests")
-	second := strings.Fields("build uv-deps collection-state collection-draft live-coverage collection-gate-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests engine-baselines corpus-schema-controls export history rule-growth")
+	second := strings.Fields("build uv-deps collection-state collection-draft live-coverage collection-gate-tests recording-tests steering-captures steering-oracle steering-grade-scripts engine-recording-schemas jcs-vectors ids-tests engine-baselines corpus-schema-controls export history mistakes rule-growth")
 	seen := map[string]int{}
 	for i, part := range []string{"kits-1", "kits-2", "kits-3"} {
 		steps := listedSteps(t, "check.sh", "CHECK_PART", part, true)
@@ -546,5 +546,22 @@ func TestCheckCorpusCommands(t *testing.T) {
 	block := strings.SplitN(strings.SplitN(string(data), "step collection-schemas ", 2)[1], "step collection-controls ", 2)[0]
 	if !strings.Contains(block, "\n"+want+"\n") {
 		t.Fatal("collection-schemas must validate the active draft")
+	}
+}
+
+func TestCheckMistakesCommand(t *testing.T) {
+	data, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go run ./cmd/pql-mistakes --check"
+	count := 0
+	for _, line := range strings.Split(string(data), "\n") {
+		if line == want {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("want exactly one %q; got %d", want, count)
 	}
 }

@@ -1,0 +1,8 @@
+{
+  "id": "offline-qs15-short-probe",
+  "rules": [
+    "QS15"
+  ],
+  "fault": "4095 letters count as the argument probe.",
+  "status": "pending"
+}

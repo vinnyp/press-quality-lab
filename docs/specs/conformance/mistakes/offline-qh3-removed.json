@@ -1,0 +1,8 @@
+{
+  "id": "offline-qh3-removed",
+  "rules": [
+    "QH3"
+  ],
+  "fault": "The QH3 check is removed.",
+  "status": "pending"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "offline-qo7-killed-read",
+  "rules": [
+    "QO7"
+  ],
+  "fault": "A kill outside the budget reads as a proved read.",
+  "status": "pending"
+}

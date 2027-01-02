@@ -1,0 +1,8 @@
+{
+  "id": "offline-qe7-bare-surface",
+  "rules": [
+    "QE7"
+  ],
+  "fault": "An undeclared bare run is not marked as a surface check.",
+  "status": "pending"
+}

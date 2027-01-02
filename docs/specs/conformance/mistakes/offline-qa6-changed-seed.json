@@ -1,0 +1,8 @@
+{
+  "id": "offline-qa6-changed-seed",
+  "rules": [
+    "QA6"
+  ],
+  "fault": "A computation uses the changed seed.",
+  "status": "pending"
+}

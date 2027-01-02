@@ -1,0 +1,8 @@
+{
+  "id": "judge-v2-surface",
+  "rules": [
+    "V2"
+  ],
+  "fault": "A surface check satisfies V2.",
+  "status": "pending"
+}

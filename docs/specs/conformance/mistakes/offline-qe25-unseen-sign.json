@@ -1,0 +1,8 @@
+{
+  "id": "offline-qe25-unseen-sign",
+  "rules": [
+    "QE25"
+  ],
+  "fault": "A sign of the confirmed control is reported when it was not seen.",
+  "status": "pending"
+}

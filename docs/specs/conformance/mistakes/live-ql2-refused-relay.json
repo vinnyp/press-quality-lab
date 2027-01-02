@@ -1,0 +1,8 @@
+{
+  "id": "live-ql2-refused-relay",
+  "rules": [
+    "QL2"
+  ],
+  "fault": "A version 1.5 file without live starts the relay instead of being refused.",
+  "status": "pending"
+}

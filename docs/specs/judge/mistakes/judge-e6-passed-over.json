@@ -1,0 +1,8 @@
+{
+  "id": "judge-e6-passed-over",
+  "rules": [
+    "E6"
+  ],
+  "fault": "A baseline entry whose check was left out is passed over.",
+  "status": "pending"
+}

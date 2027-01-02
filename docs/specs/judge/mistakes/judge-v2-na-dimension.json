@@ -1,0 +1,8 @@
+{
+  "id": "judge-v2-na-dimension",
+  "rules": [
+    "V2"
+  ],
+  "fault": "A held check on an N/A dimension satisfies V2.",
+  "status": "pending"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "judge-g5a-not-checked",
+  "rules": [
+    "G5a"
+  ],
+  "fault": "A group whose only decisive dimension is NOT-CHECKED becomes N/A.",
+  "status": "pending"
+}

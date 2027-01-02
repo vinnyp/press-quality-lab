@@ -1,0 +1,8 @@
+{
+  "id": "offline-qd3-unused-unstated",
+  "rules": [
+    "QD3"
+  ],
+  "fault": "Only listed commands that a check needs count towards unstated discovery.",
+  "status": "pending"
+}

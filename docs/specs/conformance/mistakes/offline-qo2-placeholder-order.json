@@ -1,0 +1,8 @@
+{
+  "id": "offline-qo2-placeholder-order",
+  "rules": [
+    "QO2"
+  ],
+  "fault": "A missing statement decides before a placeholder.",
+  "status": "pending"
+}

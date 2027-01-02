@@ -1,0 +1,8 @@
+{
+  "id": "offline-qs15-failed-help",
+  "rules": [
+    "QS15"
+  ],
+  "fault": "takes_arguments applies when help failed.",
+  "status": "pending"
+}

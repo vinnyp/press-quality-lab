@@ -1,0 +1,8 @@
+{
+  "id": "offline-qe27-network-limit",
+  "rules": [
+    "QE27"
+  ],
+  "fault": "The offline result omits the sentence about the network.",
+  "status": "pending"
+}

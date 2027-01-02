@@ -1,0 +1,8 @@
+{
+  "id": "offline-qh12-removed",
+  "rules": [
+    "QH12"
+  ],
+  "fault": "The QH12 isolation rule is removed.",
+  "status": "pending"
+}

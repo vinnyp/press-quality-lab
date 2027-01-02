@@ -1,0 +1,8 @@
+{
+  "id": "judge-x11-retired-left-out",
+  "rules": [
+    "X11"
+  ],
+  "fault": "Every retired check in the required set is rejected.",
+  "status": "pending"
+}

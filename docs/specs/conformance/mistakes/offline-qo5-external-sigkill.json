@@ -1,0 +1,8 @@
+{
+  "id": "offline-qo5-external-sigkill",
+  "rules": [
+    "QO5"
+  ],
+  "fault": "A SIGKILL the engine did not send is not observed instead of a crash.",
+  "status": "pending"
+}

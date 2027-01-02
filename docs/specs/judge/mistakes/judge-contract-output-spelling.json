@@ -1,0 +1,10 @@
+{
+  "id": "judge-contract-output-spelling",
+  "rules": [
+    "C0",
+    "D7a",
+    "G5a"
+  ],
+  "fault": "The output spells not_run, C0, D7a, G5a, NOT-CHECKED, remote or rulebook_version incorrectly.",
+  "status": "pending"
+}

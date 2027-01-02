@@ -1,0 +1,8 @@
+{
+  "id": "offline-qs16-root-config",
+  "rules": [
+    "QS16"
+  ],
+  "fault": "live.config_paths is used instead of root config_paths.",
+  "status": "pending"
+}

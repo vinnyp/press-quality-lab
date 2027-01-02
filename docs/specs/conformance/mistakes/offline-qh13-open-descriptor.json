@@ -1,0 +1,8 @@
+{
+  "id": "offline-qh13-open-descriptor",
+  "rules": [
+    "QH13"
+  ],
+  "fault": "A descriptor is left open in the subject.",
+  "status": "pending"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "offline-qs9-changed-seed",
+  "rules": [
+    "QS9"
+  ],
+  "fault": "A changed offline seed copy is used.",
+  "status": "pending"
+}

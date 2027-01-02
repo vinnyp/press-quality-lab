@@ -1,0 +1,8 @@
+{
+  "id": "offline-qo8-left-out-evidence",
+  "rules": [
+    "QO8"
+  ],
+  "fault": "A left-out check gets evidence.",
+  "status": "pending"
+}

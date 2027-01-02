@@ -1,0 +1,8 @@
+{
+  "id": "judge-n5-present-left-out",
+  "rules": [
+    "N5"
+  ],
+  "fault": "Only an absent baseline check must be named as retired by an anchor.",
+  "status": "pending"
+}

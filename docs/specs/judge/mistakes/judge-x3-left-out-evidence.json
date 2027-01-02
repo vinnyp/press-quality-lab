@@ -1,0 +1,8 @@
+{
+  "id": "judge-x3-left-out-evidence",
+  "rules": [
+    "X3"
+  ],
+  "fault": "Evidence for a left-out check is ignored.",
+  "status": "pending"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "offline-qe16-refusal-exit",
+  "rules": [
+    "QE16"
+  ],
+  "fault": "A refusal exits 70.",
+  "status": "pending"
+}

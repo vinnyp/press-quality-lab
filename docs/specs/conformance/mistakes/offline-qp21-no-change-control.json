@@ -1,0 +1,8 @@
+{
+  "id": "offline-qp21-no-change-control",
+  "rules": [
+    "QP21"
+  ],
+  "fault": "A confirmed call that changed nothing passes the control.",
+  "status": "pending"
+}

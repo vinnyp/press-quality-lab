@@ -1,0 +1,8 @@
+{
+  "id": "offline-qs7-invocation-settings",
+  "rules": [
+    "QS7"
+  ],
+  "fault": "Settings that change an invocation command are accepted.",
+  "status": "pending"
+}

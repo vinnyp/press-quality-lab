@@ -1,0 +1,8 @@
+{
+  "id": "offline-qr22-anchor-regression",
+  "rules": [
+    "QR22"
+  ],
+  "fault": "An anchor carries an accepted regression from a foreign offline baseline over.",
+  "status": "pending"
+}

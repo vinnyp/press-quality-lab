@@ -1,0 +1,8 @@
+{
+  "id": "offline-qe2-remote-in-id",
+  "rules": [
+    "QE2"
+  ],
+  "fault": "changes_remote enters the check id.",
+  "status": "pending"
+}

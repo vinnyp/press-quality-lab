@@ -1,0 +1,8 @@
+{
+  "id": "judge-d7a-noncrediting",
+  "rules": [
+    "D7a"
+  ],
+  "fault": "A left-out check giving no credit makes its dimension NOT-CHECKED.",
+  "status": "pending"
+}

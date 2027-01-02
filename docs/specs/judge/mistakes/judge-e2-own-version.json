@@ -1,0 +1,8 @@
+{
+  "id": "judge-e2-own-version",
+  "rules": [
+    "E2"
+  ],
+  "fault": "Only the current judge version compares.",
+  "status": "pending"
+}
