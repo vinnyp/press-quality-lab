@@ -131,6 +131,12 @@ func TestSafetyDeviceCleanup(t *testing.T) {
 			}
 			if operation != "sweep" {
 				err = w.remove(&budget{device: syntheticMountDevice, remaining: MaxWalkEntries, deadline: time.Now().Add(MaxWalkDuration), now: time.Now})
+				// Check the protected contents before an error assertion can stop
+				// the test: a cleanup error alone does not prove preservation.
+				data, readErr := os.ReadFile(sentinel)
+				if readErr != nil || string(data) != "kept" {
+					t.Fatalf("foreign contents %q: %v", data, readErr)
+				}
 				if !errors.Is(err, errOtherDevice) {
 					t.Fatalf("cleanup: %v", err)
 				}

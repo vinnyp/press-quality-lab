@@ -3,6 +3,20 @@
   "rules": [
     "QH14"
   ],
-  "fault": "The QH14 isolation rule is removed.",
-  "status": "pending"
+  "fault": "Seed files in a throwaway home are created without their contents.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/throwaway/home.go",
+      "find": "_, copyErr := io.Copy(out, in)",
+      "replace": "_, copyErr := io.Copy(out, io.LimitReader(in, 0))"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/unconfined",
+    "name": "TestSeedStorePreserved"
+  },
+  "expect": "store \"\" <nil>",
+  "wrong": "\"\""
 }

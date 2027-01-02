@@ -4,5 +4,19 @@
     "QO5"
   ],
   "fault": "A SIGKILL the engine did not send is not observed instead of a crash.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/observe/attribution.go",
+      "find": "return Crashed, nil // QO5: every signal the engine did not send is a crash.",
+      "replace": "return EngineKill, nil // QO5: every signal the engine did not send is a crash."
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/observe",
+    "name": "TestSignalNames/NumberedKill"
+  },
+  "expect": "got 3 error <nil>",
+  "wrong": "3"
 }

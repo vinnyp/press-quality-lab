@@ -3,6 +3,22 @@
   "rules": [
     "QH8"
   ],
-  "fault": "The QH8 isolation rule is removed.",
-  "status": "pending"
+  "fault": "A private executable copy whose digest changed is accepted as unchanged.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/observe/run.go",
+      "find": " && a.Digest == b.Digest",
+      "replace": ""
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/observe",
+    "name": "TestCopyComparison/digest"
+  },
+  "expect": "changed copy accepted",
+  "wrong": {
+    "reason": "The assertion reports that a changed copy was accepted; it does not print the returned boolean."
+  }
 }

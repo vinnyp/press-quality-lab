@@ -4,5 +4,19 @@
     "QH13"
   ],
   "fault": "A descriptor is left open in the subject.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/unconfined/process.go",
+      "find": "Files: []*os.File{input, outW, errW}",
+      "replace": "Files: []*os.File{input, outW, errW, input}"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/unconfined",
+    "name": "TestLiveControl"
+  },
+  "expect": "extra-3",
+  "wrong": "extra-3"
 }

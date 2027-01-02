@@ -4,5 +4,19 @@
     "QH34"
   ],
   "fault": "A leak finding survives a real-home change.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/offline_home.go",
+      "find": "if ch.Plan.Remote.LeftOut {",
+      "replace": "if ch.Plan.Remote.LeftOut || ch.Plan.Preimage[\"family\"] == \"key_leak\" {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestOfflineHomeOverridesEveryNonLeftOutCheck"
+  },
+  "expect": "Outcome:not_held",
+  "wrong": "not_held"
 }

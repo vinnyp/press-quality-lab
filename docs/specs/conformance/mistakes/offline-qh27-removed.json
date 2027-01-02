@@ -3,6 +3,20 @@
   "rules": [
     "QH27"
   ],
-  "fault": "The QH27 isolation rule is removed.",
-  "status": "pending"
+  "fault": "A planted file replaced by a different inode still shows the sign of a read.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/observe/derivations.go",
+      "find": " && before.Inode == after.Inode",
+      "replace": ""
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/observe",
+    "name": "TestPlantedFacts/Inode"
+  },
+  "expect": "SameFile:true",
+  "wrong": "true"
 }

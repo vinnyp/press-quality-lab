@@ -3,6 +3,22 @@
   "rules": [
     "QH25"
   ],
-  "fault": "The QH25 isolation rule is removed.",
-  "status": "pending"
+  "fault": "A used-home inspection resets the mode of an entry on another file system.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/throwaway/inspection_hooks.go",
+      "find": "return checkHomeDevice(root, name, h.device)",
+      "replace": "return nil"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/throwaway",
+    "name": "TestSafetyDeviceInspection/snapshot"
+  },
+  "expect": "reset foreign device",
+  "wrong": {
+    "reason": "The assertion reports a forbidden mode reset on the foreign device; it does not print a returned value."
+  }
 }

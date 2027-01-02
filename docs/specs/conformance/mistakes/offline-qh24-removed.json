@@ -3,6 +3,20 @@
   "rules": [
     "QH24"
   ],
-  "fault": "The QH24 isolation rule is removed.",
-  "status": "pending"
+  "fault": "A known-fast control that exceeded two seconds still counts as within its bound.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/unconfined/process.go",
+      "find": "within = within && elapsed <= 2*time.Second",
+      "replace": "within = within && elapsed >= 0"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/unconfined",
+    "name": "TestKnownFast"
+  },
+  "expect": "true <nil> calls 5",
+  "wrong": "true"
 }

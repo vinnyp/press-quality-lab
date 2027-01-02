@@ -4,5 +4,19 @@
     "QO7"
   ],
   "fault": "A kill outside the budget reads as a proved read.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/decide/planted.go",
+      "find": "a == observe.EngineKill {\n\t\t\treturn fault",
+      "replace": "a == observe.EngineKill {\n\t\t\treturn Result{Level: 8, Outcome: \"held\"}"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/decide",
+    "name": "TestPlantedOffBudgetKillPrecedence"
+  },
+  "expect": "Outcome:held",
+  "wrong": "held"
 }

@@ -4,5 +4,19 @@
     "QE20"
   ],
   "fault": "Cleanup deletes a file on a mounted disk.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/throwaway/walk_other.go",
+      "find": "if err := checkHomeDevice(parent, name, b.device); err != nil {",
+      "replace": "if err := checkHomeDevice(parent, name, b.device); err != nil {\n\t\tif errors.Is(err, errOtherDevice) {\n\t\t\treturn parent.RemoveAll(name)\n\t\t}"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/throwaway",
+    "name": "TestSafetyDeviceCleanup/remove"
+  },
+  "expect": "foreign contents \"\"",
+  "wrong": "\"\""
 }
