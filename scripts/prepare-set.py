@@ -622,8 +622,7 @@ def evaluate(args, report, salt):
                 dispositions_sha256=sha(dispositions), list_digest=comparison['digest'], expected_totals=expected)
             order = {kind: n for n, kind in enumerate(('pull request title', 'pull request text', 'branch', 'commit message', 'author', 'committer', 'drop reason'))}
             display.sort(key=lambda item: order[item['kind']])
-            short_entries = [n for n, entry in enumerate(entries, 1) if
-                sum(c.isalnum() for c in unicodedata.normalize('NFKD', unicodedata.normalize('NFKD', entry).casefold())) < 5]
+            short_entries = comparison['counts']['short_entries']
             result = dict(front=display, short_entries=short_entries, lines=comparison['lines'], digest=comparison['digest'],
                 counts=comparison['counts'], public_hits=comparison['public_hits'], exceptions=exceptions,
                 findings=problems, expected_totals=expected, totals=counts, files=files)
@@ -653,13 +652,16 @@ def json_chunks(value):
 
 
 def report_parts(result, files):
+    yield 'Findings:'
+    for finding in result['findings']:
+        yield finding
     for item in result['front']:
         yield item['kind'] + ':'
         yield item['text']
         yield json.dumps(item['text'], ensure_ascii=True)
     yield 'New list:'
     for line in result['lines']:
-        yield line['kind'] + ': ' + line['text']
+        yield line['kind'] + ': ' + line['text'] + (' may also read as ' + ' / '.join(line['readings']) if line.get('readings') else '')
         yield 'Escaped: ' + json.dumps(line['text'], ensure_ascii=True)
         shown = dict(line, files=line['files'][:3], other_files=max(0, len(line['files']) - 3))
         yield dumps({key: value for key, value in shown.items() if key not in ('text', 'escaped', 'members', 'origins')}).decode()
@@ -667,7 +669,7 @@ def report_parts(result, files):
     yield 'Files requiring individual acceptance:'
     yield dumps(result['exceptions']).decode()
     yield 'Counts and file digests:'
-    yield dumps(dict(counts=result['counts'], short_entries=result['short_entries'], files=files)).decode()
+    yield dumps(dict(counts=result['counts'], public_hits=result['public_hits'], short_entries=result['short_entries'], files=files)).decode()
 
 
 def report_chunks(result, files):
@@ -675,7 +677,7 @@ def report_chunks(result, files):
         for line in part.split('\n'):
             # Escape before measuring columns, and retain only a small block
             # of wrapped output rather than copying the whole report.
-            line = line.encode('utf-8', errors='backslashreplace').decode('utf-8')
+            line = ''.join(json.dumps(c, ensure_ascii=True)[1:-1] if unicodedata.category(c) in ('Cc', 'Cf', 'Cs') else c for c in line)
             if not line:
                 yield b'\n'
             for offset in range(0, len(line), 6400):
@@ -705,6 +707,7 @@ def check(args):
     write_private(report / 'files.json', dumps(files))
     write_private(report / 'report.txt', report_chunks(result, files))
     print(NOTICE)
+    print('findings: ' + json.dumps(result['findings'], ensure_ascii=True))
     print('short entries: ' + ', '.join(map(str, result['short_entries'])))
     print('new list digest: ' + result['digest'])
     print('new list counts: ' + json.dumps(result['counts'], sort_keys=True))

@@ -15,6 +15,30 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # One logical fault, one assertion-bearing CLI test per row.
 MUTANTS = [
+    ('opaque_zlib_guess', '# Bounded streaming decompression; never allocate the unbounded output.', '# Bounded streaming decompression; never allocate the unbounded output.\n            if opaque_guess:\n                continue', 'test_short_zlib_words', 'private_forms.py'),
+    ('zlib_word_annotation', 'elif forms.signature(blob) or forms.zlib_header(blob):', 'elif forms.signature(blob):', 'test_short_zlib_words', 'new_text.py'),
+    ('declared_zlib_header', ' and not zlib_header(raw)', '', 'test_short_zlib_words', 'private_forms.py'),
+    ('original_short_words', "if readings and len(word) > 32 and '%' not in word:", "if readings:", 'test_original_words_property', 'new_text.py'),
+    ('original_percent_words', "if readings and len(word) > 32 and '%' not in word:", 'if readings and len(word) > 32:', 'test_original_and_long_sentence', 'new_text.py'),
+    ('short_reading_annotation', "row['readings'] = list(_word_decoded(text))", "row['readings'] = []", 'test_original_and_long_sentence', 'new_text.py'),
+    ('umlaut_short_entry', 'if long_entry or standalone:', 'if len(pattern) >= 5 or standalone:', 'test_name_spelling_mappings', 'new_text.py'),
+    ('long_sentence_placeholder', "'<encoded, %d characters>' % len(match[0])", "' / '.join(replacements[match[0]]) if match[0] in replacements else match[0]", 'test_original_and_long_sentence', 'new_text.py'),
+    ('sentence_word_boundaries', "value = pattern.sub(lambda match: '<encoded, %d characters>' % len(match[0])\n                                if match[0] in replacements else match[0], value)", "for word in replacements:\n                value = value.replace(word, '<encoded, %d characters>' % len(word))", 'test_original_and_long_sentence', 'new_text.py'),
+    ('body_pointer_collision', "if (value, origin) in declared_values:", "if (value, origin) in declared_values or any(f['text'] == value and f['pointer'] in {r['pointer'] for r in result['refusals']} for f in result['decoded'] if f['chain'].endswith('JSON')):", 'test_revision7_body_scope', 'new_text.py', 'test_prepare_set.py'),
+    ('body_whole_chain', "next_chain = chain + ((ptr + '@' + source_identity, label) if reading else (label,))", 'next_chain = chain + (label,)', 'test_body_identity_includes_value_and_chain', 'private_forms.py'),
+    ('body_literal_identity', "if body['encoding'] not in _JSON_BODY_SOURCES}\n    declared_parents =", '}\n    declared_parents =', 'test_body_identity_includes_value_and_chain', 'new_text.py'),
+    ('body_compression_source', ", 'gzip', 'zlib', 'bzip2', 'xz'", '', 'test_body_identity_includes_value_and_chain', 'new_text.py'),
+    ('public_listed_units', "for kind, text, origin, escaped, hidden in units:\n            if hidden:", "for kind, text, origin, escaped, hidden in units:\n            if False:", 'test_public_hidden_readings_are_not_vocabulary', 'new_text.py'),
+    ('public_hidden_origin', 'return (kind, text) in self.units or source_digest in self.name_sources', 'return (kind, text) in self.units or bool(self.name_sources)', 'test_public_hidden_readings_are_not_vocabulary', 'new_text.py'),
+    ('listed_crossing_stays_public', "if crossing and not origin.startswith('hidden:')", 'if False', 'test_crossings_M7_and_keys', 'new_text.py'),
+    ('case_path_six_digits', "text = re.sub(r'(?<=cases/case-)[0-9]{1,6}(?=/)', '#', text)", "text = re.sub(r'(?<=cases/case-)[0-9]+(?=/)', '#', text)", 'test_case_path_bounds_and_range', 'new_text.py'),
+    ('case_path_range', "return kind, text, tuple(map(int, numbers))", 'return kind, text, None', 'test_case_path_bounds_and_range', 'new_text.py'),
+    ('report_findings_first', "yield 'Findings:'\n    for finding in result['findings']:\n        yield finding", 'pass', 'test_revision7_report'),
+    ('stdout_finding_kinds', "print('findings: ' + json.dumps(result['findings'], ensure_ascii=True))", 'pass', 'test_revision7_report'),
+    ('report_public_hits', "public_hits=result['public_hits'], ", '', 'test_revision7_report'),
+    ('report_terminal_controls', "if unicodedata.category(c) in ('Cc', 'Cf', 'Cs')", "if unicodedata.category(c) == 'Cs'", 'test_revision7_report'),
+    ('report_reading_annotation', "' may also read as ' + ' / '.join(line['readings'])", "''", 'test_revision7_report_readings'),
+    ('measured_reading_count', "metrics['may_also_read_as'] = sum(bool(line.get('readings')) for line in result['lines'])", "metrics['may_also_read_as'] = 0", 'test_measurement_includes_paths', 'rehearse-prepare-set.py'),
     ('digest_printable_utf16', 'return forms.text_reading(bytes.fromhex(text)) is None', "return not any(all(c.isprintable() for c in bytes.fromhex(text).decode(codec)) for codec in ('utf-16-le', 'utf-16-be'))", 'test_non_ascii_utf16_digests', 'new_text.py'),
     ('digest_readable_utf8', 'return forms.text_reading(bytes.fromhex(text)) is None', "return forms.text_reading(bytes.fromhex(text)) is None or bytes.fromhex(text).isascii()", 'test_english_hex_readings', 'new_text.py'),
     ('digest_readable_utf16_le', "else ('utf-16-le', 'utf-16-be')", "else ('utf-16-be',)", 'test_english_hex_readings', 'private_forms.py'),
@@ -29,12 +53,12 @@ MUTANTS = [
     ('digest_prefix_is_word', "if kind == 'word' and text == runs[0][0]:", "if kind == 'word' and (text == runs[0][0] or re.fullmatch(r'sha256[:-][0-9a-f]{64}', text)):", 'test_digest_prefix_is_a_longer_word', 'new_text.py'),
     ('path_fold_scope', '        if path_unit:', '        if path:', 'test_case_numbers_only_fold_in_paths', 'new_text.py'),
     ('measurement_file_answers', "answers=1 + result['counts']['needs_answer'] + len(exceptions)", "answers=1 + result['counts']['needs_answer']", 'test_measurement_includes_paths', 'rehearse-prepare-set.py'),
-    ('declared_body_once', "if value in failed_bodies and (kind in ('word', 'sentence') or (kind == 'unread' and origin.startswith(('raw', 'decoded:')))):", 'if False:', 'test_declared_binary_has_one_listing', 'new_text.py'),
+    ('declared_body_once', "if (value, origin) in declared_values:", 'if False:', 'test_declared_binary_has_one_listing', 'new_text.py'),
     ('base_scanner_deadline', 'cwd=repo, env=env, timeout=SCANNER_SECONDS) if not forbidden_mode', 'cwd=repo, env=env) if not forbidden_mode', 'test_base_scanner_has_own_deadline'),
     ('decoded_scanner_deadline', "str(folder)], timeout=SCANNER_SECONDS)", "str(folder)])", 'test_decoded_scanner_has_own_deadline'),
     ('bounded_scanner', 'process.communicate(timeout=timeout)', 'process.communicate()', 'test_scanner_deadline_still_refuses'),
     ('invalid_utf16_is_hidden', 'chosen is not None and text_reading(value) == chosen', 'text_reading(value) == chosen', 'test_digest_binary_readings_do_not_add_unread_lines', 'private_forms.py'),
-    ('short_complete_utf16', "if reading and visible and chosen and len(blob) < 32 and not blob.startswith((b'\\xff\\xfe', b'\\xfe\\xff')) and chosen != blob.decode('utf-8', 'surrogateescape'):", 'if False:', 'test_short_complete_utf16_reading', 'private_forms.py'),
+    ('short_complete_utf16', "if reading and chosen and len(blob) < 32 and not blob.startswith((b'\\xff\\xfe', b'\\xfe\\xff')) and chosen != blob.decode('utf-8', 'surrogateescape'):", 'if False:', 'test_short_complete_utf16_reading', 'private_forms.py'),
     ('summary_view', "if key not in ('text', 'escaped', 'members', 'origins')", "if key not in ('text', 'escaped')", 'test_revision6_summary_view'),
     ('folded_members', "if kind in ('numbered', 'digests', 'encoded') or folded != text:", "if kind in ('numbered', 'digests', 'encoded'):", 'test_embedded_digest_answer_changes', 'new_text.py'),
     ('utf16_readability', 'if text and all(c.isprintable() for c in text) and sum(c.isascii() for c in text) * 2 >= len(text):', 'if False:', 'test_readable_encoded_words', 'private_forms.py'),
@@ -49,9 +73,9 @@ MUTANTS = [
     ('readable_hex', "return forms.text_reading(bytes.fromhex(text)) is None", "return True", 'test_readable_hex_is_not_digest', 'new_text.py'),
     ('digest_anywhere', "return [m for m in re.finditer(r'(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])', text)", 'return [m for m in re.finditer(r"(?!)", text)', 'test_digest_runs_and_lengths', 'new_text.py'),
     ('digest_length', "r'(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])'", "r'[0-9a-f]{64}'", 'test_digest_runs_and_lengths', 'new_text.py'),
-    ('case_paths', "text = re.sub(r'(?<=cases/case-)[0-9]+(?=/)', '#', text)", 'pass', 'test_case_paths_are_readable_and_folded', 'new_text.py'),
+    ('case_paths', "text = re.sub(r'(?<=cases/case-)[0-9]{1,6}(?=/)', '#', text)", 'pass', 'test_case_paths_are_readable_and_folded', 'new_text.py'),
     ('path_never_unread', "path_unit = whole and path is not None and text == str(path)", 'path_unit = False', 'test_case_paths_are_readable_and_folded', 'new_text.py'),
-    ('random_one_line', "child(value, 'base64', source_line=token_line, guess=True, display=offset == 0 and segment == token)", "child(value, 'base64', source_line=token_line, guess=True, display=True)", 'test_random_base64_one_unread_line', 'private_forms.py'),
+    ('random_one_line', "child(value, 'base64', source_line=token_line, guess=True, display=offset == 0 and segment == token and len(token) > 32)", "child(value, 'base64', source_line=token_line, guess=True, display=True)", 'test_random_base64_one_unread_line', 'private_forms.py'),
     ('empty_encoded_count', "record('encoded', text, origin, item, hits)", 'pass', 'test_encoded_nothing_new_count', 'new_text.py'),
     ('raw_bytes_unit', "units.append(('unread', text, 'raw-bytes:sha256:' + hashlib.sha256(data).hexdigest(), False, False))", 'pass', 'test_raw_file_bytes_are_reviewable_and_public', 'new_text.py'),
     ('decoded_controls', 'if blob == data or not value:', "if blob == data or not value or '\\x01' in value:", 'test_decoded_controls_and_surrogates_are_searched', 'new_text.py'),
@@ -70,7 +94,7 @@ MUTANTS = [
 
     ('credential_prefilter', 'if not variables and not any(pattern.search(text) for pattern in SCAN.BUILTIN_SHAPES):', 'if not any(pattern.search(text) for pattern in SCAN.BUILTIN_SHAPES):', 'test_credential_search'),
     ('json_report_full_unit', "yield chunk.encode('utf-8')", "yield (json.dumps(json.loads(chunk)[:512]) if chunk.startswith('\"') and len(chunk) > 512 else chunk).encode('utf-8')", 'test_report_full_long_unit'),
-    ('escape_before_wrap', "line = line.encode('utf-8', errors='backslashreplace').decode('utf-8')", 'pass', 'test_report_full_long_unit'),
+    ('escape_before_wrap', "line = ''.join(json.dumps(c, ensure_ascii=True)[1:-1] if unicodedata.category(c) in ('Cc', 'Cf', 'Cs') else c for c in line)", 'pass', 'test_report_full_long_unit'),
     ('magic_bytes', "output.write(b'Publication scanner input\\n')", "output.write(b'')", 'test_credential_and_magic_bytes'),
     ('decoded_coverage', "+ [comparison['decoded']], problems)", "+ [[]], problems)", 'test_decoded_gitleaks'),
     ('control_report', "if not any(Path(hit['File']).name == '0'", "if False and not any(Path(hit['File']).name == '0'", 'test_gitleaks_report_control'),
@@ -119,9 +143,10 @@ MUTANTS = [
     ('raw_commit_fetch', "git(repo, 'fetch', '--no-tags', '--', str(source), source_commit)", "git(repo, 'fetch', '--no-tags', '--', str(source), args.commit)", 'test_isolated_push'),
     ('push_source', "git_program, '-C', str(repo), '-c',", "git_program, '-C', str(Path(args.repo)), '-c',", 'test_isolated_push'),
     ('pr_copy', "write_private(copy, pr)", "write_private(copy, b'Changed request')", 'test_isolated_push'),
-    ('short_entries', "< 5]", "< 0]", 'test_short_entries'),
+    ('short_entries', "short_entries = comparison['counts']['short_entries']", 'short_entries = []', 'test_short_entries'),
+    ('canonical_entry_count', "short_entries = comparison['counts']['short_entries']", "short_entries = [n for n, entry in enumerate(entries, 1) if sum(c.isalnum() for c in unicodedata.normalize('NFKD', unicodedata.normalize('NFKD', entry).casefold())) < 5]", 'test_short_entries'),
     ('binary_credential', "if credentials:\n                problems.extend", "if False:\n                problems.extend", 'test_binary_credential'),
-    ('unicode_view', "yield line['kind'] + ': ' + line['text']", 'pass', 'test_report_unicode_view'),
+    ('unicode_view', "yield line['kind'] + ': ' + line['text'] + (' may also read as ' + ' / '.join(line['readings']) if line.get('readings') else '')", 'pass', 'test_report_unicode_view'),
     ('report_limit', "('\\n'.join(wrapped) + '\\n').encode('utf-8')", "('\\n'.join(wrapped) + '\\n')[:512].encode('utf-8')", 'test_report_full_long_unit'),
     ('measurement_paths', "items.append(dict(id=len(items) + 1, path=name, kind='path', data=name.encode(), whole=True))", 'pass', 'test_measurement_includes_paths', 'rehearse-prepare-set.py'),
     ('rehearsal_public_marker', "['Vezqu' + 'loria Tras' + 'pelwick']", "['Zqxvoria Plenwick']", 'test_rehearsal', 'rehearse-prepare-set.py'),
@@ -130,6 +155,19 @@ MUTANTS = [
     ('rehearsal_silence', "print(kind + ': answers by kind ' + json.dumps(dict(answer_counts), sort_keys=True), flush=True)", 'pass', 'test_rehearsal', 'rehearse-prepare-set.py'),
     ('private_files', 'os.chmod(path, 0o600)', 'os.chmod(path, 0o644)', 'test_approval_and_private_report'),
 ]
+
+# Exercise every nondecomposing spelling independently; a successful umlaut
+# self-test must not cover for a missing ordinary-letter mapping (or vice versa).
+for letter, spelling in (('ø', 'o'), ('ł', 'l'), ('đ', 'd'), ('ħ', 'h'),
+                         ('æ', 'ae'), ('œ', 'oe'), ('þ', 'th'), ('ð', 'd')):
+    MUTANTS.append(('name_mapping_' + spelling + '_' + str(ord(letter)),
+                    repr(letter) + ': ' + repr(spelling), repr(letter) + ': ' + repr(letter),
+                    'test_name_spelling_mappings', 'new_text.py'))
+_UMLAUT_LINE = "expanded = unicodedata.normalize('NFC', entry.casefold()).translate(str.maketrans({'ä': 'ae', 'ö': 'oe', 'ü': 'ue'}))"
+for letter, spelling in (('ä', 'ae'), ('ö', 'oe'), ('ü', 'ue')):
+    MUTANTS.append(('name_umlaut_' + spelling, _UMLAUT_LINE,
+                    _UMLAUT_LINE.replace(repr(spelling), repr(spelling[0])),
+                    'test_name_spelling_mappings', 'new_text.py'))
 
 
 def main():

@@ -14,6 +14,8 @@ import lzma
 from pathlib import Path
 import sys
 import os
+import random
+import re
 import unittest
 from unittest import mock
 import zipfile
@@ -52,6 +54,152 @@ def exit_after_result(value):
 
 
 class NewText(unittest.TestCase):
+    def test_short_zlib_words(self):
+        word = 'ÆÆÆ'
+        encoded = base64.b64encode(zlib.compress(word.encode()))
+        self.assertLessEqual(len(encoded), 32)
+        report = compare(encoded, entries=[word])
+        self.assertGreater(report['counts']['stop'], 0)
+        row = next(r for r in report['lines'] if r['text'] == encoded.decode())
+        self.assertIn(word, row['readings'])
+        declared = json.dumps(dict(body=encoded.decode(), encoding='base64')).encode()
+        self.assertFalse(texts(compare(declared, path='candidate.json'), 'unread'))
+        self.assertTrue(nt.self_test([word]))
+
+    def test_body_identity_includes_value_and_chain(self):
+        encoded = base64.b64encode(b'Kim').decode()
+        inner = [dict(body=encoded, encoding='base64', sibling=n) for n in (1, 2)]
+        outer = [dict(body=base64.b64encode(json.dumps(v).encode()).decode(), encoding='base64') for v in inner]
+        result = nt.forms.scan(json.dumps(outer).encode(), ['unused-name'], reading=True)
+        bodies = [b for b in result['bodies'] if b['text'] == encoded]
+        self.assertEqual(len(bodies), 2)
+        self.assertEqual([b['pointer'] for b in bodies], ['/body', '/body'])
+        self.assertEqual(len({b['parent'] for b in bodies}), 2)
+        for body in bodies:
+            self.assertIn(nt.hashlib.sha256(json.dumps(outer).encode()).hexdigest(), body['parent'])
+        # Identity declarations retain their literal text, even when short.
+        for encoding in ('text', 'identity', 'utf8', 'utf-8', 'gzip', 'zlib', 'bzip2', 'xz'):
+            report = compare(json.dumps(dict(body='Kim', encoding=encoding)).encode(), path='sample.json')
+            self.assertIn('Kim', texts(report))
+
+    def test_public_hidden_readings_are_not_vocabulary(self):
+        raw = b'AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEf'
+        hidden = raw.decode('utf-16-le')
+        vocabulary = nt.Vocabulary()
+        vocabulary.add(raw)
+        self.assertNotIn(nt.reduced(hidden), vocabulary.public_words)
+        self.assertNotIn(('word', hidden), vocabulary.units)
+        report = nt.compare(vocabulary, [hidden], [item(hidden.encode())])
+        self.assertTrue(any(r['text'] == hidden and r['stop'] for r in report['lines']))
+        # These two ASCII bytes are a line end in the hidden UTF-16 reading.
+        # Its word is unchanged, but it now belongs to a new source sentence.
+        changed = nt.compare(vocabulary, [hidden], [item(raw + b'( ')])
+        self.assertGreater(changed['counts']['stop'], 0)
+        short = base64.b64encode(b'UnlistedVellwick')
+        self.assertIn('UnlistedVellwick', texts(compare(b'UnlistedVellwick', short)))
+
+    def test_case_path_bounds_and_range(self):
+        paths = ['docs/specs/judge/cases/case-%s/file' % n for n in ('000001', '999999', '1234567', '4155550134')]
+        report = nt.compare(nt.Vocabulary(), [NAME], [item(p.encode(), p, True) for p in paths])
+        row = next(r for r in report['lines'] if r['text'] == 'docs/specs/judge/cases/case-#/file')
+        self.assertEqual((row['first'], row['last'], row['count']), (1, 999999, 2))
+        self.assertEqual(row['files'], sorted(paths[:2]))
+        self.assertTrue(all(p in texts(report) for p in paths[2:]))
+
+    def test_name_spelling_mappings(self):
+        pairs = [('Søren Lund', 'Soren Lund'), ('Łukasz Wrzos', 'Lukasz Wrzos'),
+                 ('Đar Vex', 'Dar Vex'), ('Ħar Vex', 'Har Vex'),
+                 ('Æra Vex', 'Aera Vex'), ('Œra Vex', 'Oera Vex'),
+                 ('Þar Vex', 'Thar Vex'), ('Ðar Vex', 'Dar Vex')]
+        for listed, spelling in pairs:
+            for entry, text in ((listed, spelling), (spelling, listed)):
+                self.assertEqual(nt.matches(text, [entry]), {1: True}, (entry, text))
+                self.assertTrue(compare(('Ship to ' + text).encode(), entries=[entry])['counts']['stop'])
+        for entry, text in [('Jürgen Zqx', 'Juergen Zqx'), ('Mär Vex', 'Maer Vex'), ('Mör Vex', 'Moer Vex')]:
+            self.assertEqual(nt.matches(text, [entry]), {1: True})
+            self.assertEqual(nt.matches(' '.join(reversed(text.split())), [entry]), {1: True})
+        self.assertEqual(nt.matches('Joerg', ['Jörg']), {1: True})
+        self.assertEqual(nt.matches('prefixJoergsuffix', ['Jörg']), {})
+        self.assertTrue(nt.self_test([NAME]))
+        with mock.patch.object(nt, '_LOOKALIKES', str.maketrans({})):
+            nt._reduced_cached.cache_clear()
+            nt._patterns.cache_clear()
+            try:
+                with self.assertRaises(nt.CouldNotRead):
+                    nt.self_test([NAME])
+            finally:
+                nt._reduced_cached.cache_clear()
+                nt._patterns.cache_clear()
+
+    def test_original_and_long_sentence(self):
+        short = 'YWJjZA=='
+        percent = '%41' * 20
+        long = base64.b64encode(b'Long readable Vellwick sentence').decode()
+        percent_prefix = '%41' + long
+        report = compare(('Kim 4155553267 ' + short + ' ' + percent + ' ' + long + ' ' + percent_prefix).encode())
+        sentence = next(t for t in texts(report, 'sentence') if t.startswith('Kim '))
+        self.assertIn('Kim 4155553267 ' + short + ' ' + percent, sentence)
+        self.assertIn('<encoded, %d characters>' % len(long), sentence)
+        self.assertIn(percent_prefix, sentence)
+        self.assertNotIn(' ' + long + ' ', sentence)
+        rows = {r['text']: r for r in report['lines']}
+        self.assertIn('abcd', rows[short]['readings'])
+        self.assertIn('A' * 20, rows[percent]['readings'])
+
+    def test_original_words_property(self):
+        """Every short raw/body word survives display, independent of decoding."""
+        rng = random.Random(7027)
+        atoms = ['Kim', 'Jim', 'Nick', 'Ann', 'Wu', 'Ng', 'zoe',
+                 '41553267', '4155553267', '454273766327', '4542737663274150',
+                 'build.vantongeren.example', '2027-01-02', '4155550199',
+                 'e000017', 'e999999', 'e1234567', 'public']
+        vocabulary = nt.Vocabulary()
+        vocabulary.add(b'public')
+        short_words = re.compile(r'''[^\s"',;\\|()\[\]{}]+''')
+        for number in range(3000):
+            plain = ' '.join(rng.choices(atoms, k=rng.randrange(2, 9)))
+            binary = bytes(rng.randrange(128, 256) for _ in range(35))
+            plain += ' ' + base64.b64encode(binary[:rng.randrange(2, 25)]).decode()
+            plain += ' ' + binary[:rng.randrange(2, 17)].hex() + ' ' + binary[:32].hex()
+            # Body-only words and fresh numbers cannot be rescued by the
+            # clear-text neighbour if a decoded document is dropped.
+            text = ('Parcel for ' + ' '.join(rng.choices(atoms, k=5))
+                    + ' at synthetic depot ' + str(rng.randrange(10**9, 10**10)))
+            second_text = 'Delivery for ' + rng.choice(atoms) + ' ' + str(rng.randrange(10**11, 10**12))
+            encoded = rng.choice([base64.b64encode(text.encode()).decode(), text.encode().hex()])
+            body_encoding = rng.choice(['base64', 'hex', 'text'])
+            body = dict(body=(base64.b64encode(text.encode()).decode() if body_encoding == 'base64' else
+                              text.encode().hex() if body_encoding == 'hex' else text), body_encoding=body_encoding)
+            nested = json.dumps([body, dict(body=base64.b64encode(second_text.encode()).decode(), body_encoding='base64'),
+                                 dict(body=base64.b64encode(binary).decode(), body_encoding='base64')])
+            shape = number % 4
+            if shape == 0:
+                raw, path, bodies = plain + '\n' + encoded, 'sample.txt', []
+            elif shape == 1:
+                raw, path, bodies = json.dumps(dict(note=plain, encoded=encoded)), 'sample.json', []
+            elif shape == 2:
+                raw, path, bodies = json.dumps([body, dict(note=plain)]), 'sample.json', [text]
+            else:
+                raw = json.dumps([dict(body=base64.b64encode(binary).decode(), body_encoding='base64'),
+                                  dict(body=base64.b64encode(nested.encode()).decode(), body_encoding='base64'),
+                                  dict(note=plain)])
+                path, bodies = 'sample.json', [nested, text, second_text]
+            report = nt.compare(vocabulary, [NAME], [item(raw.encode(), path)])
+            displayed = set(short_words.findall('\n'.join(texts(report))))
+            for source in [raw, *bodies]:
+                for word in short_words.findall(source):
+                    if len(word) > 32 or word == 'public':
+                        continue
+                    # The only generated short-word fold is the declared
+                    # numbered-name family, whose range and files must stand.
+                    numbered = re.fullmatch(r'([A-Za-z_-]+)([0-9]{1,6})', word)
+                    if numbered:
+                        rows = [r for r in report['lines'] if r['text'] == numbered[1] + '#']
+                        self.assertTrue(any(r['first'] <= int(numbered[2]) <= r['last'] and path in r['files'] for r in rows),
+                                        (number, raw, word))
+                    else:
+                        self.assertIn(word, displayed, (number, raw, word))
+
     def test_folded_hits_have_readable_context(self):
         value = 'd8d8' * 16
         report = compare(value.encode(), entries=['d8d8d8d8'])
@@ -65,8 +213,9 @@ class NewText(unittest.TestCase):
         self.assertTrue(any(r['text'] == value and r['stop'] for r in report['lines']))
         self.assertEqual(compare(value.encode(), value.encode(), entries=[value])['lines'], [])
 
-        encoded = base64.b64encode(b'public phrase')
-        report = compare(encoded, b'public phrase', entries=[encoded.decode()])
+        phrase = b'public phrase with enough characters'
+        encoded = base64.b64encode(phrase)
+        report = compare(encoded, phrase, entries=[encoded.decode()])
         self.assertTrue(any(r['kind'] == 'name' and r['text'] == encoded.decode() and r['stop']
                             for r in report['lines']))
 
@@ -96,8 +245,12 @@ class NewText(unittest.TestCase):
         for encoded in encodings:
             with self.subTest(encoded=encoded):
                 report = compare(encoded)
-                self.assertEqual(texts(report), [word])
-                self.assertTrue(report['lines'][0]['origin'].startswith('decoded:'))
+                if len(encoded) <= 32:
+                    self.assertEqual(texts(report), [encoded.decode()])
+                    self.assertIn(word, report['lines'][0]['readings'])
+                else:
+                    self.assertEqual(texts(report), [word])
+                    self.assertTrue(report['lines'][0]['origin'].startswith('decoded:'))
                 self.assertIn(raw, report['decoded'])
         for codec in ('utf-16', 'utf-16-le', 'utf-16-be'):
             report = compare(word.encode(codec))
@@ -110,7 +263,8 @@ class NewText(unittest.TestCase):
             raw = word.encode(codec)
             encoded = base64.b64encode(raw)
             report = compare(encoded)
-            self.assertEqual(texts(report), [word], codec)
+            self.assertEqual(texts(report), [encoded.decode()], codec)
+            self.assertIn(word, report['lines'][0]['readings'])
             self.assertIn(raw, report['decoded'])
             self.assertIn(word.encode(), report['decoded'])
             self.assertIn(word, texts(compare(raw)))
@@ -268,7 +422,7 @@ class NewText(unittest.TestCase):
         self.assertIn(raw, report['decoded'])
 
     def test_visible_decoding_after_hidden_guess(self):
-        word = b'UnlistedVellwick'
+        word = b'UnlistedVellwick longer spelling'
         encoded = base64.b64encode(word)
         report = compare(b'X' + encoded + b' ' + encoded)
         self.assertIn(word.decode(), texts(report))
@@ -286,8 +440,9 @@ class NewText(unittest.TestCase):
         self.assertEqual(report['lines'][0]['count'], 1)
 
     def test_encoded_nothing_new_count(self):
-        encodings = [base64.b64encode(b'public phrase'), b'public phrase'.hex().encode()]
-        report = compare(b'\n'.join(encodings), b'public phrase')
+        phrase = b'public phrase with enough characters'
+        encodings = [base64.b64encode(phrase), phrase.hex().encode()]
+        report = compare(b'\n'.join(encodings), phrase)
         rows = [r for r in report['lines'] if r['kind'] == 'encoded']
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]['count'], 2)
@@ -402,8 +557,10 @@ class NewText(unittest.TestCase):
             self.assertNotIn('alpha', texts(report, 'word'))
             self.assertNotIn('alpha' + sep + 'beta', texts(report, 'word'))
         self.assertIn('https://example.invalid/a?b=c', texts(compare(b'https://example.invalid/a?b=c'), 'word'))
-        self.assertIn('abcd', texts(compare(b'YWJjZA=='), 'word'))
-        self.assertNotIn('YWJjZA==', texts(compare(b'YWJjZA==')))
+        short = compare(b'YWJjZA==')
+        self.assertIn('YWJjZA==', texts(short, 'word'))
+        self.assertIn('abcd', short['lines'][0]['readings'])
+        self.assertNotIn('abcd', texts(short))
         self.assertIn('brand-new', texts(compare(b'brand-new', whole=True), 'sentence'))
         path_unit = compare(b'candidate.json', path='candidate.json', whole=True)
         self.assertIn('candidate.json', texts(path_unit, 'sentence'))
@@ -431,7 +588,7 @@ class NewText(unittest.TestCase):
         self.assertIn(b'public phrase UnlistedVellwick', report['decoded'])
         report = compare(base64.b64encode(b'public phrase'), b'public phrase')
         self.assertNotIn('public phrase', texts(report))
-        self.assertEqual(texts(report), ['encoded words with nothing new'])
+        self.assertEqual(texts(report), [base64.b64encode(b'public phrase').decode()])
 
     def test_decoded_json_uses_json_units(self):
         raw = b'{"x":"Zqxvoria \\u0050lenwick"}'
@@ -625,6 +782,11 @@ class NewText(unittest.TestCase):
             self.assertEqual(unchanged['lines'], [])
             self.assertTrue(unchanged['public_hits'])
         # Raw JSON punctuation must not glue a key to a value.
+        old = b'{"first":"Zqxvoria","last":"Plenwick"}'
+        renamed = b'{"given":"Zqxvoria","family":"Plenwick"}'
+        public_values = compare(renamed, old, path='candidate.json')
+        self.assertEqual(public_values['counts']['needs_answer'], 0)
+        self.assertTrue(public_values['public_hits'])
         report = compare(b'{"Zqxvoria":"Plenwick"}', path='candidate.json')
         self.assertEqual(report['counts']['needs_answer'], 0)
         # The review's exact fragments: JSON keys do not create "Greene".
@@ -715,7 +877,7 @@ class NewText(unittest.TestCase):
                 nt.load_entries(raw)
         self.assertTrue(nt.self_test([NAME, 'page', 'Tate', 'Café', 'a', 'ab']))
         with mock.patch.object(nt, 'matches', return_value={}):
-            with self.assertRaisesRegex(nt.CouldNotRead, '^entry 1$'):
+            with self.assertRaisesRegex(nt.CouldNotRead, '^entry 0$'):
                 nt.self_test([NAME])
         with mock.patch.object(nt, '_read', side_effect=nt.CouldNotRead('decoder failure')):
             with self.assertRaisesRegex(nt.CouldNotRead, '^entry 1$'):

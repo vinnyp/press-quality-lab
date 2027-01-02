@@ -11,6 +11,7 @@ import hashlib
 import gzip
 import json
 import os
+import random
 from pathlib import Path
 import shutil
 import signal
@@ -82,7 +83,7 @@ def compare(vocabulary,entries,items):
                     count=1,first=None,last=None,files=[item['path']] if item['path'] else [],
                     needs_answer=bool(hits) or unread,stop=stop,entries=hits)
                 value['digest']=digest(value); lines.append(value)
-    return dict(lines=lines,digest=digest(lines),counts={'sentence':len(lines)},public_hits=public_hits,decoded=decoded)
+    return dict(lines=lines,digest=digest(lines),counts={'sentence':len(lines),'short_entries':[n for n,e in enumerate(entries,1) if len(fold(e))<5]},public_hits=public_hits,decoded=decoded)
 '''
 REAL_TEXT = SOURCE.parent / 'new_text.py'
 if not REAL_TEXT.exists():
@@ -120,6 +121,109 @@ def answer_for(line, reason):
 
 
 class Prepare(unittest.TestCase):
+    def test_revision7_report_readings(self):
+        self.write(CASE, json.dumps(dict(rules=['X1'], description='YWJjZA==')).encode())
+        self.prepare()
+        result, value, report = self.cli()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertTrue(any(r['text'] == 'YWJjZA==' and 'abcd' in r.get('readings', []) for r in value['lines']))
+        self.assertIn('word: YWJjZA== may also read as abcd', (report / 'report.txt').read_text())
+
+    def test_revision7_short_names_and_numbers(self):
+        self.write(CASE, json.dumps(dict(rules=['X1'], description='synthetic', owner='Kim',
+            contact='Tim Wu', phone='4155553267', note='call zoe on 4155553267', acct=4155553267)).encode())
+        path = 'docs/specs/judge/notes.md'
+        self.write(path, b'Card 4542737663274150 of Nick Wu\nPIN 4155\nRoom zoe\n')
+        self.manifest['items'][0]['published_as'].append(path)
+        self.prepare()
+        result, value, report = self.cli()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        displayed = '\n'.join(r['text'] for r in value['lines'])
+        for word in ('Kim', 'Tim Wu', '4155553267', 'zoe', '4542737663274150', 'Nick Wu', '4155'):
+            self.assertIn(word, displayed)
+            self.assertIn(word, (report / 'report.txt').read_text())
+        approval, _, _ = self.approve()
+        pushed, _, _ = self.cli('before-push', approval)
+        self.assertEqual(pushed.returncode, 0, pushed.stderr)
+        self.deny.write_text('Kim\nTim\nWu\nzoe\n4155553267\n4542737663274150\nNick\n4155\n')
+        self.answers = None
+        result, value, _ = self.cli()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertTrue(all(any(n in r['entries'] and r['stop'] for r in value['lines']) for n in range(1, 9)))
+
+    def test_revision7_body_scope(self):
+        # These are the two attack shapes, including the original inner /body
+        # collision and the repository's request/response recording shape.
+        rng = random.Random(3)
+        binary = bytes(rng.randrange(1, 256) for _ in range(90))
+        path = 'docs/specs/judge/recordings/r.json'
+        self.manifest['items'][0]['published_as'].append(path)
+        for shape in ('list', 'recording', 'original'):
+            for text in ('Vantongeren', '+1-415-555-0199', 'build.vantongeren.example'):
+                if shape == 'list':
+                    inner = json.dumps([dict(id=1, body=text)]).encode()
+                    rec = [dict(body=base64.b64encode(binary).decode(), body_encoding='base64'),
+                           dict(body=base64.b64encode(inner).decode(), body_encoding='base64')]
+                elif shape == 'recording':
+                    inner = json.dumps(dict(response=dict(body=text))).encode()
+                    rec = dict(request=dict(body=base64.b64encode(inner).decode(), body_encoding='base64'),
+                               response=dict(body=base64.b64encode(binary).decode(), body_encoding='base64'))
+                else:
+                    inner = json.dumps([dict(body='Parcel for Oriel Vantongeren, 12 Elmhurst Crescent')]).encode()
+                    png = b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR' + bytes(range(128, 256))
+                    rec = [dict(body=base64.b64encode(png).decode(), body_encoding='base64'),
+                           dict(x=1, body=base64.b64encode(inner).decode(), body_encoding='base64')]
+                self.write(path, json.dumps(rec).encode())
+                self.prepare()
+                result, value, report = self.cli()
+                self.assertEqual(result.returncode, 1, result.stderr)
+                expected = text if shape != 'original' else 'Oriel Vantongeren'
+                rows = [r for r in value['lines'] if expected in r['text']]
+                self.assertTrue(rows, (shape, text))
+                self.assertTrue(any(path in r['files'] and 'base64' in r['origin'] for r in rows))
+                self.assertIn(expected, (report / 'report.txt').read_text())
+
+    def test_revision7_name_spellings(self):
+        for entry, text in [('Søren Lund', 'Soren Lund'), ('Soren Lund', 'Søren Lund'),
+                            ('Łukasz Wrzos', 'Lukasz Wrzos'), ('Jürgen Zqx', 'Juergen Zqx')]:
+            self.deny.write_text(entry + '\n')
+            self.write(CASE, json.dumps(dict(rules=['X1'], note='Ship to ' + text + ' today')).encode())
+            self.prepare()
+            result, value, _ = self.cli()
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertTrue(any(r['stop'] and r['entries'] == [1] for r in value['lines']), (entry, text))
+
+    def test_revision7_report(self):
+        controls = 'done \x1b[1A\x1b[2K\x1b[8m\u202e\u200b\tend'
+        self.write(CASE, json.dumps(dict(rules=['X1'], note=TOKEN, home='/Us' + 'ers/oriel/x', out=controls)).encode())
+        self.prepare()
+        result, value, report = self.cli()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        view = (report / 'report.txt').read_text()
+        self.assertTrue(view.startswith('Findings:\n'))
+        self.assertIn('scanner: decoded forms secret', view)
+        self.assertIn('scanner: decoded forms secret', result.stdout.decode())
+        self.assertIn('public_hits', view)
+        for char in ('\x1b', '\u202e', '\u200b', '\t'):
+            self.assertNotIn(char, view)
+        self.assertIn('\\u001b', view)
+        self.assertIn('\\u202e', view)
+        self.assertIn(TOKEN, view)
+        self.assertLess(view.index('scanner: decoded forms secret'), view.index('pull request title:'))
+
+    def test_revision7_case_path_bounds(self):
+        for number in ('1', '999999', '1234567', '4155550134'):
+            path = 'docs/specs/judge/cases/case-' + number + '/note.txt'
+            self.write(path, b'public baseline')
+            self.manifest['items'][0]['published_as'].append(path)
+        self.prepare()
+        result, value, _ = self.cli()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        row = next(r for r in value['lines'] if r['text'] == 'docs/specs/judge/cases/case-#/note.txt')
+        self.assertEqual((row['first'], row['last'], row['count']), (1, 999999, 4))
+        self.assertTrue(any('4155550134/note.txt' in r['text'] for r in value['lines']))
+        self.assertTrue(any('1234567/note.txt' in r['text'] for r in value['lines']))
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(dir=SCRATCH))
         self.script = SCRIPT
@@ -336,7 +440,9 @@ class Prepare(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         lines = value['lines']
         self.assertTrue(any(r['text'] == word.decode() for r in lines))
-        self.assertFalse(any(r['text'] in payloads for r in lines))
+        self.assertTrue(all(any(r['text'] == p and word.decode() in r.get('readings', []) for r in lines)
+                            for p in payloads if len(p) <= 32))
+        self.assertFalse(any(r['text'] in [p for p in payloads if len(p) > 32] for r in lines))
         self.assertFalse(any(r['kind'] == 'unread' and r['text'] in (path, opaque) for r in lines))
         self.assertTrue(any(r['text'] == 'docs/specs/judge/cases/case-#/new-vellwick' for r in lines))
         self.assertTrue(any('prefix<sha256>/#/se' in r['text'] for r in lines))
@@ -345,7 +451,8 @@ class Prepare(unittest.TestCase):
         self.assertIn('UnlistedVellwick', owner_view)
 
     def test_revision6_summary_view(self):
-        encoded = base64.b64encode(b'public baseline').decode()
+        phrase = next(line for line in (ROOT / 'scan.sh').read_text().splitlines() if 32 < len(line) < 80 and ' ' in line)
+        encoded = base64.b64encode(phrase.encode()).decode()
         self.write(CASE, json.dumps(dict(rules=['X1'], description=encoded)).encode())
         self.prepare()
         result, value, report = self.cli()
@@ -739,7 +846,7 @@ class Prepare(unittest.TestCase):
             self.assertEqual(result.returncode, 1, result.stderr)
             self.assertIn('Nuvoria Tranquell', json.dumps(value['lines']))
             if text != 'Nuvoria Tranquell':
-                self.assertFalse(any(r['text'] == text for r in value['lines']))
+                self.assertTrue(any(r['text'] == text and 'Nuvoria Tranquell' in r.get('readings', []) for r in value['lines']))
         self.write(CASE, json.dumps(dict(rules=['X1'], description=NAME)).encode())
         self.prepare()
         self.refuses('standalone listed entry')
@@ -931,7 +1038,7 @@ class Prepare(unittest.TestCase):
                 name = 'docs/specs/' + kind + '/' + tail
                 path = source / name
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(json.dumps(dict(id='synthetic', rules=['X1'])))
+                path.write_text(json.dumps(dict(id='synthetic', rules=['X1'], short='YWJjZA==')))
                 expected.add(name)
         name = 'docs/specs/conformance/recordings/synthetic.json'
         path = source / name
@@ -964,6 +1071,8 @@ m.main()
         self.assertEqual(metrics['held_files'], 8)
         self.assertEqual(metrics['file_exceptions'], 1)
         self.assertEqual(metrics['answers'], 3)
+        self.assertGreaterEqual(metrics['may_also_read_as'], 1)
+        self.assertIn(dict(text='YWJjZA==', readings=['abcd']), metrics['reading_samples'])
         self.assertEqual([r['path'] for r in report['exceptions']], [opaque])
         self.assertEqual(metrics['cases'], dict(judge=1, conformance=1, steering=1))
 
@@ -1097,9 +1206,9 @@ sys.exit(m.main())
         self.refuses('', 2)
 
     def test_short_entries(self):
-        self.deny.write_text(NAME + '\nzzq\n')
+        self.deny.write_text(NAME + '\nzzq\nÆÆÆ\nJörg\n')
         _, value, _ = self.approve()
-        self.assertEqual(value['short_entries'], [2])
+        self.assertEqual(value['short_entries'], [2, 4])
 
     def test_invalid_list(self):
         self.approve()

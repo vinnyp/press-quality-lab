@@ -1,4 +1,4 @@
-"""Revision 6 publishing text layers. All returned text is private report material.
+"""Revision 7 publishing text layers. All returned text is private report material.
 
 Callers supply every byte of public and candidate material. Worker processes
 transform only those bytes. Diagnostic exceptions never include that text.
@@ -38,6 +38,7 @@ _SEPARATOR_CLASS = r'''\s"',;\\|''' + re.escape(_BRACKETS)
 _UNICODE_WORD = re.compile('[^' + _SEPARATOR_CLASS + ']+')
 _UNICODE_SEPARATOR = re.compile('[' + _SEPARATOR_CLASS + ']')
 _BAD_TEXT = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]')
+_JSON_BODY_SOURCES = ('utf-8', 'utf8', 'text', 'identity', 'gzip', 'zlib', 'bzip2', 'xz')
 
 
 def words(text):
@@ -56,6 +57,8 @@ _LOOKALIKES = str.maketrans({
     'м': 'm', 'ο': 'o', 'о': 'o', 'ρ': 'p', 'р': 'p', 'ԛ': 'q', 'ѕ': 's',
     'τ': 't', 'т': 't', 'υ': 'u', 'ν': 'v', 'ѵ': 'v', 'ԝ': 'w', 'х': 'x',
     'χ': 'x', 'у': 'y', 'γ': 'y', 'ᴢ': 'z', 'ζ': 'z',
+    'ø': 'o', 'ł': 'l', 'đ': 'd', 'ħ': 'h', 'æ': 'ae', 'œ': 'oe',
+    'þ': 'th', 'ð': 'd',
 })
 
 
@@ -129,8 +132,14 @@ def _visual_name(text):
 
 @lru_cache(maxsize=64)
 def _patterns(entries):
-    return tuple((number, tuple(sorted({_visual_name(reduced(entry)), _visual_name(reduced(' '.join(reversed(entry.split()))))})))
-                 for number, entry in enumerate(entries, 1))
+    patterns = []
+    for number, entry in enumerate(entries, 1):
+        expanded = unicodedata.normalize('NFC', entry.casefold()).translate(str.maketrans({'ä': 'ae', 'ö': 'oe', 'ü': 'ue'}))
+        spellings = (entry, expanded)
+        variants = {_visual_name(reduced(s)) for spelling in spellings
+                    for s in (spelling, ' '.join(reversed(spelling.split())))}
+        patterns.append((number, tuple(sorted(variants))))
+    return tuple(patterns)
 
 
 def matches(text, entries):
@@ -141,12 +150,13 @@ def matches(text, entries):
     _, offsets = reduced(text, True)
     result = {}
     for number, variants in patterns:
+        long_entry = len(reduced(entries[number - 1])) >= 5
         for pattern in variants:
             offset = folded.find(pattern)
             while offset >= 0:
                 first, last = offsets[offset], offsets[offset + len(pattern) - 1] + 1
-                standalone = _boundary(text, first, last, len(pattern) >= 5)
-                if len(pattern) >= 5 or standalone:
+                standalone = _boundary(text, first, last, long_entry)
+                if long_entry or standalone:
                     result[number] = result.get(number, False) or standalone
                 offset = folded.find(pattern, offset + 1)
     return result
@@ -156,6 +166,18 @@ def self_test(entries):
     """Exercise the actual matcher and reader; failures name entry numbers only."""
     if not entries or any(not reduced(e) for e in entries):
         raise CouldNotRead('entry list')
+    planted = [('Søren Lund', 'Soren Lund'), ('Łukasz Wrzos', 'Lukasz Wrzos'),
+               ('Đar Vex', 'Dar Vex'), ('Ħar Vex', 'Har Vex'),
+               ('Æra Vex', 'Aera Vex'), ('Œra Vex', 'Oera Vex'),
+               ('Þar Vex', 'Thar Vex'), ('Ðar Vex', 'Dar Vex'),
+               ('Jürgen Zqx', 'Juergen Zqx'), ('Mär Vex', 'Maer Vex'),
+               ('Mör Vex', 'Moer Vex')]
+    for listed, spelling in planted:
+        if not matches(spelling, [listed]):
+            raise CouldNotRead('entry 0')
+        # Umlaut expansion is directional; the other mappings are mutual.
+        if not any(c in listed for c in 'äöü') and not matches(listed, [spelling]):
+            raise CouldNotRead('entry 0')
     import base64
     for number, entry in enumerate(entries, 1):
         accented = ''.join(c + '\u0301' if c.isalpha() else c for c in entry)
@@ -170,6 +192,8 @@ def self_test(entries):
                           entry.casefold().replace('y', 'Υ'), entry.casefold().replace('h', 'Η'),
                           entry.casefold().replace('m', 'Μ'), entry.casefold().replace('c', 'Ϲ'),
                           ' '.join(reversed(entry.split()))]
+        forms_to_check.append(entry.casefold().translate(_LOOKALIKES))
+        forms_to_check.append(unicodedata.normalize('NFC', entry.casefold()).translate(str.maketrans({'ä': 'ae', 'ö': 'oe', 'ü': 'ue'})))
         for text in forms_to_check:
             if 1 not in matches(text, [entry]):
                 raise CouldNotRead('entry %d' % number)
@@ -280,7 +304,7 @@ def _read(data, path, whole=False):
                 if not is_key:
                     values.append(string)
             if values:
-                searches.append(('\n'.join(values), origin + ':values', True))
+                searches.append(('\n'.join(values), ('hidden:' if hidden else '') + origin + ':values', True))
             # Raw words also expose spellings which JSON unescaping changes.
             parsed_words = {u[1] for u in units if u[0] == 'word'}
             units.extend(u for u in _plain_units(value, origin) if u[0] == 'word' and u[1] not in parsed_words)
@@ -289,7 +313,7 @@ def _read(data, path, whole=False):
             lines = value.splitlines()
             searches.extend((line, origin + ':' + str(i), False) for i, line in enumerate(lines, 1))
             if len(lines) > 1:
-                searches.append((value, origin + ':lines', True))
+                searches.append((value, ('hidden:' if hidden else '') + origin + ':lines', True))
         if hidden:
             units[start_units:] = [(k, t, o, e, True) for k, t, o, e, _ in units[start_units:]]
 
@@ -315,9 +339,13 @@ def _read(data, path, whole=False):
         opaque = refusal.get('data', data).decode('utf-8', 'surrogateescape')
         origin = refusal['chain'] + ':' + refusal.get('encoding', '')
         units.append(('unread', opaque, origin, False, not refusal.get('listed', True)))
-    failed_pointers = {r['pointer'] for r in result['refusals'] if r.get('listed', True) and 'pointer' in r}
-    failed_bodies = {f['text'] for f in result['decoded']
-                     if f['pointer'] in failed_pointers and f['chain'].endswith('JSON')}
+    # Suppression is bound to the actual declared value and its complete
+    # parent chain, never to a pointer shared by unrelated decoded documents.
+    declared_values = {(body['text'], ('raw' if body['parent'] == '/' else 'decoded:' + body['parent'])
+                       + ':' + str(body['line']) + body['pointer']) for body in result['bodies']
+                       if body['encoding'] not in _JSON_BODY_SOURCES}
+    declared_parents = {'raw' if body['parent'] == '/' else 'decoded:' + body['parent']
+                        for body in result['bodies'] if body['encoding'] not in _JSON_BODY_SOURCES}
     decoded.extend(result.get('decoded_bytes', []))
     for blob in result.get('decoded_bytes', []):
         try:
@@ -356,7 +384,7 @@ def _read(data, path, whole=False):
     listed = []
     encoded_readings = set()
     for kind, value, origin, escaped, hidden in units:
-        if value in failed_bodies and (kind in ('word', 'sentence') or (kind == 'unread' and origin.startswith(('raw', 'decoded:')))):
+        if (value, origin) in declared_values:
             hidden = True
         if path_unit and kind == 'word' and not hidden:
             continue
@@ -369,7 +397,7 @@ def _read(data, path, whole=False):
             if folded_kind == 'digests' or _digest_runs(word):
                 continue
             readings = _word_decoded(word)
-            if readings:
+            if readings and len(word) > 32 and '%' not in word:
                 replacements[word] = readings
         if kind == 'word' and value in replacements:
             # An encoded word counts even when its decoded units are public.
@@ -379,12 +407,15 @@ def _read(data, path, whole=False):
             else:
                 listed.append(('encoded', value, origin, escaped, False))
                 encoded_readings.add(readings)
-        elif kind == 'word' and _opaque(value) and not _digest_runs(value) and _fold('word', value, escaped, path)[0] != 'numbered':
+        elif kind == 'word' and _opaque(value) and not ('%' in value and _word_decoded(value)) and not _digest_runs(value) and _fold('word', value, escaped, path)[0] != 'numbered':
             listed.append(('unread', value, origin, escaped, False))
         else:
-            for word, readings in replacements.items():
-                value = value.replace(word, ' / '.join(readings))
+            pattern = _ASCII_WORD if value.isascii() else _UNICODE_WORD
+            value = pattern.sub(lambda match: '<encoded, %d characters>' % len(match[0])
+                                if match[0] in replacements else match[0], value)
             listed.append((kind, value, origin, escaped, False))
+    searches = [(value, 'hidden:' + origin if crossing and origin.rsplit(':', 1)[0] in declared_parents else origin, crossing)
+                for value, origin, crossing in searches]
     return listed, searches, decoded
 
 
@@ -408,7 +439,7 @@ def _word_decoded(word):
         value = forms.text_reading(blob)
         if value:
             values.append(value)
-        elif forms.signature(blob):
+        elif forms.signature(blob) or forms.zlib_header(blob):
             result = forms.scan(blob, ['unused-name'], reading=True)
             if result['refused']:
                 continue
@@ -468,7 +499,10 @@ def _fold_value(kind, text, escaped=False, path=None):
                 text = text[:match.start()] + '<sha256>' + text[match.end():]
             text = re.sub(r'(?<=<sha256>/)[0-9]{1,6}(?=/)', '#', text)
         if path_unit:
-            text = re.sub(r'(?<=cases/case-)[0-9]+(?=/)', '#', text)
+            numbers = re.findall(r'(?<=cases/case-)[0-9]{1,6}(?=/)', text)
+            text = re.sub(r'(?<=cases/case-)[0-9]{1,6}(?=/)', '#', text)
+            if numbers:
+                return kind, text, tuple(map(int, numbers))
     if kind == 'word' and not escaped:
         name = text.rstrip('0123456789')
         digits = text[len(name):]
@@ -481,7 +515,7 @@ def _vocabulary_item(pair):
     data, path = pair
     vocabulary = Vocabulary()
     vocabulary.add(data, path)
-    return vocabulary.units, vocabulary.public_words
+    return vocabulary.units, vocabulary.public_words, vocabulary.name_sources
 
 
 def _read_item(item):
@@ -511,26 +545,36 @@ class Vocabulary:
     def __init__(self):
         self.units = set()
         self.public_words = set()
+        self.name_sources = set()
 
     def add_many(self, files, workers=1):
-        for units, public_words in ordered_read(_vocabulary_item, files, workers):
+        for units, public_words, name_sources in ordered_read(_vocabulary_item, files, workers):
             self.units.update(units)
             self.public_words.update(public_words)
+            self.name_sources.update(name_sources)
 
     def add(self, data, path=None):
         if path is not None:
             self.add(str(path).encode('utf-8'), None)
         units, searches, _ = _read(data, path)
-        self.units.update(('crossing', text) for text, _, crossing in searches if crossing)
-        self.units.update(('sentence', text) for text, origin, crossing in searches
-                          if not crossing)
+        source_digest = hashlib.sha256(data).hexdigest()
+        self.name_sources.add(source_digest)
+        self.units.update(('crossing', text) for text, origin, crossing in searches
+                          if crossing and not origin.startswith('hidden:'))
         if path is not None:
             units.extend(_plain_units(str(path), 'path', True))
         for kind, text, origin, escaped, hidden in units:
+            if hidden:
+                continue
             folded, value, _ = _fold(kind, text, escaped, path)
             self.units.add((folded, text if folded == 'digests' else value))
-            if kind == 'word':
+            if kind == 'word' and not hidden:
                 self.public_words.add(reduced(text))
+
+    def has_name_unit(self, kind, text, source_digest):
+        # Identical source bytes retain their own deterministic readings and
+        # whole decoding chains. They add no hidden words to other sources.
+        return (kind, text) in self.units or source_digest in self.name_sources
 
 
 def compare(vocabulary, entries, items, workers=1):
@@ -571,6 +615,8 @@ def compare(vocabulary, entries, items, workers=1):
         row = rows.setdefault(key, dict(kind=kind, text=folded, escaped='', origin=origin,
                                        count=0, first=None, last=None, files=[], needs_answer=False,
                                        stop=False, entries=[], members=[], origins=[]))
+        if kind == 'word' and (len(text) <= 32 or '%' in text):
+            row['readings'] = list(_word_decoded(text))
         if origin not in row['origins']:
             row['origins'].append(origin)
         row['count'] += 1
@@ -583,11 +629,13 @@ def compare(vocabulary, entries, items, workers=1):
         if kind in ('numbered', 'digests', 'encoded') or folded != text:
             row['members'].append(text)
         if member is not None:
-            row['first'] = member if row['first'] is None else min(row['first'], member)
-            row['last'] = member if row['last'] is None else max(row['last'], member)
+            low, high = (min(member), max(member)) if isinstance(member, tuple) else (member, member)
+            row['first'] = low if row['first'] is None else min(row['first'], low)
+            row['last'] = high if row['last'] is None else max(row['last'], high)
 
     for index, (units, searches, forms_decoded) in enumerate(ordered_read(_read_item, items, workers)):
         item = items[index]
+        source_digest = hashlib.sha256(item['data']).hexdigest()
         decoded.extend(forms_decoded)
         # First search every reading, including readings not selected for display.
         units = [('sentence' if text in candidate_paths else kind, text, origin, escaped, hidden)
@@ -595,10 +643,16 @@ def compare(vocabulary, entries, items, workers=1):
         unit_hits = [(unit, find_matches(unit[1])) for unit in units]
         for (kind, text, origin, escaped, hidden), hits in unit_hits:
             if hidden and hits:
-                record('sentence', text, origin, item, hits, escaped=escaped)
+                if vocabulary.has_name_unit('sentence', text, source_digest):
+                    public_hits.update(hits)
+                else:
+                    record('sentence', text, origin, item, hits, escaped=escaped)
         for text, origin, crossing in searches:
             hits = find_matches(text)
             if not hits:
+                continue
+            if vocabulary.has_name_unit('crossing' if crossing else 'sentence', text, source_digest):
+                public_hits.update(hits)
                 continue
             if crossing:
                 individual = set()

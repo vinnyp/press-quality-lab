@@ -9,6 +9,7 @@ import base64
 import binascii
 import bz2
 import html
+import hashlib
 from html.parser import HTMLParser
 import io
 import json
@@ -61,6 +62,11 @@ def normalize(text):
 
 def signature(data):
     return data.startswith((b'\x1f\x8b', b'BZh', b'\xfd7zXZ\x00', b'PK\x03\x04', b'PK\x05\x06', b'\x28\xb5\x2f\xfd'))
+
+
+def zlib_header(data):
+    return (len(data) >= 2 and data[0] & 15 == 8 and data[0] >> 4 <= 7
+            and (256 * data[0] + data[1]) % 31 == 0)
 
 
 def printable(data):
@@ -188,6 +194,7 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
     result = dict(hits=[], doubtful=[], refused=False, refusals=[], decoded=[], warnings=[])
     if reading:
         result['decoded_bytes'] = []
+        result['bodies'] = []
     try:
         patterns = [normalize(e) for e in entries]
         if not patterns or any(not p for p in patterns):
@@ -293,6 +300,7 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
             visible_seen.add(identity)
         if reading and chain:
             result['decoded_bytes'].append(blob)
+        source_identity = hashlib.sha256(blob).hexdigest() if reading else None
         children = []
         try:
             if len(blob) > max_bytes or depth > max_depth:
@@ -332,13 +340,16 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                     # NUL-padded numbers otherwise exhaust nesting on guesses.
                     next_depth = depth if label.startswith('utf-16') and len(value) < len(blob) else depth + 1
                     child_visible = visible and display and (not label.startswith('utf-16') or (chosen is not None and text_reading(value) == chosen))
-                    children.append((value, ptr, source_line, chain + (label,), next_depth, guess, child_visible))
+                    # Bind every step to its actual source bytes and location,
+                    # including direct declared decodings and nested bodies.
+                    next_chain = chain + ((ptr + '@' + source_identity, label) if reading else (label,))
+                    children.append((value, ptr, source_line, next_chain, next_depth, guess, child_visible))
                 if len(children) > max_children:
                     raise LimitError()
 
             # The display rule reads a complete short UTF-16 body too. This
             # does not add short speculative readings of UTF-8 or fragments.
-            if reading and visible and chosen and len(blob) < 32 and not blob.startswith((b'\xff\xfe', b'\xfe\xff')) and chosen != blob.decode('utf-8', 'surrogateescape'):
+            if reading and chosen and len(blob) < 32 and not blob.startswith((b'\xff\xfe', b'\xfe\xff')) and chosen != blob.decode('utf-8', 'surrogateescape'):
                 for codec in ('utf-16-le', 'utf-16-be'):
                     if blob.decode(codec, 'surrogatepass') == chosen:
                         child(chosen, codec)
@@ -347,7 +358,7 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
             search(blob.decode('utf-8', 'surrogateescape'), pointer, line, chain)
             compressed = signature(blob) and not blob.startswith(b'\x28\xb5\x2f\xfd')
             # Bounded streaming decompression; never allocate the unbounded output.
-            if opaque_guess:
+            if opaque_guess and not zlib_header(blob):
                 search(blob.decode('utf-8', 'surrogateescape'), pointer, line, chain)
                 continue
             if blob.startswith((b'\x1f\x8b', b'BZh', b'\xfd7zXZ\x00')):
@@ -394,6 +405,9 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
             if compressed:
                 queue.extendleft(reversed(children))
                 continue
+            if opaque_guess:
+                search(blob.decode('utf-8', 'surrogateescape'), pointer, line, chain)
+                continue
             text = blob.decode('utf-8', 'surrogateescape')
             if reading and guessed and any(0xDC80 <= ord(c) <= 0xDCFF for c in text) and not blob.startswith((b'\xff\xfe', b'\xfe\xff')) and b'\x00' not in blob:
                 continue
@@ -423,13 +437,16 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                 child(value, 'JSON key' if is_key else 'JSON', ptr, line + source_line - 1)
                 if not is_key and (ptr.endswith('/kept') or (ptr.endswith('/body') and (fields.get('body_encoding') or fields.get('encoding')))):
                     encoding = fields.get('body_encoding', fields.get('encoding', 'base64')).casefold()
+                    if reading:
+                        result['bodies'].append(dict(text=value, pointer=ptr, line=source_line,
+                                                     encoding=encoding, parent=location(pointer, line, chain)['chain']))
                     if encoding not in ('base64', 'hex', 'utf-8', 'utf8', 'text', 'identity', 'gzip', 'zlib', 'bzip2', 'xz'):
                         refuse(ptr, line + source_line - 1, chain + ('declared encoding',), UnsupportedEncoding(), value.encode('utf-8', 'surrogatepass'), encoding)
                     elif encoding in ('base64', 'hex'):
                         try:
                             raw = (base64.b64decode(re.sub(r'\s+', '', value).translate(str.maketrans('-_', '+/')) + '=' * (-len(re.sub(r'\s+', '', value)) % 4), validate=True)
                                    if encoding == 'base64' else bytes.fromhex(value))
-                            if raw and not printable(raw) and not signature(raw) and b'\x00' not in raw:
+                            if raw and not printable(raw) and not signature(raw) and not zlib_header(raw) and b'\x00' not in raw:
                                 refuse(ptr, line + source_line - 1, chain + ('declared encoding',), UnsupportedEncoding(), raw, encoding)
                             declared_blobs.add(raw)
                             child(raw, encoding, ptr, line + source_line - 1)
@@ -470,11 +487,11 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                             continue
                         try:
                             value = base64.b64decode(candidate.translate(str.maketrans('-_', '+/')) + '=' * (-len(candidate) % 4), validate=True)
-                            child(value, 'base64', source_line=token_line, guess=True, display=offset == 0 and segment == token)
+                            child(value, 'base64', source_line=token_line, guess=True, display=offset == 0 and segment == token and len(token) > 32)
                         except (ValueError, binascii.Error):
                             pass
                         if len(candidate) % 2 == 0 and re.fullmatch('[0-9a-fA-F]+', candidate):
-                            child(bytes.fromhex(candidate), 'hex', source_line=token_line, guess=True, display=offset == 0 and segment == token)
+                            child(bytes.fromhex(candidate), 'hex', source_line=token_line, guess=True, display=offset == 0 and segment == token and len(token) > 32)
             # Whitespace wrapping is an independent candidate, not a replacement
             # for searching the original tokens.
             if '\n' in text and re.fullmatch(r'[A-Za-z0-9+_ /\r\n\t=-]+', text):

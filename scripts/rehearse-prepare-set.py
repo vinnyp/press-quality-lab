@@ -190,6 +190,11 @@ def rehearsal(root, kind):
                         files=len(paths), answers=json.loads(answers.read_text()), answers_by_kind=dict(answer_counts),
                         new_list_counts=value['counts'], expected_totals=dict(expected),
                         report_bytes=(approved / 'report.json').stat().st_size)
+    measurements['may_also_read_as'] = sum(bool(line.get('readings')) for line in value['lines'])
+    measurements['reading_samples'] = [dict(text=line['text'], readings=line['readings'])
+                                       for line in value['lines'] if line.get('readings')][:10]
+    print(kind + ': lines by kind ' + json.dumps(value['counts'], sort_keys=True), flush=True)
+    print(kind + ': may also read as ' + str(measurements['may_also_read_as']), flush=True)
     (folder / 'metrics.json').write_text(json.dumps(measurements, indent=2))
     if kind == 'conformance':
         recording = None
@@ -267,8 +272,11 @@ def measure_list(root):
                    file_exceptions=len(exceptions), sample_seed=6027,
                    ten_largest_groups=[group(r) for r in sorted(result['lines'], key=lambda r: (-r['count'], r['digest']))[:10]],
                    ten_longest_units=[group(r) for r in sorted(result['lines'], key=lambda r: (-len(r['text']), r['digest']))[:10]])
+    metrics['may_also_read_as'] = sum(bool(line.get('readings')) for line in result['lines'])
+    metrics['reading_samples'] = [dict(text=line['text'], readings=line['readings'])
+                                 for line in result['lines'] if line.get('readings')][:10]
     sample = random.Random(metrics['sample_seed']).sample(result['lines'], min(40, len(result['lines'])))
-    sample_result = dict(report, lines=sample, front=[], short_entries=result['counts']['short_entries'])
+    sample_result = dict(report, lines=sample, front=[], findings=[], short_entries=result['counts']['short_entries'])
     (root / 'list-sample.txt').write_bytes(b''.join(prepare.report_chunks(sample_result, [])))
     (root / 'list-metrics.json').write_text(json.dumps(metrics, ensure_ascii=True, indent=2))
     print('Holdout counts: ' + json.dumps(result['counts'], sort_keys=True), flush=True)
