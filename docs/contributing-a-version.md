@@ -31,30 +31,44 @@ A rule change has four parts, in the same pull request:
 | The text | The specification's `.md` and `schema/` files | Decide every input the schemas allow. The cases are examples of it |
 | Cases | `cases/` in the same folder | Take the expected result from the text, by hand. Never copy it from what the engine printed |
 | A seeded mistake | `mistakes/` in the same folder | Break the engine's use of the rule in one way that a test catches |
-| A row | `CHANGES.md` in the same folder | Name the rule, what changed, why, the cases and the mistake |
+| A row | `CHANGES.md` in the same folder | Name the rule, what changed, why, the cases and the mistake. Read the file's opening paragraphs too: your change may make one of them untrue |
 
 If a rule can have no case or no mistake, the row says `none:` and the reason.
 
-**The version number.** If the folder still has the number of an approved set, give it a new one. If it already has a new number, keep it.
+**The version number.** `docs/specs/approved.json` lists the approved sets. If the folder's number is in that list, give the folder a new one. If it is not, keep it. While the list is empty, no number changes.
 
-**A case** is a folder. Its `case.json` names the rules it tests and what to expect, and the files beside it are the input. Copy the nearest existing case and change it. Each specification's `CASES.md` describes its own format.
+**A case** is a folder. Its `case.json` names the rules it tests and what to expect, and the files beside it are the input. Copy the nearest existing case, give it the next free number and change it. Each specification's `CASES.md` describes its own format. In a judge case, `side` is one of `green`, `red`, `known_defect`, `not_measured`, `rejected`, `anchored` and `refused`, and `expect` always holds `exit_code`. `internal/judge/version_test.go` holds the number of judge cases, so a new one changes it.
+
+To run the judge's cases, from the root of the repository:
+
+```sh
+go build -o bin/pql ./cmd/pql
+bash -c 'set -e; root=$PWD; work=$(mktemp -d); source scripts/kit-state.sh
+  kit_state "$root/docs/specs/judge" "$work"; cd "$COLLECTION_KIT"
+  PYTHONDONTWRITEBYTECODE=1 uv run --with=jsonschema==4.23.0 runner.py --judge "$root/bin/pql judge" --cases cases'
+```
+
+`./check.sh` runs the cases of all three specifications.
 
 **A mistake** is one JSON file, named by its id:
 
+- `id`: the file's name without `.json`;
+- `status`: `runnable`, or `pending` while it is only a description;
 - `rules`: only the rules that this fault breaks;
 - `fault`: one plain sentence;
 - `edits`: a file, the exact text to find, which must occur once, and its replacement;
-- `test`: the test that must fail;
+- `test`: the test that must fail, as `job`, `package` and `name`. `cmd/pql-mistakes/jobs.go` lists the jobs, which are the test runs that CI makes;
 - `expect`: text that the failure prints, naming the wrong result. Text that any broken engine would print proves nothing;
 - `wrong`: the wrong value itself.
 
-`docs/specs/conformance/mistakes/live-ql66-hint.json` is a short example. With `"status": "pending"` a mistake is only a description. It has to be made runnable before the version is approved. `go run ./cmd/pql-mistakes --check` says whether your files are well formed and still apply. To show that yours is caught, run it alone, in a throwaway environment with no credentials:
+`docs/specs/conformance/mistakes/live-ql66-hint.json` is a short example. A pending mistake has to be made runnable before the version is approved. `go run ./cmd/pql-mistakes --check` says whether your files are well formed and still apply. To show that yours is caught, commit it and run it alone, in a throwaway environment with no credentials. The runner needs a clean tree and the Go version in `.go-version`, and for a case of the corpus also `uv` with `jsonschema` 4.23.0 already downloaded:
 
 ```sh
-go run ./cmd/pql-mistakes --throwaway-environment --only <id>
+go build -o bin/pql-mistakes ./cmd/pql-mistakes
+./bin/pql-mistakes --throwaway-environment --only <id>
 ```
 
-A run of chosen mistakes exits 3 when all of them were caught, because it is not the full set.
+A run of chosen mistakes exits 3 when all of them were caught, because it is not the full set. Through `go run` the shell would see 1.
 
 **A new or changed synthetic program** needs a recording. Record it on Linux or macOS:
 
@@ -79,7 +93,7 @@ CHECK_SKIP_GATE=1 ./check.sh
 python3 -I -B scripts/version-changes.py
 ```
 
-The last one compares your commit with the last approved set, and with the last commit before this way of working when no set is approved. It lists changed rules, removed cases, changed expectations, changed recordings and removed mistakes. It exits 1 when a changed rule has no complete row, and 2 when it could not compare, for example in a shallow clone. It reads what is committed, so commit first. Put its output in the pull request.
+The last one compares your commit with the last approved set, and with the last commit before this way of working when no set is approved. It lists changed rules, removed cases, changed expectations, changed recordings and removed mistakes. It exits 1 when a changed rule has no complete row, and 2 when it could not compare, for example in a shallow clone. It reads what is committed, so commit first. Put the changed rules and every `ERROR` line in the pull request, and attach the rest if it is long.
 
 Changed expectations deserve the most care. Each one is either the point of your change or a mistake in it. Say which.
 
@@ -103,7 +117,8 @@ Ready for approval means that all of this is true of **one commit on `main`**, t
 - [ ] For a new steering version, every value of the price table (LS41) read again from the provider's public pages, with the date. A price that changed is a rule change.
 
 ```sh
-go run ./cmd/pql-mistakes --throwaway-environment --jobs 4
+go build -o bin/pql-mistakes ./cmd/pql-mistakes
+./bin/pql-mistakes --throwaway-environment --jobs 4
 go test -tags real_cases ./cmd/pql -run '^TestRealCases' -count=1 -timeout=90m -v
 ```
 

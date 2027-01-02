@@ -17,9 +17,14 @@ beside it still bind where the current text says so. The findings and seal notes
 
 ## Running the judge's cases
 
-From inside `judge/`:
+From the root of the repository. The runner needs a file of digests, so this runs on a copy that has one:
 
-    PYTHONDONTWRITEBYTECODE=1 uv run runner.py --judge "<command>" --cases cases
+```sh
+go build -o bin/pql ./cmd/pql
+bash -c 'set -e; root=$PWD; work=$(mktemp -d); source scripts/kit-state.sh
+  kit_state "$root/docs/specs/judge" "$work"; cd "$COLLECTION_KIT"
+  PYTHONDONTWRITEBYTECODE=1 uv run --with=jsonschema==4.23.0 runner.py --judge "$root/bin/pql judge" --cases cases'
+```
 
 Each case directory contains `input.json` and `case.json`. A case runs twice, and the runner refuses
 to start if a stray file is present, such as a bytecode cache. `check.sh` runs every kit's cases.
