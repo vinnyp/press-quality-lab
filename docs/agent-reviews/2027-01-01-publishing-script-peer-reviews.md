@@ -11,65 +11,75 @@ The first two versions looked for private text by decoding every form it might t
 
 Both faults have one cause. The script stayed silent about what it did not understand.
 
-## Design note (revision 4)
+## Design note (revision 5)
 
-**The rule.** Text goes out only if it is already public on `main`, or if it stands on a short list that the owner has read. What the script cannot read is on that list too. Decoding helps the reader. It is no longer what keeps a name in.
+**The rule.** Text goes out only if it is already public on `main`, or if it stands on a list that the owner has read. What the script cannot read is on that list too. Decoding helps the reader. It is no longer what keeps a name in.
 
-### Layer 1: what is new
+**Candidate** means everything that would become public: changed files, their paths and modes, the whole commit object with author and committer, the branch name, the pull request's title and text, and the manifest.
 
-The script collects every *unit* of the candidate and removes each one that public `main` already holds. What is left is the **new list**.
+### Layer 1: what is new (`scripts/new_text.py`)
 
-- **Candidate** means every byte that would become public: changed files, their paths and modes, the whole commit object with author and committer, the branch name, the pull request's title and text, and the manifest.
-- **Units.** (a) *Words*: runs of bytes between white space, quotes, brackets, commas, semicolons, backslashes and bars. A host, a path and an encoded string are each one word. Taken from the raw bytes, and again from JSON strings after decoding. (b) *Sentences*: each JSON string, and each line of other text, that holds a space.
-- **Numbered families.** Each run of digits becomes `#`, so `e02119` is `e#`. A family is public if `main` holds it. Otherwise it is one line, with a count and its first and last member. A run of digits longer than 9 is not folded.
-- **Digests.** A word of exactly 64 lower-case hex digits, with or without `sha256-` or `sha256:`, is one line with a count, if none of them decodes to 6 printable characters in a row. Any that does is listed by itself.
-- **Nothing else is folded.** A long or encoded word is shown in full up to 200 characters with its length, and with what it decodes to when the existing decoder can read it. If it cannot, the line says `could not read`.
-- Each line gives the files it is in. Characters outside printable ASCII are shown as escapes beside the text, so a look-alike letter shows.
+The script takes every *unit* of the candidate and removes each one that public `main` holds as the same unit. What is left is the **new list**.
 
-Measured on public cases held out as if they were private: 37 lines for 300 judge cases, 8 for 300 conformance cases, 178 for 151 steering cases.
+- **Words** are runs of characters between Unicode white space, quotes, brackets, commas, semicolons, backslashes and bars. A URL or an encoded string is one word.
+- **Sentences** are each JSON string, key or value, and each line of other text, that holds at least one separator of any kind. A path, a branch name, a title and a commit header line are each one unit as well, whole.
+- **Reading JSON.** `.json` and `.jsonl` are read by a scanner that visits every key and value, repeated keys included, with escapes decoded. Words are also taken from the raw text. Text that does not parse is read as plain lines and the file is marked `does not parse`.
+- **Decoded text goes through the same rule.** What `private_forms.py` decodes from a word or a declared body is split into units and compared with `main` again, so a clean recorded body disappears and only its new words are listed, with where they came from. Compressed data is read to its last member. Bytes left over are `could not read`.
+- **`could not read`** is a new word of more than 32 characters made only of an encoding's characters (base64, base32, hex, ascii85, percent) that does not decode to UTF-8 text, or any declared body that does not. Shorter ones are ordinary new words, shown as they are.
+- **Numbered names.** A word of letters, `_` or `-` followed by at most 6 digits, not preceded by a backslash, folds to its name, so `e02119` is `e#`. A name on `main` is public. A new one is one line with its count and its lowest and highest member. Nothing else with digits is folded: addresses, dates, times and telephone numbers are listed.
+- **Digests.** 64 lower-case hex digits fold into one line with a count only after `sha256:` or `sha256-`, under a JSON key that is or ends in `sha256`, `digest` or `hash`, or in a file name. Each must still not read as text in ASCII or UTF-16. Elsewhere each is listed.
+- **Shown in full.** No unit is cut. A long one is wrapped. Each line names at most three files and the number of others; the whole map is in the JSON report. Characters outside printable ASCII are also shown as escapes.
 
 ### Layer 2: names that must not appear
 
-The owner's list of names and hosts is searched for in everything above, old and new text alike. Ordinary words can make a private name, and layer 1 would not show words that are public one by one.
+The owner's list is searched for in every unit, old and new, and in decoded text. One matcher does it; the older searches in `private_forms.py` and `private-text-scan.py` are no longer used for names.
 
-- Both sides are reduced the same way: compatibility form, accents and invisible characters removed, look-alike letters mapped, lower case, and then only letters and digits kept. `Zqx-Corp`, `ZQX_CORP` and `zqx corp` are one name.
-- The search runs over the whole of each item, so a name split over lines or fields is found. An entry of fewer than 5 letters and digits must stand as a word by itself, and the report says so.
-- It also runs over every decoded form, and `private-text-scan.py`'s own search runs as a second, separate one.
-- A list that is not UTF-8, or that is empty, is refused. So is an entry with no letters or digits.
-- The self-test plants **every** entry, in each supported form, and refuses to go on if one is missed. It prints entry numbers only.
+- Both sides are reduced: NFKD, case folding, NFKD again, accents and invisible characters removed, look-alike letters mapped, then only letters and digits kept. `Zqx-Corp`, `ZQX_CORP` and `zqx corp` are one name. An entry of several words is also searched with its words reversed.
+- The search runs inside each string or line, across neighbouring lines of plain text, and across neighbouring *values* in JSON. It does not run across keys and punctuation, where `"green", "expect"` would hold a surname.
 
-A hit stops the run. No answer can excuse one.
+| Where the entry is found | What happens |
+|---|---|
+| In a new unit, standing by itself (between characters that are not letters or digits, or at a change of case) | The run stops. No answer excuses it |
+| In a new unit, inside a longer word, or only across neighbouring values or lines | The line is marked and needs its own answer |
+| The entry is itself a public word, as `page` is | As the row above, never a stop |
+| Only in units that `main` holds already | Counted in the report. It is public |
 
-### Layer 3: what is refused
+An entry of fewer than 5 letters and digits is searched only as a word by itself, with `_` and `-` as ends of a word. The report names, by number, the entries this holds for. A list that is empty or not UTF-8 is refused, and so is an entry with no letters or digits. The self-test plants every entry in each form promised here and stops if one is missed. It prints entry numbers only.
 
-- A file that is not UTF-8, or that has a control character other than a line end or a tab. If a case needs one, the owner names that file and its digest in the answers, with a reason.
-- A mode other than `100644`, a symlink, a submodule, a path outside the set's own folder, and a tree with two entries of one name.
-- `scan.sh` or gitleaks finding anything. Each item given to gitleaks starts with a fixed line of plain text, because gitleaks skips a file that looks like a PDF or an archive.
+### Layer 3: what is refused (`scripts/prepare-set.py`)
+
+- A file that is not UTF-8, that starts with a byte order mark, or that has a control character other than a line end or a tab. If a case needs one, the owner names the file and its digest in the answers, with a reason.
+- A mode other than `100644`, a symlink, a submodule, and a path outside the set's own. Those are `docs/specs/<set>/`, and for conformance also `testdata/offline-subject/` and `cmd/pql/offline_faults_test.go` (plan, U21).
+- A commit that `git fsck --strict` faults, two entries of one name, and two that differ only in case.
+- A finding of `scan.sh`, of gitleaks or of the credential search. Every item gitleaks reads has a numeric name without extension and starts with a fixed plain line, because gitleaks passes over what looks like a PDF or an archive. A planted token is found in the same run, or the run counts as not evaluated.
 
 ### The approval
 
-1. `check` writes the report: the new list, the counts, the files with their digests, and the author and committer as they will appear. Files are mode 0600 in a 0700 folder.
-2. The owner reads the new list. An answer names the digest of the whole list, so it cannot cover a line added later. A `could not read` line, or a file accepted under layer 3, needs its own answer with a reason and that item's digest.
-3. `check` runs again with the answers and writes the approval, bound to everything it is bound to now.
-4. `before-push` repeats the whole check and makes a new repository that holds only public `main` and the approved commit. It prints the push from there, with hooks, other configuration and URL rewriting off, and the command that opens the pull request from the approved text. It refuses `main` and any branch the remote already has. It never pushes.
+1. `check` writes the report: first the title, text, branch, commit message, author, committer and each reason for a dropped item, whole; then the new list; then counts and file digests. Files are mode 0600 in a 0700 folder.
+2. The owner reads it. One answer names the digest of the whole list, also when it is empty. Each `could not read` line, marked line and file accepted under layer 3 needs its own answer with a reason and its digest. A digest is the SHA-256 of the canonical JSON of what the line stands for: the unit, its origin and its files.
+3. `check` runs again with the answers and writes the approval. It binds what it binds now, and also the list's digest and the expected totals given on the command line.
+4. `before-push` repeats the whole check. Then it makes a new repository that holds only public `main` and the approved commit, and a copy of the approved text. It prints the push from there, with hooks and system and user configuration off and the GitHub CLI as the only credential helper, and the command that opens the pull request from the copy. It refuses `main` and any branch the remote has. It never pushes.
 
 ### What a clean result proves, and what it does not
 
-It proves that every unit was either public already, or read and accepted by the owner, and that no listed name appears in a supported form. It does not prove that a sentence made of public words is harmless: a new sentence is shown, and judging it is the owner's part. It cannot see a secret hidden on purpose, in the order of cases or in numbers. The author of the candidate is trusted not to do that.
+It proves that every unit was public already, or was listed and accepted, and that no listed name stands in a new unit in a promised form. It does not prove that:
 
-If public `main` holds no cases, the vocabulary is small and the list gets long. That is the safe direction.
+- a sentence made of public words is harmless. It is shown; judging it is the owner's part;
+- a list of single public words, each in its own JSON value, is harmless. Only a listed name is found there;
+- a number of at most 6 digits after a public name means nothing;
+- nobody hid something on purpose, in an order or in numbers. The author of the candidate is trusted not to.
 
 ### Could not evaluate
 
-A list, a file, `main` or a scanner that cannot be read is exit 2, never a pass. Exit 1 is a finding or a missing answer. There is no cap that shortens the list: over 2,000 lines the script stops and says the set must be split or the folding looked at.
+A list, a file, `main` or a scanner that cannot be read is exit 2, never a pass. That includes a case file whose rules cannot be read. Exit 1 is a finding or a missing answer. Nothing shortens the list. Its length is measured on public cases, mistakes and recordings held out as if private, and reported with the build.
 
 ### Controls
 
-Each of the second review's attacks becomes a test, run through the real command: C1 to C6 and H1 to H5 end in a refusal or in a line that shows the text, and H6's clean files pass. Others: an unlisted name in clear and in base64 appears on the list; a clean set gives an empty list; a name of public words is caught by layer 2 and, with that layer off, is missed, which shows the layer is needed; a list answer stops covering when one byte changes; a source repository with a push hook and a rewritten URL has no effect on the printed command.
+Each attack of the second review and each exact input of the design review becomes a test through the real command. Each ends in a refusal or in a line that shows the text. The clean inputs of both reviews pass. Others: an unlisted name in clear and in base64 is on the list; with layer 2 off, a listed name of public words is missed, which shows that layer is needed; an answer stops covering when one byte changes; a push hook and a rewritten URL in the source repository do not change the printed command.
 
 ### What is removed
 
-The `doubtful` questions, grouped answers, the guessing of UTF-16, and the manifest's own totals. The expected totals are given on the command line, and rules are read from the case files. Each supported form in `private_forms.py` stays. No further forms are added.
+The `doubtful` questions, grouped answers, guessing at UTF-16 in short fragments, refusing a guess that only looks like an archive, and the manifest's own totals. Rules are read from the case files. Each form in `private_forms.py` stays, and no others are added.
 
 ## Attack review of the second version: disposition
 
@@ -85,3 +95,22 @@ Reviewed at 9392ff1e by a security reviewer that did not write it. I ran C1, C2,
 | H6, M1: clean content refused or questioned | Accepted: the questions are gone |
 | M2 to M5 and the Low findings on modes and duplicate entries | Accepted |
 | Base32, ascii85, rot13 | Shown on the list as new words |
+
+## Design review of revision 4: disposition
+
+By a different model (Gemini, through `agy`), 2027-01-01. Verdict: build after changes. It measured its findings on the public files of this tree.
+
+| # | Finding | Decision |
+|---|---|---|
+| 1 | Long words were cut at 200 characters (Blocker) | Accepted. Nothing is cut, and decoded text goes through layer 1 |
+| 2 | Later members of compressed data are dropped (Blocker) | Accepted. The attack review found the same |
+| 3 | Folding digits hides addresses, dates and telephone numbers (Blocker) | Accepted. Only short numbers at the end of a name fold |
+| 4 | Words parted by commas or tabs make no sentence (Blocker) | Accepted. Any separator counts. Separate JSON values stay a stated limit |
+| 5 | The name search would stop clean sets for ordinary surnames (Blocker) | Accepted, with four outcomes in place of a stop for all |
+| 6 | The order of reducing text misses accents (Major) | Accepted |
+| 7 | 64 hex digits can be a key (Major) | Accepted. They fold only where a digest belongs |
+| 8 | Byte order marks, `.jsonl`, repeated keys, and unreadable files passed over (Major) | Accepted |
+| 9 | `could not read` was not defined (Major) | Accepted |
+| 10 | Paths that U21 needs were refused, and the list's length was measured on cases only (Major) | Accepted. The build measures mistakes and recordings too |
+| 11 | Totals, pull request text and credentials were not tied down (Major) | Accepted |
+| 12 to 15 | Gitleaks control, case collisions, digests, self-test (Minor) | Accepted |
