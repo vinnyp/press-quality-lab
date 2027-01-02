@@ -4,6 +4,8 @@ import argparse
 import base64
 import contextlib
 import hashlib
+import gzip
+import unicodedata
 import importlib.util
 import io
 import json
@@ -20,7 +22,8 @@ import unittest
 from unittest.mock import patch, Mock
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / 'scripts/prepare-set.py'
+SCRIPT = Path(os.environ.get('PQL_PREPARE_SCRIPT', ROOT / 'scripts/prepare-set.py'))
+sys.path.insert(0, str(SCRIPT.parent))
 SCRATCH = Path(tempfile.mkdtemp(prefix='pql-prepare-tests-', dir=os.environ.get('TMPDIR', '/tmp')))
 NAME = 'Zqx Synthetic Person'
 HOST = 'zqx-private.invalid'
@@ -225,9 +228,19 @@ class Prepare(unittest.TestCase):
         self.assert_rule('deny-list entry 1')
 
     def test_search_control(self):
-        with patch.object(GUARD.SCAN, 'search_deny', return_value=([], 0)):
-            with self.assertRaisesRegex(GUARD.Refused, 'control'):
-                GUARD.search_control([NAME])
+        self.prepare()
+        approval, report, _, status = self.evaluate_clean()
+        self.assertEqual(status, 0, report['findings'])
+        approval_path = self.report / 'approval.json'
+        approval_path.write_bytes(GUARD.dumps(approval))
+        self.args.approval = str(approval_path)
+        self.args.digest = GUARD.sha(approval_path.read_bytes())
+        self.args.report = str(self.tmp / 'self-test-report')
+        for method in (GUARD.check, GUARD.before_push):
+            with patch.object(GUARD.private_forms, 'self_test', return_value=False):
+                with self.assertRaisesRegex(GUARD.Refused, 'self-test'):
+                    method(self.args)
+        self.assertFalse(Path(self.args.report).exists())
 
     def test_branch_title_text(self):
         self.prepare()
@@ -308,6 +321,8 @@ class Prepare(unittest.TestCase):
         _, report, _, status = self.evaluate()
         self.assertEqual(status, 1)
         self.assertGreater(report['counts']['doubtful'], 0)
+        item = next(r for r in report['items'] if r['kind'] == 'blob' and r['path'] == CASE)
+        self.assertTrue(any(d['pointer'] == '/kept' and 'base64' in d['chain'] for d in item['doubtful']))
         self.assertTrue(any('needs disposition' in p for p in report['findings']))
         self.assertEqual(self.evaluate_clean()[3], 0)
 
@@ -316,8 +331,6 @@ class Prepare(unittest.TestCase):
         with patch.object(GUARD, 'LIMIT', 16):
             with self.assertRaises(GUARD.Refused):
                 GUARD.object_bytes(self.repo, 'blob', self.args.commit + ':' + CASE)
-        with patch.object(GUARD, 'TOTAL', 2):
-            self.assert_rule('could not check', 2)
 
     def test_unreadable_object_continues(self):
         self.prepare()
@@ -329,6 +342,49 @@ class Prepare(unittest.TestCase):
         with patch.object(GUARD, 'object_bytes', unreadable):
             report = self.assert_rule('could not check blob', 2)
             self.assertTrue(any(r['kind'] == 'pull request title' for r in report['items']))
+
+    def test_decoded_locations(self):
+        samples = [('home path', 'ordinary\n/Use' + 'rs/synthetic/file'),
+                   ('email', 'ordinary\nbuilder' + '@' + 'example.invalid'),
+                   ('credential', 'ordinary\nOPENAI_API_KEY=sk-ant-' + 'Synthetic123456789')]
+        for label, text in samples:
+            with self.subTest(label=label):
+                raw = json.dumps(dict(body=base64.b64encode(text.encode()).decode(), body_encoding='base64')).encode()
+                _, _, hits = GUARD.inspect_content(raw, [NAME])
+                self.assertEqual(list(hits), [label])
+                located = [h for h in hits.locations if h['pointer'] == '/body' and h['label'] == label and h['chain'].endswith('base64')]
+                self.assertTrue(located)
+                self.assertTrue(all(h['line'] == 2 and 'base64' in h['chain'] for h in located), located)
+
+    def test_credential_provenance_required(self):
+        self.assertEqual(GUARD.inspect_content(b'public text', [NAME])[2], [])
+        with patch.object(GUARD.SCAN, 'cmd_leaks', return_value=1):
+            with self.assertRaisesRegex(GUARD.Refused, 'provenance'):
+                GUARD.inspect_content(b'public text', [NAME])
+
+    def test_declared_item_seam(self):
+        self.assertEqual(GUARD.inspect_content(b'ordinary', [NAME], declared=True)[2], [])
+        with self.assertRaises(GUARD.Refused):
+            GUARD.inspect_content(b'\x81\x82\x83', [NAME], declared=True)
+
+    def test_deep_public_case(self):
+        # The depth at which JSON parsing gives up differs between Python
+        # versions, so raise its error for this one case.
+        self.write(CASE, '{"nested":[[0]]}')
+        self.prepare()
+        read_json, reached = GUARD.read_json, []
+        def too_deep(raw):
+            if b'"nested"' in raw:
+                reached.append(True)
+                raise RecursionError()
+            return read_json(raw)
+        with patch.object(GUARD, 'read_json', too_deep):
+            try:
+                _, report, _, status = self.evaluate_clean()
+            except RecursionError:
+                self.fail('deep public case could not be evaluated')
+        self.assertTrue(reached)
+        self.assertEqual(status, 0, report['findings'])
 
     def test_manifest_location(self):
         self.prepare()
@@ -377,15 +433,16 @@ class Prepare(unittest.TestCase):
         with self.assertRaises(GUARD.Refused):
             GUARD.inspect_content(b'{"kept":"%%%"}', [NAME])
         with patch.object(GUARD, 'LIMIT', 2):
-            with self.assertRaisesRegex(GUARD.Refused, 'size'):
+            with self.assertRaisesRegex(GUARD.Refused, 'limit'):
                 GUARD.inspect_content(b'synthetic', [NAME])
         value = NAME.encode()
         for _ in range(12):
             value = base64.b64encode(value)
-        with self.assertRaisesRegex(GUARD.Refused, 'depth'):
+        with self.assertRaisesRegex(GUARD.Refused, 'limit'):
             GUARD.inspect_content(value, [NAME])
 
     def test_check_approval_and_digests(self):
+        self.write(CASE, '{"kept":"AAAA"}')
         self.prepare()
         with contextlib.redirect_stdout(io.StringIO()):
             status = GUARD.check(self.args)
@@ -449,14 +506,103 @@ class Prepare(unittest.TestCase):
             stop.assert_called_once_with(321234, signal.SIGKILL)
             self.assertEqual(process.communicate.call_count, 2)
 
-    def test_total_budget(self):
+    def cli(self):
+        argv = [sys.executable, '-B', str(SCRIPT), 'check']
+        for key in ('repo', 'commit', 'public_url', 'branch', 'pr_title', 'pr_text', 'deny_list', 'base', 'manifest', 'report'):
+            argv += ['--' + key.replace('_', '-'), str(getattr(self.args, key))]
+        if self.args.dispositions:
+            argv += ['--dispositions', self.args.dispositions]
+        return subprocess.run(argv, capture_output=True, timeout=30, env=GUARD.clean_env())
+
+    def test_grouped_dispositions(self):
+        self.write(CASE, '{"kept":"AAAA"}')
         self.prepare()
-        with patch.object(GUARD, 'TOTAL', 100), patch.object(GUARD, 'inspect_content', return_value=([b'x' * 40], [], [])):
-            _, report, _, status = self.evaluate()
-        self.assertEqual(status, 2)
-        refused = [r for r in report['items'] if r.get('refused')]
-        self.assertTrue(refused)
-        self.assertTrue(any(r['kind'] == 'pull request title' for r in refused))
+        _, report, _, status = self.evaluate()
+        self.assertEqual(status, 1)
+        from collections import Counter
+        groups = Counter((r['path'], d['chain']) for r in report['items'] for d in r.get('doubtful', []))
+        answers = [dict(path=p, chain=c, count=n, reason='Reviewed synthetic bytes') for (p, c), n in groups.items()]
+        answer_file = self.tmp / 'groups'
+        self.args.dispositions = str(answer_file)
+        answer_file.write_text(json.dumps(answers))
+        self.assertEqual(self.evaluate()[3], 0)
+        for count in (0, answers[0]['count'] + 1):
+            changed = [dict(a) for a in answers]
+            changed[0]['count'] = count
+            answer_file.write_text(json.dumps(changed))
+            _, result, _, status = self.evaluate()
+            self.assertEqual(status, 1)
+            self.assertTrue(any('dispositions:' in p for p in result['findings']))
+        answer_file.write_text(json.dumps(dict(unmatched='Reviewed')))
+        _, result, _, status = self.evaluate()
+        self.assertEqual(status, 1)
+        self.assertIn('dispositions: answer count mismatch or duplicate', result['findings'])
+
+    def test_locations_warnings_and_omission(self):
+        self.deny.write_text(NAME + '\n☃\n')
+        self.write(CASE, json.dumps(dict(body=base64.b64encode(gzip.compress(NAME.encode(), mtime=0)).decode(), body_encoding='base64')))
+        self.prepare()
+        result = self.cli()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads((self.report / 'report.json').read_bytes())
+        self.assertEqual(report['warnings'], [GUARD.NOTICE, 'Warning: short entry 2'])
+        self.assertIn('Warning: short entry 2', result.stdout.decode())
+        self.assertIn(GUARD.NOTICE, result.stdout.decode())
+        item = next(r for r in report['items'] if r['kind'] == 'blob' and r['path'] == CASE)
+        hit = next(h for h in item['hit_locations'] if h['chain'].endswith('gzip'))
+        self.assertEqual((hit['line'], hit['pointer']), (1, '/body'))
+        self.assertEqual(item['decoded_text'], 'omitted: search hit')
+        self.assertNotIn(NAME, json.dumps(report))
+
+    def test_signals_during_scan(self):
+        case_raw = '{"description":"pause-body-synthetic"}'
+        self.write(CASE, case_raw)
+        self.prepare()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            marker = self.tmp / ('scan-ready-' + str(sig))
+            report = self.tmp / ('scan-interrupted-' + str(sig))
+            argv = [str(SCRIPT), 'check']
+            values = vars(self.args).copy()
+            values['report'] = str(report)
+            for key in ('repo', 'commit', 'public_url', 'branch', 'pr_title', 'pr_text', 'deny_list', 'base', 'manifest', 'report'):
+                argv += ['--' + key.replace('_', '-'), str(values[key])]
+            helper = """import importlib.util, pathlib, sys, time
+sys.path.insert(0, sys.argv[1])
+spec = importlib.util.spec_from_file_location('prepare', sys.argv[2])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+marker = pathlib.Path(sys.argv[3])
+raw = sys.argv[4]
+original = m.private_forms.normalize
+def paused(text):
+    if text == raw and not marker.exists():
+        pending = marker.with_suffix('.pending')
+        pending.write_text('ready')
+        pending.rename(marker)
+        time.sleep(30)
+    return original(text)
+m.private_forms.normalize = paused
+sys.argv = sys.argv[5:]
+sys.exit(m.main())
+"""
+            process = subprocess.Popen([sys.executable, '-B', '-c', helper, str(SCRIPT.parent),
+                str(SCRIPT), str(marker), case_raw, *argv], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                env=GUARD.clean_env())
+            try:
+                deadline = time.monotonic() + 10
+                while not marker.exists() and time.monotonic() < deadline and process.poll() is None:
+                    time.sleep(.01)
+                self.assertTrue(marker.exists())
+                process.send_signal(sig)
+                stdout, stderr = process.communicate(timeout=10)
+                self.assertEqual(process.returncode, 2, stdout + stderr)
+                self.assertFalse((report / 'report.json').exists())
+                self.assertFalse((report / 'approval.json').exists())
+                self.assertEqual(list(report.glob('work-*')), [])
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.communicate()
 
     def test_signals_cleanup(self):
         # Parent owns all scratch paths. The helper runs the actual CLI; its base
@@ -493,6 +639,100 @@ class Prepare(unittest.TestCase):
                 if process.poll() is None:
                     process.kill()
                     process.communicate()
+
+
+def cli_evasion(scenario):
+    def test(self):
+        # A clean CLI run is the positive control for every changed input.
+        self.prepare()
+        clean = self.cli()
+        if clean.returncode == 1:
+            value = json.loads((self.report / 'report.json').read_bytes())
+            self.assertTrue(all('needs disposition' in p for p in value['findings']), value['findings'])
+            answers = self.tmp / 'cli-answers'
+            answers.write_text(json.dumps({d['answer_key']: 'Reviewed synthetic bytes' for r in value['items'] for d in r.get('doubtful', [])}))
+            self.args.dispositions = str(answers)
+            self.args.report = str(self.tmp / 'clean-answered')
+            clean = self.cli()
+        self.assertEqual(clean.returncode, 0, clean.stderr)
+        self.assertTrue((Path(self.args.report) / 'approval.json').is_file())
+        self.args.dispositions = None
+        self.args.report = str(self.tmp / 'refused-report')
+        entry = NAME
+        token = 'sk-ant-' + 'Synthetic123456789xyz'
+        expected_kind = 'blob'
+        if scenario in ('address', 'cookie'):
+            encoded = base64.b64encode(NAME.encode()).decode()
+            value = 'https://example.invalid/?address=' + encoded if scenario == 'address' else 'Cookie: session=' + encoded
+            self.write(CASE, value)
+        elif scenario == 'wrapped':
+            encoded = base64.b64encode(NAME.encode()).decode()
+            self.write(CASE, '\n'.join(encoded[n:n + 8] for n in range(0, len(encoded), 8)))
+        elif scenario == 'plus':
+            self.write(CASE, NAME.replace(' ', '+'))
+        elif scenario == 'fields':
+            self.write(CASE, json.dumps(dict(first='Zqx Synthetic', last='Person')))
+        elif scenario == 'accent':
+            entry = 'Zqéx Plenwick'
+            self.deny.write_text(entry + '\n')
+            self.write(CASE, unicodedata.normalize('NFD', entry))
+        elif scenario == 'extra':
+            self.write('unclaimed', 'synthetic extra file')
+        elif scenario == 'branch':
+            self.args.branch = HOST
+            entry, expected_kind = HOST, 'branch'
+        elif scenario == 'below_base':
+            self.write('earlier', NAME)
+            self.args.base = self.commit('private ancestor')
+            self.write('earlier', 'synthetic cleaned')
+            self.manifest['items'][0]['published_as'].append('earlier')
+        else:
+            entry = token
+            if scenario == 'token_pr':
+                self.pr.write_text(token)
+                expected_kind = 'pull request text'
+            elif scenario == 'token_path':
+                name = 'assets/' + token
+                self.write(name, 'synthetic')
+                self.manifest['items'][0]['published_as'].append(name)
+                expected_kind = 'path'
+            elif scenario == 'token_gzip':
+                self.write(CASE, json.dumps(dict(body=base64.b64encode(gzip.compress(token.encode(), mtime=0)).decode(), body_encoding='base64')))
+            elif scenario == 'token_message':
+                expected_kind = 'commit message'
+        self.write(MANIFEST, json.dumps(self.manifest))
+        self.git('add', '.')
+        tree = self.git('write-tree')
+        self.args.commit = self.git('commit-tree', tree, '-p', self.args.base,
+            '-m', token if scenario == 'token_message' else 'synthetic candidate')
+        result = self.cli()
+        self.assertNotEqual(result.returncode, 0)
+        report_path = Path(self.args.report)
+        self.assertFalse((report_path / 'approval.json').exists())
+        self.assertNotIn(entry.encode(), result.stdout + result.stderr)
+        if scenario == 'below_base':
+            self.assertEqual(result.returncode, 2)
+            return
+        report = json.loads((report_path / 'report.json').read_bytes())
+        if scenario == 'extra':
+            self.assertIn('manifest: unclaimed changed path', report['findings'])
+        else:
+            items = [r for r in report['items'] if r['kind'] == expected_kind and r.get('hits')]
+            self.assertTrue(items, report['findings'])
+            expected_chain = {'address': 'base64', 'cookie': 'base64', 'wrapped': 'unwrap',
+                              'plus': 'URL/form', 'fields': 'JSON fields', 'token_gzip': 'gzip'}.get(scenario)
+            if expected_chain:
+                self.assertTrue(any(expected_chain in h['chain'] for r in items for h in r['hit_locations']), expected_chain)
+            self.assertTrue(all(r['decoded_text'] == 'omitted: search hit' for r in items))
+        for path in report_path.iterdir():
+            if path.is_file():
+                self.assertNotIn(entry, path.read_text())
+    return test
+
+
+for scenario in ('address', 'cookie', 'wrapped', 'plus', 'fields', 'accent', 'extra', 'branch',
+                 'below_base', 'token_pr', 'token_path', 'token_gzip', 'token_message'):
+    setattr(Prepare, 'test_cli_' + scenario, cli_evasion(scenario))
 
 
 def token_control(location):

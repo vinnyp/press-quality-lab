@@ -44,12 +44,17 @@ class TextContent(HTMLParser):
 def strip_markup(text):
     text = re.sub(r'\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*?(?:\x07|\x1b\\)|[PX^_][^\x1b]*\x1b\\|[ -/]*[@-~])', '', text)
     parser = TextContent()
-    parser.feed(text)
-    parser.close()
+    try:
+        parser.feed(text)
+        parser.close()
+    except (AssertionError, NotImplementedError):
+        return html.unescape(text)
     return html.unescape(''.join(parser.parts))
 
 
 def normalize(text):
+    if text.isascii():
+        return text.casefold()
     text = ''.join(c for c in text if unicodedata.category(c) != 'Cf')
     return unicodedata.normalize('NFKC', text).casefold()
 
@@ -151,7 +156,7 @@ def json_strings(text):
 
 
 def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
-         max_depth=12, max_children=200000):
+         max_depth=12, max_children=200000, declared=False):
     """Search bytes and path, retaining provenance and private decoded forms.
 
     A refusal records only an exception class, never its message. Guess failures
@@ -172,16 +177,32 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
         if len(entry) < 4:
             result['warnings'].append(dict(entry=number, kind='short_entry'))
     queue = deque([(data, '', 1, (), 0, False)])
+    if declared and not printable(data) and not signature(data) and b'\x00' not in data:
+        result['refused'] = True
+        result['refusals'].append(dict(line=1, pointer='', chain='/', exception='UnsupportedEncoding'))
+        return result
     if path is not None:
         queue.append((str(path).encode('utf-8', 'surrogatepass'), '', 1, ('path',), 0, False))
     seen = set()
     found = set()
     valid_gzip = []
     masked_keys = set()
+    declared_blobs = set()
+
+    pointer_variants, search_rules = [], []
+    for pattern in patterns:
+        words = pattern.split()
+        spellings = (pattern, ''.join(words), '.'.join(words), '_'.join(words),
+                     ' '.join(reversed(words)), pattern[::-1])
+        pointer_variants.append(spellings)
+        required = Counter(words)
+        search_rules.append((words, spellings if len(words) > 1 else (pattern,), required,
+                             [(word, re.compile(re.escape(word))) for word in required]))
 
     def safe_pointer(pointer):
         for part in pointer.split('/'):
-            if part in masked_keys or any(p and any(v in normalize(part.replace('~1', '/').replace('~0', '~')) for v in (p, ''.join(p.split()), '.'.join(p.split()), '_'.join(p.split()), ' '.join(reversed(p.split())), p[::-1])) for p in patterns):
+            folded = normalize(part.replace('~1', '/').replace('~0', '~'))
+            if part in masked_keys or any(v and v in folded for group in pointer_variants for v in group):
                 pointer = pointer.replace(part, '[masked]')
         return pointer
 
@@ -199,13 +220,7 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
 
     def search(text, pointer, line, chain, kind=None):
         folded = normalize(text)
-        for number, entry in enumerate(patterns, 1):
-            if not entry:
-                continue
-            words = entry.split()
-            variants = [entry]
-            if len(words) > 1:
-                variants += [''.join(words), '.'.join(words), '_'.join(words), ' '.join(reversed(words)), entry[::-1]]
+        for number, (words, variants, required, word_patterns) in enumerate(search_rules, 1):
             for variant in variants:
                 offset = folded.find(variant)
                 if offset >= 0:
@@ -215,9 +230,8 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                         found.add(key)
                         result['hits'].append(dict(**location(pointer, line + folded.count('\n', 0, offset), chain), entry=number, kind=kind or 'name'))
                     break
-            if len(words) > 1:
-                required = Counter(words)
-                positions = [(m.start(), word, m.end()) for word in required for m in re.finditer(re.escape(word), folded)]
+            if len(words) > 1 and all(word in folded for word in required):
+                positions = [(m.start(), word, m.end()) for word, pattern in word_patterns for m in pattern.finditer(folded)]
                 positions.sort()
                 counts, left = {}, 0
                 for right, (start, index, finish) in enumerate(positions):
@@ -237,6 +251,7 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
 
     while queue:
         blob, pointer, line, chain, depth, guessed = queue.popleft()
+        guessed = guessed and blob not in declared_blobs
         identity = blob
         if identity in seen:
             continue
@@ -326,7 +341,7 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                 continue
             text = blob.decode('utf-8', 'surrogateescape')
             result['decoded'].append(dict(**location(pointer, line, chain), text=text))
-            if guessed and ((len(blob) >= 16 and printable(blob)) or signature(blob)) and any(0xDC80 <= ord(c) <= 0xDCFF for c in text):
+            if (guessed and len(blob) >= 16 and printable(blob) and any(0xDC80 <= ord(c) <= 0xDCFF for c in text)) or (not guessed and any(ord(c) < 32 and c not in '\t\n\r' for c in text)):
                 result['doubtful'].append(location(pointer, line, chain))
             if blob.startswith((b'\xff\xfe', b'\xfe\xff')):
                 child(blob.decode('utf-16', 'surrogatepass'), 'utf-16')
@@ -348,6 +363,7 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                                    if encoding == 'base64' else bytes.fromhex(value))
                             if raw and not printable(raw) and not signature(raw) and b'\x00' not in raw:
                                 raise UnsupportedEncoding()
+                            declared_blobs.add(raw)
                             child(raw, encoding, ptr, line + source_line - 1)
                             if raw.startswith(b'\x28\xb5\x2f\xfd'):
                                 raise UnsupportedEncoding()

@@ -2,17 +2,15 @@
 """Prepare one candidate commit against fetched public main; never push.
 
 All object content is read raw. Reports and decoded scanner inputs are private;
-matching text and paths are withheld. The decoding/search implementation remains
-behind inspect_content so its independent replacement has one integration seam.
+matching text and paths are withheld. private_forms supplies every decoded form
+and its provenance through inspect_content.
 File digests cover sorted [path, mode, raw blob SHA-256] tuples, including deletions.
 """
 import argparse
-import base64
-import binascii
 import contextlib
+from collections import OrderedDict
 import io
 import hashlib
-import html
 import importlib.util
 import json
 import os
@@ -21,19 +19,14 @@ import re
 import subprocess
 import sys
 import tempfile
-import urllib.parse
-import zlib
 import signal
 import shlex
+import private_forms
 
-DEPTH = 8
 LIMIT = 32 * 1024 * 1024
-TOTAL = 64 * 1024 * 1024
-# Schema-defined encoded fields (recursive JSON objects):
-# conformance/schema/behaviour.schema.json $defs.stream.kept: standard base64
-# conformance/schema/recording-set.schema.json request/response.body:
-#     standard base64 when sibling body_encoding == base64; utf8 otherwise.
-ENCODED_FIELDS = {'kept': 'base64', 'body': 'body_encoding'}
+CACHE_BYTES = 128 * 1024 * 1024
+READ_CACHES = {}
+NOTICE = "Surnames, user names and hosts each need an entry of their own."
 HOME = re.compile(r'/Use[r]s/[^/\s]+|/ho[m]e/[^/\s]+|/roo[t](?:/|\b)|(?i:[A-Za-z]:(?:\\+|/)Use[r]s(?:\\+|/)[^\\/\s"]+)')
 EMAIL = re.compile(r'(?<![A-Za-z0-9.!#$%&\x27*+/=?^_`{|}~-])[A-Za-z0-9.!#$%&\x27*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}')
 ALLOWED = re.compile(r'(?:noreply@anthropic[.]com|[^@]+@users[.]noreply[.]github[.]com)\Z')
@@ -44,6 +37,10 @@ SPEC.loader.exec_module(SCAN)
 
 class Refused(Exception):
     pass
+
+
+class Interrupted(BaseException):
+    """Cancellation must escape per-item decoding/refusal handlers."""
 
 
 class Parser(argparse.ArgumentParser):
@@ -80,15 +77,63 @@ def git(repo, *args):
     return result.stdout
 
 
+@contextlib.contextmanager
+def repository_reads(repo):
+    """Retain bounded immutable blobs only for this private repository read."""
+    key = str(repo)
+    previous = READ_CACHES.get(key)
+    state = dict(objects=OrderedDict(), bytes=0, trees={})
+    READ_CACHES[key] = state
+    try:
+        yield state
+    finally:
+        if previous is None:
+            READ_CACHES.pop(key, None)
+        else:
+            READ_CACHES[key] = previous
+
+
 def object_bytes(repo, kind, oid):
+    state = READ_CACHES.get(str(repo)) if re.fullmatch(r'[0-9a-f]{40,64}', oid) else None
+    key = (kind, oid)
+    if state is not None and key in state['objects']:
+        data = state['objects'][key]
+        if len(data) > LIMIT:
+            raise Refused('object size limit')
+        return data
     size = int(git(repo, 'cat-file', '-s', oid))
     if size > LIMIT:
         raise Refused('object size limit')
-    return git(repo, 'cat-file', kind, oid)
+    data = git(repo, 'cat-file', kind, oid)
+    if state is not None:
+        while state['objects'] and state['bytes'] + len(data) > CACHE_BYTES:
+            _, evicted = state['objects'].popitem(last=False)
+            state['bytes'] -= len(evicted)
+        if len(data) <= CACHE_BYTES:
+            state['objects'][key] = data
+            state['bytes'] += len(data)
+    return data
+
+
+def tree_entries(repo, rev):
+    state = READ_CACHES.get(str(repo)) if re.fullmatch(r'[0-9a-f]{40,64}', rev) else None
+    if state is not None and rev in state['trees']:
+        return state['trees'][rev]
+    result = {}
+    for row in git(repo, 'ls-tree', '-rz', '--full-tree', rev).split(b'\0'):
+        if row:
+            meta, name = row.split(b'\t', 1)
+            result[name] = tuple(meta.split())
+    if state is not None:
+        state['trees'][rev] = result
+    return result
 
 
 def blob(repo, rev, path):
-    return object_bytes(repo, 'blob', rev + ':' + path)
+    entry = tree_entries(repo, rev).get(path.encode('utf-8', 'surrogateescape'))
+    if entry is None or entry[1] != b'blob':
+        raise Refused('git operation failed')
+    return object_bytes(repo, 'blob', entry[2].decode())
 
 
 @contextlib.contextmanager
@@ -113,7 +158,8 @@ def public_repository(args, scratch):
     base = git(repo, 'rev-parse', '--verify', args.base + '^{commit}').decode().strip()
     if run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', base, main]).returncode:
         raise Refused('base is not public')
-    yield repo, base, commit, main
+    with repository_reads(repo):
+        yield repo, base, commit, main
 
 
 def outside(path):
@@ -152,12 +198,7 @@ def read_json(raw):
 
 def changes(repo, base, commit):
     paths = git(repo, 'diff', '--name-only', '-z', '--no-renames', base, commit, '--').split(b'\0')
-    tree = {}
-    for row in git(repo, 'ls-tree', '-rz', '--full-tree', commit).split(b'\0'):
-        if row:
-            meta, name = row.split(b'\t', 1)
-            mode, kind, oid = meta.split()
-            tree[name] = (mode, kind, oid)
+    tree = tree_entries(repo, commit)
     result = []
     for path in sorted(p for p in paths if p):
         if path not in tree:
@@ -177,131 +218,6 @@ def changes(repo, base, commit):
 
 
 
-def digest_field(key, value):
-    return (key == 'sha256' or key.endswith('_sha256')) and isinstance(value, str) and bool(re.fullmatch(r'[0-9a-f]{64}', value))
-
-
-def strings(value):
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, dict):
-        for key, member in value.items():
-            yield key
-            yield from strings(member)
-    elif isinstance(value, list):
-        for member in value:
-            yield from strings(member)
-
-
-def digests(value):
-    if isinstance(value, dict):
-        for key, member in value.items():
-            if digest_field(key, member):
-                yield member
-            yield from digests(member)
-    elif isinstance(value, list):
-        for member in value:
-            yield from digests(member)
-
-
-def compressed(data):
-    return data.startswith(b'\x1f\x8b') or (len(data) >= 2 and data[0] & 15 == 8
-        and (data[0] * 256 + data[1]) % 31 == 0)
-
-
-def required_decodes(value):
-    if isinstance(value, dict):
-        for key, member in value.items():
-            if key == 'kept' or (key == 'body' and value.get('body_encoding') == 'base64'):
-                if not isinstance(member, str):
-                    raise Refused('encoded field has wrong type')
-                try:
-                    yield base64.b64decode(member, validate=True)
-                except (ValueError, binascii.Error):
-                    raise Refused('encoded field cannot decode')
-            yield from required_decodes(member)
-    elif isinstance(value, list):
-        for member in value:
-            yield from required_decodes(member)
-
-
-def inflate(raw):
-    decoder = zlib.decompressobj(47)
-    output = decoder.decompress(raw, LIMIT + 1)
-    if len(output) > LIMIT or decoder.unconsumed_tail:
-        raise Refused('decoded size limit')
-    if not decoder.eof or decoder.unused_data:
-        raise Refused('compressed stream incomplete or trailing data')
-    return output
-
-
-def forms(raw):
-    """Breadth-first, deduplicated decoding; binary forms are searched too."""
-    raw.decode('utf-8')  # every input file must be UTF-8
-    queue, seen, output, doubtful = [(raw, 0)], set(), [], []
-    digest_forms = set()
-    total = 0
-    while queue:
-        data, depth = queue.pop(0)
-        if data in seen:
-            continue
-        seen.add(data)
-        total += len(data)
-        if len(data) > LIMIT or total > TOTAL:
-            raise Refused('decoded size limit')
-        if depth > DEPTH:
-            raise Refused('decoded depth limit')
-        if compressed(data):
-            output.append(data)
-            queue.append((inflate(data), depth + 1))
-            continue
-        try:
-            text = data.decode('utf-8')
-        except UnicodeDecodeError:
-            output.append(data)
-            if data not in digest_forms:
-                doubtful.append(len(output))
-            continue
-        output.append(data)
-        if data not in digest_forms and any((ord(char) < 32 and char not in '\t\n\r') or ord(char) == 127 for char in text):
-            doubtful.append(len(output))
-        candidates = []
-        try:
-            value = read_json(text)
-        except (json.JSONDecodeError, ValueError):
-            value = None
-        if value is not None:
-            for digest in digests(value):
-                digest_forms.update((bytes.fromhex(digest), base64.b64decode(digest)))
-            candidates.extend(s.encode() for s in strings(value) if s != text)
-            candidates.extend(required_decodes(value))
-        # JSON quoted substrings also cover escapes in non-JSON surrounding text.
-        for match in (re.finditer(r'"(?:[^"\\]|\\.)*"', text) if value is None else []):
-            try:
-                decoded = json.loads(match.group())
-                if decoded != text:
-                    candidates.append(decoded.encode())
-            except ValueError:
-                pass
-        unescaped = html.unescape(text)
-        if unescaped != text:
-            candidates.append(unescaped.encode())
-        if re.search(r'%[0-9a-fA-F]{2}', text):
-            candidates.append(urllib.parse.unquote_to_bytes(text))
-        for match in re.finditer(r'(?<![A-Za-z0-9_+/=-])[A-Za-z0-9_+/-]{4,}={0,2}(?![A-Za-z0-9_+/=-])', text):
-            token = match.group()
-            if re.fullmatch(r'(?:[0-9a-fA-F]{2}){2,}', token):
-                candidates.append(bytes.fromhex(token))
-            try:
-                candidates.append(base64.b64decode(token + '=' * (-len(token) % 4), altchars=b'-_', validate=True))
-            except (ValueError, binascii.Error):
-                pass
-        for candidate in candidates:
-            if candidate != data and candidate not in seen:
-                queue.append((candidate, depth + 1))
-    return output, doubtful
-
-
 def manifest_check(repo, base, commit, path, raw):
     value = read_json(raw)
     if not isinstance(value, dict) or set(value) != {'set', 'totals', 'items'}:
@@ -316,7 +232,7 @@ def manifest_check(repo, base, commit, path, raw):
     ids, claims, published, dropped, counts = set(), set(), set(), set(), {'case': 0, 'mistake': 0}
     prefix = str(PurePosixPath(path).parent) + '/'
     changed = {row[0] for row in changes(repo, base, commit)}
-    files = set(git(repo, 'ls-tree', '-rz', '--name-only', commit).decode().split('\0'))
+    files = {name.decode('utf-8') for name in tree_entries(repo, commit)}
     for item in value['items']:
         if not isinstance(item, dict):
             raise Refused('manifest item')
@@ -350,13 +266,13 @@ def manifest_check(repo, base, commit, path, raw):
     if any(name != path and name not in claims for name in changed):
         problems.append('unclaimed changed path')
     surviving = set()
-    for name in git(repo, 'ls-tree', '-rz', '--name-only', commit).decode().split('\0'):
+    for name in sorted(name.decode('utf-8') for name in tree_entries(repo, commit)):
         if name.startswith((prefix + 'cases/', prefix + 'mistakes/')) and name.endswith('.json'):
             try:
                 evidence = read_json(blob(repo, commit, name))
                 if isinstance(evidence, dict) and isinstance(evidence.get('rules'), list):
                     surviving.update(r for r in evidence['rules'] if isinstance(r, str))
-            except (ValueError, Refused):
+            except (ValueError, Refused, RecursionError):
                 pass
     problems.extend('last test dropped: ' + rule for rule in sorted(dropped - published - surviving))
     return value, problems
@@ -375,42 +291,51 @@ def searched_stdin(data):
         stream.close()
 
 
-def search_control(entries):
-    for spelling in (SCAN.variant(entries[0]), SCAN.canonical(entries[0])):
-        with searched_stdin(spelling.encode()):
-            found, _ = SCAN.search_deny(['-'], entries[:1])
-        if not found:
-            raise Refused('deny search control failed')
+class Findings(list):
+    """Compatibility labels with the scanner's complete finding locations."""
+    def __init__(self, locations):
+        self.locations = locations
+        super().__init__(sorted({hit['label'] for hit in locations}))
 
 
-def scan_item(raw, entries, identity=False):
-    decoded, doubtful = forms(raw)
-    hits = set()
-    for data in decoded:
-        text = data.decode('utf-8', errors='replace')
-        for index, entry in enumerate(entries, 1):
-            if entry.encode().lower() in data.lower():
-                hits.add('deny-list entry ' + str(index))
-        if HOME.search(text):
-            hits.add('home path')
-        if not identity and any(not ALLOWED.fullmatch(m.group()) for m in EMAIL.finditer(text)):
-            hits.add('email')
-        with searched_stdin(data):
-            deny_hits, _ = SCAN.search_deny(['-'], entries)
-        hits.update('deny-list entry ' + str(index) for _, _, index in deny_hits)
-        with searched_stdin(data), contextlib.redirect_stdout(io.StringIO()):
+class Decoded(list):
+    def __init__(self, forms):
+        self.locations = [{k: v for k, v in form.items() if k != 'text'} for form in forms]
+        super().__init__(form['text'].encode('utf-8', 'surrogatepass') for form in forms)
+
+
+def inspect_content(raw, entries, identity=False, path=None, declared=False):
+    """One decoding path for names, homes, emails, credentials and gitleaks."""
+    result = private_forms.scan(raw, entries, path=path, declared=declared, max_bytes=LIMIT)
+    if result['refused']:
+        raise Refused('private forms limit or decoding refusal')
+    locations = [dict(hit, label='deny-list entry ' + str(hit['entry'])) for hit in result['hits']]
+    for form in result['decoded']:
+        text = form['text']
+        location = {key: form[key] for key in ('line', 'pointer', 'chain')}
+        for match in HOME.finditer(text):
+            locations.append(dict(location, line=form['line'] + text.count('\n', 0, match.start()), label='home path'))
+        if not identity:
+            for match in EMAIL.finditer(text):
+                if not ALLOWED.fullmatch(match.group()):
+                    locations.append(dict(location, line=form['line'] + text.count('\n', 0, match.start()), label='email'))
+        with searched_stdin(text.encode('utf-8', 'surrogatepass')), contextlib.redirect_stdout(io.StringIO()):
             status = SCAN.cmd_leaks(argparse.Namespace(
                 var=['ANTHROPIC_API_KEY', 'OPENAI_API_KEY'], shape=[], paths=['-']))
         if status == 1:
-            hits.add('credential')
+            offsets = {match.start() for pattern in SCAN.BUILTIN_SHAPES for match in pattern.finditer(text)}
+            cursor = 0
+            for row in text.splitlines(keepends=True):
+                for name in ('ANTHROPIC_API_KEY', 'OPENAI_API_KEY'):
+                    offsets.update(cursor + match.start() for match in SCAN.assignment_pattern(name).finditer(row.splitlines()[0]) if SCAN.is_literal(match))
+                cursor += len(row)
+            if not offsets:
+                raise Refused('credential provenance unavailable')
+            for offset in sorted(offsets):
+                locations.append(dict(location, line=form['line'] + text.count('\n', 0, offset), label='credential'))
         elif status != 0:
             raise Refused('leaks search failed')
-    return decoded, doubtful, sorted(hits)
-
-
-def inspect_content(raw, entries, identity=False):
-    """Single replacement boundary for the decoding/search worker's module."""
-    return scan_item(raw, entries, identity=identity)
+    return Decoded(result['decoded']), result['doubtful'], Findings(locations)
 
 
 def raw_commit(repo, commit, allow_signature):
@@ -444,9 +369,7 @@ def helper_digests():
 
 def evaluate(args, report, salt):
     entries = SCAN.load_entries(args.deny_list)
-    search_control(entries)
     records, problems, files = [], [], []
-    total = 0
     doubtful_count = 0
     incomplete = False
     with tempfile.TemporaryDirectory(prefix='work-', dir=report) as temporary:
@@ -454,7 +377,7 @@ def evaluate(args, report, salt):
         decoded_dir = scratch / 'decoded'
         decoded_dir.mkdir()
         def inspect(raw, kind, commit=None, path=None, mode=None, published=True, identity=False):
-            nonlocal total, doubtful_count, incomplete
+            nonlocal doubtful_count, incomplete
             ordinal = len(records) + 1
             record = dict(item=ordinal, kind=kind, commit=commit, blob=None,
                           mode=mode, path=path, published=published)
@@ -464,15 +387,20 @@ def evaluate(args, report, salt):
             try:
                 if raw is None:
                     raise Refused('unreadable object')
-                decoded, doubtful, hits = inspect_content(raw, entries, identity)
-                total += sum(map(len, decoded))
-                if total > TOTAL:
-                    raise Refused('total decoded size limit')
-                for n, data in enumerate(decoded):
-                    (decoded_dir / (str(ordinal) + '-' + str(n))).write_bytes(data)
-                record.update(forms=len(decoded), bytes=sum(map(len, decoded)), hits=hits,
-                              doubtful=[{'form': n, 'answer_key': str(ordinal) + ':' + str(n)} for n in doubtful])
-                doubtful_count += bool(doubtful)
+                decoded, doubtful, hits = inspect_content(raw, entries, identity, path=path)
+                # One disk file per item keeps a large corpus from creating millions
+                # of tiny files. Offsets map gitleaks lines back to scanner provenance.
+                offsets = []
+                with (decoded_dir / str(ordinal)).open('wb') as output:
+                    first_line = 1
+                    for data, location in zip(decoded, decoded.locations):
+                        offsets.append(dict(location, first_line=first_line))
+                        output.write(data + b'\n')
+                        first_line += data.count(b'\n') + 1
+                record.update(forms=len(decoded), bytes=sum(map(len, decoded)), hits=list(hits),
+                              hit_locations=hits.locations, form_locations=offsets,
+                              doubtful=[dict(d, answer_key=str(ordinal) + ':' + str(n)) for n, d in enumerate(doubtful, 1)])
+                doubtful_count += len(doubtful)
                 record['decoded_text'] = 'omitted: search hit' if hits else [data.decode('utf-8', errors='replace') for data in decoded]
                 problems.extend('item ' + str(ordinal) + ': ' + hit for hit in hits)
                 return bool(hits)
@@ -509,6 +437,8 @@ def evaluate(args, report, salt):
                     inspect(msg, 'commit message', rev)
                 except (Refused, ValueError, UnicodeError):
                     inspect(None, 'raw commit', rev)
+                current_tree = tree_entries(repo, rev)
+                parent_trees = {parent: tree_entries(repo, parent) for parent in parents}
                 paths = git(repo, 'diff-tree', '--root', '-m', '--no-commit-id', '--no-renames', '--name-only', '-r', '-z', rev).split(b'\0')
                 for raw_path in sorted(set(paths) - {b''}):
                     path = raw_path.decode('utf-8', errors='surrogateescape')
@@ -518,10 +448,10 @@ def evaluate(args, report, salt):
                     if path == 'scan.sh' or 'gitleaks' in path.lower() or PurePosixPath(path).name == '.gitattributes':
                         problems.append('item ' + str(len(records)) + ': protected scanner path changed')
                     for parent in parents:
-                        previous = git(repo, 'ls-tree', '-z', parent, '--', path)
+                        previous = parent_trees[parent].get(raw_path)
                         if not previous:
                             continue
-                        old_mode, old_kind, old_oid = previous.split(b'\t', 1)[0].split()
+                        old_mode, old_kind, old_oid = previous
                         try:
                             if old_kind != b'blob':
                                 raise Refused('submodule')
@@ -530,11 +460,11 @@ def evaluate(args, report, salt):
                             old_data = None
                         inspect(old_data, 'previous blob', rev, label, old_mode.decode(), False)
                         records[-1]['blob'] = old_oid.decode()
-                    row = git(repo, 'ls-tree', '-z', rev, '--', path)
+                    row = current_tree.get(raw_path)
                     if not row:
                         inspect(b'', 'deleted blob', rev, label, 'deleted', False)
                         continue
-                    mode, kind, oid = row.split(b'\t', 1)[0].split()
+                    mode, kind, oid = row
                     try:
                         if kind != b'blob':
                             raise Refused('submodule')
@@ -587,7 +517,7 @@ def evaluate(args, report, salt):
                     if leaks.returncode == 1:
                         try:
                             hits = read_json(leak_report.read_bytes())
-                            item_ids = {int(Path(hit['File']).name.split('-')[0]) for hit in hits}
+                            item_ids = {int(Path(hit['File']).name) for hit in hits}
                             if not item_ids or any(n < 1 or n > len(records) for n in item_ids):
                                 raise ValueError()
                             problems.extend('item ' + str(n) + ': decoded forms secret' for n in sorted(item_ids))
@@ -595,6 +525,12 @@ def evaluate(args, report, salt):
                                 record = records[n - 1]
                                 record['decoded_text'] = 'omitted: search hit'
                                 record.setdefault('hits', []).append('decoded forms secret')
+                                for hit in hits:
+                                    if int(Path(hit['File']).name) == n:
+                                        source = max((f for f in record['form_locations'] if f['first_line'] <= hit['StartLine']), key=lambda f: f['first_line'])
+                                        record.setdefault('hit_locations', []).append(dict(
+                                            line=source['line'] + hit['StartLine'] - source['first_line'],
+                                            pointer=source['pointer'], chain=source['chain'], label='decoded forms secret'))
                                 if record['kind'] == 'path':
                                     old_path = record['path']
                                     record['path_sha256'] = sha(old_path.encode())
@@ -625,20 +561,58 @@ def evaluate(args, report, salt):
         except (OSError, ValueError, Refused):
             inspect(None, 'dispositions')
             dispositions, answers = b'', {}
-        for record in records:
-            for doubtful in record.get('doubtful', []):
-                answer = answers.get(doubtful['answer_key']) if isinstance(answers, dict) else None
-                if not isinstance(answer, str) or not answer.strip():
-                    problems.append('item ' + str(record['item']) + ': doubtful form needs disposition')
-                else:
-                    doubtful['answered'] = True
+        apply_dispositions(records, answers, problems)
         approval['dispositions_sha256'] = sha(dispositions)
     # Filter all finding text before persistence, including manifest rule ids.
     safe = [p.split(':', 1)[0] + ': finding details omitted' if any(SCAN.fold(e) in SCAN.fold(p) for e in entries) else p for p in problems]
-    return approval, dict(items=records, findings=safe, counts=dict(findings=len(problems), doubtful=doubtful_count)), files, (2 if incomplete else 1 if problems else 0)
+    return approval, dict(items=records, warnings=entry_warnings(entries), findings=safe, counts=dict(findings=len(problems), doubtful=doubtful_count)), files, (2 if incomplete else 1 if problems else 0)
+
+
+def require_self_test():
+    if private_forms.self_test() is not True:
+        raise Refused('private forms self-test failed')
+
+
+def entry_warnings(entries):
+    return [NOTICE] + ['Warning: short entry ' + str(n) for n, e in enumerate(entries, 1)
+                       if len(private_forms.normalize(e)) < 4]
+
+
+def apply_dispositions(records, answers, problems):
+    questions = [(r, d) for r in records for d in r.get('doubtful', [])]
+    matched = set()
+    if isinstance(answers, dict):
+        groups = [dict(answer_key=k, reason=v) for k, v in answers.items()]
+    elif isinstance(answers, list):
+        groups = answers
+    else:
+        groups = []
+        problems.append('dispositions: invalid answers')
+    for group in groups:
+        if not isinstance(group, dict) or not isinstance(group.get('reason'), str) or not group['reason'].strip():
+            problems.append('dispositions: invalid answer')
+            continue
+        if set(group) == {'answer_key', 'reason'}:
+            selected = [d for _, d in questions if d['answer_key'] == group['answer_key']]
+            count = 1
+        elif set(group) == {'path', 'chain', 'count', 'reason'} and type(group['count']) is int and group['count'] > 0:
+            selected = [d for r, d in questions if r['path'] == group['path'] and d['chain'] == group['chain']]
+            count = group['count']
+        else:
+            selected, count = [], 1
+        if len(selected) != count or any(d['answer_key'] in matched for d in selected):
+            problems.append('dispositions: answer count mismatch or duplicate')
+            continue
+        for doubtful in selected:
+            matched.add(doubtful['answer_key'])
+            doubtful['answered'] = True
+    for record, doubtful in questions:
+        if doubtful['answer_key'] not in matched:
+            problems.append('item ' + str(record['item']) + ': doubtful form needs disposition')
 
 
 def check(args):
+    require_self_test()
     outside(args.deny_list)
     report = Path(args.report)
     outside(report)
@@ -654,6 +628,8 @@ def check(args):
         hidden = hits or any(r.get('path_sha256') == sha(path.encode()) for r in result['items'])
         safe_files.append(['path withheld, position ' + str(position) if hidden else path, mode, digest])
     (report / 'files.json').write_bytes(dumps(safe_files))
+    for warning in result['warnings']:
+        print(warning)
     print('findings: ' + str(result['counts']['findings']))
     print('doubtful items: ' + str(result['counts']['doubtful']))
     if not status:
@@ -664,6 +640,7 @@ def check(args):
 
 
 def before_push(args):
+    require_self_test()
     raw = Path(args.approval).read_bytes()
     if sha(raw) != args.digest:
         raise Refused('approval digest mismatch')
@@ -673,6 +650,8 @@ def before_push(args):
         raise Refused('leftover work folder')
     args.base, args.manifest = approved['base'], approved['manifest_path']
     actual, result, _, status = evaluate(args, report, approved['salt'])
+    for warning in result['warnings']:
+        print(warning)
     if status or actual != approved:
         raise Refused('approved inputs changed')
     print('git -c push.followTags=false -C ' + shlex.quote(str(Path(args.repo).resolve())) +
@@ -683,7 +662,7 @@ def before_push(args):
 
 def main():
     def interrupted(signum, frame):
-        raise Refused('interrupted')
+        raise Interrupted()
     signal.signal(signal.SIGINT, interrupted)
     signal.signal(signal.SIGTERM, interrupted)
     parser = Parser(description=__doc__)
@@ -705,7 +684,7 @@ def main():
             raise Refused('branch')
         outside(args.deny_list)
         return check(args) if args.mode == 'check' else before_push(args)
-    except Exception as error:
+    except (Exception, Interrupted) as error:
         print('refused: ' + type(error).__name__, file=sys.stderr)
         return 2
 

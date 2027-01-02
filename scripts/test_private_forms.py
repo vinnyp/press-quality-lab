@@ -99,6 +99,42 @@ class PrivateForms(unittest.TestCase):
         self.assertEqual(result, [])
         self.assertLess(peak, 12 * 1024 * 1024)
 
+    def test_declared_control_doubt(self):
+        clean = forms.scan(b'{"kept":"cHVibGljIGJvZHk="}', [NAME])
+        self.assertEqual(clean['doubtful'], [])
+        result = forms.scan(b'{"kept":"AAAA"}', [NAME])
+        self.assertEqual(len(result['doubtful']), 1)
+        self.assertEqual(result['doubtful'][0]['pointer'], '/kept')
+        self.assertIn('base64', result['doubtful'][0]['chain'])
+
+    def test_ascii_normalization(self):
+        self.assertTrue(forms.scan(b'zQXVORIA PLENWICK', [NAME])['hits'])
+        self.assertTrue(forms.scan('Ｚｑｘｖｏｒｉａ Plenwick'.encode(), [NAME])['hits'])
+
+    def test_source_declarations(self):
+        raw = b"pattern = r'(?<![x])'"
+        clean = forms.scan(raw, [NAME])
+        self.assertFalse(clean['refused'], clean['refusals'])
+        planted = forms.scan(raw + b' ' + NAME.encode(), [NAME])
+        self.assertTrue(planted['hits'])
+        self.assertFalse(planted['refused'])
+        # Python versions differ on which text makes the parser give up, so
+        # raise each of its errors directly.
+        for error in (AssertionError, NotImplementedError):
+            with mock.patch.object(forms.TextContent, 'feed', side_effect=error):
+                found = forms.scan(raw + b' ' + NAME.encode(), [NAME])
+                try:
+                    text = forms.strip_markup('a &amp; b')
+                except error:
+                    self.fail('a parser error escaped')
+            self.assertTrue(found['hits'])
+            self.assertFalse(found['refused'], found['refusals'])
+            self.assertEqual(text, 'a & b')
+
+    def test_declared_input(self):
+        self.assertFalse(forms.scan(b'ordinary body', [NAME], declared=True)['refused'])
+        self.assertTrue(forms.scan(b'\x81\x82\x83', [NAME], declared=True)['refused'])
+
     def test_plain_data(self):
         for text in ('x marks the spot', '(read only)', '8080', 'An ordinary English file with several lines.\nNothing unusual here.'):
             result = forms.scan(text.encode(), [NAME])
