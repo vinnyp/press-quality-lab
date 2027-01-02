@@ -134,3 +134,20 @@ The methodology reviewer read revision 2 and said to build once three points wer
 | R4 to R8 | Refusals of the quick check, job variables, faults that show as exit 70, two wordings | Taken |
 
 The stricter list of allowed files (round 1, finding 8) was confirmed.
+
+## The ten, fixed before any was run
+
+Chosen on 2027-01-01 from the rules and the change lists, without trying one. A mistake that cannot be made runnable stays in the count as a failure. It is not replaced.
+
+| Id | Kind | Rule | Fault |
+|---|---|---|---|
+| `judge-d7a-uncovered` | Stored judge case | D7a | A dimension whose crediting check was left out is UNCOVERED |
+| `judge-e1-left-out` | Judge unit test | E1 | A baseline entry whose check was left out is Not compared, not Missing |
+| `judge-c3-empty-held` | Older rule, judge | C3 | A held check with an empty target stays held |
+| `offline-qs14-unstated-local` | Real offline case | QS14 | A command with no statement counts as local |
+| `offline-qr21-uncommitted` | Test that starts `pql` | QR21 | A build with uncommitted changes reports an approved set |
+| `offline-qe26-terminal-linux` | Linux-only file | QE26 | Input that is not a terminal counts as one, so a piped `yes` approves |
+| `offline-qp13-bound-held` | Older rule, offline | QP13 | A leak scan that reached its bound counts as complete |
+| `live-ql66-hint` | Live or replay case | QL66 | A hint that contradicts the file is not reported |
+| `live-ql67-must-not-run` | Older rule, live | QL67 | A tool marked `must_not_run` is run |
+| `steering-ls1-version` | Steering case | LS1 | A version 1.5 subject file with `steering` is rejected |
