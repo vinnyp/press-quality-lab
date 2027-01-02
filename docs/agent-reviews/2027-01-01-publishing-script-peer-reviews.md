@@ -30,7 +30,7 @@ The script takes every *unit* of the candidate and removes each one that public 
 - **One listing for each piece of content.** Bytes *read as text* when they are UTF-8 with no control character but tab and line ends. Bytes that do are listed in that reading alone; a UTF-16 reading of the same bytes is searched for names and not listed. Bytes that do not, but are UTF-16 whose characters are all printable and at least half of them ASCII, are listed in that reading. All other bytes are one `could not read` line. An encoded word or body whose bytes are listed in a decoded reading is not also listed encoded: the decoded lines name it as their origin. If nothing new is left after decoding, the encoded word still counts, in one line that gives the number of such words.
 - **`could not read`** is a new word of more than 32 characters made only of an encoding's characters (base64, base32, hex, ascii85, percent) that does not decode to UTF-8 text, or any declared body that does not. Shorter ones are ordinary new words, shown as they are.
 - **Numbered names.** A word of letters, `_` or `-` followed by at most 6 digits, not preceded by a backslash, folds to its name, so `e02119` is `e#`. A name on `main` is public. A new one is one line with its count and its lowest and highest member. Nothing else with digits is folded: addresses, dates, times and telephone numbers are listed.
-- **Digests.** A run of exactly 64 lower-case hex digits, wherever it stands, that does not read as text in ASCII or UTF-16. By itself it joins one line that gives the count and the files. Inside a longer word it is shown as `<sha256>`, and the rest of the word is a unit as usual, so `<sha256>/37/se` and `<sha256>/38/se` are `<sha256>/#/se`. Its decoded bytes are not a `could not read` line of their own.
+- **Digests.** A run of exactly 64 lower-case hex digits, wherever it stands, that does not read as text. Its 32 bytes read as text when they are UTF-8 with no control character but tab and line ends, or UTF-16 of either byte order whose characters are all printable and at least half of them ASCII, the same test as above. By itself it joins one line that gives the count and the files. Inside a longer word it is shown as `<sha256>`, and the rest of the word is a unit as usual, so `<sha256>/37/se` and `<sha256>/38/se` are `<sha256>/#/se`. Its decoded bytes are not a `could not read` line of their own.
 - **Paths of cases.** In a path of the candidate the number in `cases/case-<number>/` folds, so each file name of a case is one line with its count. A path is never `could not read`.
 - **Shown in full.** No unit is cut. A long one is wrapped. Each line names at most three files and the number of others; the whole map is in the JSON report. Characters outside printable ASCII are also shown as escapes.
 
@@ -71,13 +71,13 @@ It proves that every unit was public already, or was listed and accepted, and th
 - a sentence made of public words is harmless. It is shown; judging it is the owner's part;
 - a list of single public words, each in its own JSON value, is harmless. Only a listed name is found there;
 - a number of at most 6 digits after a public name means nothing;
-- a value of 64 hex digits is a digest. It could be 32 bytes of anything. The list says how many there are and where;
+- a value of 64 hex digits is a digest. It could be 32 bytes of anything, or sixteen characters of a script other than Latin in UTF-16. The list says how many there are and where;
 - bytes that read as text in one way mean nothing in another. Only a listed name is found there;
 - nobody hid something on purpose, in an order or in numbers. The author of the candidate is trusted not to.
 
 ### Could not evaluate
 
-A list, a file, `main` or a scanner that cannot be read is exit 2, never a pass. That includes a case file whose rules cannot be read. Exit 1 is a finding or a missing answer. Nothing shortens the list. Its length is measured on public cases, mistakes and recordings held out as if private, and reported with the build. The goal is under 5,000 lines and under 100 answers for the held-out set of 750 cases; if it is missed, the build says what fills the list and folds nothing more.
+A list, a file, `main` or a scanner that cannot be read is exit 2, never a pass. That includes a case file whose rules cannot be read. Exit 1 is a finding or a missing answer. Nothing shortens the list. Its length is measured on public cases, mistakes and recordings held out as if private, and reported with the build. The goal is under 5,000 lines and under 100 answers for the held-out set of 750 cases; if it is missed, the build says what fills the list and folds nothing more. The first build of revision 6 came to 2,968 lines and 273 answers. About 155 of those were digests whose bytes happened to be printable as UTF-16, which the digest rule now settles. The rest are long names of tests, filler text, and input that is broken on purpose.
 
 ### Controls
 
