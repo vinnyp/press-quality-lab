@@ -151,3 +151,18 @@ Chosen on 2027-01-01 from the rules and the change lists, without trying one. A 
 | `live-ql66-hint` | Live or replay case | QL66 | A hint that contradicts the file is not reported |
 | `live-ql67-must-not-run` | Older rule, live | QL67 | A tool marked `must_not_run` is run |
 | `steering-ls1-version` | Steering case | LS1 | A version 1.5 subject file with `steering` is rejected |
+
+## First measurement: result (2027-01-01)
+
+At 95cbf803. Nine ran together in a throwaway Linux virtual machine (arm64, 10 processors, no network, no files of the host). `live-ql66-hint` ran on macOS (arm64), because the corpus tests run only on darwin/arm64 and linux/amd64. So no machine used here evaluates all ten. A linux/amd64 machine should, and that is not yet tried.
+
+| Limit | Result | Holds |
+|---|---|---|
+| A full run of 4 hours or less | Nine mistakes: 124, 126 and 130 s with four workers. `live-ql66-hint` alone: 29, 29 and 26 s. 75 public mistakes come to about 20 minutes, and 400 to less than 2 hours | Yes |
+| No more than 1 in 5 edits stop matching | 19.7% of 40,000 random edits from 830f1a2f to 95a130e1. 13.7 points are files that were deleted, nearly all with the confinement. Of edits in files that remain, 6.9% | Yes, narrowly |
+| At least 8 of the ten made runnable | 10 of 10, each caught, the same in every repeat | Yes |
+
+- **Attempts.** Seven needed two runs and three needed three. The usual cause was a wrong guess at the text the failing test prints.
+- **Gaps found.** Three tests gained an assertion, for QR20, QE26 and LS1. No test had held those faults.
+- **Weaker than planned.** `steering-ls1-version` is held by a reader test. No stored steering case uses a version 1.5 file. `offline-qr21-uncommitted` tests QR20, not QR21.
+- **Projection.** It scales the average of these ten and assumes the rest cost about the same. A set with more corpus cases takes longer.
