@@ -35,7 +35,7 @@ A rule change has four parts, in the same pull request:
 
 If a rule can have no case or no mistake, the row says `none:` and the reason.
 
-**The version number.** `docs/specs/approved.json` lists the approved sets. If the folder's number is in that list, give the folder a new one. If it is not, keep it. While the list is empty, no number changes.
+**The version number.** `docs/specs/approved.json` lists the approved sets. If the number that the specification carries now is in that list, raise it. If it is not, keep it. While the list is empty, no number changes. The folder keeps its name. The number stands in the specification's texts and schemas and in `internal/ruleset/ruleset.go`; the tests of that package and `scripts/check-approved.py` fail while they disagree.
 
 **A case** is a folder. Its `case.json` names the rules it tests and what to expect, and the files beside it are the input. Copy the nearest existing case, give it the next free number and change it. Each specification's `CASES.md` describes its own format. In a judge case, `side` is one of `green`, `red`, `known_defect`, `not_measured`, `rejected`, `anchored` and `refused`, and `expect` always holds `exit_code`. `internal/judge/version_test.go` holds the number of judge cases, so a new one changes it.
 
@@ -58,8 +58,8 @@ bash -c 'set -e; root=$PWD; work=$(mktemp -d); source scripts/kit-state.sh
 - `fault`: one plain sentence;
 - `edits`: a file, the exact text to find, which must occur once, and its replacement;
 - `test`: the test that must fail, as `job`, `package` and `name`. `cmd/pql-mistakes/jobs.go` lists the jobs, which are the test runs that CI makes;
-- `expect`: text that the failure prints, naming the wrong result. Text that any broken engine would print proves nothing;
-- `wrong`: the wrong value itself.
+- `expect`: text that the failure prints, naming the wrong result. Text that any broken engine would print proves nothing, and neither does text from a `want` line. One bare word is refused, since `held` is also in `not_held`;
+- `wrong`: the wrong value itself, which `expect` must contain. If the test prints no value, write `{"reason": "..."}`, and a reviewer looks at it.
 
 `docs/specs/judge/mistakes/judge-v2-surface.json` is a short example. A pending mistake has to be made runnable before the version is approved. `go run ./cmd/pql-mistakes --check` says whether your files are well formed and still apply. To show that yours is caught, commit it and run it alone, in a throwaway environment with no credentials. The runner needs a clean tree and the Go version in `.go-version`, and for a case of the corpus also `uv` with `jsonschema` 4.23.0 already downloaded:
 
@@ -76,7 +76,7 @@ A run of chosen mistakes exits 3 when all of them were caught, because it is not
 uv run --with=jsonschema==4.23.0 python -I -B scripts/record-offline.py --scratch <new-folder> --record --form <form>
 ```
 
-The recorder refuses output that holds your machine's names or paths. Before your first push, run its check on what you made, and read the files yourself:
+The recorder never writes over a recording. If you changed a program that has one, `git rm docs/specs/conformance/recordings/<form>.json` first. The recorder refuses output that holds your machine's names or paths. Before your first push, run its check on what you made, and read the files yourself:
 
 ```sh
 uv run --with=jsonschema==4.23.0 python -I -B scripts/check-recordings.py <the recording>
@@ -86,6 +86,8 @@ A push is public at once and cannot be taken back. **Nothing recorded from a rea
 
 ## 3. Run the checks
 
+Commit first. `check.sh` refuses files under `docs/specs` that git does not hold as they are, `scan.sh` reads what git holds, and the last command reads commits. `scan.sh` needs gitleaks 8.30.1 on the PATH; `check.sh` needs `uv`.
+
 ```sh
 ./gate.sh
 CHECK_SKIP_GATE=1 ./check.sh
@@ -93,7 +95,7 @@ CHECK_SKIP_GATE=1 ./check.sh
 python3 -I -B scripts/version-changes.py
 ```
 
-The last one compares your commit with the last approved set, and with the last commit before this way of working when no set is approved. It lists changed rules, removed cases, changed expectations, changed recordings and removed mistakes. It exits 1 when a changed rule has no complete row, and 2 when it could not compare, for example in a shallow clone. It reads what is committed, so commit first. Put the changed rules and every `ERROR` line in the pull request, and attach the rest if it is long.
+The last one compares your commit with the last approved set, and with the last commit before this way of working when no set is approved. It lists changed rules, removed cases, changed expectations, changed recordings and removed mistakes. It exits 1 when a changed rule has no complete row, and 2 when it could not compare, for example in a shallow clone.  Put the changed rules and every `ERROR` line in the pull request, and attach the rest if it is long.
 
 Changed expectations deserve the most care. Each one is either the point of your change or a mistake in it. Say which.
 
