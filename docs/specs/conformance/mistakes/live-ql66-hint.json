@@ -1,0 +1,22 @@
+{
+  "id": "live-ql66-hint",
+  "rules": [
+    "QL66"
+  ],
+  "fault": "A hint that contradicts the file is not reported.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/decide/mcp_hints.go",
+      "find": "return decl[\"remote_effect\"] == \"writes\" && h.ReadOnly == true || decl[\"destructive\"] == true && h.Destructive == false",
+      "replace": "return false"
+    }
+  ],
+  "test": {
+    "job": "corpus",
+    "package": "./internal/corpusrunner",
+    "name": "TestLiveReplayCorpus/case_832"
+  },
+  "expect": "exit differs: got 4 want 1",
+  "wrong": "4"
+}

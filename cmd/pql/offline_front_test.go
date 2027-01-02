@@ -37,6 +37,29 @@ func TestOfflineApprovalMissingAndFlag(t *testing.T) {
 			}
 		}
 	}
+	// QE26: a real pipe carrying yes is still not a terminal.
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := reader.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if _, err := writer.WriteString("yes\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var diagnostic bytes.Buffer
+	err = approveOffline(commandOptions{Input: reader, Diagnostic: &diagnostic}, grade.Planned{})
+	var refusal *grade.Error
+	if !errors.As(err, &refusal) || refusal.Cause != "approval_missing" {
+		t.Fatalf("piped approval accepted: error=%v", err)
+	}
+
 }
 
 // QR22

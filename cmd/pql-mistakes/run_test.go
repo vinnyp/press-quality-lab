@@ -417,7 +417,7 @@ func TestChangesRows(t *testing.T) {
 			for _, spec := range []string{"judge", "conformance", "steering"} {
 				put(t, root, "docs/specs/"+spec+"/CHANGES.md", "| Rule | Mistake | Notes |\n| --- | --- | --- |\n| X1 | "+row.Cell+" | notes |\n")
 			}
-			err := checkChanges(root, []mistake{{ID: "sample"}})
+			err := checkChanges(root, []mistake{{ID: "sample", Rules: []string{"X1"}}})
 			if (err == nil) != row.Want {
 				t.Fatalf("error=%v want accepted=%v", err, row.Want)
 			}
@@ -736,5 +736,77 @@ func TestCLIUsageRefusals(t *testing.T) {
 		if code := cli(args, &out, &errOut); code != 2 || !strings.Contains(out.String(), "\nResult: refused; caught=0 not_caught=0 not_evaluated=0 pending=0 waived=0\n") {
 			t.Fatalf("args=%v code=%d output=%s stderr=%s", args, code, out.String(), errOut.String())
 		}
+	}
+}
+
+func TestChangesRuleAssociation(t *testing.T) {
+	for _, row := range []struct {
+		name, cell, rule string
+		want             bool
+	}{
+		{"unrelated", "X1", "X2", false}, {"group", "X1, X3", "X3", true},
+		{"range", "X1 to X3", "X2", true}, {"outside_range", "X1 to X3", "X4", false},
+		{"shorthand_range", "X1 to 3", "X2", true}, {"en_dash", "X1–X3", "X2", true},
+		{"hyphen", "X1-X3", "X2", true},
+		{"suffix_inside_range", "D7 to D8", "D7a", true}, {"suffix_endpoints", "D7a to D7c", "D7b", true}, {"before_suffix_range", "D7b to D8", "D7a", false}, {"cross_family", "X1 to Y3", "X2", false}, {"whole_id", "X11", "X1", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			root := scratch(t)
+			for _, spec := range specifications {
+				put(t, root, "docs/specs/"+spec+"/CHANGES.md", "| Rule | Mistake |\n| --- | --- |\n| "+row.cell+" | sample |\n")
+			}
+			err := checkChanges(root, []mistake{{ID: "sample", Rules: []string{row.rule}}})
+			if row.want {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || err.Error() != "judge CHANGES.md:3: mistake sample lists no rule from this row" {
+				t.Fatalf("wrong refusal: %v", err)
+			}
+		})
+	}
+}
+func TestBrokenEnginePanicControl(t *testing.T) {
+	for _, expected := range []bool{false, true} {
+		t.Run(fmt.Sprint(expected), func(t *testing.T) {
+			e, ms := fixture(t)
+			e.Break[0].Replace = "var Dead = true"
+			put(t, e.Root, "engine_test.go", strings.ReplaceAll(readControl(t, filepath.Join(e.Root, "engine_test.go")), `t.Fatal("dead engine output")`, `panic("dead engine output")`))
+			if err := e.X.commit(e.Root); err != nil {
+				t.Fatal(err)
+			}
+			if expected {
+				ms[0].Expect = "dead engine output"
+				ms[0].Wrong = "dead"
+			}
+			rs, err := e.run(ms, nil)
+			want := "Caught"
+			if expected {
+				want = "Not evaluated"
+			}
+			if err != nil || len(rs) != 1 || rs[0].State != want || (expected && !strings.Contains(rs[0].Reason, "also prints")) {
+				t.Fatalf("results=%+v error=%v", rs, err)
+			}
+		})
+	}
+}
+
+func readControl(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestChangesEveryNamedMistakeMatches(t *testing.T) {
+	root := scratch(t)
+	for _, spec := range specifications {
+		put(t, root, "docs/specs/"+spec+"/CHANGES.md", "| Rule | Mistake |\n| --- | --- |\n| X1 | valid, unrelated |\n")
+	}
+	err := checkChanges(root, []mistake{{ID: "valid", Rules: []string{"X1"}}, {ID: "unrelated", Rules: []string{"X2"}}})
+	if err == nil || err.Error() != "judge CHANGES.md:3: mistake unrelated lists no rule from this row" {
+		t.Fatalf("unrelated mistake accepted: %v", err)
 	}
 }

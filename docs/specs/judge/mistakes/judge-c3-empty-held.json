@@ -1,0 +1,22 @@
+{
+  "id": "judge-c3-empty-held",
+  "rules": [
+    "C3"
+  ],
+  "fault": "A held check with an empty target stays held.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/results.go",
+      "find": "boolean(c[\"empty_satisfiable\"]) && (e[\"target_size\"] == nil || integer(e[\"target_size\"]) == 0)",
+      "replace": "boolean(c[\"empty_satisfiable\"]) && false"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "TestPlainClauses/C3_zero"
+  },
+  "expect": "empty target: got held_crediting want unobserved",
+  "wrong": "held_crediting"
+}

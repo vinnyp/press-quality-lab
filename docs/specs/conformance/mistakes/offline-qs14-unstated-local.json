@@ -1,0 +1,22 @@
+{
+  "id": "offline-qs14-unstated-local",
+  "rules": [
+    "QS14"
+  ],
+  "fault": "A command with no statement counts as local.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/subject/call_statement.go",
+      "find": "result.Statement = Unstated\n\t\tif s[\"subject_file_version\"]",
+      "replace": "result.Statement = Local\n\t\tif s[\"subject_file_version\"]"
+    }
+  ],
+  "test": {
+    "job": "real_cases",
+    "package": "./cmd/pql",
+    "name": "TestRealCases/cases/case-1039"
+  },
+  "expect": "record/judge_input/evidence/13/outcome expected \"not_observed\" actual \"held\"",
+  "wrong": "held"
+}

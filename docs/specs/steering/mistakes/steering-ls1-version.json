@@ -1,0 +1,22 @@
+{
+  "id": "steering-ls1-version",
+  "rules": [
+    "LS1"
+  ],
+  "fault": "A version 1.5 subject file with steering is rejected.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/subject/subject.go",
+      "find": "exists && !VersionAtLeast(root[\"subject_file_version\"], \"1.2\")",
+      "replace": "exists && (!VersionAtLeast(root[\"subject_file_version\"], \"1.2\") || root[\"subject_file_version\"] == \"1.5\")"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/subject",
+    "name": "TestSteeringRefusalBoundaries/version15"
+  },
+  "expect": "QS1",
+  "wrong": "QS1"
+}

@@ -6,7 +6,7 @@ import (
 )
 
 // LS1 and LS4 apply at the shared reader boundary, before any mode fixes checks.
-// QS2, QS3, LS1, LS4: versions 1.2, 1.3 and 1.4 accept steering and reject conflicting declarations.
+// QS2, QS3, LS1, LS4: versions 1.2, 1.3, 1.4 and 1.5 accept steering and reject conflicting declarations.
 func TestSteeringRefusalBoundaries(t *testing.T) {
 	for _, row := range []struct {
 		name, rule string
@@ -15,6 +15,7 @@ func TestSteeringRefusalBoundaries(t *testing.T) {
 		{"version12", "", func(s, tool, safe File) { s["subject_file_version"] = "1.2" }},
 		{"version13", "", func(s, tool, safe File) {}},
 		{"version14", "", func(s, tool, safe File) { s["subject_file_version"] = "1.4" }},
+		{"version15", "", func(s, tool, safe File) { s["subject_file_version"] = "1.5" }},
 		{"version14_malformed", "QS2", func(s, tool, safe File) {
 			s["subject_file_version"] = "1.4"
 			obj(s["steering"])["unknown"] = true

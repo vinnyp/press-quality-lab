@@ -1,0 +1,22 @@
+{
+  "id": "judge-e1-left-out",
+  "rules": [
+    "E1"
+  ],
+  "fault": "A baseline entry whose check was left out is Not compared, not Missing.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/baseline.go",
+      "find": "return Missing, E1",
+      "replace": "if result == NotRun { return NotCompared, E2 }; return Missing, E1"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11MissingAndRetirement/plain"
+  },
+  "expect": "\"class\":\"not_compared\"",
+  "wrong": "not_compared"
+}

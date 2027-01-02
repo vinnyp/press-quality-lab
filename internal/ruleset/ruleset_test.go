@@ -1,7 +1,10 @@
 package ruleset
 
 import (
+	"bytes"
+	"debug/buildinfo"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -14,6 +17,7 @@ import (
 	"testing/fstest"
 
 	"github.com/vinnyp/press-quality-lab/docs/specs"
+	"github.com/vinnyp/press-quality-lab/internal/formtest/suitebuild"
 )
 
 func cleanInfo(commit string) debug.BuildInfo {
@@ -376,5 +380,115 @@ func TestApprovalLifecycle(t *testing.T) {
 	data, err := exec.Command(python[0], append(python[1:len(python):len(python)], "../../scripts/check-approved.py", "--root", dir)...).CombinedOutput()
 	if err == nil || !strings.Contains(string(data), "rules-1: judge version or digest differs from tag's tree") {
 		t.Fatalf("edited approval accepted: %v: %s", err, data)
+	}
+}
+
+// QR20: the actual dirty executable must reject an otherwise matching
+// approval. No subject is started; rules are reported before the missing file.
+func TestDirtyExecutableApproval(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := exec.Command("sh", "-c", `set -eu
+scratch_dir=$(mktemp -d "${TMPDIR:-/tmp}/pql-dirty-approval.XXXXXX")
+[ -n "$scratch_dir" ]
+printf '%s' "$scratch_dir"`).Output()
+	if err != nil || len(raw) == 0 || !filepath.IsAbs(string(raw)) {
+		t.Fatalf("scratch path: %q: %v", raw, err)
+	}
+	scratch := string(raw)
+	t.Cleanup(func() {
+		if err := os.RemoveAll(scratch); err != nil {
+			t.Error(err)
+		}
+	})
+	clone := filepath.Join(scratch, "repo")
+	if out, err := exec.Command("git", "clone", "--quiet", "--no-hardlinks", "--", root, clone).CombinedOutput(); err != nil {
+		t.Fatalf("clone: %s: %v", out, err)
+	}
+	git := func(args ...string) {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-C", clone, "-c", "user.name=Synthetic", "-c", "user.email=synthetic@users.noreply.github.com"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git: %s: %v", out, err)
+		}
+	}
+	identity, err := Describe(cleanInfo(strings.Repeat("a", 40)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(clone, "docs/specs/approved.json"), approvedBytes(t, identity, "rules-1"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "docs/specs/approved.json")
+	git("commit", "--quiet", "-m", "test: synthetic matching approval")
+
+	for _, dirty := range []bool{false, true} {
+		if dirty {
+			if err := os.WriteFile(filepath.Join(clone, "dirty-marker"), []byte("uncommitted\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		binary := filepath.Join(scratch, "pql")
+		t.Setenv("GOFLAGS", "-mod=readonly -buildvcs=true")
+		suitebuild.BuildAt(t, clone, "cmd/pql", "", binary, nil)
+		info, err := buildinfo.ReadFile(binary)
+		if err != nil {
+			t.Fatal(err)
+		}
+		modified := ""
+		for _, setting := range info.Settings {
+			if setting.Key == "vcs.modified" {
+				modified = setting.Value
+			}
+		}
+		if modified != fmt.Sprint(dirty) {
+			t.Fatalf("fixture modified=%s want %t", modified, dirty)
+		}
+		cmd := exec.Command(binary, "grade", filepath.Join(scratch, "absent.json"), "--json")
+		for _, entry := range os.Environ() {
+			key, _, _ := strings.Cut(entry, "=")
+			if key != "HOME" && key != "XDG_CONFIG_HOME" && key != "TMPDIR" {
+				cmd.Env = append(cmd.Env, entry)
+			}
+		}
+		cmd.Env = append(cmd.Env, "HOME="+scratch, "XDG_CONFIG_HOME="+scratch, "TMPDIR="+scratch)
+		var diagnostic bytes.Buffer
+		cmd.Stderr = &diagnostic
+		output, runErr := cmd.Output()
+		if runErr == nil {
+			t.Fatal("missing subject unexpectedly accepted")
+		}
+		if len(output) != 0 {
+			t.Fatalf("unexpected stdout: %s", output)
+		}
+		lines := strings.Split(strings.TrimSpace(diagnostic.String()), "\n")
+		output = []byte(lines[len(lines)-1])
+		var report struct {
+			Rules map[string]any `json:"rules"`
+		}
+		if err := json.Unmarshal(output, &report); err != nil {
+			t.Fatalf("report: %s: %s: %v", output, &diagnostic, err)
+		}
+		if report.Rules == nil {
+			t.Fatalf("rules missing: %s", output)
+		}
+		approved, present := report.Rules["approved"]
+		if !present {
+			t.Fatal("approval field missing")
+		}
+		if !dirty {
+			if approved != "rules-1" || report.Rules["reason"] != nil || report.Rules["commit"] == "unknown" {
+				t.Fatalf("clean matching approval: %v", report.Rules)
+			}
+		} else {
+			if approved != nil {
+				t.Fatalf("dirty executable approved: got %v want null", approved)
+			}
+			if report.Rules["commit"] != "unknown" || report.Rules["reason"] != "unknown_commit" {
+				t.Fatalf("dirty identity: %v", report.Rules)
+			}
+		}
 	}
 }

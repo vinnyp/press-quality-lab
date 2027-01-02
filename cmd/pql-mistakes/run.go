@@ -161,6 +161,7 @@ func (e engine) evaluateGroup(ms []mistake, worker string, state *workerState) [
 	if err != nil {
 		return failAll(3, err)
 	}
+	control.Panic = false // A completed broken-engine panic is still a valid control.
 	if err := viable(control); err != nil {
 		return failAll(3, err)
 	}

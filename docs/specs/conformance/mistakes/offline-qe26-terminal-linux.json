@@ -1,0 +1,22 @@
+{
+  "id": "offline-qe26-terminal-linux",
+  "rules": [
+    "QE26"
+  ],
+  "fault": "Input that is not a terminal counts as one, so a piped yes approves.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "cmd/pql/live_terminal_linux.go",
+      "find": "return err == 0",
+      "replace": "return err == 0 || err != 0"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./cmd/pql",
+    "name": "TestOfflineApprovalMissingAndFlag"
+  },
+  "expect": "piped approval accepted: error=<nil>",
+  "wrong": "<nil>"
+}

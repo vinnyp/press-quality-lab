@@ -1,0 +1,22 @@
+{
+  "id": "offline-qr21-uncommitted",
+  "rules": [
+    "QR20"
+  ],
+  "fault": "A build with uncommitted changes reports an approved set.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/ruleset/ruleset.go",
+      "find": "if result.Commit != \"unknown\" {",
+      "replace": "{"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/ruleset",
+    "name": "TestDirtyExecutableApproval"
+  },
+  "expect": "dirty executable approved: got rules-1 want null",
+  "wrong": "rules-1"
+}

@@ -169,7 +169,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/abandoned_test.go":     "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
 	"internal/throwaway/races_test.go":         "0993871355230184ab18f3816a179412e97f5524a4bdee0899583e07d43a2fec",
 	"cmd/pql/claude_compat_test.go":            "3190d6951b120ddd2c09f337864547c9d5ffad3fc5c7ce5de3969f6c25da046a",
-	"internal/ruleset/ruleset_test.go":         "80c63accd88a252f45c11558b59f1f14fff020e661ce4a7574d694f89260d878",
+	"internal/ruleset/ruleset_test.go":         "47180b6da13f5608d7a011e8b23b8873bfb089ad0257097b7c418edbc14af977",
 
 	"internal/throwaway/directory_identity_darwin_test.go": "0be1cea2887b6aaed7ef95f372599152d92ae625c575d2221d0233c61e0c50e1",
 }

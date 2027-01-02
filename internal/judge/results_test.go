@@ -52,6 +52,26 @@ func TestPlainClauses(t *testing.T) {
 				f.group("Operability", "GAPPED", G3)
 				f.runVerdict("PROVISIONAL", "gaps", "not_measured", 4)
 			}
+			if tt.rule == C3 {
+				output, _ := Judge(write(f.in))
+				value, ok := readDocument(output, nil)
+				if !ok {
+					t.Fatal("C3: no judge document")
+				}
+				found := false
+				for _, v := range arr(maybeObject(value)["checks"]) {
+					check := obj(v)
+					if check["id"] == "execution" {
+						found = true
+						if check["result"] != "unobserved" {
+							t.Fatalf("empty target: got %s want unobserved", check["result"])
+						}
+					}
+				}
+				if !found {
+					t.Fatal("C3: execution check missing")
+				}
+			}
 			assertFixture(t, f)
 		})
 	}

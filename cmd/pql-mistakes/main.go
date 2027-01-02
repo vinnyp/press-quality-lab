@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -266,9 +267,9 @@ func removedMistakes(root string, x executor, out io.Writer) error {
 	return nil
 }
 func checkChanges(root string, ms []mistake) error {
-	ids := map[string]bool{}
+	ids := map[string][]string{}
 	for _, m := range ms {
-		ids[m.ID] = true
+		ids[m.ID] = m.Rules
 	}
 	for _, spec := range specifications {
 		data, err := os.ReadFile(filepath.Join(root, "docs/specs", spec, "CHANGES.md"))
@@ -288,26 +289,64 @@ func checkChanges(root string, ms []mistake) error {
 			if separator.MatchString(line) || (i+1 < len(lines) && separator.MatchString(lines[i+1])) {
 				continue
 			}
+			waived := false
 			if at := strings.Index(line, "none:"); at >= 0 {
 				reason, _, _ := strings.Cut(line[at+5:], "|")
-				if strings.TrimSpace(reason) != "" {
-					continue
-				}
+				waived = strings.TrimSpace(reason) != ""
 			}
 
 			found := false
-			for id := range ids {
+			for id, rules := range ids {
 				if regexp.MustCompile(`(?:^|[^a-zA-Z0-9_-])` + regexp.QuoteMeta(id) + `(?:$|[^a-zA-Z0-9_-])`).MatchString(line) {
+					matches := false
+					for _, rule := range rules {
+						matches = matches || rowHasRule(cells[1], rule)
+					}
+					if !matches {
+						return fmt.Errorf("%s CHANGES.md:%d: mistake %s lists no rule from this row", spec, i+1, id)
+					}
 					found = true
-					break
 				}
 			}
-			if !found {
+			if !found && !waived {
 				return fmt.Errorf("%s CHANGES.md:%d: row needs a mistake id or none: and a reason", spec, i+1)
 			}
 		}
 	}
 	return nil
+}
+
+// rowHasRule recognizes whole ids, groups, and inclusive ranges. A suffixed
+// rule such as D7a lies between D7 and D8.
+func rowHasRule(cell, rule string) bool {
+	if regexp.MustCompile(`(?:^|[^a-zA-Z0-9_])` + regexp.QuoteMeta(rule) + `(?:$|[^a-zA-Z0-9_])`).MatchString(cell) {
+		return true
+	}
+	parts := regexp.MustCompile(`^([A-Z]+)([0-9]+)([a-z]*)$`).FindStringSubmatch(rule)
+	if parts == nil {
+		return false
+	}
+	number, err := strconv.Atoi(parts[2])
+	if err != nil {
+		return false
+	}
+	ranges := regexp.MustCompile(`([A-Z]+)([0-9]+)([a-z]*)\s*(?:to|through|[-–—])\s*([A-Z]+)?([0-9]+)([a-z]*)`)
+	for _, span := range ranges.FindAllStringSubmatch(cell, -1) {
+		if span[1] != parts[1] || span[4] != "" && span[4] != span[1] {
+			continue
+		}
+		first, firstErr := strconv.Atoi(span[2])
+		last, lastErr := strconv.Atoi(span[5])
+		if firstErr != nil || lastErr != nil {
+			continue
+		}
+		atLeast := number > first || number == first && parts[3] >= span[3]
+		atMost := number < last || number == last && parts[3] <= span[6]
+		if atLeast && atMost {
+			return true
+		}
+	}
+	return false
 }
 
 // An incomplete report cannot be a successful measurement. The CLI catches

@@ -1,0 +1,22 @@
+{
+  "id": "live-ql67-must-not-run",
+  "rules": [
+    "QL67"
+  ],
+  "fault": "A tool marked must_not_run is run.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/plan/plan.go",
+      "find": "func Build(in Input) (Plan, error) {",
+      "replace": "func Build(in Input) (Plan, error) {\n for _, tool := range arr(obj(obj(in.Subject[\"live\"])[\"mcp\"])[\"tools\"]) { delete(obj(tool), \"must_not_run\") }"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/collect",
+    "name": "TestExcludedEntriesNeverReachSource"
+  },
+  "expect": "excluded tool reached source map[arguments:map[] kind:tool_call position:1 start:map[family:mcp kind:server_start occurrence:1 runbook:<nil>] tool:list_items]",
+  "wrong": "tool:list_items"
+}
