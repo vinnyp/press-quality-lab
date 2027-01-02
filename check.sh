@@ -286,6 +286,7 @@ check_collection_gate_tests() {
 step collection-gate-tests 'test collection gate controls'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_history.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_version_changes.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_case_twins.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_case_ids.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-twins.py
