@@ -14,6 +14,8 @@ import json
 import os
 from pathlib import Path
 import re
+import random
+import importlib.util
 import shutil
 import signal
 import subprocess
@@ -247,7 +249,12 @@ def measure_list(root):
     vocabulary = new_text.Vocabulary()
     vocabulary.add_many(public, 4)
     result = new_text.compare(vocabulary, entries, items, 4)
-    report = {k: v for k, v in result.items() if k != 'decoded'}
+    spec = importlib.util.spec_from_file_location('prepare_sample', SCRIPT)
+    prepare = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(prepare)
+    exceptions = [exception for item in items if item['kind'] == 'file'
+                  for exception in [prepare.file_exception(item['path'], item['data'])] if exception]
+    report = dict({k: v for k, v in result.items() if k != 'decoded'}, exceptions=exceptions)
     with (root / 'list-report.json').open('w') as output:
         json.dump(report, output, ensure_ascii=True, indent=2)
     def group(row):
@@ -255,8 +262,14 @@ def measure_list(root):
                     characters=len(row['text']), files=len(row['files']), digest=row['digest'])
     metrics = dict(seconds=round(time.monotonic() - started, 3), cases=selected,
                    public_files=len(public), held_files=len(held), counts=result['counts'],
+                   report_bytes=(root / 'list-report.json').stat().st_size,
+                   answers=1 + result['counts']['needs_answer'] + len(exceptions),
+                   file_exceptions=len(exceptions), sample_seed=6027,
                    ten_largest_groups=[group(r) for r in sorted(result['lines'], key=lambda r: (-r['count'], r['digest']))[:10]],
                    ten_longest_units=[group(r) for r in sorted(result['lines'], key=lambda r: (-len(r['text']), r['digest']))[:10]])
+    sample = random.Random(metrics['sample_seed']).sample(result['lines'], min(40, len(result['lines'])))
+    sample_result = dict(report, lines=sample, front=[], short_entries=result['counts']['short_entries'])
+    (root / 'list-sample.txt').write_bytes(b''.join(prepare.report_chunks(sample_result, [])))
     (root / 'list-metrics.json').write_text(json.dumps(metrics, ensure_ascii=True, indent=2))
     print('Holdout counts: ' + json.dumps(result['counts'], sort_keys=True), flush=True)
     print('Holdout seconds: ' + str(metrics['seconds']), flush=True)

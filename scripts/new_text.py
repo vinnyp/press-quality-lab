@@ -1,4 +1,4 @@
-"""Revision 5 publishing text layers. All returned text is private report material.
+"""Revision 6 publishing text layers. All returned text is private report material.
 
 Callers supply every byte of public and candidate material. Worker processes
 transform only those bytes. Diagnostic exceptions never include that text.
@@ -256,25 +256,23 @@ def _read(data, path, whole=False):
     except AttributeError as error:
         raise CouldNotRead('input bytes') from error
     units, searches, decoded = [], [], []
+    raw_hidden = forms.text_reading(data) != text
     if (text.startswith('\ufeff') or _BAD_TEXT.search(text)):
         units.append(('unread', text, 'raw-bytes:sha256:' + hashlib.sha256(data).hexdigest(), False, False))
-    seen = set()
-    digest_values = set()
+    seen = {}
     json_leaf_values = set()
 
-    def add_text(value, origin, json_mode=False, is_whole=False):
-        if (value, origin) in seen:
+    def add_text(value, origin, json_mode=False, is_whole=False, hidden=False):
+        start_units = len(units)
+        if (value, origin) in seen and (not seen[value, origin] or hidden):
             return
-        seen.add((value, origin))
+        seen[value, origin] = hidden
         if json_mode:
             records = forms.json_strings(value)
             values = []
             for string, pointer, line, fields, is_key in records:
                 json_leaf_values.add(string)
                 label = origin + ':' + str(line) + pointer
-                key = pointer.rsplit('/', 1)[-1]
-                if not is_key and key.endswith(('sha256', 'digest', 'hash')) and _digest_bytes(string):
-                    digest_values.add(string)
                 units.extend(('word', word, label, start > 0 and string[start - 1] == '\\', False) for word, start in words(string))
                 if (_ASCII_SEPARATOR.search(string) if string.isascii() else _UNICODE_SEPARATOR.search(string)):
                     units.append(('sentence', string, label, False, False))
@@ -292,6 +290,8 @@ def _read(data, path, whole=False):
             searches.extend((line, origin + ':' + str(i), False) for i, line in enumerate(lines, 1))
             if len(lines) > 1:
                 searches.append((value, origin + ':lines', True))
+        if hidden:
+            units[start_units:] = [(k, t, o, e, True) for k, t, o, e, _ in units[start_units:]]
 
     extension = str(path or '').lower()
     json_mode = not whole and extension.endswith(('.json', '.jsonl'))
@@ -302,19 +302,22 @@ def _read(data, path, whole=False):
                 continue
             try:
                 _valid_json(piece)
-                add_text(piece, 'raw' if len(pieces) == 1 else 'raw:%d' % i, True, whole)
+                add_text(piece, 'raw' if len(pieces) == 1 else 'raw:%d' % i, True, whole, raw_hidden)
             except (ValueError, RecursionError):
-                add_text(piece, 'raw', False, whole)
+                add_text(piece, 'raw', False, whole, raw_hidden)
                 units.append(('unread', 'does not parse: ' + piece, 'raw', False, False))
     else:
-        add_text(text, 'raw', False, whole)
+        add_text(text, 'raw', False, whole, raw_hidden)
     result = forms.scan(data, ['unused-name'], reading=True)
     for refusal in result['refusals']:
         if refusal['exception'] not in ('UnsupportedEncoding', 'ValueError', 'error', 'OSError', 'LZMAError', 'BadZipFile', 'NotImplementedError', 'UnicodeDecodeError'):
             raise CouldNotRead('decoder failure')
         opaque = refusal.get('data', data).decode('utf-8', 'surrogateescape')
         origin = refusal['chain'] + ':' + refusal.get('encoding', '')
-        units.append(('unread', opaque, origin, False, False))
+        units.append(('unread', opaque, origin, False, not refusal.get('listed', True)))
+    failed_pointers = {r['pointer'] for r in result['refusals'] if r.get('listed', True) and 'pointer' in r}
+    failed_bodies = {f['text'] for f in result['decoded']
+                     if f['pointer'] in failed_pointers and f['chain'].endswith('JSON')}
     decoded.extend(result.get('decoded_bytes', []))
     for blob in result.get('decoded_bytes', []):
         try:
@@ -325,6 +328,8 @@ def _read(data, path, whole=False):
             searches.append((blob.decode('utf-8', 'surrogateescape'),
                              'decoded-bytes:sha256:' + hashlib.sha256(blob).hexdigest(), False))
     markup_unchanged = forms.strip_markup(text) == text
+    raw_words = [w for w, _ in words(text)]
+    complete_words = bool(raw_words) and all(_word_decoded(w) for w in raw_words)
     for form in result['decoded']:
         value = form['text']
         try:
@@ -333,7 +338,7 @@ def _read(data, path, whole=False):
             # Preserve lone surrogates as report units and searchable text.
             # Original decoded bytes are separately retained for credentials.
             blob = value.encode('utf-8', 'surrogatepass')
-            units.append(('unread', value, 'decoded:' + form['chain'], False, False))
+            units.append(('unread', value, 'decoded:' + form['chain'], False, True))
         if blob == data or not value:
             continue
         decoded.append(blob)
@@ -344,25 +349,49 @@ def _read(data, path, whole=False):
             continue
         if markup_unchanged and value == text:
             continue
-        add_text(value, 'decoded:' + form['chain'], _decoded_json(value))
-    units = [('digests', text, origin, escaped, flag)
-             if kind == 'word' and text in digest_values else (kind, text, origin, escaped, flag)
-             for kind, text, origin, escaped, flag in units]
-    # Long opaque guesses are visible even when none of the guessed decoders
-    # can read them. No speculative UTF-16 interpretation excuses them.
-    unread_words = {}
-    for kind, word, origin, escaped, _ in list(units):
-        if kind == 'word' and _fold(kind, word, escaped, path)[0] != 'digests' and _opaque(word):
-            if word not in unread_words:
-                unread_words[word] = not any(blob != word.encode('utf-8', 'surrogatepass') for blob in _word_decoded(word))
-            if unread_words[word]:
-                units.append(('unread', word, origin, escaped, False))
-    return units, searches, decoded
+        add_text(value, 'decoded:' + form['chain'], _decoded_json(value), hidden=not form.get('listed', True) or (complete_words and ('quoted-printable' in form['chain'] or 'unwrap' in form['chain'])) or (whole and path is not None and text == str(path)))
+    # Search material is retained separately from the display selection. The
+    # fifth unit field marks a reading that must only be searched for names.
+    path_unit = whole and path is not None and text == str(path)
+    listed = []
+    encoded_readings = set()
+    for kind, value, origin, escaped, hidden in units:
+        if value in failed_bodies and (kind in ('word', 'sentence') or (kind == 'unread' and origin.startswith(('raw', 'decoded:')))):
+            hidden = True
+        if path_unit and kind == 'word' and not hidden:
+            continue
+        if hidden or kind == 'unread' or path_unit:
+            listed.append((kind, value, origin, escaped, hidden))
+            continue
+        replacements = {}
+        for word, _ in words(value):
+            folded_kind, _, _ = _fold('word', word, False, path)
+            if folded_kind == 'digests' or _digest_runs(word):
+                continue
+            readings = _word_decoded(word)
+            if readings:
+                replacements[word] = readings
+        if kind == 'word' and value in replacements:
+            # An encoded word counts even when its decoded units are public.
+            readings = replacements[value]
+            if origin.startswith('decoded:') and readings in encoded_readings:
+                listed.append(('encoded', value, origin, escaped, True))
+            else:
+                listed.append(('encoded', value, origin, escaped, False))
+                encoded_readings.add(readings)
+        elif kind == 'word' and _opaque(value) and not _digest_runs(value) and _fold('word', value, escaped, path)[0] != 'numbered':
+            listed.append(('unread', value, origin, escaped, False))
+        else:
+            for word, readings in replacements.items():
+                value = value.replace(word, ' / '.join(readings))
+            listed.append((kind, value, origin, escaped, False))
+    return listed, searches, decoded
 
 
+@lru_cache(maxsize=16384)
 def _word_decoded(word):
-    # Test complete guesses here. The scanner also tries prefixed and URL
-    # fragments, whose successful decoding cannot excuse an unread whole word.
+    # Only a complete decoding replaces the encoded word on the list. Guesses
+    # at offsets remain available to the name and credential searches.
     candidates = []
     try:
         candidates.append(forms.base64.b64decode(word.translate(str.maketrans('-_', '+/')) + '=' * (-len(word) % 4), validate=True))
@@ -372,20 +401,41 @@ def _word_decoded(word):
         candidates.append(bytes.fromhex(word))
     if '%' in word:
         candidates.append(forms.urllib.parse.unquote_to_bytes(word))
+    values = []
     for blob in candidates:
-        if forms.signature(blob):
+        if blob == word.encode('utf-8', 'surrogatepass'):
+            continue
+        value = forms.text_reading(blob)
+        if value:
+            values.append(value)
+        elif forms.signature(blob):
             result = forms.scan(blob, ['unused-name'], reading=True)
             if result['refused']:
                 continue
-            values = [f['text'] for f in result['decoded']]
-        else:
-            try:
-                values = [blob.decode('utf-8')]
-            except UnicodeError:
-                continue
-        for value in values:
-            if value and all(c.isprintable() or c.isspace() for c in value):
-                yield value.encode('utf-8')
+            values.extend(f['text'] for f in result['decoded'] if f.get('listed') and f['text'])
+    return tuple(dict.fromkeys(values))
+
+
+def _decoded_units(value, origin):
+    """Use JSON string units, including repeated keys, for a decoded body too."""
+    if not _decoded_json(value):
+        yield from _plain_units(value, origin)
+        return
+    parsed_words = set()
+    for string, pointer, line, _, _ in forms.json_strings(value):
+        label = origin + ':' + str(line) + pointer
+        for word, start in words(string):
+            parsed_words.add(word)
+            yield 'word', word, label, start > 0 and string[start - 1] == '\\', False
+        if (_ASCII_SEPARATOR.search(string) if string.isascii() else _UNICODE_SEPARATOR.search(string)):
+            yield 'sentence', string, label, False, False
+    yield from (unit for unit in _plain_units(value, origin)
+                if unit[0] == 'word' and unit[1] not in parsed_words)
+
+
+def _digest_runs(text):
+    return [m for m in re.finditer(r'(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])', text)
+            if _digest_bytes(m[0])]
 
 
 def _digest_bytes(text):
@@ -416,16 +466,17 @@ def _fold_cached(kind, text, escaped=False, path=None):
 def _fold_value(kind, text, escaped=False, path=None):
     if kind == 'digests':
         return 'digests', 'sha256 digests', None
-    if kind in ('word', 'sentence') and path and text == str(path):
-        filename = text.rsplit('/', 1)[-1]
-        candidates = re.findall(r'(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])', filename)
-        if candidates and all(_digest_bytes(c) for c in candidates):
-            folded = text[:-len(filename)] + re.sub('[0-9a-f]{64}', '<sha256>', filename)
-            return 'digests', folded, None
-    if kind == 'word':
-        match = re.fullmatch(r'sha256[:-]([0-9a-f]{64})', text)
-        if match and _digest_bytes(match[1]):
-            return 'digests', 'sha256 digests', None
+    if kind in ('word', 'sentence'):
+        path_unit = path is not None and text == str(path)
+        runs = _digest_runs(text)
+        if runs:
+            if kind == 'word' and text == runs[0][0]:
+                return 'digests', 'sha256 digests', None
+            for match in reversed(runs):
+                text = text[:match.start()] + '<sha256>' + text[match.end():]
+            text = re.sub(r'(?<=<sha256>/)[0-9]{1,6}(?=/)', '#', text)
+        if path_unit:
+            text = re.sub(r'(?<=cases/case-)[0-9]+(?=/)', '#', text)
     if kind == 'word' and not escaped:
         name = text.rstrip('0123456789')
         digits = text[len(name):]
@@ -480,12 +531,12 @@ class Vocabulary:
         units, searches, _ = _read(data, path)
         self.units.update(('crossing', text) for text, _, crossing in searches if crossing)
         self.units.update(('sentence', text) for text, origin, crossing in searches
-                          if not crossing and origin.startswith('decoded-bytes:'))
+                          if not crossing)
         if path is not None:
             units.extend(_plain_units(str(path), 'path', True))
-        for kind, text, origin, escaped, _ in units:
+        for kind, text, origin, escaped, hidden in units:
             folded, value, _ = _fold(kind, text, escaped, path)
-            self.units.add((folded, value))
+            self.units.add((folded, text if folded == 'digests' else value))
             if kind == 'word':
                 self.public_words.add(reduced(text))
 
@@ -495,6 +546,7 @@ def compare(vocabulary, entries, items, workers=1):
         raise CouldNotRead('entry list')
     items = list(items)
     rows, decoded, public_hits = {}, [], Counter()
+    candidate_paths = {str(item['path']) for item in items if item.get('path')}
     public_names = {i for i, e in enumerate(entries, 1) if reduced(e) in vocabulary.public_words}
 
     @lru_cache(maxsize=16384)
@@ -506,12 +558,18 @@ def compare(vocabulary, entries, items, workers=1):
 
     def record(kind, text, origin, item, hits=None, crossing=False, escaped=False):
         original_kind = kind
-        kind, folded, member = _fold(kind, text, escaped, item.get('path'))
-        public = (kind, folded) in vocabulary.units
+        kind, folded, member = _fold(kind, text, escaped, text if text in candidate_paths else item.get('path'))
+        public = (kind, text if kind == 'digests' else folded) in vocabulary.units
         hits = find_matches(text) if hits is None else hits
         if public:
             public_hits.update(hits)
             return
+        if kind == 'encoded':
+            folded = 'encoded words with nothing new'
+        # A permitted fold must not hide the context of a name match.
+        if hits and folded != text:
+            record('name', text, origin, item, hits, crossing, escaped)
+            hits = {}
         # Raw spellings are searched before any permitted aggregation.
         stop = any(standalone and n not in public_names for n, standalone in hits.items()) and not crossing
         needs = bool(hits) or kind == 'unread'
@@ -530,7 +588,7 @@ def compare(vocabulary, entries, items, workers=1):
         row['needs_answer'] |= needs
         row['stop'] |= stop
         row['entries'] = sorted(set(row['entries']) | set(hits))
-        if kind in ('numbered', 'digests'):
+        if kind in ('numbered', 'digests', 'encoded') or folded != text:
             row['members'].append(text)
         if member is not None:
             row['first'] = member if row['first'] is None else min(row['first'], member)
@@ -539,23 +597,43 @@ def compare(vocabulary, entries, items, workers=1):
     for index, (units, searches, forms_decoded) in enumerate(ordered_read(_read_item, items, workers)):
         item = items[index]
         decoded.extend(forms_decoded)
-        for kind, text, origin, escaped, _ in units:
-            record(kind, text, origin, item, escaped=escaped)
-        # Search coherent strings separately from raw JSON token spellings.
+        # First search every reading, including readings not selected for display.
+        units = [('sentence' if text in candidate_paths else kind, text, origin, escaped, hidden)
+                 for kind, text, origin, escaped, hidden in units]
+        unit_hits = [(unit, find_matches(unit[1])) for unit in units]
+        for (kind, text, origin, escaped, hidden), hits in unit_hits:
+            if hidden and hits:
+                record('sentence', text, origin, item, hits, escaped=escaped)
         for text, origin, crossing in searches:
             hits = find_matches(text)
             if not hits:
                 continue
             if crossing:
-                # Only report matches that require a boundary crossing.
                 individual = set()
                 for line in text.splitlines():
                     individual.update(find_matches(line))
                 hits = {n: False for n in hits if n not in individual}
                 if hits:
                     record('crossing', text, origin, item, hits, True)
-            elif not any(u[1] == text for u in units):
+            elif not any(u[1] == text and not u[4] for u in units):
                 record('sentence', text, origin, item, hits)
+        # Then decide what is listed. A decoded word that adds nothing has one
+        # counted summary, not a second copy of its encoded spelling.
+        for (kind, text, origin, escaped, hidden), hits in unit_hits:
+            if hidden:
+                continue
+            if kind == 'encoded':
+                if ('encoded', text) in vocabulary.units:
+                    public_hits.update(hits)
+                    continue
+                readings = _word_decoded(text)
+                if all((_fold(k, t, e, item.get('path'))[:2] in vocabulary.units)
+                       for value in readings for k, t, _, e, _ in _decoded_units(value, origin)):
+                    record('encoded', text, origin, item, hits)
+                elif hits:
+                    record('word', text, origin, item, hits)
+            else:
+                record(kind, text, origin, item, hits, escaped=escaped)
     lines = []
     for key in sorted(rows):
         row = rows[key]

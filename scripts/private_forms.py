@@ -155,6 +155,25 @@ def nul_only(data):
     return bool(data) and not data.strip(b'\x00')
 
 
+def text_reading(data):
+    """Choose the one display reading; other readings remain searchable."""
+    try:
+        text = data.decode('utf-8')
+        if all(unicodedata.category(c) not in ('Cc', 'Cs') or c in '\t\r\n' for c in text):
+            return text
+    except UnicodeError:
+        pass
+    codecs = ('utf-16',) if data.startswith((b'\xff\xfe', b'\xfe\xff')) else ('utf-16-le', 'utf-16-be')
+    for codec in codecs:
+        try:
+            text = data.decode(codec)
+            if text and all(c.isprintable() for c in text) and sum(c.isascii() for c in text) * 2 >= len(text):
+                return text
+        except UnicodeError:
+            pass
+    return None
+
+
 def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
          max_depth=12, max_children=200000, declared=False, reading=False):
     """Search bytes and path, retaining provenance and private decoded forms.
@@ -180,14 +199,15 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
     for number, entry in enumerate(patterns, 1):
         if len(entry) < 4:
             result['warnings'].append(dict(entry=number, kind='short_entry'))
-    queue = deque([(data, '', 1, (), 0, False)])
+    queue = deque([(data, '', 1, (), 0, False, True)])
     if declared and not printable(data) and not signature(data) and b'\x00' not in data:
         result['refused'] = True
         result['refusals'].append(dict(line=1, pointer='', chain='/', exception='UnsupportedEncoding'))
         return result
     if path is not None:
-        queue.append((str(path).encode('utf-8', 'surrogatepass'), '', 1, ('path',), 0, False))
+        queue.append((str(path).encode('utf-8', 'surrogatepass'), '', 1, ('path',), 0, False, True))
     seen = set()
+    visible_seen = set()
     found = set()
     masked_keys = set()
     declared_blobs = set()
@@ -219,6 +239,7 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
         record = dict(**location(pointer, line, chain), exception=type(error).__name__)
         if reading:
             record['data'] = blob if source is None else source
+            record['listed'] = visible
             if encoding is not None:
                 record['encoding'] = encoding
         result['refusals'].append(record)
@@ -261,12 +282,15 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                         break
 
     while queue:
-        blob, pointer, line, chain, depth, guessed = queue.popleft()
+        blob, pointer, line, chain, depth, guessed, visible = queue.popleft()
+        chosen = text_reading(blob) if reading else None
         guessed = guessed and blob not in declared_blobs
         identity = blob
-        if identity in seen:
+        if identity in seen and (not reading or not visible or identity in visible_seen):
             continue
         seen.add(identity)
+        if visible:
+            visible_seen.add(identity)
         if reading and chain:
             result['decoded_bytes'].append(blob)
         children = []
@@ -283,9 +307,9 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                     before = len(result['hits'])
                     search(decoded, pointer, line, chain + (codec,))
                     if reading or len(result['hits']) > before:
-                        result['decoded'].append(dict(**location(pointer, line, chain + (codec,)), text=decoded))
+                        result['decoded'].append(dict(**location(pointer, line, chain + (codec,)), text=decoded, listed=visible and decoded == chosen))
 
-            def child(value, label, ptr=pointer, source_line=line, guess=False):
+            def child(value, label, ptr=pointer, source_line=line, guess=False, display=True):
                 if isinstance(value, str):
                     try:
                         value = value.encode('utf-8', 'surrogateescape')
@@ -294,22 +318,31 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                 if reading and label.startswith('utf-16') and nul_only(value):
                     result['decoded_bytes'].append(value)
                     return
-                if value in child_seen or value in seen:
+                if (value, display) in child_seen or (value in seen and (not reading or not visible or not display or value in visible_seen)):
                     if reading and label.startswith('zip'):
                         try:
                             repeated = value.decode('utf-8')
-                            result['decoded'].append(dict(**location(ptr, source_line, chain + (label,)), text=repeated))
+                            result['decoded'].append(dict(**location(ptr, source_line, chain + (label,)), text=repeated, listed=visible and text_reading(value) == repeated))
                         except UnicodeError:
                             pass
                     return
-                child_seen.add(value)
+                child_seen.add((value, display))
                 if value != blob:
                     # A shrinking UTF-16 step cannot expand indefinitely. Long
                     # NUL-padded numbers otherwise exhaust nesting on guesses.
                     next_depth = depth if label.startswith('utf-16') and len(value) < len(blob) else depth + 1
-                    children.append((value, ptr, source_line, chain + (label,), next_depth, guess))
+                    child_visible = visible and display and (not label.startswith('utf-16') or (chosen is not None and text_reading(value) == chosen))
+                    children.append((value, ptr, source_line, chain + (label,), next_depth, guess, child_visible))
                 if len(children) > max_children:
                     raise LimitError()
+
+            # The display rule reads a complete short UTF-16 body too. This
+            # does not add short speculative readings of UTF-8 or fragments.
+            if reading and visible and chosen and len(blob) < 32 and not blob.startswith((b'\xff\xfe', b'\xfe\xff')) and chosen != blob.decode('utf-8', 'surrogateescape'):
+                for codec in ('utf-16-le', 'utf-16-be'):
+                    if blob.decode(codec, 'surrogatepass') == chosen:
+                        child(chosen, codec)
+                        break
 
             search(blob.decode('utf-8', 'surrogateescape'), pointer, line, chain)
             compressed = signature(blob) and not blob.startswith(b'\x28\xb5\x2f\xfd')
@@ -366,7 +399,7 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                 continue
             if reading and not guessed and chain and any(0xDC80 <= ord(c) <= 0xDCFF for c in text) and not blob.startswith((b'\xff\xfe', b'\xfe\xff')) and b'\x00' not in blob:
                 refuse(pointer, line, chain, UnsupportedEncoding())
-            result['decoded'].append(dict(**location(pointer, line, chain), text=text))
+            result['decoded'].append(dict(**location(pointer, line, chain), text=text, listed=visible and text == chosen))
             if (guessed and len(blob) >= 16 and printable(blob) and any(0xDC80 <= ord(c) <= 0xDCFF for c in text)) or (not guessed and any(ord(c) < 32 and c not in '\t\n\r' for c in text)):
                 result['doubtful'].append(location(pointer, line, chain))
             if blob.startswith((b'\xff\xfe', b'\xfe\xff')):
@@ -437,11 +470,11 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                             continue
                         try:
                             value = base64.b64decode(candidate.translate(str.maketrans('-_', '+/')) + '=' * (-len(candidate) % 4), validate=True)
-                            child(value, 'base64', source_line=token_line, guess=True)
+                            child(value, 'base64', source_line=token_line, guess=True, display=offset == 0 and segment == token)
                         except (ValueError, binascii.Error):
                             pass
                         if len(candidate) % 2 == 0 and re.fullmatch('[0-9a-fA-F]+', candidate):
-                            child(bytes.fromhex(candidate), 'hex', source_line=token_line, guess=True)
+                            child(bytes.fromhex(candidate), 'hex', source_line=token_line, guess=True, display=offset == 0 and segment == token)
             # Whitespace wrapping is an independent candidate, not a replacement
             # for searching the original tokens.
             if '\n' in text and re.fullmatch(r'[A-Za-z0-9+_ /\r\n\t=-]+', text):

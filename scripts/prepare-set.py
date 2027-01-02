@@ -33,6 +33,8 @@ except ImportError:
 
 LIMIT = 32 * 1024 * 1024
 CACHE_BYTES = 128 * 1024 * 1024
+# A full public-tree scan took 122 seconds; keep margin above that run.
+SCANNER_SECONDS = 300
 READ_CACHES = {}
 NOTICE = "Surnames, user names and hosts each need an entry of their own."
 HOME = re.compile(r'/Use[r]s/[^/\s]+|/ho[m]e/[^/\s]+|/roo[t](?:/|\b)|(?i:[A-Za-z]:(?:\\+|/)Use[r]s(?:\\+|/)[^\\/\s"]+)')
@@ -68,12 +70,12 @@ def clean_env():
     return env
 
 
-def run(argv, **kwargs):
+def run(argv, *, timeout=120, **kwargs):
     kwargs.setdefault('env', clean_env())
     process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                start_new_session=True, **kwargs)
     try:
-        stdout, stderr = process.communicate(timeout=120)
+        stdout, stderr = process.communicate(timeout=timeout)
     except BaseException:
         try:
             os.killpg(process.pid, signal.SIGKILL)
@@ -479,7 +481,7 @@ def gitleaks_check(folder, payloads, problems):
                 output.write(raw + b'\n')
     report = folder.parent / 'gitleaks.json'
     scan = run(['gitleaks', 'dir', '--no-banner', '--redact', '--ignore-gitleaks-allow',
-                '--report-format', 'json', '--report-path', str(report), '--exit-code', '1', str(folder)])
+                '--report-format', 'json', '--report-path', str(report), '--exit-code', '1', str(folder)], timeout=SCANNER_SECONDS)
     if scan.returncode != 1:
         raise Refused('gitleaks control not evaluated')
     try:
@@ -603,7 +605,7 @@ def evaluate(args, report, salt):
             env = clean_env()
             env.update(SCAN_COMMITS=main + '..' + commit, TMPDIR=str(scratch))
             forbidden_mode = any(mode not in ('100644', 'deleted') for _, mode, _ in files)
-            scanned = run(['bash', str(scanner)], cwd=repo, env=env) if not forbidden_mode else None
+            scanned = run(['bash', str(scanner)], cwd=repo, env=env, timeout=SCANNER_SECONDS) if not forbidden_mode else None
             if scanned is not None and scanned.returncode:
                 if not re.search(rb':[0-9]+: (?:home path|email|secret)(?:\n|$)', scanned.stdout):
                     raise Refused('base scanner not evaluated')
@@ -660,7 +662,7 @@ def report_parts(result, files):
         yield line['kind'] + ': ' + line['text']
         yield 'Escaped: ' + json.dumps(line['text'], ensure_ascii=True)
         shown = dict(line, files=line['files'][:3], other_files=max(0, len(line['files']) - 3))
-        yield dumps({key: value for key, value in shown.items() if key not in ('text', 'escaped')}).decode()
+        yield dumps({key: value for key, value in shown.items() if key not in ('text', 'escaped', 'members', 'origins')}).decode()
     yield 'List digest: ' + result['digest']
     yield 'Files requiring individual acceptance:'
     yield dumps(result['exceptions']).decode()

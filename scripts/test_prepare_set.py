@@ -227,6 +227,149 @@ class Prepare(unittest.TestCase):
         self.assertFalse((report / 'approval.json').exists())
         return value
 
+    def scanner_test_limits(self):
+        # Scale the real subprocess deadlines, then use an actual slow scanner.
+        # A missing scanner override expires at one second; its own bound is three.
+        local = self.tmp / 'scanner-helpers'
+        shutil.copytree(HELPERS, local)
+        self.script = local / 'prepare-set.py'
+        code = self.script.read_text()
+        code = code.replace('def run(argv, *, timeout=120, **kwargs):',
+                            'def run(argv, *, timeout=1, **kwargs):')
+        code = code.replace('SCANNER_SECONDS = 300', 'SCANNER_SECONDS = 3')
+        self.script.write_text(code)
+
+    def baseline_scanner(self, seconds, script=None):
+        self.write('scan.sh', script if script is not None else ('#!/bin/sh\nsleep ' + str(seconds) + '\n').encode())
+        self.git('add', 'scan.sh')
+        self.git('commit', '-qm', 'synthetic slow scanner baseline')
+        self.base = self.git('rev-parse', 'HEAD')
+        self.git('push', str(self.public), 'HEAD:refs/heads/main')
+        self.prepare()
+
+    def test_base_scanner_has_own_deadline(self):
+        self.scanner_test_limits()
+        self.baseline_scanner(1.5)
+        result, value, _ = self.cli()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIsNotNone(value)
+        self.assertEqual(value['findings'], ['answers: whole list needs approval'])
+
+    def test_scanner_deadline_still_refuses(self):
+        self.scanner_test_limits()
+        marker, release = self.tmp / 'scanner-started', self.tmp / 'scanner-release'
+        script = ('#!/bin/sh\nexec ' + shlex.quote(sys.executable) + " - <<'SCANNER_PY'\nimport pathlib,time\n" +
+                  'marker=pathlib.Path(' + repr(str(marker)) + ')\n' +
+                  'temporary=marker.with_suffix(".tmp")\ntemporary.write_text("started")\n' +
+                  'temporary.replace(marker)\n' +
+                  'while not pathlib.Path(' + repr(str(release)) + ').exists(): time.sleep(.01)\nSCANNER_PY\n')
+        self.baseline_scanner(0, script.encode())
+        report = self.tmp / 'deadline-report'
+        args = dict(repo=self.repo, commit=self.commit, public_url=self.public, branch=self.branch,
+                    pr_title=self.title, pr_text=self.pr, deny_list=self.deny, expected_cases=1,
+                    expected_mistakes=0, base=self.base, manifest=MANIFEST, report=report)
+        argv = [sys.executable, '-B', str(self.script), 'check']
+        for key, value in args.items():
+            argv.extend(['--' + key.replace('_', '-'), str(value)])
+        process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        returned_before_release = False
+        try:
+            deadline = time.monotonic() + 10
+            while not marker.exists() and process.poll() is None and time.monotonic() < deadline:
+                time.sleep(.01)
+            self.assertTrue(marker.exists(), 'the scanner must actually start')
+            try:
+                stdout, stderr = process.communicate(timeout=10)
+                returned_before_release = True
+            except subprocess.TimeoutExpired:
+                pass
+            self.assertFalse(release.exists())
+            self.assertTrue(returned_before_release, 'the scanner must time out while held')
+            self.assertEqual(process.returncode, 2, stdout + stderr)
+            self.assertIn(b'refused: TimeoutExpired', stderr)
+            self.assertFalse((report / 'report.json').exists())
+            self.assertFalse((report / 'approval.json').exists())
+        finally:
+            release.touch()
+            if process.poll() is None:
+                try:
+                    process.communicate(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.terminate()
+                    try:
+                        process.communicate(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.communicate()
+
+    def test_decoded_scanner_has_own_deadline(self):
+        self.scanner_test_limits()
+        # Only the decoded scanner is slow in this row.
+        self.baseline_scanner(0)
+        real = shutil.which('gitleaks')
+        folder = self.tmp / 'slow-bin'
+        folder.mkdir()
+        shim = folder / 'gitleaks'
+        shim.write_text('#!' + sys.executable + '\nimport subprocess,sys,time\n' +
+            "if sys.argv[-1].endswith('/decoded'): time.sleep(1.5)\n" +
+            'sys.exit(subprocess.run(' + repr([real]) + '+sys.argv[1:]).returncode)\n')
+        shim.chmod(0o755)
+        result, value, _ = self.cli(env=dict(os.environ, PATH=str(folder) + os.pathsep + os.environ['PATH']))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIsNotNone(value)
+        self.assertEqual(value['findings'], ['answers: whole list needs approval'])
+
+    def test_revision6_readable_list(self):
+        word = b'UnlistedVellwick'
+        payloads = [base64.b64encode(word).decode(), word.hex(),
+                    base64.b64encode(word.decode().encode('utf-16')).decode(),
+                    base64.b64encode(word.decode().encode('utf-16-le')).decode(),
+                    base64.b64encode(gzip.compress(word, mtime=0)).decode()]
+        opaque = 'd8d8' * 16
+        self.write(CASE, json.dumps(dict(rules=['X1'], payloads=payloads,
+            digest=opaque, embedded='prefix' + opaque + '/37/se NewVellwick')).encode())
+        path = 'docs/specs/judge/cases/case-881/new-vellwick'
+        self.write(path, b'ordinary public baseline')
+        self.manifest['items'][0]['published_as'].append(path)
+        self.prepare()
+        result, value, report = self.cli()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        lines = value['lines']
+        self.assertTrue(any(r['text'] == word.decode() for r in lines))
+        self.assertFalse(any(r['text'] in payloads for r in lines))
+        self.assertFalse(any(r['kind'] == 'unread' and r['text'] in (path, opaque) for r in lines))
+        self.assertTrue(any(r['text'] == 'docs/specs/judge/cases/case-#/new-vellwick' for r in lines))
+        self.assertTrue(any('prefix<sha256>/#/se' in r['text'] for r in lines))
+        self.assertTrue(any(r['text'] == 'NewVellwick' for r in lines))
+        owner_view = (report / 'report.txt').read_text()
+        self.assertIn('UnlistedVellwick', owner_view)
+
+    def test_revision6_summary_view(self):
+        encoded = base64.b64encode(b'public baseline').decode()
+        self.write(CASE, json.dumps(dict(rules=['X1'], description=encoded)).encode())
+        self.prepare()
+        result, value, report = self.cli()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        summary = next(r for r in value['lines'] if r['kind'] == 'encoded')
+        self.assertEqual(summary['count'], 1)
+        self.assertIn(encoded, summary['members'])
+        view = (report / 'report.txt').read_text()
+        self.assertIn('encoded words with nothing new', view)
+        self.assertNotIn(encoded, view)
+
+    def test_revision6_hidden_utf16_name(self):
+        raw = b'AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEf'
+        name = raw.decode('utf-16-le')
+        self.deny.write_text(name + '\n')
+        path = 'docs/specs/judge/cases/case-881/new-vellwick'
+        self.write(path, raw)
+        self.manifest['items'][0]['published_as'].append(path)
+        self.prepare()
+        result, value, _ = self.cli()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertTrue(any(r['stop'] and name in r['text'] and 'utf-16-le' in r['origin'] for r in value['lines']))
+        self.assertTrue(any(r['text'] == raw.decode() for r in value['lines']))
+
     def test_worker_counts_bind_same_list(self):
         one, first, _ = self.cli(extra=('--workers', '1'))
         several, second, _ = self.cli(extra=('--workers', '3'))
@@ -285,7 +428,7 @@ class Prepare(unittest.TestCase):
 
     def test_report_full_long_unit(self):
         text = 'Nuvoria' + 'qzx' * 700
-        self.write(CASE, json.dumps(dict(rules=['X1'], description=text)).encode())
+        self.write(CASE, json.dumps(dict(rules=['X1'], description=text, surrogate='\ud800')).encode())
         self.prepare()
         _, value, folder = self.approve()
         self.assertTrue(any(text in line['text'] for line in value['lines']))
@@ -594,7 +737,9 @@ class Prepare(unittest.TestCase):
             self.prepare()
             result, value, folder = self.cli()
             self.assertEqual(result.returncode, 1, result.stderr)
-            self.assertIn(text, json.dumps(value['lines']))
+            self.assertIn('Nuvoria Tranquell', json.dumps(value['lines']))
+            if text != 'Nuvoria Tranquell':
+                self.assertFalse(any(r['text'] == text for r in value['lines']))
         self.write(CASE, json.dumps(dict(rules=['X1'], description=NAME)).encode())
         self.prepare()
         self.refuses('standalone listed entry')
@@ -793,6 +938,9 @@ class Prepare(unittest.TestCase):
         path.parent.mkdir(parents=True)
         path.write_text('{"body":"ordinary recording"}')
         expected.add(name)
+        opaque = 'docs/specs/judge/cases/synthetic/opaque.bin'
+        (source / opaque).write_bytes(b'\xff')
+        expected.add(opaque)
         self.assertEqual(run(['git', '-C', str(source), 'init', '-q']).returncode, 0)
         self.assertEqual(run(['git', '-C', str(source), 'add', '.']).returncode, 0)
         destination = self.tmp / 'measurement'
@@ -813,7 +961,10 @@ m.main()
         paths = {line['text'] for line in report['lines'] if line['kind'] == 'sentence'}
         self.assertTrue(expected <= paths, expected - paths)
         metrics = json.loads((destination / 'list-metrics.json').read_bytes())
-        self.assertEqual(metrics['held_files'], 7)
+        self.assertEqual(metrics['held_files'], 8)
+        self.assertEqual(metrics['file_exceptions'], 1)
+        self.assertEqual(metrics['answers'], 3)
+        self.assertEqual([r['path'] for r in report['exceptions']], [opaque])
         self.assertEqual(metrics['cases'], dict(judge=1, conformance=1, steering=1))
 
     def test_rehearsal_initial_not_evaluated(self):

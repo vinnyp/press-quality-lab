@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthetic revision 5 controls, including independent logical mutations.
+"""Synthetic revision 6 controls, including independent logical mutations.
 
 Attack identifiers refer to the disposition table, rather than inventing a
 mapping from the unpublished full attack review to its individual payloads.
@@ -52,6 +52,176 @@ def exit_after_result(value):
 
 
 class NewText(unittest.TestCase):
+    def test_folded_hits_have_readable_context(self):
+        value = 'd8d8' * 16
+        report = compare(value.encode(), entries=['d8d8d8d8'])
+        names = [r for r in report['lines'] if r['kind'] == 'name']
+        self.assertEqual([r['text'] for r in names], [value])
+        self.assertEqual(names[0]['origin'], 'raw')
+        self.assertTrue(names[0]['needs_answer'])
+        self.assertFalse(names[0]['stop'])
+        self.assertEqual(report['counts']['needs_answer'], 1)
+        report = compare(value.encode(), entries=[value])
+        self.assertTrue(any(r['text'] == value and r['stop'] for r in report['lines']))
+        self.assertEqual(compare(value.encode(), value.encode(), entries=[value])['lines'], [])
+
+        encoded = base64.b64encode(b'public phrase')
+        report = compare(encoded, b'public phrase', entries=[encoded.decode()])
+        self.assertTrue(any(r['kind'] == 'name' and r['text'] == encoded.decode() and r['stop']
+                            for r in report['lines']))
+
+    def test_utf16_hidden_name(self):
+        # The bytes are printable UTF-8 but spell a listed name in UTF-16 LE.
+        raw = b'AbCdEfGhIjKlMnOpQrStUvWxYzAbCdEf'
+        name = raw.decode('utf-16-le')
+        report = compare(raw, entries=[name])
+        self.assertIn(raw.decode(), texts(report))
+        hidden = [r for r in report['lines'] if name in r['text']]
+        self.assertTrue(hidden)
+        self.assertTrue(any(r['stop'] for r in hidden))
+        self.assertTrue(any('utf-16-le' in r['origin'] for r in hidden))
+        self.assertEqual(texts(compare(raw)), [raw.decode()])
+        public = compare(raw, raw, entries=[name])
+        self.assertFalse(public['lines'])
+        self.assertTrue(public['public_hits'])
+
+    def test_readable_encoded_words(self):
+        word = 'UnlistedVellwick'
+        raw = word.encode()
+        encodings = [base64.b64encode(raw), raw.hex().encode(),
+                     base64.b64encode(word.encode('utf-16')),
+                     base64.b64encode(word.encode('utf-16-le')),
+                     base64.b64encode(word.encode('utf-16-be')),
+                     base64.b64encode(gzip.compress(raw, mtime=0))]
+        for encoded in encodings:
+            with self.subTest(encoded=encoded):
+                report = compare(encoded)
+                self.assertEqual(texts(report), [word])
+                self.assertTrue(report['lines'][0]['origin'].startswith('decoded:'))
+                self.assertIn(raw, report['decoded'])
+        for codec in ('utf-16', 'utf-16-le', 'utf-16-be'):
+            report = compare(word.encode(codec))
+            self.assertIn(word, texts(report))
+            self.assertFalse(any(r['kind'] == 'sentence' and r['text'] != word for r in report['lines']))
+
+    def test_short_complete_utf16_reading(self):
+        word = 'Newword'
+        for codec in ('utf-16', 'utf-16-le', 'utf-16-be'):
+            raw = word.encode(codec)
+            encoded = base64.b64encode(raw)
+            report = compare(encoded)
+            self.assertEqual(texts(report), [word], codec)
+            self.assertIn(raw, report['decoded'])
+            self.assertIn(word.encode(), report['decoded'])
+            self.assertIn(word, texts(compare(raw)))
+
+    def test_readable_hex_is_not_digest(self):
+        raw = b'UnlistedVellwickReadableTextHere'
+        self.assertEqual(len(raw), 32)
+        report = compare(raw.hex().encode())
+        self.assertEqual(texts(report), [raw.decode()])
+        self.assertFalse(texts(report, 'digests'))
+
+    def test_digest_prefix_is_a_longer_word(self):
+        value = 'd8d8' * 16
+        for prefix in ('sha256:', 'sha256-', 'newprefix-'):
+            report = compare((prefix + value).encode())
+            self.assertEqual(texts(report), [prefix + '<sha256>'])
+            self.assertFalse(texts(report, 'digests'))
+
+    def test_digest_runs_and_lengths(self):
+        value = 'd8d8' * 16
+        for text in (value, 'prefix' + value + 'suffix', 'https://example.invalid/' + value):
+            report = compare(text.encode())
+            self.assertFalse(texts(report, 'unread'))
+            self.assertFalse(any(value in t for t in texts(report)))
+        report = compare((value + '/37/se NewVellwick').encode())
+        self.assertIn('NewVellwick', texts(report))
+        self.assertIn('<sha256>/#/se', texts(report))
+        for size in (63, 65):
+            raw = ('d8' * 33)[:size]
+            report = compare(raw.encode())
+            self.assertIn(raw, texts(report))
+            self.assertFalse(texts(report, 'digests'))
+        # A run inside a larger hex run is not exactly 64 digits.
+        self.assertFalse(nt._digest_runs(value + 'a'))
+
+    def test_digest_binary_readings_do_not_add_unread_lines(self):
+        value = '2200' + 'd8d8' * 15
+        self.assertTrue(nt._digest_bytes(value))
+        report = compare(value.encode())
+        self.assertEqual(texts(report), ['sha256 digests'])
+        self.assertEqual(report['counts']['needs_answer'], 0)
+        self.assertIn(bytes.fromhex(value), report['decoded'])
+
+    def test_embedded_digest_answer_changes(self):
+        first = compare(('prefix' + 'd8d8' * 16 + 'suffix').encode())
+        second = compare(('prefix' + 'd9d9' * 16 + 'suffix').encode())
+        self.assertEqual(texts(first), texts(second))
+        self.assertNotEqual(first['digest'], second['digest'])
+
+    def test_case_numbers_only_fold_in_paths(self):
+        raw = 'cases/case-17/demo ' + 'd8d8' * 16 + ' NewVellwick'
+        report = compare(raw.encode())
+        self.assertIn('cases/case-17/demo <sha256> NewVellwick', texts(report, 'sentence'))
+        self.assertIn('cases/case-17/demo', texts(report))
+
+    def test_case_paths_are_readable_and_folded(self):
+        paths = ['docs/specs/judge/cases/case-%d/new-vellwick' % n for n in (7, 891)]
+        result = nt.compare(nt.Vocabulary(), [NAME], [dict(item(p.encode(), p, True), kind='path') for p in paths])
+        self.assertEqual(texts(result), ['docs/specs/judge/cases/case-#/new-vellwick'])
+        self.assertTrue(all(r['count'] == 2 for r in result['lines']))
+        self.assertFalse(texts(result, 'unread'))
+        vocabulary = nt.Vocabulary()
+        vocabulary.add(b'ordinary', paths[0])
+        result = nt.compare(vocabulary, [NAME], [dict(item(paths[1].encode(), paths[1], True), kind='path')])
+        self.assertFalse(result['lines'])
+
+    def test_declared_binary_has_one_listing(self):
+        raw = b'\xd8\xd8' * 24
+        encoded = base64.b64encode(raw).decode()
+        report = compare(json.dumps(dict(body=encoded, encoding='base64')).encode(), path='candidate.json')
+        self.assertEqual(texts(report, 'unread'), [raw.decode('utf-8', 'surrogateescape')])
+        self.assertNotIn(encoded, texts(report))
+        self.assertIn(raw, report['decoded'])
+
+    def test_random_base64_one_unread_line(self):
+        raw = b'\xd8\xd8' * 24
+        encoded = base64.b64encode(raw)
+        report = compare(encoded)
+        self.assertEqual(texts(report), [encoded.decode()])
+        self.assertEqual(report['counts']['unread'], 1)
+        self.assertEqual(report['counts']['needs_answer'], 1)
+        self.assertIn(raw, report['decoded'])
+
+    def test_visible_decoding_after_hidden_guess(self):
+        word = b'UnlistedVellwick'
+        encoded = base64.b64encode(word)
+        report = compare(b'X' + encoded + b' ' + encoded)
+        self.assertIn(word.decode(), texts(report))
+        row = next(r for r in report['lines'] if r['text'] == word.decode())
+        self.assertFalse(row['needs_answer'])
+
+    def test_encoded_public_json_count(self):
+        raw = b'{"x":"public phrase","x":"public phrase"}'
+        # The candidate file itself is not JSON; use a plain text path while
+        # keeping a vocabulary built from public JSON.
+        vocabulary = nt.Vocabulary()
+        vocabulary.add(raw, 'public.json')
+        report = nt.compare(vocabulary, [NAME], [item(base64.b64encode(raw))])
+        self.assertEqual(texts(report), ['encoded words with nothing new'])
+        self.assertEqual(report['lines'][0]['count'], 1)
+
+    def test_encoded_nothing_new_count(self):
+        encodings = [base64.b64encode(b'public phrase'), b'public phrase'.hex().encode()]
+        report = compare(b'\n'.join(encodings), b'public phrase')
+        rows = [r for r in report['lines'] if r['kind'] == 'encoded']
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['count'], 2)
+        self.assertEqual(sorted(rows[0]['members']), sorted(e.decode() for e in encodings))
+        self.assertFalse(rows[0]['needs_answer'])
+        self.assertEqual(texts(report), ['encoded words with nothing new'])
+
     def test_iterable_items_are_not_dropped(self):
         vocabulary = nt.Vocabulary()
         items = [item(b'first'), item(b'second'), item(NAME.encode())]
@@ -121,7 +291,8 @@ class NewText(unittest.TestCase):
 
     def test_unencodable_guess_is_listed(self):
         report = compare(base64.b64encode(b'\xd8\xd8' * 16))
-        self.assertIn('\ud8d8' * 16, texts(report, 'unread'))
+        self.assertEqual(texts(report, 'unread'), [base64.b64encode(b'\xd8\xd8' * 16).decode()])
+        self.assertIn(('\ud8d8' * 16).encode('utf-8', 'surrogatepass'), report['decoded'])
 
     def test_shrinking_utf16_guess_does_not_exhaust_depth(self):
         raw = json.dumps(dict(estimate='0.' + '0' * (1 << 20) + '1')).encode()
@@ -158,7 +329,8 @@ class NewText(unittest.TestCase):
             self.assertNotIn('alpha', texts(report, 'word'))
             self.assertNotIn('alpha' + sep + 'beta', texts(report, 'word'))
         self.assertIn('https://example.invalid/a?b=c', texts(compare(b'https://example.invalid/a?b=c'), 'word'))
-        self.assertIn('YWJjZA==', texts(compare(b'YWJjZA=='), 'word'))
+        self.assertIn('abcd', texts(compare(b'YWJjZA=='), 'word'))
+        self.assertNotIn('YWJjZA==', texts(compare(b'YWJjZA==')))
         self.assertIn('brand-new', texts(compare(b'brand-new', whole=True), 'sentence'))
         path_unit = compare(b'candidate.json', path='candidate.json', whole=True)
         self.assertIn('candidate.json', texts(path_unit, 'sentence'))
@@ -178,7 +350,7 @@ class NewText(unittest.TestCase):
     def test_full_text_and_decoded_layer_design_1(self):
         long = 'Z' * 260 + 'UnlistedVellwick'
         report = compare(long.encode())
-        self.assertIn(long, texts(report, 'word'))
+        self.assertIn(long, texts(report))
         encoded = base64.b64encode(b'public phrase UnlistedVellwick')
         report = compare(encoded, b'public phrase')
         self.assertIn('UnlistedVellwick', texts(report, 'word'))
@@ -186,7 +358,7 @@ class NewText(unittest.TestCase):
         self.assertIn(b'public phrase UnlistedVellwick', report['decoded'])
         report = compare(base64.b64encode(b'public phrase'), b'public phrase')
         self.assertNotIn('public phrase', texts(report))
-        self.assertIn('cHVibGljIHBocmFzZQ==', texts(report))
+        self.assertEqual(texts(report), ['encoded words with nothing new'])
 
     def test_decoded_json_uses_json_units(self):
         raw = b'{"x":"Zqxvoria \\u0050lenwick"}'
@@ -311,19 +483,25 @@ class NewText(unittest.TestCase):
         self.assertIn('e02119', texts(compare(b'\\e02119'), 'word'))
         self.assertIn('alpha_#', texts(compare(b'alpha_12'), 'numbered'))
 
+        long_name = 'Vellwick' * 6
+        result = compare((long_name + '000001 ' + long_name + '000009').encode())
+        self.assertEqual(texts(result, 'numbered'), [long_name + '#'])
+        self.assertFalse(texts(result, 'unread'))
+        self.assertEqual(compare((long_name + '000002').encode(), (long_name + '000001').encode())['lines'], [])
+
     def test_digest_context_design_7(self):
         # Lone surrogate code units in both byte orders make this an opaque
         # digest rather than plausible ASCII or UTF-16 text.
         value = ('d8d8' * 16)
         self.assertTrue(nt._digest_bytes(value))
-        self.assertIn(value, texts(compare(value.encode()), 'word'))
+        self.assertTrue(texts(compare(value.encode()), 'digests'))
         for prefix in ['sha256:', 'sha256-']:
-            self.assertTrue(texts(compare((prefix + value).encode()), 'digests'))
+            self.assertIn(prefix + '<sha256>', texts(compare((prefix + value).encode())))
         for key in ['sha256', 'digest', 'hash', 'content_sha256', 'payload_digest', 'body_hash']:
             self.assertTrue(texts(compare(json.dumps({key: value}).encode(), path='candidate.json'), 'digests'))
-        self.assertIn(value, texts(compare(json.dumps({'key': value}).encode(), path='candidate.json'), 'word'))
+        self.assertTrue(texts(compare(json.dumps({'key': value}).encode(), path='candidate.json'), 'digests'))
         report = compare(('blob-' + value + '.json').encode(), path='blob-' + value + '.json', whole=True)
-        self.assertTrue(texts(report, 'digests'))
+        self.assertIn('blob-<sha256>.json', texts(report))
         for raw in [b'ZqxvoriaPlenwickZqxvoriaPlenwick!!', (NAME[:16]).encode('utf-16-le')]:
             self.assertFalse(nt._digest_bytes(raw.hex()))
             self.assertFalse(texts(compare(('sha256:' + raw.hex()).encode()), 'digests'))
