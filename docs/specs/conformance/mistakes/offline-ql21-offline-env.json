@@ -1,0 +1,8 @@
+{
+  "id": "offline-ql21-offline-env",
+  "rules": [
+    "QL21"
+  ],
+  "fault": "An offline setting's environment is held to the names QL21 forbids in live.",
+  "status": "pending"
+}

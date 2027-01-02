@@ -1,0 +1,8 @@
+{
+  "id": "offline-qe14-failed-cleanup",
+  "rules": [
+    "QE14"
+  ],
+  "fault": "A run whose own cleanup failed exits with the judge's code.",
+  "status": "pending"
+}
