@@ -15,7 +15,7 @@
   "test": {
     "job": "gate",
     "package": "./internal/subject",
-    "name": "TestOfflineEnvironmentUsesOnlyQS7/GODEBUG"
+    "name": "TestOfflineEnvironmentUsesOnlyQS7/GODEBUG/WithoutLive"
   },
   "expect": "offline environment GODEBUG refused: QS7",
   "wrong": "QS7"
