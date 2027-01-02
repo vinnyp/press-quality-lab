@@ -196,7 +196,9 @@ func TestSuiteBuildBoundary(t *testing.T) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		if rel == "internal/formtest/suitebuild/build.go" {
+		// The seeded-mistake command deliberately starts Go in disposable clones.
+		// It is a contributor measurement tool, not subject execution or release evidence.
+		if strings.HasPrefix(rel, "cmd/pql-mistakes/") || rel == "internal/formtest/suitebuild/build.go" {
 			return nil
 		}
 		if strings.HasSuffix(path, "_test.go") {

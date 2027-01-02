@@ -2,6 +2,7 @@ package docrefs
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -268,6 +269,13 @@ func checkDocs(fsys fs.FS) (problems []string, result stats) {
 			report(name, []problem{{1, readErr.Error()}})
 			return nil
 		}
+		if isMistakeFile(name) {
+			content, readErr = mistakeProse(content)
+			if readErr != nil {
+				report(name, []problem{{1, "read mistake JSON: " + readErr.Error()}})
+				return nil
+			}
+		}
 		citations := findCitations(string(content))
 		result.citations[name] = citations
 		result.total += len(citations)
@@ -361,6 +369,14 @@ func TestCheckDocsOnFixtures(t *testing.T) {
 		{name: "changed wording", requirementsText: strings.Replace(clean, "- R5. ", "- R5. changed ", 1), want: []string{digestProblem}},
 		{name: "nested JSON", requirementsText: clean, extra: fstest.MapFS{"docs/specs/x/cases/c/case.json": {Data: []byte("{\n\"citation\": \"R999\"\n}")}}, want: []string{"docs/specs/x/cases/c/case.json:2: R999 is not defined in docs/requirements.md"}},
 		{name: "draft kit JSON", requirementsText: clean, extra: fstest.MapFS{"docs/specs/conformance/examples/fixture.json": {Data: []byte("{\n\"citation\": \"R999\"\n}")}}, want: []string{"docs/specs/conformance/examples/fixture.json:2: R999 is not defined in docs/requirements.md"}},
+		{name: "mistake_find", requirementsText: clean, extra: fstest.MapFS{"docs/specs/judge/mistakes/sample.json": {Data: []byte(`{"fault":"R1", "find":"R999"}`)}}},
+		{name: "mistake_replace", requirementsText: clean, extra: fstest.MapFS{"docs/specs/judge/mistakes/sample.json": {Data: []byte(`{"fault":"R1", "replace":"R999"}`)}}},
+		{name: "mistake_expect", requirementsText: clean, extra: fstest.MapFS{"docs/specs/judge/mistakes/sample.json": {Data: []byte(`{"fault":"R1", "expect":"R999"}`)}}},
+		{name: "mistake_wrong", requirementsText: clean, extra: fstest.MapFS{"docs/specs/judge/mistakes/sample.json": {Data: []byte(`{"fault":"R1", "wrong":"R999"}`)}}},
+		{name: "mistake_fault", requirementsText: clean, extra: fstest.MapFS{"docs/specs/judge/mistakes/sample.json": {Data: []byte("{\n\"find\":\"R999\",\n\"fault\":\"R999\"\n}")}}, want: []string{"docs/specs/judge/mistakes/sample.json:3: R999 is not defined in docs/requirements.md"}},
+		{name: "mistake_escaped_fault", requirementsText: clean, extra: fstest.MapFS{"docs/specs/judge/mistakes/sample.json": {Data: []byte(`{"find":"R999","fault":"\u0052999"}`)}}, want: []string{"docs/specs/judge/mistakes/sample.json:1: R999 is not defined in docs/requirements.md"}},
+		{name: "mistake_escaped_find", requirementsText: clean, extra: fstest.MapFS{"docs/specs/judge/mistakes/sample.json": {Data: []byte(`{"find":"\u0052999","fault":"R1"}`)}}},
+		{name: "outside_mistakes", requirementsText: clean, extra: fstest.MapFS{"docs/specs/judge/examples/sample.json": {Data: []byte(`{"find":"R999"}`)}}, want: []string{"docs/specs/judge/examples/sample.json:1: R999 is not defined in docs/requirements.md"}},
 		{name: "duplicate", requirementsText: clean + "\n- R5. duplicate", want: []string{fmt.Sprintf("%s:%d: R5 is defined twice (lines %d and %d)", requirements, lineAt(clean, len(clean))+1, lineAt(clean, strings.Index(clean, "- R5. ")), lineAt(clean, len(clean))+1), digestProblem}},
 		{name: "gap", requirementsText: strings.Replace(clean, "- R5. ", "- removed5. ", 1), want: func() []string {
 			want := []string{requirements + ":1: R5 is missing from definitions", digestProblem, requirements + ":1: R5 is required in definitions"}
@@ -389,6 +405,92 @@ func TestCheckDocsOnFixtures(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Source fragments and expected diagnostic strings are code, not citations.
+// Keep physical newlines so prose diagnostics retain their file lines, and
+// decode prose strings so escaped citations are checked too.
+func isMistakeFile(name string) bool {
+	parts := strings.Split(name, "/")
+	return len(parts) == 5 && parts[0] == "docs" && parts[1] == "specs" &&
+		(parts[2] == "judge" || parts[2] == "conformance" || parts[2] == "steering") &&
+		parts[3] == "mistakes" && strings.HasSuffix(parts[4], ".json")
+}
+
+func mistakeProse(content []byte) ([]byte, error) {
+	decoder := json.NewDecoder(strings.NewReader(string(content)))
+	masked := append([]byte(nil), content...)
+	type decodedSpan struct {
+		start, end int
+		text       string
+	}
+	var spans []decodedSpan
+	var walk func() error
+	walk = func() error {
+		start := int(decoder.InputOffset())
+		token, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		delim, ok := token.(json.Delim)
+		if !ok {
+			if text, ok := token.(string); ok {
+				end := int(decoder.InputOffset())
+				for start < end && content[start] != '"' {
+					start++
+				}
+				// Escaped newlines belong to the JSON string's physical line.
+				text = strings.NewReplacer("\n", " ", "\r", " ").Replace(text)
+				spans = append(spans, decodedSpan{start, end, "\"" + text + "\""})
+			}
+			return nil
+		}
+		if delim == '{' {
+			for decoder.More() {
+				key, err := decoder.Token()
+				if err != nil {
+					return err
+				}
+				if key == "find" || key == "replace" || key == "expect" || key == "wrong" {
+					start := decoder.InputOffset()
+					var value json.RawMessage
+					if err := decoder.Decode(&value); err != nil {
+						return err
+					}
+					for i := start; i < decoder.InputOffset(); i++ {
+						if masked[i] != '\n' {
+							masked[i] = ' '
+						}
+					}
+				} else if err := walk(); err != nil {
+					return err
+				}
+			}
+		} else if delim == '[' {
+			for decoder.More() {
+				if err := walk(); err != nil {
+					return err
+				}
+			}
+		}
+		_, err = decoder.Token()
+		return err
+	}
+	if !json.Valid(content) {
+		return nil, fmt.Errorf("invalid JSON")
+	}
+	if err := walk(); err != nil {
+		return nil, err
+	}
+	var result []byte
+	last := 0
+	for _, span := range spans {
+		result = append(result, masked[last:span.start]...)
+		result = append(result, span.text...)
+		last = span.end
+	}
+	result = append(result, masked[last:]...)
+	return result, nil
 }
 
 func TestRulesOfTheCheck(t *testing.T) {
