@@ -534,7 +534,7 @@ func corpusCommandProblems(t *testing.T, text string) []string {
 	}
 	var problems []string
 	for _, row := range []struct{ function, step, want string }{
-		{"check_collection_gate_tests", "collection-gate-tests", "-I -B scripts/test_collection_gate.py\n-I -B scripts/test_check_history.py\n-I -B scripts/test_check_case_twins.py\n-I -B scripts/test_check_case_ids.py\n-I -B scripts/check-case-twins.py\n-I -B scripts/check-case-ids.py\n"},
+		{"check_collection_gate_tests", "collection-gate-tests", "-I -B scripts/test_collection_gate.py\n-I -B scripts/test_check_history.py\n-I -B scripts/test_version_changes.py\n-I -B scripts/test_check_case_twins.py\n-I -B scripts/test_check_case_ids.py\n-I -B scripts/check-case-twins.py\n-I -B scripts/check-case-ids.py\n"},
 		{"check_history", "history", "-I -B scripts/check-history.py\n"},
 	} {
 		line := "run_step " + row.step + " " + row.function
