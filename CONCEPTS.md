@@ -40,7 +40,7 @@ A fault written down as exact edits to the engine, with the test that must fail 
 
 ### Change list
 
-The `CHANGES.md` of a specification: one row for each rule that differs from the last approved version, or from the last sealed one while none is approved, with its cases and its **seeded mistake**. It records; it binds nothing.
+The file in a specification's folder (`docs/specs/judge/CHANGES.md` is one) with one row for each rule that differs from the last approved version, or from the last sealed one while none is approved, with its cases and its **seeded mistake**. It records; it binds nothing.
 
 ## Checks
 
