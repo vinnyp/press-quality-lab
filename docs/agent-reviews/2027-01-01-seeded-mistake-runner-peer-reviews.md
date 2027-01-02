@@ -171,15 +171,28 @@ At 95cbf803. Nine ran together in a throwaway Linux virtual machine (arm64, 10 p
 
 **An earlier result is withdrawn.** At a5ff2d02 all 77 were reported caught. A test review then showed that `judge-x5-plain-only` was caught by any broken judge: its test prints the expected text when its first, valid request goes wrong. A line added to the test's helper in the same change had hidden that from step 3. `offline-qd3-unused-unstated` expected `held`, which `not_held` contains. Twelve mistakes now expect text that names their own wrong result, the broken judge answers `{}` in place of nothing, and the runner refuses a bare word.
 
-At a1218b93: 77 mistakes, all runnable. Every one was caught, on two machines.
+At e39c5726: 101 mistakes, all runnable. Every one was caught, on two machines. An earlier run at a1218b93 had caught all 77 that existed then.
 
 | Machine | Ran | Result | Time |
 |---|---|---|---|
-| A throwaway Linux virtual machine, arm64, four workers, no folder of the host, no network | 77 | 76 caught, 0 not caught, 1 not evaluated | 3 min 48 s |
-| macOS, arm64 | the 1 left over, and `live-ql66-hint` again | 2 caught | 13 s |
+| A throwaway Linux virtual machine, arm64, four workers, no folder of the host, no network | 101 | 100 caught, 0 not caught, 1 not evaluated | 7 min 25 s, with the build of the runner |
+| macOS, arm64 | the 1 left over | caught | 8 s |
 
-- **The one.** `live-ql2-refused-relay` uses a test that runs only on darwin/arm64 and linux/amd64. `offline-qe20-mounted-cleanup` was caught on Linux and has not run anywhere else.
-- **Not shown.** No single machine has evaluated all 77, so the runner has never exited 0. That needs linux/amd64. Under emulation on an arm Mac, Go itself crashed. The run before the approval of a version has to find such a machine.
+- **The one.** `live-ql2-refused-relay` uses a test that runs only on darwin/arm64 and linux/amd64.
+- **Not shown.** No single machine has evaluated all 101, so the runner has never exited 0. That needs linux/amd64. Under emulation on an arm Mac, Go itself crashed. The run before the approval of a version has to find such a machine.
 - **Reasons instead of values.** Four mistakes give a reason in place of a wrong value, because the test prints none: `offline-qe2-remote-in-id`, `offline-qh25-removed`, `offline-qh3-removed` and `offline-qh8-removed`. The runner marks them for a reviewer.
 - **A rename can empty a mistake.** A fix gave one test a further level of subtests. `--check` still passed, and only a run showed that the mistake's test no longer printed its text. `--check` is no evidence that a mistake is caught.
 - **Found on the way.** One fault in the engine: a file with a `live` part was held to an older list of names for its offline settings (QS7, QL21). Several rules had no test that noticed their removal; each has one now.
+
+## Build reviews (2027-01-01 and 2027-01-02)
+
+Scope: the runner, the mistakes, the change report, the guide and the change lists. The publishing script has its own record. None of the reviewers wrote the change.
+
+| Review | Result | What became of it |
+|---|---|---|
+| Code review, Claude | The report read old rows and not the live cases; it ran in no check; an interrupted run could leave programs behind | Fixed in 17f1b84b and 8f6a6cd1. The report runs in `check.sh` |
+| Test review, Claude | `judge-x5-plain-only` was caught by any broken judge, and others expected a bare word | Fixed in 8f6a6cd1. The first run of the mistakes is withdrawn, as above |
+| Second model, Gemini, at a1218b93 | 2 Blocker, 6 Major, 5 Minor | All 13 confirmed and fixed in 2e372fa8, 1a41357e, c6741e0f and a04aa881. The Blockers were text that came from a `want` line, and a comparison in which `0` equals `false` |
+| Audit of the change lists, each row against the old and new text | No false row for the judge or steering. For conformance, rows filed QL6, QL7, QL8 and QO6 as wording, and the only mistake of several other rules tested a part that had not changed | Rows corrected in 59241dba. Ten mistakes added in fc2df808 |
+
+**Not reviewed by anyone else.** The ten mistakes of fc2df808 and their tests were written by one author in one pass. The run above shows that each is caught, and step 3 of the runner shows that a dead engine does not print its text. Whether each text belongs to its own fault alone rests on the author's account.
