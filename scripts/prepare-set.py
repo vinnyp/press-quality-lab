@@ -1,20 +1,10 @@
 #!/usr/bin/env python3
-"""Prepare a synthetic/private set for owner review; never pushes.
+"""Prepare one candidate commit against fetched public main; never push.
 
-Decode at most 8 layers and 32 MiB per item (64 MiB total decoded output).
-Search raw text and decoded forms. Names split across JSON fields are out of
-scope. A dropped-only rule survives only if a base cases/ or mistakes/ JSON
-object has it in a `rules` array; unreadable/non-JSON evidence cannot establish
-survival and the rule is reported. This deliberately requires explicit evidence.
-All report labels are ordinal: hostile paths and errors must not expose a name.
-The report is private, but text from a matching item is omitted entirely.
-Author/committer emails are recorded without the repository-content email ban
-(the repository explicitly exempts those identities); deny and secret searches
-still apply. SHA-256 fields are searched and decoded too; binary digest forms alone do not
-need a doubtful entry when the key is sha256 or ends in _sha256 and the value
-is 64 lowercase hex.
-The file digest hashes sorted JSON tuples [path, mode, blob SHA-256], with a
-deleted file represented by mode "deleted" and SHA-256 of empty bytes.
+All object content is read raw. Reports and decoded scanner inputs are private;
+matching text and paths are withheld. The decoding/search implementation remains
+behind inspect_content so its independent replacement has one integration seam.
+File digests cover sorted [path, mode, raw blob SHA-256] tuples, including deletions.
 """
 import argparse
 import base64
@@ -33,6 +23,8 @@ import sys
 import tempfile
 import urllib.parse
 import zlib
+import signal
+import shlex
 
 DEPTH = 8
 LIMIT = 32 * 1024 * 1024
@@ -59,9 +51,25 @@ class Parser(argparse.ArgumentParser):
         raise Refused('invalid arguments')
 
 
+def clean_env():
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_', 'GITLEAKS_'))}
+    env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
+               GIT_CONFIG_SYSTEM=os.devnull, GIT_NO_REPLACE_OBJECTS='1',
+               GIT_TERMINAL_PROMPT='0')
+    return env
+
+
 def run(argv, **kwargs):
-    return subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          check=False, **kwargs)
+    kwargs.setdefault('env', clean_env())
+    process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               start_new_session=True, **kwargs)
+    try:
+        stdout, stderr = process.communicate(timeout=120)
+    except BaseException:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.communicate()
+        raise
+    return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
 
 def git(repo, *args):
@@ -70,6 +78,42 @@ def git(repo, *args):
     if result.returncode:
         raise Refused('git operation failed')
     return result.stdout
+
+
+def object_bytes(repo, kind, oid):
+    size = int(git(repo, 'cat-file', '-s', oid))
+    if size > LIMIT:
+        raise Refused('object size limit')
+    return git(repo, 'cat-file', kind, oid)
+
+
+def blob(repo, rev, path):
+    return object_bytes(repo, 'blob', rev + ':' + path)
+
+
+@contextlib.contextmanager
+def public_repository(args, scratch):
+    source = Path(args.repo).resolve()
+    if git(source, 'rev-parse', '--is-shallow-repository').strip() != b'false':
+        raise Refused('shallow source')
+    if git(source, 'for-each-ref', 'refs/replace').strip():
+        raise Refused('replace refs')
+    common = Path(os.fsdecode(git(source, 'rev-parse', '--git-common-dir').strip()))
+    if not common.is_absolute():
+        common = source / common
+    if (common / 'info/grafts').exists():
+        raise Refused('grafts')
+    repo = scratch / 'repository'
+    repo.mkdir()
+    git(repo, 'init', '-q')
+    git(repo, 'fetch', '--no-tags', '--', args.public_url, 'refs/heads/main:refs/heads/public-main')
+    main = git(repo, 'rev-parse', 'refs/heads/public-main').decode().strip()
+    git(repo, 'fetch', '--no-tags', '--', str(source), args.commit)
+    commit = git(repo, 'rev-parse', 'FETCH_HEAD^{commit}').decode().strip()
+    base = git(repo, 'rev-parse', '--verify', args.base + '^{commit}').decode().strip()
+    if run(['git', '-C', str(repo), 'merge-base', '--is-ancestor', base, main]).returncode:
+        raise Refused('base is not public')
+    yield repo, base, commit, main
 
 
 def outside(path):
@@ -121,21 +165,16 @@ def changes(repo, base, commit):
             continue
         mode, kind, oid = tree[path]
         if kind != b'blob':
-            raise Refused('changed object is not a blob')
-        raw = git(repo, 'cat-file', 'blob', oid.decode())
+            result.append([path.decode('utf-8'), mode.decode(), None])
+            continue
+        try:
+            raw = object_bytes(repo, 'blob', oid.decode())
+        except Refused:
+            result.append([path.decode('utf-8'), mode.decode(), None])
+            continue
         result.append([path.decode('utf-8'), mode.decode(), sha(raw)])
     return result
 
-
-def snapshot(args, base, manifest):
-    commit = git(args.repo, 'rev-parse', '--verify', args.commit + '^{commit}').decode().strip()
-    base = git(args.repo, 'rev-parse', '--verify', base + '^{commit}').decode().strip()
-    manifest_raw = git(args.repo, 'show', commit + ':' + manifest)
-    return dict(commit=commit, base=base, manifest_path=manifest,
-                files_sha256=sha(dumps(changes(args.repo, base, commit))),
-                message_sha256=sha(git(args.repo, 'show', '-s', '--format=%B', commit)),
-                pr_text_sha256=sha(Path(args.pr_text).read_bytes()),
-                manifest_sha256=sha(manifest_raw))
 
 
 def digest_field(key, value):
@@ -276,6 +315,7 @@ def manifest_check(repo, base, commit, path, raw):
         raise Refused('manifest items')
     ids, claims, published, dropped, counts = set(), set(), set(), set(), {'case': 0, 'mistake': 0}
     prefix = str(PurePosixPath(path).parent) + '/'
+    changed = {row[0] for row in changes(repo, base, commit)}
     files = set(git(repo, 'ls-tree', '-rz', '--name-only', commit).decode().split('\0'))
     for item in value['items']:
         if not isinstance(item, dict):
@@ -300,21 +340,20 @@ def manifest_check(repo, base, commit, path, raw):
             if not isinstance(paths, list) or not paths:
                 raise Refused('published path missing')
             for name in paths:
-                if not isinstance(name, str) or name not in files or name in claims or str(PurePosixPath(name)) != name or '..' in PurePosixPath(name).parts:
+                if not isinstance(name, str) or name not in files and name not in changed or name in claims or str(PurePosixPath(name)) != name or '..' in PurePosixPath(name).parts:
                     raise Refused('published path absent or claimed twice')
                 claims.add(name)
             published.update(rules)
     problems = []
     if counts != {'case': totals['cases'], 'mistake': totals['mistakes']}:
         problems.append('manifest counts do not add up')
-    added = git(repo, 'diff', '--diff-filter=A', '--no-renames', '--name-only', '-z', base, commit, '--').decode().split('\0')
-    if any(name.startswith((prefix + 'cases/', prefix + 'mistakes/')) and name not in claims for name in added if name):
-        problems.append('unclaimed added file')
+    if any(name != path and name not in claims for name in changed):
+        problems.append('unclaimed changed path')
     surviving = set()
-    for name in git(repo, 'ls-tree', '-rz', '--name-only', base).decode().split('\0'):
+    for name in git(repo, 'ls-tree', '-rz', '--name-only', commit).decode().split('\0'):
         if name.startswith((prefix + 'cases/', prefix + 'mistakes/')) and name.endswith('.json'):
             try:
-                evidence = read_json(git(repo, 'show', base + ':' + name))
+                evidence = read_json(blob(repo, commit, name))
                 if isinstance(evidence, dict) and isinstance(evidence.get('rules'), list):
                     surviving.update(r for r in evidence['rules'] if isinstance(r, str))
             except (ValueError, Refused):
@@ -369,128 +408,304 @@ def scan_item(raw, entries, identity=False):
     return decoded, doubtful, sorted(hits)
 
 
-def check(args):
-    outside(args.deny_list)
-    Path(args.deny_list).read_bytes().decode('utf-8-sig')
+def inspect_content(raw, entries, identity=False):
+    """Single replacement boundary for the decoding/search worker's module."""
+    return scan_item(raw, entries, identity=identity)
+
+
+def raw_commit(repo, commit, allow_signature):
+    raw = object_bytes(repo, 'commit', commit)
+    headers, separator, message = raw.partition(b'\n\n')
+    if not separator or b'\0' in message:
+        raise Refused('commit message structure')
+    allowed = {b'tree', b'parent', b'author', b'committer'}
+    if allow_signature:
+        allowed.add(b'gpgsig')
+    previous = None
+    for line in headers.split(b'\n'):
+        if line.startswith(b' '):
+            if previous != b'gpgsig' or not allow_signature:
+                raise Refused('commit header continuation')
+        else:
+            previous = line.split(b' ', 1)[0]
+            if previous not in allowed:
+                raise Refused('commit header')
+    parents = [line[7:].decode('ascii') for line in headers.split(b'\n') if line.startswith(b'parent ')]
+    return raw, message, parents
+
+
+def helper_digests():
+    root = Path(__file__).parent
+    paths = [Path(__file__), root / 'private-text-scan.py']
+    if (root / 'private_forms.py').exists():
+        paths.append(root / 'private_forms.py')
+    return {p.name: sha(p.read_bytes()) for p in paths}
+
+
+def evaluate(args, report, salt):
     entries = SCAN.load_entries(args.deny_list)
     search_control(entries)
-    report = Path(args.report)
-    outside(report)
-    report.mkdir(mode=0o700)  # must be new
-    os.chmod(report, 0o700)
-    problems, records, total = [], [], 0
+    records, problems, files = [], [], []
+    total = 0
+    doubtful_count = 0
+    incomplete = False
     with tempfile.TemporaryDirectory(prefix='work-', dir=report) as temporary:
         scratch = Path(temporary)
-        def inspect(raw, kind):
-            nonlocal total
+        decoded_dir = scratch / 'decoded'
+        decoded_dir.mkdir()
+        def inspect(raw, kind, commit=None, path=None, mode=None, published=True, identity=False):
+            nonlocal total, doubtful_count, incomplete
             ordinal = len(records) + 1
+            record = dict(item=ordinal, kind=kind, commit=commit, blob=None,
+                          mode=mode, path=path, published=published)
+            records.append(record)
+            if kind == 'blob':
+                record['blob'] = sha(raw) if raw is not None else None
             try:
-                decoded, doubtful, hits = scan_item(raw, entries, identity=(kind == 'author and committer'))
+                if raw is None:
+                    raise Refused('unreadable object')
+                decoded, doubtful, hits = inspect_content(raw, entries, identity)
                 total += sum(map(len, decoded))
                 if total > TOTAL:
                     raise Refused('total decoded size limit')
-                records.append(dict(item=ordinal, kind=kind, forms=len(decoded), bytes=sum(map(len, decoded)), hits=hits, doubtful=[{'form': n, 'what was done': ''} for n in doubtful]))
-                if hits:
-                    problems.extend('item ' + str(ordinal) + ': ' + hit for hit in hits)
-                    records[-1]['decoded_text'] = 'omitted: search hit'
+                for n, data in enumerate(decoded):
+                    (decoded_dir / (str(ordinal) + '-' + str(n))).write_bytes(data)
+                record.update(forms=len(decoded), bytes=sum(map(len, decoded)), hits=hits,
+                              doubtful=[{'form': n, 'answer_key': str(ordinal) + ':' + str(n)} for n in doubtful])
+                doubtful_count += bool(doubtful)
+                record['decoded_text'] = 'omitted: search hit' if hits else [data.decode('utf-8', errors='replace') for data in decoded]
+                problems.extend('item ' + str(ordinal) + ': ' + hit for hit in hits)
+                return bool(hits)
+            except (Refused, UnicodeError, ValueError):
+                incomplete = True
+                record.update(refused=True, decoded_text='omitted: could not check')
+                problems.append('item ' + str(ordinal) + ': could not check ' + kind)
+                return True
+        try:
+            pr_raw = Path(args.pr_text).read_bytes()
+        except OSError:
+            pr_raw = None
+        with public_repository(args, scratch) as (repo, base, commit, main):
+            commits = git(repo, 'rev-list', commit, '^' + main).decode().splitlines()
+            if len(commits) != 1:
+                problems.append('history: requires exactly one nonpublic commit')
+            message = b''
+            for rev in commits:
+                parents = []
+                try:
+                    raw = object_bytes(repo, 'commit', rev)
+                    inspect(raw, 'raw commit', rev, identity=True)
+                    raw, msg, parents = raw_commit(repo, rev, args.allow_signature)
+                    if rev == commit:
+                        message = msg
+                    if parents != [base]:
+                        problems.append('history: only parent must be base')
+                    # Email exemption applies only to identity headers, never message.
+                    headers = raw.partition(b'\n\n')[0].split(b'\n')
+                    identities = [line for line in headers if line.startswith((b'author ', b'committer '))]
+                    other_headers = [line for line in headers if not line.startswith((b'author ', b'committer '))]
+                    inspect(b'\n'.join(identities), 'author and committer', rev, identity=True)
+                    inspect(b'\n'.join(other_headers), 'commit headers', rev)
+                    inspect(msg, 'commit message', rev)
+                except (Refused, ValueError, UnicodeError):
+                    inspect(None, 'raw commit', rev)
+                paths = git(repo, 'diff-tree', '--root', '-m', '--no-commit-id', '--no-renames', '--name-only', '-r', '-z', rev).split(b'\0')
+                for raw_path in sorted(set(paths) - {b''}):
+                    path = raw_path.decode('utf-8', errors='surrogateescape')
+                    hit = inspect(raw_path, 'path', rev, path)
+                    label = 'path withheld, position ' + str(len(records)) if hit else path
+                    records[-1]['path'] = label
+                    if path == 'scan.sh' or 'gitleaks' in path.lower() or PurePosixPath(path).name == '.gitattributes':
+                        problems.append('item ' + str(len(records)) + ': protected scanner path changed')
+                    for parent in parents:
+                        previous = git(repo, 'ls-tree', '-z', parent, '--', path)
+                        if not previous:
+                            continue
+                        old_mode, old_kind, old_oid = previous.split(b'\t', 1)[0].split()
+                        try:
+                            if old_kind != b'blob':
+                                raise Refused('submodule')
+                            old_data = object_bytes(repo, 'blob', old_oid.decode())
+                        except (Refused, ValueError):
+                            old_data = None
+                        inspect(old_data, 'previous blob', rev, label, old_mode.decode(), False)
+                        records[-1]['blob'] = old_oid.decode()
+                    row = git(repo, 'ls-tree', '-z', rev, '--', path)
+                    if not row:
+                        inspect(b'', 'deleted blob', rev, label, 'deleted', False)
+                        continue
+                    mode, kind, oid = row.split(b'\t', 1)[0].split()
+                    try:
+                        if kind != b'blob':
+                            raise Refused('submodule')
+                        data = object_bytes(repo, 'blob', oid.decode())
+                    except (Refused, ValueError):
+                        data = None
+                    inspect(data, 'blob', rev, label, mode.decode(), True)
+                    records[-1]['blob'] = oid.decode()
+            for raw, kind in ((args.branch.encode(), 'branch'), (args.pr_title.encode(), 'pull request title'),
+                              (pr_raw, 'pull request text')):
+                inspect(raw, kind)
+            try:
+                raw = blob(repo, commit, args.manifest)
+            except Refused:
+                raw = None
+            inspect(raw, 'manifest including drop reasons', commit, args.manifest)
+            raw = raw if raw is not None else b''
+            try:
+                manifest, issues = manifest_check(repo, base, commit, args.manifest, raw)
+                problems.extend('manifest: ' + issue for issue in issues)
+            except (Refused, ValueError, TypeError, KeyError):
+                incomplete = True
+                problems.append('manifest: could not check manifest')
+            files = changes(repo, base, commit)
+            try:
+                scan_raw = blob(repo, base, 'scan.sh')
+            except Refused:
+                scan_raw = b'exit 2\n'
+                inspect(None, 'base scanner')
+            git(repo, 'checkout', '--detach', commit)
+            scanner = scratch / 'base-scan.sh'
+            scanner.write_bytes(scan_raw)
+            env = clean_env()
+            env.update(SCAN_COMMITS=main + '..' + commit, TMPDIR=str(scratch))
+            scanned = run(['bash', str(scanner)], cwd=repo, env=env)
+            if scanned.returncode:
+                problems.append('scanner: base scan.sh did not pass')
+                if not re.search(rb':[0-9]+: (?:home path|email|secret)(?:\n|$)', scanned.stdout):
+                    incomplete = True
+            version = run(['gitleaks', 'version'])
+            if version.returncode or version.stdout.strip() != b'8.30.1':
+                incomplete = True
+                problems.append('scanner: pinned gitleaks unavailable')
+            else:
+                leak_report = scratch / 'leaks.json'
+                leaks = run(['gitleaks', 'dir', '--no-banner', '--redact', '--ignore-gitleaks-allow',
+                             '--report-format', 'json', '--report-path', str(leak_report),
+                             '--exit-code', '1', str(decoded_dir)], cwd=scratch)
+                if leaks.returncode:
+                    if leaks.returncode == 1:
+                        try:
+                            hits = read_json(leak_report.read_bytes())
+                            item_ids = {int(Path(hit['File']).name.split('-')[0]) for hit in hits}
+                            if not item_ids or any(n < 1 or n > len(records) for n in item_ids):
+                                raise ValueError()
+                            problems.extend('item ' + str(n) + ': decoded forms secret' for n in sorted(item_ids))
+                            for n in sorted(item_ids):
+                                record = records[n - 1]
+                                record['decoded_text'] = 'omitted: search hit'
+                                record.setdefault('hits', []).append('decoded forms secret')
+                                if record['kind'] == 'path':
+                                    old_path = record['path']
+                                    record['path_sha256'] = sha(old_path.encode())
+                                    label = 'path withheld, position ' + str(n)
+                                    for other in records:
+                                        if other['path'] == old_path:
+                                            other['path'] = label
+                        except (OSError, ValueError, TypeError, KeyError):
+                            incomplete = True
+                            problems.append('scanner: decoded forms could not check')
+                    else:
+                        incomplete = True
+                        problems.append('scanner: decoded forms could not check')
+            try:
+                commit_digest = sha(object_bytes(repo, 'commit', commit))
+            except Refused:
+                commit_digest = None
+            approval = dict(commit=commit, base=base, manifest_path=args.manifest,
+                            public_url=args.public_url, public_main=main, branch=args.branch,
+                            allow_signature=args.allow_signature, raw_commit_sha256=commit_digest,
+                            message_sha256=sha(message), pr_title_sha256=sha(args.pr_title.encode()),
+                            pr_text_sha256=sha(pr_raw) if pr_raw is not None else None, manifest_sha256=sha(raw),
+                            files_sha256=sha(dumps(files)), helpers=helper_digests(), salt=salt,
+                            private_list_sha256=sha(bytes.fromhex(salt) + Path(args.deny_list).read_bytes()))
+        try:
+            dispositions = Path(args.dispositions).read_bytes() if args.dispositions else b''
+            answers = read_json(dispositions) if dispositions else {}
+        except (OSError, ValueError, Refused):
+            inspect(None, 'dispositions')
+            dispositions, answers = b'', {}
+        for record in records:
+            for doubtful in record.get('doubtful', []):
+                answer = answers.get(doubtful['answer_key']) if isinstance(answers, dict) else None
+                if not isinstance(answer, str) or not answer.strip():
+                    problems.append('item ' + str(record['item']) + ': doubtful form needs disposition')
                 else:
-                    records[-1]['decoded_text'] = [data.decode('utf-8', errors='replace') for data in decoded]
-            except (Refused, UnicodeDecodeError):
-                records.append(dict(item=ordinal, kind=kind, refused=True, decoded_text='omitted: could not check'))
-                problems.append('item ' + str(ordinal) + ': decoding refused')
-        approval = snapshot(args, args.base, args.manifest)
-        base, commit = approval['base'], approval['commit']
-        commits = git(args.repo, 'rev-list', base + '..' + commit).decode().splitlines()
-        parents = git(args.repo, 'show', '-s', '--format=%P', commit).decode().split()
-        if len(commits) != 1 or parents != [base]:
-            problems.append('requires one commit with only the base as parent')
-        for rev in commits:
-            inspect(git(args.repo, 'show', '-s', '--format=%B', rev), 'commit message')
-            inspect(git(args.repo, 'show', '-s', '--format=%an <%ae>%n%cn <%ce>', rev), 'author and committer')
-            changed_paths = git(args.repo, 'diff-tree', '--root', '-m', '--no-commit-id', '--no-renames', '--name-only', '-r', '-z', rev).split(b'\0')
-            all_paths = git(args.repo, 'ls-tree', '-rz', '--name-only', rev).split(b'\0')
-            for path in sorted(set(all_paths + changed_paths) - {b''}):
-                inspect(path, 'path')
-            for path in changed_paths:
-                if not path:
-                    continue
-                obj = run(['git', '-C', str(args.repo), 'cat-file', 'blob', rev + ':' + path.decode('utf-8')])
-                if obj.returncode == 0:
-                    inspect(obj.stdout, 'blob')
-                elif git(args.repo, 'ls-tree', rev, '--', path.decode('utf-8')):
-                    raise Refused('changed object could not be read')
-        inspect(Path(args.pr_text).read_bytes(), 'pull request text')
-        raw = git(args.repo, 'show', commit + ':' + args.manifest)
-        inspect(raw, 'manifest including drop reasons')
-        manifest, manifest_problems = manifest_check(args.repo, base, commit, args.manifest, raw)
-        problems.extend(manifest_problems)
-        # Use the committed scan.sh in an isolated clone, never the worktree.
-        clone = scratch / 'clone'
-        cloned = run(['git', 'clone', '--no-checkout', '--no-hardlinks', '--', str(Path(args.repo).resolve()), str(clone)])
-        if cloned.returncode:
-            raise Refused('scan clone failed')
-        git(clone, 'checkout', '--detach', commit)
-        scan_raw = git(clone, 'show', commit + ':scan.sh')
-        if not scan_raw:
-            raise Refused('scan script missing')
-        env = dict(os.environ, SCAN_COMMITS=base + '..' + commit, TMPDIR=str(scratch))
-        scanned = run(['bash', 'scan.sh'], cwd=clone, env=env)
-        # Never persist scanner output: it may name a private path.
-        scan_refused = False
-        if scanned.returncode:
-            problems.append('scan.sh did not pass')
-            scan_refused = not bool(re.search(rb':[0-9]+: (?:home path|email|secret)(?:\n|$)', scanned.stdout))
-    # Diagnostics may themselves contain rule ids supplied by the manifest.
-    safe_problems = []
-    for problem in problems:
-        if any(SCAN.fold(e) in SCAN.fold(problem) for e in entries):
-            safe_problems.append('finding details omitted')
-        else:
-            safe_problems.append(problem)
-    manifest_hit = any(record.get('hits') or record.get('refused') for record in records if record['kind'] == 'manifest including drop reasons')
-    dropped = ('omitted: manifest search hit' if manifest_hit else
-               [item for item in manifest['items'] if item['status'] == 'dropped'])
-    (report / 'report.json').write_bytes(dumps(dict(items=records, findings=safe_problems, dropped_items=dropped,
-        counts=dict(items=len(records), decoded_forms=sum(r.get('forms', 0) for r in records),
-                    decoded_bytes=sum(r.get('bytes', 0) for r in records)))))
-    if problems:
-        print('findings: ' + str(len(problems)))
-        # An incomplete decode is a refusal even when other searches found hits.
-        return 2 if scan_refused or any(r.get('refused') for r in records) else 1
-    encoded = dumps(approval)
-    (report / 'approval.json').write_bytes(encoded)
-    print(sha(encoded))
-    return 0
+                    doubtful['answered'] = True
+        approval['dispositions_sha256'] = sha(dispositions)
+    # Filter all finding text before persistence, including manifest rule ids.
+    safe = [p.split(':', 1)[0] + ': finding details omitted' if any(SCAN.fold(e) in SCAN.fold(p) for e in entries) else p for p in problems]
+    return approval, dict(items=records, findings=safe, counts=dict(findings=len(problems), doubtful=doubtful_count)), files, (2 if incomplete else 1 if problems else 0)
+
+
+def check(args):
+    outside(args.deny_list)
+    report = Path(args.report)
+    outside(report)
+    report.mkdir(mode=0o700)
+    os.chmod(report, 0o700)
+    approval, result, files, status = evaluate(args, report, os.urandom(32).hex())
+    (report / 'report.json').write_bytes(dumps(result))
+    # Paths with hits must also be withheld from the separate file list.
+    safe_files = []
+    for position, row in enumerate(files, 1):
+        path, mode, digest = row
+        _, _, hits = inspect_content(path.encode(), SCAN.load_entries(args.deny_list))
+        hidden = hits or any(r.get('path_sha256') == sha(path.encode()) for r in result['items'])
+        safe_files.append(['path withheld, position ' + str(position) if hidden else path, mode, digest])
+    (report / 'files.json').write_bytes(dumps(safe_files))
+    print('findings: ' + str(result['counts']['findings']))
+    print('doubtful items: ' + str(result['counts']['doubtful']))
+    if not status:
+        encoded = dumps(approval)
+        (report / 'approval.json').write_bytes(encoded)
+        print(sha(encoded))
+    return status
 
 
 def before_push(args):
     raw = Path(args.approval).read_bytes()
     if sha(raw) != args.digest:
         raise Refused('approval digest mismatch')
-    approval = read_json(raw)
-    if snapshot(args, approval['base'], approval['manifest_path']) != approval:
-        raise Refused('approved commit or content changed')
-    print(approval['commit'] + ': only this commit may be pushed')
+    approved = read_json(raw)
+    report = Path(args.approval).parent
+    if any(report.glob('work-*')):
+        raise Refused('leftover work folder')
+    args.base, args.manifest = approved['base'], approved['manifest_path']
+    actual, result, _, status = evaluate(args, report, approved['salt'])
+    if status or actual != approved:
+        raise Refused('approved inputs changed')
+    print('git -c push.followTags=false -C ' + shlex.quote(str(Path(args.repo).resolve())) +
+          ' push --no-follow-tags -- ' + shlex.quote(args.public_url) + ' ' +
+          shlex.quote(approved['commit'] + ':refs/heads/' + args.branch))
     return 0
 
 
 def main():
+    def interrupted(signum, frame):
+        raise Refused('interrupted')
+    signal.signal(signal.SIGINT, interrupted)
+    signal.signal(signal.SIGTERM, interrupted)
     parser = Parser(description=__doc__)
     sub = parser.add_subparsers(dest='mode', required=True)
     checking = sub.add_parser('check')
     pushing = sub.add_parser('before-push')
     for command in (checking, pushing):
-        for name in ('repo', 'commit', 'pr-text'):
+        for name in ('repo', 'commit', 'public-url', 'branch', 'pr-title', 'pr-text', 'deny-list'):
             command.add_argument('--' + name, required=True)
-    for name in ('base', 'manifest', 'deny-list', 'report'):
+        command.add_argument('--allow-signature', action='store_true')
+        command.add_argument('--dispositions')
+    for name in ('base', 'manifest', 'report'):
         checking.add_argument('--' + name, required=True)
     for name in ('approval', 'digest'):
         pushing.add_argument('--' + name, required=True)
     try:
         args = parser.parse_args()
+        if run(['git', 'check-ref-format', '--branch', args.branch]).returncode:
+            raise Refused('branch')
+        outside(args.deny_list)
         return check(args) if args.mode == 'check' else before_push(args)
     except Exception as error:
-        # No exception text: it can include a path, list entry or hostile content.
         print('refused: ' + type(error).__name__, file=sys.stderr)
         return 2
 

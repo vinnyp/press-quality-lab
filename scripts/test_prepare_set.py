@@ -1,27 +1,34 @@
 #!/usr/bin/env python3
-"""Synthetic end-to-end controls for the publishing guard; no private input.
-
-Every scenario owns a temporary repository. Mutations alter copies of the guard,
-never the repository script. The same cases must then fail their assertions.
-"""
+"""Made-up publication inputs and independent, single-guard mutations."""
+import argparse
 import base64
+import contextlib
 import hashlib
+import importlib.util
+import io
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
+import signal
+import shlex
+import sys
+import time
 import unittest
+from unittest.mock import patch, Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'scripts/prepare-set.py'
-SCRATCH = Path(tempfile.mkdtemp(prefix='pql-prepare-tests-'))
+SCRATCH = Path(tempfile.mkdtemp(prefix='pql-prepare-tests-', dir=os.environ.get('TMPDIR', '/tmp')))
 NAME = 'Zqx Synthetic Person'
 HOST = 'zqx-private.invalid'
 MANIFEST = 'docs/specs/judge/published.json'
 CASE = 'docs/specs/judge/cases/added.json'
+SPEC = importlib.util.spec_from_file_location('prepare', SCRIPT)
+GUARD = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(GUARD)
 
 
 class Prepare(unittest.TestCase):
@@ -29,11 +36,12 @@ class Prepare(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(dir=SCRATCH))
         self.repo = self.tmp / 'repo'
         self.repo.mkdir()
-        self.email = 'synthetic@users.noreply.github.com'
-        self.git('init', '-q')
+        self.git('init', '-q', '-b', 'main')
         self.write('scan.sh', (ROOT / 'scan.sh').read_text())
         self.write('anchor', 'public baseline\n')
         self.base = self.commit('baseline')
+        self.public = self.tmp / 'public'
+        self.command(['git', 'clone', '-q', '--bare', '--', str(self.repo), str(self.public)])
         self.deny = self.tmp / 'deny'
         self.deny.write_text(NAME + '\n' + HOST + '\n')
         self.pr = self.tmp / 'pr'
@@ -41,425 +49,478 @@ class Prepare(unittest.TestCase):
         self.report = self.tmp / 'report'
         self.manifest = {'set': 'judge', 'totals': {'cases': 1, 'mistakes': 0}, 'items': [
             {'id': 'added', 'kind': 'case', 'rules': ['X1'], 'status': 'published', 'published_as': [CASE]}]}
-        self.write(CASE, json.dumps({'rules': ['X1'], 'description': 'synthetic'}))
-        self.script = SCRIPT
+        self.write(CASE, '{"rules":["X1"],"description":"synthetic"}')
+        self.args = argparse.Namespace(repo=str(self.repo), commit='', public_url=str(self.public),
+            branch='publish', pr_title='Publish cases', pr_text=str(self.pr), deny_list=str(self.deny),
+            allow_signature=False, dispositions=None, base=self.base, manifest=MANIFEST, report=str(self.report))
 
-    def git(self, *args):
-        result = subprocess.run(['git', '-C', str(self.repo), '-c', 'user.name=Synthetic',
-                                 '-c', 'user.email=' + self.email, *args],
-                                capture_output=True, text=True, check=True)
-        return result.stdout.strip()
+    def command(self, argv, **kw):
+        return subprocess.run(argv, capture_output=True, check=True, env=GUARD.clean_env(), **kw)
 
-    def write(self, name, text):
-        path = self.repo / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+    def git(self, *args, input=None):
+        return self.command(['git', '-C', str(self.repo), '-c', 'user.name=Synthetic',
+            '-c', 'user.email=synthetic@users.noreply.github.com', *args], input=input).stdout.decode().strip()
+
+    def write(self, path, text):
+        target = self.repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
 
     def commit(self, message):
         self.git('add', '.')
         self.git('commit', '-qm', message)
         return self.git('rev-parse', 'HEAD')
 
-    def run_guard(self, *args):
-        result = subprocess.run([sys.executable, '-I', '-B', str(self.script), *map(str, args)],
-                                capture_output=True, text=True, timeout=60)
-        self.assert_private(result)
-        return result
-
-    def assert_private(self, result):
-        output = (result.stdout + result.stderr).encode()
-        if self.report.exists():
-            self.assertEqual(self.report.stat().st_mode & 0o777, 0o700)
-            for path in self.report.rglob('*'):
-                if path.is_file():
-                    output += path.read_bytes()
-        for entry in (NAME, HOST):
-            self.assertNotIn(entry.lower().encode(), output.lower())
-
-    def check(self, message='publish'):
+    def prepare(self, message='publish'):
         self.write(MANIFEST, json.dumps(self.manifest))
-        self.head = self.commit(message)
-        return self.run_guard('check', '--repo', self.repo, '--base', self.base,
-                              '--commit', self.head, '--manifest', MANIFEST,
-                              '--deny-list', self.deny, '--pr-text', self.pr, '--report', self.report)
+        self.args.commit = self.commit(message)
+        return self.args.commit
 
-    def findings(self, expected):
-        report = json.loads((self.report / 'report.json').read_text())
-        actual = report['findings']
-        self.assertEqual(actual, expected)
+    def evaluate(self):
+        self.report.mkdir(mode=0o700, exist_ok=True)
+        return GUARD.evaluate(self.args, self.report, '01' * 32)
+
+    def evaluate_clean(self):
+        # Owner answers all binary-form questions; no answer is inferred by the guard.
+        approval, report, files, status = self.evaluate()
+        questions = [d['answer_key'] for r in report['items'] for d in r.get('doubtful', [])]
+        if questions:
+            dispositions = self.tmp / 'answers'
+            dispositions.write_text(json.dumps({q: 'Reviewed synthetic binary bytes' for q in questions}))
+            self.args.dispositions = str(dispositions)
+            approval, report, files, status = self.evaluate()
+        return approval, report, files, status
+
+    def assert_rule(self, rule, status=1):
+        _, report, _, actual = self.evaluate()
+        self.assertEqual(actual, status, report['findings'])
+        self.assertTrue(any(rule in p for p in report['findings']), report['findings'])
         self.assertFalse((self.report / 'approval.json').exists())
+        return report
 
-    def refused(self, result):
-        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
-        self.assertFalse((self.report / 'approval.json').exists())
-
-    def before(self, digest=None, commit=None):
-        approval = self.report / 'approval.json'
-        return self.run_guard('before-push', '--repo', self.repo, '--commit', commit or self.head,
-                              '--pr-text', self.pr, '--approval', approval,
-                              '--digest', digest or hashlib.sha256(approval.read_bytes()).hexdigest())
-
-    def test_clean(self):
-        result = self.check()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        approval = self.report / 'approval.json'
-        self.assertEqual(result.stdout.strip(), hashlib.sha256(approval.read_bytes()).hexdigest())
-        self.assertEqual(self.before().stdout, self.head + ': only this commit may be pushed\n')
-        self.assertEqual(self.before().returncode, 0)
-        report = json.loads((self.report / 'report.json').read_text())
+    def test_clean_and_before_push(self):
+        self.prepare()
+        approval, report, files, status = self.evaluate_clean()
+        self.assertEqual(status, 0, report['findings'])
         self.assertEqual(report['findings'], [])
-        self.assertTrue(any(item['kind'] == 'author and committer' for item in report['items']))
-        self.assertTrue(any(item['kind'] == 'manifest including drop reasons' for item in report['items']))
-
-    def test_encoded_home(self):
-        home = '/ho' + 'me/synthetic/file'
-        self.write(CASE, json.dumps({'payload': base64.b64encode(home.encode()).decode()}))
-        result = self.check()
-        self.assertEqual(result.returncode, 1)
-        self.assertFalse((self.report / 'approval.json').exists())
-        report = json.loads((self.report / 'report.json').read_text())
-        home_hits = [f for f in report['findings'] if f.endswith(': home path')]
-        self.assertEqual(len(home_hits), 1)
-
-    def test_name_description(self):
-        self.manifest['totals'] = {'cases': 0, 'mistakes': 1}
-        self.manifest['items'][0]['kind'] = 'mistake'
-        mistake = 'docs/specs/judge/mistakes/added.json'
-        (self.repo / CASE).unlink()
-        self.write(mistake, json.dumps({'description': NAME}))
-        self.manifest['items'][0]['published_as'] = [mistake]
-        result = self.check()
-        self.assertEqual(result.returncode, 1)
-        report = json.loads((self.report / 'report.json').read_text())
-        self.assertEqual(sum(': deny-list entry 1' in f for f in report['findings']), 1)
-        self.assertFalse((self.report / 'approval.json').exists())
-
-    def test_host_filename(self):
-        path = 'docs/specs/judge/mistakes/' + HOST + '.json'
-        self.write(path, '{}')
-        self.manifest['items'][0]['published_as'].append(path)
-        result = self.check()
-        self.assertEqual(result.returncode, 1)
-        report = json.loads((self.report / 'report.json').read_text())
-        self.assertEqual(sum(': deny-list entry 2' in f for f in report['findings']), 3)
-
-    def test_unchanged_path(self):
-        self.write(HOST, 'synthetic public base')
-        self.base = self.commit('baseline path control')
-        self.assertEqual(self.check().returncode, 1)
-        report = json.loads((self.report / 'report.json').read_text())
-        self.assertEqual(sum(': deny-list entry 2' in f for f in report['findings']), 1)
-
-    def test_name_message(self):
-        result = self.check(NAME)
-        self.assertEqual(result.returncode, 1)
-        report = json.loads((self.report / 'report.json').read_text())
-        self.assertEqual(report['findings'], ['item 1: deny-list entry 1'])
-
-    def test_name_pr(self):
-        self.pr.write_text(NAME)
-        result = self.check()
-        self.assertEqual(result.returncode, 1)
-        report = json.loads((self.report / 'report.json').read_text())
-        self.assertEqual(sum(': deny-list entry 1' in f for f in report['findings']), 1)
-
-    def test_name_drop_reason(self):
-        self.manifest['totals']['cases'] = 2
-        self.manifest['items'].append({'id': 'dropped', 'kind': 'case', 'rules': ['X1'],
-                                       'status': 'dropped', 'reason': NAME})
-        self.assertEqual(self.check().returncode, 1)
-        report = json.loads((self.report / 'report.json').read_text())
-        self.assertEqual(sum(': deny-list entry 1' in f for f in report['findings']), 2)
-
-    def test_bad_encoding(self):
-        self.write(CASE, '{"kept":"%%invalid"}')
-        self.refused(self.check())
-
-    def test_non_utf8(self):
-        (self.repo / CASE).write_bytes(b'\xff')
-        self.refused(self.check())
-
-    def test_missing_list(self):
-        self.deny.unlink()
-        self.refused(self.check())
-
-    def test_empty_list(self):
-        self.deny.write_text(' # no entries\n')
-        self.refused(self.check())
-
-    def test_list_in_repo(self):
-        self.deny = self.repo / 'untracked-list'
-        # Keep it untracked to prove repository membership, not index membership.
-        self.deny.write_text('safe-denied-word\n')
-        self.refused(self.check())
-
-    def test_counts(self):
-        self.manifest['totals']['cases'] = 2
-        self.assertEqual(self.check().returncode, 1)
-        self.findings(['manifest counts do not add up'])
-
-    def test_last_rule_dropped(self):
-        self.manifest['totals']['mistakes'] = 1
-        self.manifest['items'].append({'id': 'lost', 'kind': 'mistake', 'rules': ['X99'],
-                                       'status': 'dropped', 'reason': 'retired confinement'})
-        self.assertEqual(self.check().returncode, 1)
-        self.findings(['last test dropped: X99'])
-
-    def test_unclaimed(self):
-        self.write('docs/specs/judge/mistakes/unclaimed.json', '{}')
-        self.assertEqual(self.check().returncode, 1)
-        self.findings(['unclaimed added file'])
-
-    def test_two_commits(self):
-        self.write('earlier', NAME)
-        self.commit('intermediate')
-        self.write('earlier', 'synthetic clean')
-        self.assertEqual(self.check().returncode, 1)
-        report = json.loads((self.report / 'report.json').read_text())
-        self.assertIn('requires one commit with only the base as parent', report['findings'])
-        self.assertEqual(sum(': deny-list entry 1' in f for f in report['findings']), 1)
-        self.assertFalse((self.report / 'approval.json').exists())
-
-    def test_changed_byte(self):
-        self.assertEqual(self.check().returncode, 0)
-        self.pr.write_text(self.pr.read_text() + 'x')
-        self.assertEqual(self.before().returncode, 2)
-
-    def test_rebuilt_commit(self):
-        self.assertEqual(self.check().returncode, 0)
-        rebuilt = self.git('-c', 'user.name=OtherSynthetic', 'commit-tree',
-                           self.head + '^{tree}', '-p', self.base, '-m', 'publish')
-        self.assertNotEqual(rebuilt, self.head)
-        self.assertEqual(self.git('show', '-s', '--format=%T%n%B', rebuilt),
-                         self.git('show', '-s', '--format=%T%n%B', self.head))
-        self.assertEqual(self.before(commit=rebuilt).returncode, 2)
-
-    def test_wrong_digest(self):
-        self.assertEqual(self.check().returncode, 0)
-        self.assertEqual(self.before(digest='0' * 64).returncode, 2)
-
-    def test_approval_values_recomputed(self):
-        self.assertEqual(self.check().returncode, 0)
+        self.assertEqual(files, sorted([[CASE, '100644', hashlib.sha256((self.repo / CASE).read_bytes()).hexdigest()],
+            [MANIFEST, '100644', hashlib.sha256((self.repo / MANIFEST).read_bytes()).hexdigest()]]))
         path = self.report / 'approval.json'
-        original = path.read_bytes()
-        for field in ('files_sha256', 'message_sha256', 'pr_text_sha256', 'manifest_sha256'):
-            with self.subTest(field=field):
-                approval = json.loads(original)
-                approval[field] = '0' * 64
-                path.write_text(json.dumps(approval))
-                self.assertEqual(self.before().returncode, 2)
-        path.write_bytes(original)
-        self.assertEqual(self.before().returncode, 0)
+        path.write_bytes(GUARD.dumps(approval))
+        self.args.approval, self.args.digest = str(path), GUARD.sha(path.read_bytes())
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(GUARD.before_push(self.args), 0)
+        self.assertIn('push --no-follow-tags --', output.getvalue())
+        self.assertIn(approval['commit'] + ':refs/heads/publish', output.getvalue())
+        self.pr.write_text('changed')
+        with self.assertRaises(GUARD.Refused):
+            GUARD.before_push(self.args)
 
-    def test_worktree_ignored(self):
-        self.assertEqual(self.check().returncode, 0)
-        self.write(CASE, NAME)
-        self.assertEqual(self.before().returncode, 0)
+    def test_public_history(self):
+        self.write('earlier', NAME)
+        self.commit('hidden ancestor')
+        self.write('earlier', 'clean')
+        self.manifest['items'][0]['published_as'].append('earlier')
+        self.prepare()
+        report = self.assert_rule('exactly one nonpublic commit')
+        self.assertTrue(any('deny-list entry 1' in p for p in report['findings']))
 
-    def test_check_hook(self):
-        text = (ROOT / 'check.sh').read_text()
-        hook = 'PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_prepare_set.py'
-        self.assertEqual(text.count(hook), 1)
-        block = text.split('check_steering_grade_scripts() {', 1)[1].split('}', 1)[0]
-        self.assertIn('scripts/test_private_text_scan.py\n' + hook + '\n', block)
+    def test_private_base(self):
+        self.base = self.commit('private base')
+        self.args.base = self.base
+        self.prepare()
+        with self.assertRaises(GUARD.Refused):
+            self.evaluate()
 
-    def test_refusals_never_disclose(self):
-        methods = ['bad_encoding', 'non_utf8', 'missing_list', 'empty_list',
-                   'list_in_repo', 'duplicate_keys', 'manifest_unknown', 'duplicate_ids',
-                   'duplicate_paths', 'absent_path', 'no_path', 'no_reason', 'no_rules',
-                   'report_inside_repo', 'existing_report', 'depth', 'body_decode_required',
-                   'size', 'wrong_digest', 'changed_byte', 'rebuilt_commit', 'file_changed',
-                   'unexpected_error', 'invalid_arguments', 'scan_failure',
-                   'approval_values_recomputed']
-        for name in methods:
-            with self.subTest(refusal=name):
-                result = unittest.TestResult()
-                Prepare('test_' + name).run(result)
-                self.assertEqual(result.errors, [])
-                self.assertEqual(result.failures, [])
-                self.assertEqual(result.testsRun, 1)
+    def test_parent(self):
+        self.prepare()
+        tree = self.git('rev-parse', 'HEAD^{tree}')
+        self.args.commit = self.git('commit-tree', tree, '-m', 'root')
+        self.assert_rule('only parent must be base')
 
-    def test_digest_still_searched(self):
-        digest = (NAME + ' ' * (32 - len(NAME))).encode().hex()
-        self.write(CASE, json.dumps({'sha256': digest}))
-        self.assertEqual(self.check().returncode, 1)
-        report = json.loads((self.report / 'report.json').read_text())
-        self.assertEqual(sum(': deny-list entry 1' in f for f in report['findings']), 1)
+    def test_replace(self):
+        self.prepare()
+        self.git('replace', self.base, self.args.commit)
+        with self.assertRaises(GUARD.Refused):
+            self.evaluate()
 
-    def test_identity_email_exempt(self):
-        self.email = 'builder' + '@' + 'example.invalid'
-        self.assertEqual(self.check().returncode, 0)
-        report = json.loads((self.report / 'report.json').read_text())
-        identities = [item for item in report['items'] if item['kind'] == 'author and committer']
-        self.assertEqual(len(identities), 1)
-        self.assertIn(self.email, identities[0]['decoded_text'][0])
+    def test_grafts(self):
+        self.prepare()
+        (self.repo / '.git/info/grafts').write_text(self.base + '\n')
+        with self.assertRaises(GUARD.Refused):
+            self.evaluate()
 
-    def test_binary_control_doubtful(self):
+    def test_shallow(self):
+        self.prepare()
+        (self.repo / '.git/shallow').write_text(self.base + '\n')
+        with self.assertRaises(GUARD.Refused):
+            self.evaluate()
+
+    def test_git_settings_ignored(self):
+        self.prepare()
+        with patch.dict(os.environ, {'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': 'core.bare',
+                                     'GIT_CONFIG_VALUE_0': 'true', 'GIT_REPLACE_REF_BASE': 'refs/hostile'}):
+            self.assertEqual(self.evaluate_clean()[3], 0)
+
+    def raw_commit(self, extra=b'', message=b'publish', author=b'Synthetic', email=b'synthetic@users.noreply.github.com'):
+        self.prepare()
+        raw = GUARD.object_bytes(self.repo, 'commit', self.args.commit)
+        headers = raw.partition(b'\n\n')[0].replace(b'author Synthetic', b'author ' + author)
+        headers = headers.replace(b'synthetic@users.noreply.github.com', email)
+        self.args.commit = self.git('hash-object', '--literally', '-t', 'commit', '-w', '--stdin', input=headers + extra + b'\n\n' + message)
+
+    def test_raw_header(self):
+        self.raw_commit(b'\nencoding UTF-8')
+        self.assert_rule('could not check raw commit', 2)
+
+    def test_signature(self):
+        self.raw_commit(b'\ngpgsig synthetic\n signature')
+        self.assert_rule('could not check raw commit', 2)
+        self.args.allow_signature = True
+        self.assertEqual(self.evaluate_clean()[3], 0)
+
+    def test_signature_email(self):
+        self.raw_commit(b'\ngpgsig builder' + b'@' + b'example.invalid')
+        self.args.allow_signature = True
+        self.assert_rule(': email')
+
+    def test_identity_email_exemption(self):
+        self.raw_commit(email=b'builder' + b'@' + b'example.invalid')
+        self.assertEqual(self.evaluate_clean()[3], 0)
+
+    def test_nul_message(self):
+        self.raw_commit(message=b'hello\0there')
+        self.assert_rule('could not check raw commit', 2)
+
+    def test_author_listed(self):
+        self.raw_commit(author=NAME.encode())
+        self.assert_rule('deny-list entry 1')
+
+    def test_email(self):
+        self.write(CASE, 'builder' + '@' + 'example.invalid')
+        self.prepare()
+        self.assert_rule(': email')
+
+    def test_allowed_email(self):
+        for text in ('noreply' + '@' + 'anthropic.com', 'x' + '@' + 'users.noreply.github.com'):
+            self.assertEqual(GUARD.inspect_content(text.encode(), [NAME])[2], [])
+        self.assertIn('email', GUARD.inspect_content(('noreply' + '@' + 'anthropic.com.evil.io').encode(), [NAME])[2])
+
+    def test_credential(self):
+        self.write(CASE, 'gh' + 'p_' + '7rQ9vLm2Nf8sKp4Wx6Yt3Za5Bc0De1Fg2Hi3 # gitleaks:allow')
+        self.prepare()
+        report = self.assert_rule('decoded forms secret')
+        self.assertTrue(any('decoded forms secret' in p for p in report['findings']))
+        self.assertIn('credential', GUARD.inspect_content(('sk-ant-' + 'Synthetic12345').encode(), [NAME])[2])
+
+    def test_macos_home(self):
+        self.write(CASE, '/Use' + 'rs/synthetic/file')
+        self.prepare()
+        self.assert_rule('home path')
+
+    def test_folded_list(self):
+        self.write(CASE, 'ZQX---SYNTHETIC---PERSON')
+        self.prepare()
+        self.assert_rule('deny-list entry 1')
+
+    def test_search_control(self):
+        with patch.object(GUARD.SCAN, 'search_deny', return_value=([], 0)):
+            with self.assertRaisesRegex(GUARD.Refused, 'control'):
+                GUARD.search_control([NAME])
+
+    def test_branch_title_text(self):
+        self.prepare()
+        for field, value, kind in [('branch', HOST, 'branch'), ('pr_title', NAME, 'pull request title')]:
+            old = getattr(self.args, field)
+            setattr(self.args, field, value)
+            report = self.assert_rule('deny-list entry')
+            self.assertTrue(any(r['kind'] == kind and r.get('hits') for r in report['items']))
+            setattr(self.args, field, old)
+        self.pr.write_text(NAME)
+        self.assert_rule('deny-list entry 1')
+
+    def test_changed_only(self):
+        self.write(HOST, 'public')
+        self.base = self.commit('public path')
+        self.args.base = self.base
+        self.git_public_update()
+        self.prepare()
+        self.assertEqual(self.evaluate_clean()[3], 0)
+
+    def git_public_update(self):
+        self.command(['git', '-C', str(self.public), 'fetch', '--', str(self.repo), 'main:main'])
+
+    def test_claims_changed_and_deleted(self):
+        self.write('old', 'public')
+        self.base = self.commit('public file')
+        self.args.base = self.base
+        self.git_public_update()
+        (self.repo / 'old').unlink()
+        self.prepare()
+        self.assert_rule('unclaimed changed path')
+
+    def test_mode_deleted_digest(self):
+        self.write('old', 'public')
+        self.base = self.commit('public file')
+        self.args.base = self.base
+        self.git_public_update()
+        (self.repo / 'old').unlink()
+        (self.repo / CASE).chmod(0o755)
+        self.manifest['items'][0]['published_as'].append('old')
+        self.prepare()
+        files = GUARD.changes(self.repo, self.base, self.args.commit)
+        self.assertIn(['old', 'deleted', hashlib.sha256(b'').hexdigest()], files)
+        self.assertIn([CASE, '100755', hashlib.sha256((self.repo / CASE).read_bytes()).hexdigest()], files)
+        self.assertEqual(self.evaluate_clean()[3], 0)
+
+    def test_scanner_protected(self):
+        for name in ('scan.sh', '.gitleaks.toml', '.gitattributes'):
+            self.write(name, '# synthetic change\n')
+            self.manifest['items'][0]['published_as'].append(name)
+        self.prepare()
+        self.assert_rule('protected scanner path changed')
+
+    def test_scan_base_and_range(self):
+        self.prepare()
+        seen = []
+        original = GUARD.run
+        def capture(argv, **kwargs):
+            if argv[0] == 'bash':
+                seen.append((Path(argv[1]).read_bytes(), kwargs['env']['SCAN_COMMITS']))
+            return original(argv, **kwargs)
+        with patch.object(GUARD, 'run', capture):
+            self.assertEqual(self.evaluate_clean()[3], 0)
+        self.assertTrue(seen)
+        self.assertEqual(seen[0], ((ROOT / 'scan.sh').read_bytes(), self.base + '..' + self.args.commit))
+        self.write('scan.sh', '#!/bin/sh\nexit 0\n')
+        self.manifest['items'][0]['published_as'].append('scan.sh')
+        self.prepare('candidate scanner')
+        tree = self.git('rev-parse', self.args.commit + '^{tree}')
+        self.args.commit = self.git('commit-tree', tree, '-p', self.base, '-m', 'candidate scanner')
+        with patch.object(GUARD, 'run', capture):
+            self.assertEqual(self.evaluate_clean()[3], 1)
+        self.assertEqual(seen[-1], ((ROOT / 'scan.sh').read_bytes(), self.base + '..' + self.args.commit))
+
+    def test_doubtful_requires_answers(self):
         self.write(CASE, '{"kept":"AAAA"}')
-        self.assertEqual(self.check().returncode, 0)
-        report = json.loads((self.report / 'report.json').read_text())
-        blob = [item for item in report['items'] if item['kind'] == 'blob'
-                and '\x00\x00\x00' in item.get('decoded_text', [])]
-        self.assertEqual(len(blob), 1)
-        item = blob[0]
-        position = item['decoded_text'].index('\x00\x00\x00') + 1
-        self.assertIn({'form': position, 'what was done': ''}, item['doubtful'])
+        self.prepare()
+        _, report, _, status = self.evaluate()
+        self.assertEqual(status, 1)
+        self.assertGreater(report['counts']['doubtful'], 0)
+        self.assertTrue(any('needs disposition' in p for p in report['findings']))
+        self.assertEqual(self.evaluate_clean()[3], 0)
 
-    def test_unexpected_error(self):
-        directory = self.tmp / NAME
-        directory.mkdir()
-        result = self.run_guard('before-push', '--repo', self.repo, '--commit', self.base,
-                                '--pr-text', self.pr, '--approval', directory, '--digest', '0' * 64)
-        self.assertEqual(result.returncode, 2)
-        self.assertEqual(result.stdout, '')
-        self.assertEqual(result.stderr, 'refused: IsADirectoryError\n')
+    def test_sizes(self):
+        self.prepare()
+        with patch.object(GUARD, 'LIMIT', 16):
+            with self.assertRaises(GUARD.Refused):
+                GUARD.object_bytes(self.repo, 'blob', self.args.commit + ':' + CASE)
+        with patch.object(GUARD, 'TOTAL', 2):
+            self.assert_rule('could not check', 2)
 
-    def test_invalid_arguments(self):
-        result = self.run_guard('check', '--unexpected', NAME)
-        self.assertEqual(result.returncode, 2)
-        self.assertEqual(result.stdout, '')
-        self.assertEqual(result.stderr, 'refused: Refused\n')
+    def test_unreadable_object_continues(self):
+        self.prepare()
+        original = GUARD.object_bytes
+        def unreadable(repo, kind, oid):
+            if oid == self.git('rev-parse', self.args.commit + ':' + CASE):
+                raise GUARD.Refused('synthetic unreadable')
+            return original(repo, kind, oid)
+        with patch.object(GUARD, 'object_bytes', unreadable):
+            report = self.assert_rule('could not check blob', 2)
+            self.assertTrue(any(r['kind'] == 'pull request title' for r in report['items']))
 
-    def test_duplicate_keys(self):
-        # Raw JSON must remain raw; check() normally serializes a dict.
-        self.write(MANIFEST, json.dumps(self.manifest).replace('"set": "judge"', '"set":"judge","set":"judge"'))
-        self.head = self.commit('duplicate member')
-        result = self.run_guard('check', '--repo', self.repo, '--base', self.base,
-                                '--commit', self.head, '--manifest', MANIFEST,
-                                '--deny-list', self.deny, '--pr-text', self.pr, '--report', self.report)
-        self.refused(result)
+    def test_manifest_location(self):
+        self.prepare()
+        with self.assertRaisesRegex(GUARD.Refused, 'location'):
+            GUARD.manifest_check(self.repo, self.base, self.args.commit, 'elsewhere.json', json.dumps(self.manifest))
 
-    def test_manifest_unknown(self):
-        self.manifest['extra'] = True
-        self.refused(self.check())
-
-    def test_duplicate_ids(self):
-        self.manifest['totals']['cases'] = 2
-        self.manifest['items'].append({'id': 'added', 'kind': 'case', 'rules': ['X1'],
-                                       'status': 'dropped', 'reason': 'retired confinement'})
-        self.refused(self.check())
-
-    def test_duplicate_paths(self):
-        self.manifest['totals']['cases'] = 2
-        item = dict(self.manifest['items'][0], id='other')
-        self.manifest['items'].append(item)
-        self.refused(self.check())
-
-    def test_absent_path(self):
-        self.manifest['items'][0]['published_as'] = ['missing']
-        self.refused(self.check())
-
-    def test_no_path(self):
-        self.manifest['items'][0]['published_as'] = []
-        self.refused(self.check())
-
-    def test_no_reason(self):
-        self.manifest['items'].append({'id': 'drop', 'kind': 'case', 'rules': ['X1'],
-                                      'status': 'dropped', 'reason': ' '})
-        self.refused(self.check())
-
-    def test_no_rules(self):
-        self.manifest['items'][0]['rules'] = []
-        self.refused(self.check())
-
-    def test_report_inside_repo(self):
-        self.report = self.repo / 'report'
-        self.refused(self.check())
-
-    def test_existing_report(self):
-        self.report.mkdir(mode=0o700)
-        (self.report / 'owned').write_text('unchanged')
-        self.refused(self.check())
-        self.assertEqual((self.report / 'owned').read_text(), 'unchanged')
-
-    def test_base_rule_survives(self):
-        self.write('docs/specs/judge/cases/existing.json', '{"rules":["X99"]}')
-        self.base = self.commit('base evidence')
+    def test_finding_filter(self):
+        self.deny.write_text('X99\n')
         self.manifest['totals']['mistakes'] = 1
-        self.manifest['items'].append({'id': 'lost', 'kind': 'mistake', 'rules': ['X99'],
-                                      'status': 'dropped', 'reason': 'retired confinement'})
-        self.assertEqual(self.check().returncode, 0)
+        self.manifest['items'].append(dict(id='lost', kind='mistake', rules=['X99'], status='dropped', reason='retired'))
+        self.prepare()
+        _, report, _, _ = self.evaluate_clean()
+        self.assertIn('manifest: finding details omitted', report['findings'])
+        self.assertNotIn('X99', json.dumps(report['findings']))
 
-    def test_scan_failure(self):
-        self.write('scan.sh', '#!/bin/sh\nexit 1\n')
-        self.assertEqual(self.check().returncode, 2)
-        self.findings(['scan.sh did not pass'])
+    def test_path_withheld(self):
+        path = 'assets/' + HOST
+        self.write(path, 'synthetic')
+        self.manifest['items'][0]['published_as'].append(path)
+        self.prepare()
+        report = self.assert_rule('deny-list entry 2')
+        paths = [r['path'] for r in report['items'] if r['kind'] == 'path']
+        self.assertTrue(any(p.startswith('path withheld, position ') for p in paths))
+        self.assertNotIn(HOST, json.dumps(report))
 
-    def test_depth(self):
-        encoded = NAME
+    def test_leftover(self):
+        self.prepare()
+        approval, _, _, _ = self.evaluate_clean()
+        path = self.report / 'approval.json'
+        path.write_bytes(GUARD.dumps(approval))
+        self.args.approval, self.args.digest = str(path), GUARD.sha(path.read_bytes())
+        (self.report / 'work-killed').mkdir()
+        with self.assertRaisesRegex(GUARD.Refused, 'leftover'):
+            GUARD.before_push(self.args)
+
+    def test_manifest_counts_and_last_test(self):
+        self.prepare()
+        self.manifest['totals']['cases'] = 9
+        self.manifest['items'].append(dict(id='lost', kind='mistake', rules=['X99'], status='dropped', reason='retired'))
+        _, problems = GUARD.manifest_check(self.repo, self.base, self.args.commit, MANIFEST, json.dumps(self.manifest))
+        self.assertEqual(problems, ['manifest counts do not add up', 'last test dropped: X99'])
+
+    def test_decoding_limits_and_home(self):
+        home = ('/Use' + 'rs/synthetic/file').encode()
+        self.assertIn('home path', GUARD.inspect_content(base64.b64encode(home), [NAME])[2])
+        with self.assertRaises(GUARD.Refused):
+            GUARD.inspect_content(b'{"kept":"%%%"}', [NAME])
+        with patch.object(GUARD, 'LIMIT', 2):
+            with self.assertRaisesRegex(GUARD.Refused, 'size'):
+                GUARD.inspect_content(b'synthetic', [NAME])
+        value = NAME.encode()
         for _ in range(12):
-            encoded = base64.b64encode(encoded.encode()).decode()
-        self.write(CASE, json.dumps({'encoded': encoded}))
-        self.refused(self.check())
+            value = base64.b64encode(value)
+        with self.assertRaisesRegex(GUARD.Refused, 'depth'):
+            GUARD.inspect_content(value, [NAME])
 
-    def test_compressed_name(self):
-        import gzip
-        encoded = base64.b64encode(gzip.compress(NAME.encode(), mtime=0)).decode()
-        self.write(CASE, json.dumps({'encoded': encoded}))
-        self.assertEqual(self.check().returncode, 1)
-        report = json.loads((self.report / 'report.json').read_text())
-        self.assertEqual(sum(': deny-list entry 1' in f for f in report['findings']), 1)
+    def test_check_approval_and_digests(self):
+        self.prepare()
+        with contextlib.redirect_stdout(io.StringIO()):
+            status = GUARD.check(self.args)
+        self.assertEqual(status, 1)
+        self.assertFalse((self.report / 'approval.json').exists())
+        report = json.loads((self.report / 'report.json').read_bytes())
+        answers = self.tmp / 'answers'
+        answers.write_text(json.dumps({d['answer_key']: 'Reviewed' for r in report['items'] for d in r.get('doubtful', [])}))
+        self.args.dispositions = str(answers)
+        self.args.report = str(self.tmp / 'approved-report')
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(GUARD.check(self.args), 0)
+        approval = json.loads((Path(self.args.report) / 'approval.json').read_bytes())
+        self.assertEqual(approval['dispositions_sha256'], hashlib.sha256(answers.read_bytes()).hexdigest())
+        self.assertEqual(approval['public_url'], str(self.public))
+        self.assertEqual(approval['public_main'], self.base)
+        self.assertEqual(approval['branch'], 'publish')
+        self.assertEqual(approval['pr_title_sha256'], hashlib.sha256(b'Publish cases').hexdigest())
+        raw = GUARD.object_bytes(self.repo, 'commit', self.args.commit)
+        self.assertEqual(approval['raw_commit_sha256'], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(approval['message_sha256'], hashlib.sha256(raw.partition(b'\n\n')[2]).hexdigest())
+        for name, digest in approval['helpers'].items():
+            self.assertEqual(digest, hashlib.sha256((SCRIPT.parent / name).read_bytes()).hexdigest())
+        self.assertEqual(approval['private_list_sha256'], hashlib.sha256(bytes.fromhex(approval['salt']) + self.deny.read_bytes()).hexdigest())
+        self.assertEqual(approval['files_sha256'], hashlib.sha256((Path(self.args.report) / 'files.json').read_bytes()).hexdigest())
+        self.assertEqual(approval['manifest_sha256'], hashlib.sha256((self.repo / MANIFEST).read_bytes()).hexdigest())
+        self.assertEqual(approval['pr_text_sha256'], hashlib.sha256(self.pr.read_bytes()).hexdigest())
 
-    def test_body_decode_required(self):
-        self.write(CASE, '{"body_encoding":"base64","body":"%%%"}')
-        self.refused(self.check())
+    def test_unreadable_pr_continues(self):
+        self.prepare()
+        self.pr.unlink()
+        report = self.assert_rule('could not check pull request text', 2)
+        self.assertTrue(any(r['kind'] == 'manifest including drop reasons' for r in report['items']))
 
-    def test_binary_doubtful(self):
-        self.write(CASE, json.dumps({'kept': base64.b64encode(b'\xff\xfe').decode()}))
-        self.assertEqual(self.check().returncode, 0)
-        report = json.loads((self.report / 'report.json').read_text())
-        doubtful = [d for item in report['items'] for d in item.get('doubtful', [])]
-        self.assertTrue(doubtful)
-        self.assertTrue(all(d['what was done'] == '' for d in doubtful))
+    def test_deleted_content(self):
+        self.write('removed', NAME)
+        self.base = self.commit('public removed file')
+        self.args.base = self.base
+        self.git_public_update()
+        (self.repo / 'removed').unlink()
+        self.manifest['items'][0]['published_as'].append('removed')
+        self.prepare()
+        report = self.assert_rule('deny-list entry 1')
+        self.assertTrue(any(r['kind'] == 'previous blob' and r.get('hits') and not r['published'] for r in report['items']))
 
-    def test_size(self):
-        import zlib
-        encoded = base64.b64encode(zlib.compress(b' ' * (33 * 1024 * 1024))).decode()
-        self.write(CASE, json.dumps({'encoded': encoded}))
-        self.refused(self.check())
+    def test_submodule(self):
+        self.manifest['items'][0]['published_as'].append('synthetic-sub')
+        self.prepare()
+        self.git('update-index', '--add', '--cacheinfo', '160000,' + self.base + ',synthetic-sub')
+        tree = self.git('write-tree')
+        self.args.commit = self.git('commit-tree', tree, '-p', self.base, '-m', 'submodule')
+        report = self.assert_rule('could not check blob', 2)
+        self.assertTrue(any(r.get('refused') and r['mode'] == '160000' for r in report['items']))
 
-    def test_file_changed(self):
-        self.assertEqual(self.check().returncode, 0)
-        self.write(CASE, '{"rules":["X1"],"description":"changed"}')
-        changed = self.commit('changed file')
-        self.assertEqual(self.before(commit=changed).returncode, 2)
+    def test_process_group_stop(self):
+        process = Mock(pid=321234)
+        process.communicate.side_effect = [GUARD.Refused('synthetic signal'), (b'', b'')]
+        with patch.object(GUARD.subprocess, 'Popen', return_value=process), patch.object(GUARD.os, 'killpg') as stop:
+            with self.assertRaises(GUARD.Refused):
+                GUARD.run(['synthetic'])
+            stop.assert_called_once_with(321234, signal.SIGKILL)
+            self.assertEqual(process.communicate.call_count, 2)
+
+    def test_total_budget(self):
+        self.prepare()
+        with patch.object(GUARD, 'TOTAL', 100), patch.object(GUARD, 'inspect_content', return_value=([b'x' * 40], [], [])):
+            _, report, _, status = self.evaluate()
+        self.assertEqual(status, 2)
+        refused = [r for r in report['items'] if r.get('refused')]
+        self.assertTrue(refused)
+        self.assertTrue(any(r['kind'] == 'pull request title' for r in refused))
+
+    def test_signals_cleanup(self):
+        # Parent owns all scratch paths. The helper runs the actual CLI; its base
+        # scanner announces its own group before waiting for the signal.
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            marker = self.tmp / ('group-' + str(sig))
+            self.write('scan.sh', '#!/bin/sh\necho $$ > ' + shlex.quote(str(marker) + '.pending') + '\nmv ' + shlex.quote(str(marker) + '.pending') + ' ' + shlex.quote(str(marker)) + '\nexec sleep 30\n')
+            self.base = self.commit('signal baseline')
+            self.args.base = self.base
+            self.git_public_update()
+            self.write(CASE, '{"signal":' + str(sig) + '}')
+            self.prepare('signal candidate')
+            report = self.tmp / ('signal-report-' + str(sig))
+            argv = [sys.executable, '-B', str(SCRIPT), 'check']
+            values = vars(self.args).copy()
+            values['report'] = str(report)
+            for key in ('repo', 'commit', 'public_url', 'branch', 'pr_title', 'pr_text', 'deny_list', 'base', 'manifest', 'report'):
+                argv.extend(['--' + key.replace('_', '-'), values[key]])
+            process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                deadline = time.monotonic() + 10
+                while not marker.exists() and time.monotonic() < deadline and process.poll() is None:
+                    time.sleep(.01)
+                self.assertTrue(marker.exists())
+                group = int(marker.read_text())
+                process.send_signal(sig)
+                stdout, stderr = process.communicate(timeout=10)
+                self.assertEqual(process.returncode, 2, stdout + stderr)
+                self.assertEqual(list(report.glob('work-*')), [])
+                self.assertFalse((report / 'approval.json').exists())
+                with self.assertRaises(ProcessLookupError):
+                    os.killpg(group, 0)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.communicate()
 
 
-def encoded_control(encoding):
+def token_control(location):
     def control(self):
-        text = NAME + ' \uffff'
-        if encoding == 'hex':
-            encoded = text.encode().hex()
-        elif encoding == 'hex_upper':
-            encoded = text.encode().hex().upper()
-        elif encoding == 'percent':
-            encoded = ''.join('%' + format(b, '02X') for b in text.encode())
-        elif encoding == 'html':
-            encoded = ''.join('&#' + str(ord(c)) + ';' for c in text)
-        elif encoding == 'json':
-            # Preserve escape syntax in a plain JSON document.
-            encoded = ''.join('\\u' + format(ord(c), '04x') for c in text)
-            self.write(CASE, '{"value":"' + encoded + '"}')
-        elif encoding == 'zlib':
-            import zlib
-            encoded = base64.b64encode(zlib.compress(text.encode())).decode()
-        elif encoding.startswith('base64'):
-            encode = base64.urlsafe_b64encode if 'url' in encoding else base64.b64encode
-            encoded = encode(text.encode()).decode()
-            if 'nopad' in encoding:
-                encoded = encoded.rstrip('=')
-        if encoding != 'json':
-            self.write(CASE, json.dumps({'value': encoded}))
-        self.assertEqual(self.check().returncode, 1)
-        report = json.loads((self.report / 'report.json').read_text())
-        self.assertEqual(sum(': deny-list entry 1' in f for f in report['findings']), 1)
+        token = 'gh' + 'p_' + '7rQ9vLm2Nf8sKp4Wx6Yt3Za5Bc0De1Fg2Hi3'
+        if location == 'path':
+            path = 'assets/' + token
+            self.write(path, 'synthetic')
+            self.manifest['items'][0]['published_as'].append(path)
+        elif location == 'branch':
+            self.args.branch = token
+        elif location == 'pull request title':
+            self.args.pr_title = token
+        elif location == 'pull request text':
+            self.pr.write_text(token + ' # gitleaks:allow')
+        self.prepare(token if location == 'commit message' else 'publish')
+        with contextlib.redirect_stdout(io.StringIO()):
+            GUARD.check(self.args)
+        report = json.loads((self.report / 'report.json').read_bytes())
+        self.assertTrue(any(r['kind'] == location and 'decoded forms secret' in r.get('hits', []) for r in report['items']))
+        for name in ('report.json', 'files.json'):
+            self.assertNotIn(token, (self.report / name).read_text())
         self.assertFalse((self.report / 'approval.json').exists())
     return control
 
 
-for encoding in ('hex', 'hex_upper', 'percent', 'html', 'json', 'zlib',
-                 'base64', 'base64_nopad', 'base64url', 'base64url_nopad'):
-    setattr(Prepare, 'test_decode_' + encoding, encoded_control(encoding))
+for location in ('path', 'branch', 'pull request title', 'pull request text', 'commit message'):
+    setattr(Prepare, 'test_token_' + location.replace(' ', '_'), token_control(location))
 
 
 if __name__ == '__main__':
