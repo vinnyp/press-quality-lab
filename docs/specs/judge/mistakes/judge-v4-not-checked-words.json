@@ -1,0 +1,22 @@
+{
+  "id": "judge-v4-not-checked-words",
+  "rules": [
+    "V4"
+  ],
+  "fault": "A NOT-CHECKED dimension uses its wire token instead of the plain words.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/scorecard/scorecard.go",
+      "find": "if v == \"not_run\" || v == \"NOT-CHECKED\" {",
+      "replace": "if v == \"not_run\" {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/scorecard",
+    "name": "TestNotCheckedWordsAndCount"
+  },
+  "expect": "dimension execution: NOT-CHECKED",
+  "wrong": "execution: NOT-CHECKED"
+}

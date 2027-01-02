@@ -1,0 +1,22 @@
+{
+  "id": "offline-qe22-unknown-line",
+  "rules": [
+    "QE22"
+  ],
+  "fault": "An unknown build commit prints the no-match line instead of the unknown-commit line.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/scorecard/scorecard.go",
+      "find": "else if rules[\"reason\"] == \"no_match\" {",
+      "replace": "else if rules[\"reason\"] != nil {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestResultRulesSurfaces/offline/unknown_commit"
+  },
+  "expect": "These rules are not approved: they match no approved version. Built from commit unknown.",
+  "wrong": "Built from commit unknown."
+}

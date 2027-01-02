@@ -1,7 +1,8 @@
 {
   "id": "steering-ls1-version",
   "rules": [
-    "LS1"
+    "LS1",
+    "QS1"
   ],
   "fault": "A version 1.5 subject file with steering is rejected.",
   "status": "runnable",

@@ -178,7 +178,7 @@ func TestBaseline20Write(t *testing.T) {
 		t.Fatal(doc)
 	}
 	if _, present := doc["standings"]; present {
-		t.Fatal("offline standings")
+		t.Fatalf("offline baseline standings=%s", strictjson.Write(doc["standings"]))
 	}
 	if !strictjson.EqualJSON(doc["rules"], old["rules"]) {
 		t.Fatal(doc["rules"])
@@ -200,7 +200,7 @@ func TestBaseline20RemoteMissing(t *testing.T) {
 	p := plan.Plan{Checks: []plan.Check{{ID: id, Remote: plan.CallMark{LeftOut: true, Reasons: []subject.CallStatement{{Statement: subject.Remote, Command: strictjson.Array{"delete"}}}}}}}
 	got := missingIDs(old, p, nil)
 	if len(got) != 1 || got[0].id != id || got[0].cause != `the command ["delete"] is declared remote` {
-		t.Fatal(got)
+		t.Fatalf("remote baseline missing ids=%+v", got)
 	}
 	p.Checks[0].Remote = plan.CallMark{}
 	if got := missingIDs(old, p, nil); len(got) != 0 {

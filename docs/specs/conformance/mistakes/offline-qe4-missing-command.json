@@ -1,0 +1,22 @@
+{
+  "id": "offline-qe4-missing-command",
+  "rules": [
+    "QE4"
+  ],
+  "fault": "The missing cause for a left-out baseline check omits the command declared remote.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/baselines.go",
+      "find": "\"the command \" + strings.TrimSpace(string(strictjson.Write(reason.Command))) + \" is declared remote\"",
+      "replace": "\"a command is declared remote\""
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestBaseline20RemoteMissing"
+  },
+  "expect": "cause:a command is declared remote",
+  "wrong": "a command is declared remote"
+}

@@ -1,7 +1,8 @@
 {
   "id": "live-ql2-refused-relay",
   "rules": [
-    "QL2"
+    "QL2",
+    "QL9"
   ],
   "fault": "A version 1.5 file without live reaches the real relay launcher check before refusal. This tests preflight ordering, not a relay start.",
   "status": "runnable",

@@ -328,7 +328,7 @@ func checkChanges(root string, ms []mistake) error {
 				}
 			}
 			waived := false
-			if at := strings.Index(cell, "none:"); at >= 0 {
+			if at := strings.Index(strings.ToLower(cell), "none:"); at >= 0 {
 				reason, _, _ := strings.Cut(cell[at+5:], "|")
 				waived = strings.TrimSpace(reason) != ""
 			}
@@ -345,6 +345,9 @@ func checkChanges(root string, ms []mistake) error {
 					}
 					found = true
 				}
+			}
+			if found && strings.Contains(strings.ToLower(cell), "none:") {
+				return fmt.Errorf("%s CHANGES.md:%d: Seeded mistake cell mixes a mistake id and none: reason", spec, i+1)
 			}
 			if !found && !waived {
 				return fmt.Errorf("%s CHANGES.md:%d: row needs a mistake id or none: and a reason", spec, i+1)

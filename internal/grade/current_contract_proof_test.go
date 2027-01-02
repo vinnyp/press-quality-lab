@@ -82,6 +82,10 @@ func TestCurrentFixedSetThroughCollection(t *testing.T) {
 			if err := os.WriteFile(o.SubjectFile, strictjson.Write(s), 0600); err != nil {
 				t.Fatal(err)
 			}
+			expectedPlan, planErr := plan.Build(plan.Input{Subject: s, Scopes: []rulebook.Scope{rulebook.ConformanceScope}})
+			if planErr != nil {
+				t.Fatal(planErr)
+			}
 			var required any
 			calls := 0
 			d.Judge = func(input []byte) ([]byte, int) {
@@ -92,6 +96,9 @@ func TestCurrentFixedSetThroughCollection(t *testing.T) {
 				}
 				doc := subjectObject(value)
 				entries := subjectArray(doc["required"])
+				if len(entries) != len(expectedPlan.Checks) {
+					t.Fatalf("required set count=%d planned=%d", len(entries), len(expectedPlan.Checks))
+				}
 				sort.Slice(entries, func(i, j int) bool {
 					return stringValue(subjectObject(entries[i])["id"]) < stringValue(subjectObject(entries[j])["id"])
 				})

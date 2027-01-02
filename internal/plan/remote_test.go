@@ -45,7 +45,7 @@ func TestRemoteRunbookMarks(t *testing.T) {
 				for _, index := range step.Required {
 					ch := p.Checks[index]
 					if ch.Remote.LeftOut != step.Remote.LeftOut || ch.Remote.Unstated != step.Remote.Unstated {
-						t.Fatal(ch.Remote)
+						t.Fatalf("probe %s left_out=%v unstated=%v", ch.Preimage["probe"], ch.Remote.LeftOut, ch.Remote.Unstated)
 					}
 				}
 			}
@@ -77,7 +77,7 @@ func TestRemoteRefusalAndSecretMarks(t *testing.T) {
 				if ch.Preimage["probe"] == "refusal" || ch.Preimage["probe"] == "planted_secret" {
 					seen++
 					if ch.Remote.LeftOut == unstated || ch.Remote.Unstated != unstated {
-						t.Fatal(ch.Remote)
+						t.Fatalf("probe %s left_out=%v unstated=%v", ch.Preimage["probe"], ch.Remote.LeftOut, ch.Remote.Unstated)
 					}
 				}
 			}

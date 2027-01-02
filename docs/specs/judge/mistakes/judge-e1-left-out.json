@@ -1,7 +1,8 @@
 {
   "id": "judge-e1-left-out",
   "rules": [
-    "E1"
+    "E1",
+    "R2"
   ],
   "fault": "A baseline entry whose check was left out is Not compared, not Missing.",
   "status": "runnable",

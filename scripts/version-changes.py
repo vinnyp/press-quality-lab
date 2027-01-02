@@ -282,6 +282,11 @@ def compare(base, head):
         change_path = new + 'CHANGES.md'
         old_rows = change_rows(base.text(change_path)) if change_path in base.paths else []
         rows = change_rows(head.text(change_path))
+        for row in rows:
+            cell = row.get('seeded mistake', '')
+            if re.search(r'\bnone:', cell, re.I) and any(re.search(r'(?<![\w-])' + re.escape(ident) + r'(?![\w-])', cell)
+                                    for ident in all_mistakes):
+                errors.append(f"{name} {row.get('rule', '')}: Seeded mistake cell mixes a mistake id and none: reason")
         before, after = rule_texts(base, old), rule_texts(head, new)
         changed = sorted(k for k in before.keys() & after.keys() if before[k] != after[k])
         added, removed = sorted(after.keys() - before.keys()), sorted(before.keys() - after.keys())

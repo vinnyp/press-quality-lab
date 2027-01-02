@@ -116,6 +116,17 @@ class VersionChangesTest(unittest.TestCase):
         self.seal()
         self.assertEqual(self.run_report()['errors'], [])
 
+    def test_mixed_mistake_reason(self):
+        for cell in ['`synthetic-mistake`; none: X2 is explanatory',
+                     'none: X2 is explanatory; `synthetic-mistake`',
+                     '`synthetic-mistake`; NONE: X2 is explanatory',
+                     '`synthetic-mistake`; none:']:
+            with self.subTest(cell=cell):
+                self.row(rule='X1, X2', mistake=cell)
+                self.seal()
+                self.assertEqual(self.run_report(code=1)['errors'], [
+                    'judge X1, X2: Seeded mistake cell mixes a mistake id and none: reason'])
+
     def test_mistake_must_name_rule(self):
         self.change_rule()
         self.row(mistake='other-mistake')

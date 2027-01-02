@@ -1,7 +1,8 @@
 {
   "id": "offline-qe18-store-path",
   "rules": [
-    "QE18"
+    "QE18",
+    "QE17"
   ],
   "fault": "The store path is not stated before a grade.",
   "status": "runnable",
