@@ -4,5 +4,19 @@
     "X11"
   ],
   "fault": "Every retired check in the required set is rejected.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/requests.go",
+      "find": "c != nil && !r.leftOut(c)",
+      "replace": "c != nil"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11MissingAndRetirement/RetiredWithoutBaseline"
+  },
+  "expect": "\"outcome\":\"rejected\"",
+  "wrong": "\"outcome\":\"rejected\""
 }

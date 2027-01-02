@@ -12,6 +12,9 @@ func assert11(t *testing.T, f fixture) {
 	if defect != nil {
 		t.Fatal(defect)
 	}
+	if len(output) == 0 {
+		t.Fatalf("judge returned no output (exit %d)", code)
+	}
 	if !bytes.Equal(output, write(f.want)) || code != f.want["exit_code"] {
 		t.Fatalf("document differs (exit %d)\n got %s\nwant %s", code, output, write(f.want))
 	}

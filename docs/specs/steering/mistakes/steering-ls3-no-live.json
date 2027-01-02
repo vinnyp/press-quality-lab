@@ -4,5 +4,19 @@
     "LS3"
   ],
   "fault": "A version 1.5 file with a marked tool and no live is rejected.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/subject/steering.go",
+      "find": "semantic(distinct(safe, \"tool\"), \"live_safe_tools_unique\")",
+      "replace": "semantic(distinct(safe, \"tool\"), \"live_safe_tools_unique\"); semantic(context[\"live_mcp\"] != nil || len(safe) == 0, \"live_safe_tools_declared\")"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/subject",
+    "name": "TestCurrentQLSteeringDeclarations/absent_safe"
+  },
+  "expect": "QS2",
+  "wrong": "QS2"
 }

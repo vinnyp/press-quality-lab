@@ -4,5 +4,19 @@
     "G5a"
   ],
   "fault": "A group whose only decisive dimension is NOT-CHECKED becomes N/A.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/results.go",
+      "find": "return GroupNotChecked, G5a",
+      "replace": "return GroupNA, G6"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11RemoteDimension/Group"
+  },
+  "expect": "\"rule\":\"G6\",\"state\":\"N/A\"",
+  "wrong": "\"rule\":\"G6\",\"state\":\"N/A\""
 }

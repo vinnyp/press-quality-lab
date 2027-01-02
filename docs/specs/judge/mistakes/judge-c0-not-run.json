@@ -4,5 +4,19 @@
     "C0"
   ],
   "fault": "A left-out check is Unobserved.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/results.go",
+      "find": "decision(o, NotRun, C0, Remote)",
+      "replace": "decision(o, Unobserved, C0, Remote)"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11RemoteDimension/NotChecked"
+  },
+  "expect": "\"result\":\"unobserved\",\"rule\":\"C0\"",
+  "wrong": "\"result\":\"unobserved\",\"rule\":\"C0\""
 }

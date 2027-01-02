@@ -4,5 +4,19 @@
     "V2"
   ],
   "fault": "A held check on an N/A dimension satisfies V2.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/results.go",
+      "find": "state == DimensionGreen || state == DimensionXPass",
+      "replace": "state == DimensionGreen || state == DimensionXPass || state == DimensionNA"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11SubstantialGreen/ExcludedHeld"
+  },
+  "expect": "\"token\":\"PASSED\"",
+  "wrong": "\"token\":\"PASSED\""
 }

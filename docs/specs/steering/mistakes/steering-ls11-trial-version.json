@@ -4,5 +4,19 @@
     "LS11"
   ],
   "fault": "The condition rulebook value follows the judge version rather than the trial rules version.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/steering_store.go",
+      "find": "Rulebook: \"1.0\"",
+      "replace": "Rulebook: \"1.1\""
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestSteeringVersionPairing"
+  },
+  "expect": "Condition:c1060a9a24a114acb23b1f1904d37e9a04407c8c2e14a112806f7f41fe15d40c",
+  "wrong": "c1060a9a24a114acb23b1f1904d37e9a04407c8c2e14a112806f7f41fe15d40c"
 }

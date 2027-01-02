@@ -5,6 +5,20 @@
     "D7a",
     "G5a"
   ],
-  "fault": "The output spells not_run, C0, D7a, G5a, NOT-CHECKED, remote or rulebook_version incorrectly.",
-  "status": "pending"
+  "fault": "The output spells the C0 reason as Remote instead of remote.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/results.go",
+      "find": "decision(o, NotRun, C0, Remote)",
+      "replace": "decision(o, NotRun, C0, Reason(\"Remote\"))"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11RemoteDimension/NotChecked"
+  },
+  "expect": "\"reason\":\"Remote\"",
+  "wrong": "\"reason\":\"Remote\""
 }

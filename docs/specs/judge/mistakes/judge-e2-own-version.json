@@ -4,5 +4,19 @@
     "E2"
   ],
   "fault": "Only the current judge version compares.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/version.go",
+      "find": "version == \"1.0\" || version == \"1.1\"",
+      "replace": "version == \"1.1\""
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11BaselineVersions/plain_1_0"
+  },
+  "expect": "\"class\":\"not_compared\",\"rule\":\"E2\"",
+  "wrong": "\"class\":\"not_compared\",\"rule\":\"E2\""
 }

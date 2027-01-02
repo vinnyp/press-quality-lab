@@ -4,5 +4,19 @@
     "C0"
   ],
   "fault": "An omitted not_run or surface field rejects the request.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/schema.go",
+      "find": "map[string]bool{\"not_run\": true, \"surface\": true}",
+      "replace": "map[string]bool{}"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11OptionalFields/Omitted"
+  },
+  "expect": "\"outcome\":\"rejected\"",
+  "wrong": "\"outcome\":\"rejected\""
 }

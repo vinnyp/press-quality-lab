@@ -4,5 +4,19 @@
     "N5"
   ],
   "fault": "Only an absent baseline check must be named as retired by an anchor.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/baseline.go",
+      "find": "(r.byID[id] == nil || r.leftOut(r.byID[id]))",
+      "replace": "r.byID[id] == nil"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11MissingAndRetirement/plain"
+  },
+  "expect": "\"result\":\"anchored\",\"rule\":\"N7\"",
+  "wrong": "\"result\":\"anchored\",\"rule\":\"N7\""
 }
