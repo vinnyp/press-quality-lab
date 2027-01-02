@@ -48,7 +48,7 @@ An entry of fewer than 5 letters and digits is searched only as a word by itself
 
 ### Layer 3: what is refused (`scripts/prepare-set.py`)
 
-- A file that is not UTF-8, that starts with a byte order mark, or that has a control character other than a line end or a tab. If a case needs one, the owner names the file and its digest in the answers, with a reason.
+- A file that is not UTF-8, that starts with a byte order mark, or that has a control character other than a line end or a tab. If a case needs one, the owner names the file and its digest in the answers, with a reason. Its bytes are also one `could not read` line, bound to their digest, and whatever can be decoded from it is still searched. The same holds for a file on public `main`: its bytes enter the vocabulary as they are. The run is not evaluated only when the bytes themselves cannot be obtained, or when a limit of the decoder is reached.
 - A mode other than `100644`, a symlink, a submodule, and a path outside the set's own. Those are `docs/specs/<set>/`, and for conformance also `testdata/offline-subject/` and `cmd/pql/offline_faults_test.go` (plan, U21).
 - A commit that `git fsck --strict` faults, two entries of one name, and two that differ only in case.
 - A finding of `scan.sh`, of gitleaks or of the credential search. Every item gitleaks reads has a numeric name without extension and starts with a fixed plain line, because gitleaks passes over what looks like a PDF or an archive. A planted token is found in the same run, or the run counts as not evaluated.
