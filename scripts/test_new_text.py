@@ -122,6 +122,79 @@ class NewText(unittest.TestCase):
         self.assertEqual(texts(report), [raw.decode()])
         self.assertFalse(texts(report, 'digests'))
 
+    def test_non_ascii_utf16_digests(self):
+        # Fixed bytes are printable in each byte order, with no ASCII in either.
+        values = ('4839d03c4354ae5c7115b97d5897859826fd0f5e8b9db07dcdc72ab03bbdaeaf',
+                  '39483cd054435cae15717db997589885fd265e0f9d8b7db0c7cdb02abd3bafae')
+        for value in values:
+            raw = bytes.fromhex(value)
+            for codec in ('utf-16-le', 'utf-16-be'):
+                reading = raw.decode(codec)
+                self.assertTrue(all(c.isprintable() and not c.isascii() for c in reading))
+            with self.subTest(value=value):
+                self.assertIsNone(nt.forms.text_reading(raw))
+                self.assertTrue(nt._digest_bytes(value))
+                report = compare(value.encode())
+                self.assertEqual(texts(report), ['sha256 digests'])
+                self.assertEqual(report['counts']['needs_answer'], 0)
+
+    def test_english_hex_readings(self):
+        for codec, phrase in (('utf-8', 'New words here!!New words here!!'),
+                              ('utf-16-le', 'New words here!!'),
+                              ('utf-16-be', 'New words here!!')):
+            with self.subTest(codec=codec):
+                raw = phrase.encode(codec)
+                self.assertEqual(len(raw), 32)
+                self.assertEqual(nt.forms.text_reading(raw), phrase)
+                self.assertFalse(nt._digest_bytes(raw.hex()))
+                report = compare(raw.hex().encode())
+                self.assertIn(phrase, texts(report, 'sentence'))
+                self.assertFalse(texts(report, 'digests'))
+                self.assertFalse(texts(report, 'unread'))
+
+    def test_utf16_ascii_threshold(self):
+        for codec in ('utf-16-le', 'utf-16-be'):
+            for ascii_count in (8, 7):
+                phrase = 'Q' * ascii_count + '界' * (16 - ascii_count)
+                raw = phrase.encode(codec)
+                with self.subTest(codec=codec, ascii_count=ascii_count):
+                    self.assertEqual(len(raw), 32)
+                    expected = phrase if ascii_count == 8 else None
+                    self.assertEqual(nt.forms.text_reading(raw), expected)
+                    self.assertEqual(nt._digest_bytes(raw.hex()), ascii_count == 7)
+                    report = compare(raw.hex().encode())
+                    if ascii_count == 8:
+                        self.assertIn(phrase, texts(report))
+                        self.assertFalse(texts(report, 'digests'))
+                    else:
+                        self.assertEqual(texts(report), ['sha256 digests'])
+                    self.assertEqual(report['counts']['needs_answer'], 0)
+                    ordinary = compare(base64.b64encode(raw))
+                    if ascii_count == 8:
+                        self.assertIn(phrase, texts(ordinary))
+                        self.assertFalse(texts(ordinary, 'unread'))
+                    else:
+                        self.assertEqual(len(texts(ordinary, 'unread')), 1)
+
+    def test_digest_hidden_non_latin_name(self):
+        name = '澄璃朔嵐瑠羽'  # Made-up name, never a display reading here.
+        for codec in ('utf-16-le', 'utf-16-be'):
+            for embedded in (False, True):
+                phrase = ('界' + name + '界').center(16, '界') if embedded else '界' * 4 + '-' + name + '-' + '界' * 4
+                raw = phrase.encode(codec)
+                with self.subTest(codec=codec, embedded=embedded):
+                    self.assertEqual(len(raw), 32)
+                    self.assertTrue(nt._digest_bytes(raw.hex()))
+                    report = compare(raw.hex().encode(), entries=[name])
+                    hits = [r for r in report['lines'] if r['entries'] == [1]]
+                    self.assertTrue(hits)
+                    self.assertTrue(all(r['needs_answer'] for r in hits))
+                    self.assertEqual(any(r['stop'] for r in hits), not embedded)
+                    self.assertTrue(any(name in r['text'] and codec in r['origin'] for r in hits))
+                    public = compare(raw.hex().encode(), raw.hex().encode(), entries=[name])
+                    self.assertFalse(public['lines'])
+                    self.assertIn(1, public['public_hits'])
+
     def test_digest_prefix_is_a_longer_word(self):
         value = 'd8d8' * 16
         for prefix in ('sha256:', 'sha256-', 'newprefix-'):

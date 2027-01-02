@@ -15,6 +15,14 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # One logical fault, one assertion-bearing CLI test per row.
 MUTANTS = [
+    ('digest_printable_utf16', 'return forms.text_reading(bytes.fromhex(text)) is None', "return not any(all(c.isprintable() for c in bytes.fromhex(text).decode(codec)) for codec in ('utf-16-le', 'utf-16-be'))", 'test_non_ascii_utf16_digests', 'new_text.py'),
+    ('digest_readable_utf8', 'return forms.text_reading(bytes.fromhex(text)) is None', "return forms.text_reading(bytes.fromhex(text)) is None or bytes.fromhex(text).isascii()", 'test_english_hex_readings', 'new_text.py'),
+    ('digest_readable_utf16_le', "else ('utf-16-le', 'utf-16-be')", "else ('utf-16-be',)", 'test_english_hex_readings', 'private_forms.py'),
+    ('digest_readable_utf16_be', "else ('utf-16-le', 'utf-16-be')", "else ('utf-16-le',)", 'test_english_hex_readings', 'private_forms.py'),
+    ('digest_half_ascii', 'return forms.text_reading(bytes.fromhex(text)) is None', 'return True', 'test_utf16_ascii_threshold', 'new_text.py'),
+    ('utf16_ascii_majority', 'sum(c.isascii() for c in text) * 2 >= len(text)', 'sum(c.isascii() for c in text) * 2 > len(text)', 'test_utf16_ascii_threshold', 'private_forms.py'),
+    ('utf16_ascii_minority', 'sum(c.isascii() for c in text) * 2 >= len(text)', 'sum(c.isascii() for c in text) * 2 >= len(text) - 2', 'test_utf16_ascii_threshold', 'private_forms.py'),
+    ('digest_hidden_non_latin', "for form in result['decoded']:", "for form in [f for f in result['decoded'] if f.get('listed')]:", 'test_digest_hidden_non_latin_name', 'new_text.py'),
     ('encoded_name_context', 'if hits and folded != text:', "if hits and folded != text and kind != 'encoded':", 'test_folded_hits_have_readable_context', 'new_text.py'),
     ('folded_name_context', 'if hits and folded != text:', 'if False:', 'test_folded_hits_have_readable_context', 'new_text.py'),
     ('long_numbered_word', " and _fold('word', value, escaped, path)[0] != 'numbered'", '', 'test_numbered_names_design_3', 'new_text.py'),
@@ -38,7 +46,7 @@ MUTANTS = [
     ('hidden_utf16_names', "for form in result['decoded']:", "for form in [f for f in result['decoded'] if f.get('listed')]:", 'test_utf16_hidden_name', 'new_text.py'),
     ('single_reading', "hidden=not form.get('listed', True)", 'hidden=False', 'test_utf16_hidden_name', 'new_text.py'),
     ('encoded_replaced', "if kind == 'word' and value in replacements:", 'if False:', 'test_readable_encoded_words', 'new_text.py'),
-    ('readable_hex', "    raw = bytes.fromhex(text)\n    for codec", "    return True\n    raw = bytes.fromhex(text)\n    for codec", 'test_readable_hex_is_not_digest', 'new_text.py'),
+    ('readable_hex', "return forms.text_reading(bytes.fromhex(text)) is None", "return True", 'test_readable_hex_is_not_digest', 'new_text.py'),
     ('digest_anywhere', "return [m for m in re.finditer(r'(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])', text)", 'return [m for m in re.finditer(r"(?!)", text)', 'test_digest_runs_and_lengths', 'new_text.py'),
     ('digest_length', "r'(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])'", "r'[0-9a-f]{64}'", 'test_digest_runs_and_lengths', 'new_text.py'),
     ('case_paths', "text = re.sub(r'(?<=cases/case-)[0-9]+(?=/)', '#', text)", 'pass', 'test_case_paths_are_readable_and_folded', 'new_text.py'),

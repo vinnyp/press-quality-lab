@@ -441,15 +441,7 @@ def _digest_runs(text):
 def _digest_bytes(text):
     if not re.fullmatch('[0-9a-f]{64}', text):
         return False
-    raw = bytes.fromhex(text)
-    for codec in ('ascii', 'utf-16-le', 'utf-16-be'):
-        try:
-            value = raw.decode(codec)
-            if value and all(c.isprintable() or c.isspace() for c in value):
-                return False
-        except UnicodeError:
-            pass
-    return True
+    return forms.text_reading(bytes.fromhex(text)) is None
 
 
 def _fold(kind, text, escaped=False, path=None):
