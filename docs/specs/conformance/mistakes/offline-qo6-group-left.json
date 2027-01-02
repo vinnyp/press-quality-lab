@@ -15,7 +15,7 @@
   "test": {
     "job": "gate",
     "package": "./internal/decide",
-    "name": "TestSeededComputationGroupLeft"
+    "name": "TestSeededComputationGroupLeft/EngineSignal"
   },
   "expect": "QO6 computation group left: outcome=not_observed reason=computation_failed",
   "wrong": "computation_failed"

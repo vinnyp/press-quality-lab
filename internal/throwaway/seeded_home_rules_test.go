@@ -2,12 +2,36 @@ package throwaway
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
 )
 
 // QH14 requires mode 0700 even when the process umask permits broader modes.
 func TestSeededHomeMode(t *testing.T) {
+	if os.Getenv("PQL_SEEDED_HOME_MODE_CHILD") != "1" {
+		executable, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(executable, "-test.run=^TestSeededHomeMode$", "-test.count=1")
+		cmd.Env = append([]string{}, os.Environ()...)
+		for i := len(cmd.Env) - 1; i >= 0; i-- {
+			if strings.HasPrefix(cmd.Env[i], "PQL_SEEDED_HOME_MODE_CHILD=") {
+				cmd.Env = append(cmd.Env[:i], cmd.Env[i+1:]...)
+			}
+		}
+		cmd.Env = append(cmd.Env, "PQL_SEEDED_HOME_MODE_CHILD=1")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("home mode child: %v\n%s", err, out)
+		}
+		return
+	}
+	// This process runs only this test; other tests retain their inherited umask.
+	syscall.Umask(0)
+
 	w, err := Create(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
