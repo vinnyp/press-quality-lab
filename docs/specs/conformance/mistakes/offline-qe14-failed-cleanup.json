@@ -4,5 +4,19 @@
     "QE14"
   ],
   "fault": "A run whose own cleanup failed exits with the judge's code.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/grade.go",
+      "find": "if errors.As(err, &classified) {\n\t\t\t\tcode = classified.Code",
+      "replace": "if errors.As(err, &classified) {\n\t\t\t\tcode = classified.Code\n\t\t\t\tif classified.Rule == \"QE20\" && decided != nil {\n\t\t\t\t\tcode, _ = strconv.Atoi(string(subjectObject(decided[\"judge_output\"])[\"exit_code\"].(strictjson.Number)))\n\t\t\t\t}"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestU7CleanupKeepsJudgeCode"
+  },
+  "expect": "code 4 err",
+  "wrong": "4"
 }
