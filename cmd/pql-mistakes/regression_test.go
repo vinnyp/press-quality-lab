@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -443,11 +445,13 @@ func TestInterruptCleanup(t *testing.T) {
 	for _, signal := range []string{"INT", "TERM", "HUP", "probe_TERM"} {
 		t.Run(signal, func(t *testing.T) {
 			e := commandFixture(t)
+			e.X.Limit = 10 * time.Minute
 			witness := filepath.Join(filepath.Dir(e.Root), "child-started")
-			survivor := filepath.Join(filepath.Dir(e.Root), "survivor")
 			source := readControl(t, filepath.Join(e.Root, "engine_test.go"))
-			shell := `(printf started > "$1"; sleep 3; printf survived > "$2") & wait`
-			source = strings.Replace(source, `case 2: t.Error("wrong value 2")`, fmt.Sprintf(`case 2: child:=exec.Command("sh","-c",%q,"sh",%q,%q);if err:=child.Run();err!=nil{t.Fatal(err)};t.Error("wrong value 2")`, shell, witness, survivor), 1)
+			// The descendant names itself once it runs, and then outlives any run
+			// that does not end it. No step depends on how fast the machine is.
+			shell := `sh -c 'echo $$ > "$1.new"; mv "$1.new" "$1"; exec sleep 900' sh "$1" & wait`
+			source = strings.Replace(source, `case 2: t.Error("wrong value 2")`, fmt.Sprintf(`case 2: child:=exec.Command("sh","-c",%q,"sh",%q);if err:=child.Run();err!=nil{t.Fatal(err)};t.Error("wrong value 2")`, shell, witness), 1)
 			put(t, e.Root, "engine_test.go", source)
 			if err := e.X.commit(e.Root); err != nil {
 				t.Fatal(err)
@@ -463,8 +467,7 @@ func TestInterruptCleanup(t *testing.T) {
 				sentSignal = "TERM"
 				expected = "Refused: go caches:"
 				setEnvironment(&e.X, "PQL_PROBE_WITNESS", witness)
-				setEnvironment(&e.X, "PQL_PROBE_SURVIVOR", survivor)
-				script := "#!/bin/sh\nset -eu\n(printf started > \"$PQL_PROBE_WITNESS\"; sleep 3; printf survived > \"$PQL_PROBE_SURVIVOR\") &\nwait\n"
+				script := "#!/bin/sh\nset -eu\nset -- \"$PQL_PROBE_WITNESS\"\n" + shell + "\n"
 				if err := testexecfile.WriteFile(filepath.Join(filepath.Dir(e.Root), "tools/go"), []byte(script), 0700); err != nil {
 					t.Fatal(err)
 				}
@@ -476,8 +479,9 @@ func TestInterruptCleanup(t *testing.T) {
 "$1" -test.run=^TestRunnerCommandHelper$ -- --throwaway-environment --only=judge-sample > "$2" 2>&1 &
 runner_pid=$!
 ready=0
-for n in $(seq 1 300); do
+for n in $(seq 1 6000); do
  if [ -f "$3" ]; then ready=1; break; fi
+ kill -0 "$runner_pid" 2>/dev/null || break
  sleep 0.05
 done
 if [ "$ready" = 0 ]; then kill -TERM "$runner_pid"; wait "$runner_pid" || :; cat "$2"; exit 90; fi
@@ -501,11 +505,15 @@ cat "$2"
 					t.Fatalf("work folder survived: %s", entry.Name())
 				}
 			}
-			if out, err := e.X.command(e.Root, "sleep", "3.2"); err != nil {
-				t.Fatalf("settle: %s %v", out, err)
+			child, err := strconv.Atoi(strings.TrimSpace(readControl(t, witness)))
+			if err != nil || child <= 1 {
+				t.Fatalf("descendant pid: %d %v", child, err)
 			}
-			if _, err := os.Stat(survivor); !os.IsNotExist(err) {
-				t.Fatalf("descendant survived signal %s: %v", signal, err)
+			for deadline := time.Now().Add(time.Minute); syscall.Kill(child, 0) == nil; time.Sleep(50 * time.Millisecond) {
+				if time.Now().After(deadline) {
+					_ = syscall.Kill(child, syscall.SIGKILL)
+					t.Fatalf("descendant survived signal %s", signal)
+				}
 			}
 		})
 	}
