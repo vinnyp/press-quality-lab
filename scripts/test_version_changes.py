@@ -95,11 +95,43 @@ class VersionChangesTest(unittest.TestCase):
         self.write('docs/specs/judge/mistakes/removed.json', {'id': 'removed', 'status': 'pending'})
         self.base = self.seal()
         (self.root / 'docs/specs/judge/mistakes/removed.json').unlink()
-        self.write('docs/specs/judge/mistakes/synthetic-mistake.json', {'id': 'synthetic-mistake', 'status': 'waived'})
+        self.write('docs/specs/waived-mistakes.json', {'synthetic-mistake': 'owner reason'})
         self.seal()
         result = self.run_report()['specifications']['judge']
         self.assertEqual(result['mistakes_removed'], ['removed'])
         self.assertEqual(result['mistakes_waived'], ['synthetic-mistake'])
+
+    def test_existing_waiver(self):
+        self.write('docs/specs/waived-mistakes.json', {'synthetic-mistake': 'old reason'})
+        self.base = self.seal()
+        self.write('docs/specs/waived-mistakes.json', {'synthetic-mistake': 'updated reason'})
+        self.seal()
+        self.assertEqual(self.run_report()['specifications']['judge']['mistakes_waived'], [])
+
+    def test_unreadable_waivers(self):
+        for value in ['invalid JSON', None, [], {'synthetic-mistake': ''},
+                                        {'synthetic-mistake': 1}, b'\xff']:
+            with self.subTest(value=value):
+                if isinstance(value, bytes):
+                    (self.root / 'docs/specs/waived-mistakes.json').write_bytes(value)
+                else:
+                    self.write('docs/specs/waived-mistakes.json', value)
+                bad = self.seal()
+                self.assertIn('waived-mistakes.json', self.run_report(code=2)['error'])
+                # Read the base too, even when the head no longer holds a waiver file.
+                (self.root / 'docs/specs/waived-mistakes.json').unlink()
+                self.seal()
+                self.assertIn('waived-mistakes.json', self.run_report('--base', bad, code=2)['error'])
+
+    def test_waiver_symlink(self):
+        (self.root / 'docs/specs/waived-mistakes.json').symlink_to('approved.json')
+        self.seal()
+        self.assertIn('unreadable file', self.run_report(code=2)['error'])
+
+    def test_waiver_directory(self):
+        self.write('docs/specs/waived-mistakes.json/nested.json', {})
+        self.seal()
+        self.assertIn('unreadable file', self.run_report(code=2)['error'])
 
     def test_missing_row(self):
         self.change_rule()
@@ -201,11 +233,53 @@ class VersionChangesTest(unittest.TestCase):
 
     def test_removed_rule_short_row(self):
         self.write('docs/specs/judge/rules.md', '- **X2.** Another rule.\n')
-        self.write('docs/specs/judge/CHANGES.md', '| X1 | Rule retired |\n')
+        self.write('docs/specs/judge/CHANGES.md', '| Rule | What |\n|---|---|\n| X1 | Rule retired |\n')
         self.seal()
         errors = self.run_report(code=1)['errors']
         self.assertEqual(len(errors), 1)
         self.assertIn('needs a case', errors[0])
+
+    def test_removed_rule_why(self):
+        self.write('docs/specs/judge/rules.md', '- **X2.** Another rule.\n')
+        self.write('docs/specs/judge/CHANGES.md', '| Why | Rule |\n|---|---|\n| Retired | X1 |\n')
+        self.seal()
+        report = self.run_report()
+        self.assertEqual(report['errors'], [])
+        self.assertEqual(report['specifications']['judge']['rules_removed'], ['X1'])
+
+    def test_short_table_changed_added_and_empty_reason(self):
+        self.write('docs/specs/judge/rules.md', '- **X1.** Changed.\n- **X3.** Added.\n')
+        self.write('docs/specs/judge/CHANGES.md', '| Why | Rule |\n|---|---|\n| reason | X1, X3 |\n| | X2 |\n')
+        self.seal()
+        self.assertEqual(self.run_report(code=1)['errors'], [
+            f'judge {rule}: CHANGES.md row needs a case or none: reason, and a mistake id or none: reason'
+            for rule in ['X1', 'X2', 'X3']])
+
+    def test_reordered_full_tables(self):
+        self.write('docs/specs/judge/rules.md', '- **X1.** Changed.\n- **X3.** Added.\n')
+        self.write('docs/specs/judge/CHANGES.md',
+                   '| Seeded mistake | Cases | Rule | Why |\n|---|---|---|---|\n'
+                   '| synthetic-mistake | case-one | X1 | changed |\n\n'
+                   '| Why | Rule | Cases | Seeded mistake |\n|---|---|---|---|\n'
+                   '| added | X3 | case-one | synthetic-mistake |\n\n'
+                   '| Rule | Why |\n|---|---|\n| X2 | retired |\n')
+        self.seal()
+        self.assertEqual(self.run_report()['errors'], [])
+
+    def test_removed_full_table_needs_evidence(self):
+        self.write('docs/specs/judge/rules.md', '- **X2.** Another rule.\n')
+        self.row(cases='', mistake='')
+        self.seal()
+        self.assertEqual(self.run_report(code=1)['errors'], [
+            'judge X1: CHANGES.md row needs a case or none: reason, and a mistake id or none: reason'])
+
+    def test_removed_truncated_full_table_needs_evidence(self):
+        self.write('docs/specs/judge/rules.md', '- **X2.** Another rule.\n')
+        self.write('docs/specs/judge/CHANGES.md',
+                   '| Rule | Why | Cases | Seeded mistake |\n|---|---|---|---|\n| X1 | retired |\n')
+        self.seal()
+        self.assertEqual(self.run_report(code=1)['errors'], [
+            'judge X1: CHANGES.md row needs a case or none: reason, and a mistake id or none: reason'])
 
     def test_first_approval_fallback(self):
         self.write('unrelated', 'later commit')

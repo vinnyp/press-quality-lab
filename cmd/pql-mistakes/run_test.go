@@ -86,6 +86,8 @@ func TestProbe(t *testing.T){
  }
 }
 func TestParent(t *testing.T){t.Run("Exact",func(t *testing.T){if Dead{t.Fatal("dead engine output")};if Read()==2{t.Error("wrong value 2")}});t.Error("parent only error")}
+func TestSkippedParent(t *testing.T){t.Skip("unsupported fixture platform");t.Run("Exact",func(t *testing.T){t.Error("wrong value 2")})}
+func TestSkippedAncestor(t *testing.T){t.Run("Middle",func(t *testing.T){t.Skip("unsupported nested platform");t.Run("Exact",func(t *testing.T){t.Error("wrong value 2")})})}
 func TestBlind(t *testing.T){if Read()==2{t.Error("wrong value 2")}}
 func TestChildPanic(t *testing.T){if os.Getenv("RUN_CHILD_PANIC")=="1"{panic("child program")}}
 func TestSub(t *testing.T){t.Run("Exact",func(t *testing.T){if Dead{t.Fatal("dead engine output")};if Read()==2{t.Error("wrong value 2")}})}
@@ -150,6 +152,8 @@ func TestPositiveControls(t *testing.T) {
 		{"skip", "Not evaluated", "skipped", func(m *mistake) { m.Edits[0].Replace = "var Value = 7" }},
 		{"skip_child", "Not evaluated", "skipped", func(m *mistake) { m.Edits[0].Replace = "var Value = 8"; m.Expect = "wrong value 8"; m.Wrong = "8" }},
 		{"time_limit", "Not evaluated", "time limit", func(m *mistake) { m.Edits[0].Replace = "var Value = 9" }},
+		{"skip_parent", "Not evaluated", "parent TestSkippedParent skipped:", func(m *mistake) { m.Test.Name = "TestSkippedParent/Exact" }},
+		{"skip_ancestor", "Not evaluated", "parent TestSkippedAncestor/Middle skipped:", func(m *mistake) { m.Test.Name = "TestSkippedAncestor/Middle/Exact" }},
 		{"misspelt", "Not evaluated", "missing", func(m *mistake) { m.Test.Name = "TestSub/Misspelt" }},
 		{"test_edit", "Not evaluated", "not allowed", func(m *mistake) {
 			m.Edits[0] = edit{File: "engine_test.go", Find: "wrong value 2", Replace: "wrong value 22"}
@@ -201,7 +205,7 @@ func TestPositiveControls(t *testing.T) {
 				expectedStep = 4
 			case "dead_text":
 				expectedStep = 3
-			case "unchanged_text", "misspelt":
+			case "unchanged_text", "misspelt", "skip_parent", "skip_ancestor":
 				expectedStep = 2
 			case "log_only", "child_text":
 				expectedStep = 6
@@ -209,6 +213,9 @@ func TestPositiveControls(t *testing.T) {
 				expectedStep = 5
 			case "test_edit", "excluded_file", "excluded_by_test_tag", "outside_table":
 				expectedStep = 1
+			}
+			if row.Name == "skip_parent" && !strings.Contains(r.Reason, "unsupported fixture platform") || row.Name == "skip_ancestor" && !strings.Contains(r.Reason, "unsupported nested platform") {
+				t.Fatalf("skip message missing: %+v", r)
 			}
 			if r.Step != expectedStep {
 				t.Fatalf("step=%d want=%d: %+v", r.Step, expectedStep, r)

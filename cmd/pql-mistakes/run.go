@@ -44,6 +44,9 @@ func notEvaluated(m mistake, step int, reason string) result {
 	return result{ID: m.ID, State: "Not evaluated", Step: step, Reason: reason, ReviewReason: m.WrongReason, Review: m.WrongReason != "" || m.Test.Package == "./internal/importguard" || m.Test.Package == "./internal/docrefs"}
 }
 func viable(o observation) error {
+	if o.SkippedParent != "" {
+		return fmt.Errorf("parent %s skipped: %s", o.SkippedParent, o.ParentOutput)
+	}
 	if !o.Started || !o.Ended {
 		return fmt.Errorf("named test missing or did not end")
 	}

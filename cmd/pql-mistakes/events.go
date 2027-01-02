@@ -25,6 +25,7 @@ type observation struct {
 	Started, Ended, Passed, Failed bool
 	Skipped, Panic                 bool
 	Output, Assertion              string
+	SkippedParent, ParentOutput    string
 }
 
 // Keep parent and child output separate. Exit status cannot identify the test
@@ -32,6 +33,7 @@ type observation struct {
 func observe(reader io.Reader, pkg, name string) (observation, error) {
 	var result observation
 	decoder := json.NewDecoder(reader)
+	parentOutput := map[string]string{}
 	for {
 		var event testEvent
 		if err := decoder.Decode(&event); err != nil {
@@ -42,6 +44,13 @@ func observe(reader io.Reader, pkg, name string) (observation, error) {
 		}
 		if event.Package != pkg {
 			continue
+		}
+		if event.Test != "" && strings.HasPrefix(name, event.Test+"/") {
+			parentOutput[event.Test] += event.Output
+			if event.Action == "skip" {
+				result.SkippedParent = event.Test
+				result.ParentOutput = strings.TrimSpace(parentOutput[event.Test])
+			}
 		}
 		related := event.Test == name || strings.HasPrefix(event.Test, name+"/")
 		if event.Action == "skip" && related {

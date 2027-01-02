@@ -1,9 +1,7 @@
 {
   "id": "judge-contract-output-spelling",
   "rules": [
-    "C0",
-    "D7a",
-    "G5a"
+    "C0"
   ],
   "fault": "The output spells the C0 reason as Remote instead of remote.",
   "status": "runnable",

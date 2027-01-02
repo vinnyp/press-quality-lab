@@ -48,18 +48,20 @@ class Tree:
     def __init__(self, revision):
         self.commit = commit(revision)
         self.files = {}
-        for entry in git('ls-tree', '-rz', self.commit, '--', 'docs/specs').split(b'\0'):
+        self.paths = set()
+        for entry in git('ls-tree', '-rtz', self.commit, '--', 'docs/specs').split(b'\0'):
             if not entry:
                 continue
             info, path = entry.split(b'\t', 1)
             mode, kind, oid = info.decode().split()
+            self.paths.add(path.decode())
             if kind == 'blob':
                 self.files[path.decode()] = (mode, oid)
         # One cat-file process, rather than one process per case in large kits.
         wanted = [p for p in self.files if p.endswith('.md') or
                   p.endswith('/case.json') or '/mistakes/' in p or
                   p.endswith('.expected.json') or p.endswith('/expected.json') or
-                  p == 'docs/specs/approved.json']
+                  p in ('docs/specs/approved.json', 'docs/specs/waived-mistakes.json')]
         request = ''.join(self.files[p][1] + '\n' for p in wanted).encode()
         raw = git('cat-file', '--batch', data=request)
         self.blobs = {}
@@ -158,8 +160,19 @@ def mistakes(tree, prefix):
             ident = value['id']
             if ident in result:
                 raise CannotCompare(f'{tree.commit}: duplicate mistake id {ident}')
-            result[ident] = value.get('status')
+            result[ident] = value
     return result
+
+
+def waivers(tree):
+    path = 'docs/specs/waived-mistakes.json'
+    if path not in tree.paths:
+        return {}
+    value = tree.document(path)
+    if not isinstance(value, dict) or any(not isinstance(reason, str) or not reason.strip()
+                                          for reason in value.values()):
+        raise CannotCompare(f'{tree.commit}:{path}: expected an object of ids to nonempty reasons')
+    return value
 
 
 def row_has_rule(cell, rule):
@@ -175,13 +188,18 @@ def row_has_rule(cell, rule):
 
 
 def change_rows(text):
-    rows = []
+    rows, headers = [], None
     for line in text.splitlines():
         if not line.startswith('|'):
+            headers = None
             continue
         cells = [cell.strip() for cell in line.strip().strip('|').split('|')]
-        if len(cells) >= 2 and cells[0].lower() != 'rule' and not re.fullmatch(r'[-: ]+', cells[0]):
-            rows.append(cells + [''] * max(0, 5 - len(cells)))
+        if all(re.fullmatch(r'[-: ]+', cell) for cell in cells):
+            continue
+        if 'rule' in [cell.lower() for cell in cells]:
+            headers = [cell.lower() for cell in cells]
+        elif headers:
+            rows.append(dict(zip(headers, cells + [''] * max(0, len(headers) - len(cells)))))
     return rows
 
 
@@ -191,6 +209,7 @@ def reason(cell):
 
 def compare(base, head):
     specs, errors = {}, []
+    old_waivers, new_waivers = waivers(base), waivers(head)
     for name in OLD_FOLDERS:
         old, new = base.folder(name), head.folder(name)
         rows = change_rows(head.text(new + 'CHANGES.md'))
@@ -212,17 +231,21 @@ def compare(base, head):
                                         if old_records[k] != new_records[k]),
             'recordings_removed': sorted(old_records.keys() - new_records.keys()),
             'mistakes_removed': sorted(old_mistakes.keys() - new_mistakes.keys()),
-            'mistakes_waived': sorted(k for k, status in new_mistakes.items()
-                                     if status == 'waived' and old_mistakes.get(k) != 'waived'),
+            'mistakes_waived': sorted(new_mistakes.keys() & (new_waivers.keys() - old_waivers.keys())),
         }
         for rule in sorted(changed + added + removed):
-            matching = [row for row in rows if row_has_rule(row[0], rule)]
+            matching = [row for row in rows if row_has_rule(row.get('rule', ''), rule)]
             if not matching:
                 errors.append(f'{name} {rule}: missing CHANGES.md row')
                 continue
-            if not any((row[3] and not re.match(r'^none\b', row[3], re.I) or reason(row[3])) and
-                       (reason(row[4]) or any(re.search(r'(?<![\w-])' + re.escape(ident) + r'(?![\w-])', row[4])
-                                              for ident in new_mistakes)) for row in matching):
+            def sufficient(row):
+                if rule in removed and 'why' in row and 'seeded mistake' not in row:
+                    return bool(row['why'])
+                case, mistake = row.get('cases', ''), row.get('seeded mistake', '')
+                return bool((case and not re.match(r'^none\b', case, re.I) or reason(case)) and
+                            (reason(mistake) or any(re.search(r'(?<![\w-])' + re.escape(ident) + r'(?![\w-])', mistake)
+                                                   for ident in new_mistakes)))
+            if not any(sufficient(row) for row in matching):
                 errors.append(f'{name} {rule}: CHANGES.md row needs a case or none: reason, '
                               'and a mistake id or none: reason')
     return {'base': base.commit, 'commit': head.commit, 'specifications': specs,
