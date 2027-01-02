@@ -166,3 +166,18 @@ At 95cbf803. Nine ran together in a throwaway Linux virtual machine (arm64, 10 p
 - **Gaps found.** Three tests gained an assertion, for QR20, QE26 and LS1. No test had held those faults.
 - **Weaker than planned.** `steering-ls1-version` is held by a reader test. No stored steering case uses a version 1.5 file. `offline-qr21-uncommitted` tests QR20, not QR21.
 - **Projection.** It scales the average of these ten and assumes the rest cost about the same. A set with more corpus cases takes longer.
+
+## First run of all the public mistakes (2027-01-01)
+
+At a5ff2d02: 77 mistakes, all runnable. Every one was caught, on two machines.
+
+| Machine | Ran | Result | Time |
+|---|---|---|---|
+| A throwaway Linux virtual machine, arm64, four workers, no folder of the host | 77 | 75 caught, 0 not caught, 2 not evaluated | 4 min 20 s |
+| macOS, arm64, an empty home and a cleared environment | the 2 left over | 2 caught | 20 s |
+
+- **The two.** `live-ql66-hint` and `live-ql2-refused-relay` use tests that run only on darwin/arm64 and linux/amd64. `offline-qe20-mounted-cleanup` was caught on Linux and has not run anywhere else.
+- **Not shown.** No single machine has evaluated all 77, so the runner has never exited 0. That needs linux/amd64. Under emulation on an arm Mac, Go itself crashed. The run before the approval of a version has to find such a machine.
+- **Reasons instead of values.** Four mistakes give a reason in place of a wrong value, because the test prints none: `offline-qe2-remote-in-id`, `offline-qh25-removed`, `offline-qh3-removed` and `offline-qh8-removed`. The runner marks them for a reviewer.
+- **A rename can empty a mistake.** A fix gave one test a further level of subtests. `--check` still passed, and only a run showed that the mistake's test no longer printed its text. `--check` is no evidence that a mistake is caught.
+- **Found on the way.** One fault in the engine: a file with a `live` part was held to an older list of names for its offline settings (QS7, QL21). Several rules had no test that noticed their removal; each has one now.

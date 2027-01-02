@@ -110,7 +110,7 @@ Three further checks are useful and optional: someone derives the cases' results
 Ready for approval means that all of this is true of **one commit on `main`**, the one that will get the tag:
 
 - [ ] One independent review of the whole difference from the last approved set, with what became of each finding.
-- [ ] A full mistake run on linux/amd64, in a throwaway environment, that exits 0. Every mistake is caught, or the owner has waived it with a reason in `docs/specs/waived-mistakes.json`. A pending mistake or one that was not caught blocks approval.
+- [ ] A full mistake run on linux/amd64, in a throwaway environment, that exits 0. It takes a few minutes. Another kind of machine leaves some mistakes not evaluated, and emulating amd64 on an arm Mac has crashed Go. A reviewer reads the ones that the runner marks for attention. Every mistake is caught, or the owner has waived it with a reason in `docs/specs/waived-mistakes.json`. A pending mistake or one that was not caught blocks approval.
 - [ ] One run of the real cases on a Mac, by the owner or anyone who has one, in a throwaway account with no credentials.
 - [ ] The report of `scripts/version-changes.py`, exit 0, and the number of cases and mistakes in each specification.
 - [ ] A complete `CHANGES.md` in each specification that changed.
