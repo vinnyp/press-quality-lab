@@ -15,6 +15,24 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # One logical fault, one assertion-bearing CLI test per row.
 MUTANTS = [
+    ('raw_bytes_unit', "units.append(('unread', text, 'raw-bytes:sha256:' + hashlib.sha256(data).hexdigest(), False, False))", 'pass', 'test_raw_file_bytes_are_reviewable_and_public', 'new_text.py'),
+    ('decoded_controls', 'if blob == data or not value:', "if blob == data or not value or '\\x01' in value:", 'test_decoded_controls_and_surrogates_are_searched', 'new_text.py'),
+    ('decoded_surrogates', "blob = value.encode('utf-8', 'surrogatepass')", 'continue', 'test_unencodable_guess_is_listed', 'new_text.py'),
+    ('shrinking_utf16', "next_depth = depth if label.startswith('utf-16') and len(value) < len(blob) else depth + 1", 'next_depth = depth + 1', 'test_shrinking_utf16_guess_does_not_exhaust_depth', 'private_forms.py'),
+    ('token_provenance', 'token_seen.clear()', 'pass', 'test_provenance_and_masked_keys', 'private_forms.py', 'test_private_forms.py'),
+    ('partial_members', "# A later broken member does not erase the earlier decoded ones.\n            queue.extendleft(reversed(children))", 'pass', 'test_partial_members_remain_searchable', 'private_forms.py'),
+    ('public_encoded_path', "self.add(str(path).encode('utf-8'), None)", 'pass', 'test_public_encoded_path_is_public', 'new_text.py'),
+    ('invalid_json_paths', 'if reading and json_mode:', 'if False:', 'test_invalid_deep_json_uses_plain_lines', 'private_forms.py'),
+    ('binary_name_search', "searches.append((blob.decode('utf-8', 'surrogateescape'),", "searches.append(('',", 'test_raw_file_bytes_are_reviewable_and_public', 'new_text.py'),
+    ('worker_order', 'results = pool.map(function, items, chunksize=16)', 'results = pool.map(function, reversed(items), chunksize=16)', 'test_worker_digest_is_order_independent', 'new_text.py'),
+    ('cli_worker_digest', 'results = pool.map(function, items, chunksize=16)', 'results = pool.map(function, reversed(items), chunksize=16)', 'test_worker_counts_bind_same_list', 'new_text.py', 'test_prepare_set.py'),
+    ('iterable_items', 'items = list(items)', 'pass', 'test_iterable_items_are_not_dropped', 'new_text.py'),
+    ('worker_late_exit', 'if any(process.exitcode != 0 for process in processes):', 'if False:', 'test_worker_bad_exit_after_last_result_is_not_evaluated', 'new_text.py'),
+    ('worker_death', "raise CouldNotRead('worker failed') from error", 'return', 'test_dead_worker_is_not_evaluated', 'new_text.py'),
+
+    ('credential_prefilter', 'if not variables and not any(pattern.search(text) for pattern in SCAN.BUILTIN_SHAPES):', 'if not any(pattern.search(text) for pattern in SCAN.BUILTIN_SHAPES):', 'test_credential_search'),
+    ('json_report_full_unit', "yield chunk.encode('utf-8')", "yield (json.dumps(json.loads(chunk)[:512]) if chunk.startswith('\"') and len(chunk) > 512 else chunk).encode('utf-8')", 'test_report_full_long_unit'),
+    ('escape_before_wrap', "line = line.encode('utf-8', errors='backslashreplace').decode('utf-8')", 'pass', 'test_report_full_long_unit'),
     ('magic_bytes', "output.write(b'Publication scanner input\\n')", "output.write(b'')", 'test_credential_and_magic_bytes'),
     ('decoded_coverage', "+ [comparison['decoded']], problems)", "+ [[]], problems)", 'test_decoded_gitleaks'),
     ('control_report', "if not any(Path(hit['File']).name == '0'", "if False and not any(Path(hit['File']).name == '0'", 'test_gitleaks_report_control'),
@@ -65,8 +83,11 @@ MUTANTS = [
     ('pr_copy', "write_private(copy, pr)", "write_private(copy, b'Changed request')", 'test_isolated_push'),
     ('short_entries', "< 5]", "< 0]", 'test_short_entries'),
     ('binary_credential', "if credentials:\n                problems.extend", "if False:\n                problems.extend", 'test_binary_credential'),
-    ('unicode_view', "reading.append(line['kind'] + ': ' + line['text'])", 'pass', 'test_report_unicode_view'),
-    ('report_limit', "'\\n'.join(wrapped).encode('utf-8', errors='backslashreplace')", "'\\n'.join(wrapped).encode('utf-8', errors='backslashreplace')[:512]", 'test_report_full_long_unit'),
+    ('unicode_view', "yield line['kind'] + ': ' + line['text']", 'pass', 'test_report_unicode_view'),
+    ('report_limit', "('\\n'.join(wrapped) + '\\n').encode('utf-8')", "('\\n'.join(wrapped) + '\\n')[:512].encode('utf-8')", 'test_report_full_long_unit'),
+    ('measurement_paths', "items.append(dict(id=len(items) + 1, path=name, kind='path', data=name.encode(), whole=True))", 'pass', 'test_measurement_includes_paths', 'rehearse-prepare-set.py'),
+    ('rehearsal_public_marker', "['Vezqu' + 'loria Tras' + 'pelwick']", "['Zqxvoria Plenwick']", 'test_rehearsal', 'rehearse-prepare-set.py'),
+    ('rehearsal_initial_status', "if result.returncode != 1:\n        raise RuntimeError('initial check did not evaluate; inspect its time log')", 'pass', 'test_rehearsal_initial_not_evaluated', 'rehearse-prepare-set.py'),
     ('rehearsal_body', "response['body'] =", "response['unused_body'] =", 'test_rehearsal', 'rehearse-prepare-set.py'),
     ('rehearsal_silence', "print(kind + ': answers by kind ' + json.dumps(dict(answer_counts), sort_keys=True), flush=True)", 'pass', 'test_rehearsal', 'rehearse-prepare-set.py'),
     ('private_files', 'os.chmod(path, 0o600)', 'os.chmod(path, 0o644)', 'test_approval_and_private_report'),
@@ -96,7 +117,16 @@ def main():
         path.write_text(text.replace(old, new))
         env = dict(os.environ, PQL_PREPARE_SCRIPT=str(folder / 'prepare-set.py'),
                    PQL_REHEARSE_SCRIPT=str(folder / 'rehearse-prepare-set.py'), TMPDIR=str(folder))
-        result = subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/test_prepare_set.py'), 'Prepare.' + test],
+        suite, case = ('test_new_text.py', 'NewText') if helper in ('new_text.py', 'private_forms.py') else ('test_prepare_set.py', 'Prepare')
+        if len(targets) > 1:
+            suite = targets[1]
+            case = {'test_private_forms.py': 'PrivateForms', 'test_prepare_set.py': 'Prepare',
+                    'test_new_text.py': 'NewText'}[suite]
+        test_source = folder / suite
+        shutil.copyfile(ROOT / 'scripts' / suite, test_source)
+        # The CLI suite resolves repository fixtures beside its original file.
+        runner = ROOT / 'scripts' / suite if suite == 'test_prepare_set.py' else test_source
+        result = subprocess.run([sys.executable, '-B', str(runner), case + '.' + test],
                                 capture_output=True, env=env, timeout=60)
         (folder / 'test.log').write_bytes(result.stdout + result.stderr)
         if result.returncode != 1 or b'FAIL:' not in result.stderr or b'ERROR:' in result.stderr:

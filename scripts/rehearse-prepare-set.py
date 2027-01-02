@@ -22,6 +22,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'scripts/prepare-set.py'
+LOG_ROOT = None
+HOLDOUT_COUNTS = (('judge', 300), ('conformance', 300), ('steering', 150))
 
 
 def execute(argv, **kwargs):
@@ -53,12 +55,17 @@ def run(argv, cwd=None):
     env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
     result = execute(argv, cwd=cwd, env=env)
     if result.returncode:
-        raise RuntimeError('fixture operation failed')
+        if LOG_ROOT is not None:
+            (LOG_ROOT / 'fixture-failure.json').write_text(json.dumps(dict(argv=argv,
+                returncode=result.returncode, stdout=result.stdout.decode(errors='backslashreplace'),
+                stderr=result.stderr.decode(errors='backslashreplace')), indent=2))
+        raise RuntimeError('fixture operation failed; inspect fixture-failure.json')
     return result.stdout.decode().strip()
 
 
 def git(repo, *args):
-    return run(['git', '-C', str(repo), '-c', 'user.name=Synthetic', '-c',
+    return run(['git', '-C', str(repo), '-c', 'gc.auto=0', '-c', 'maintenance.auto=false',
+                '-c', 'user.name=Synthetic', '-c',
                 'user.email=synthetic@users.noreply.github.com', *args])
 
 
@@ -86,13 +93,27 @@ def cli(folder, args, mode, report, extra=()):
     return result, dict(seconds=round(elapsed, 3), peak_bytes=rss)
 
 
+def synthetic_entries():
+    # Keep the complete marker out of public source words. A public word is
+    # correctly marked rather than stopped by the publication name matcher.
+    return ['Vezqu' + 'loria Tras' + 'pelwick'] + ['Qzvaxoria%02d Pelquendor%02d' % (n, n) for n in range(19)]
+
+
 def rehearsal(root, kind):
     folder = root / kind
     folder.mkdir()
     repo = folder / 'candidate'
     repo.mkdir()
     git(repo, 'init', '-q', '-b', 'main')
-    (repo / 'scan.sh').write_bytes((ROOT / 'scan.sh').read_bytes())
+    # The baseline is the public tree, except the collection being published.
+    prefix = 'docs/specs/' + kind
+    tracked = git(ROOT, 'ls-files', '-z').split('\0')
+    excluded = tuple(prefix + '/' + name + '/' for name in ('cases', 'mistakes', 'recordings'))
+    for name in tracked:
+        if name and not name.startswith(excluded):
+            target = repo / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((ROOT / name).read_bytes())
     git(repo, 'add', '.')
     git(repo, 'commit', '-qm', 'public baseline')
     base = git(repo, 'rev-parse', 'HEAD')
@@ -123,7 +144,7 @@ def rehearsal(root, kind):
     git(repo, 'commit', '-qm', 'publish synthetic rehearsal')
     commit = git(repo, 'rev-parse', 'HEAD')
     deny = folder / 'entries'
-    entries = ['Zqxvoria Plenwick'] + ['Qzvaxoria%02d Pelquendor%02d' % (n, n) for n in range(19)]
+    entries = synthetic_entries()
     deny.write_text('\n'.join(entries) + '\n')
     pr = folder / 'pr'
     pr.write_text('Publish public synthetic cases for a local rehearsal.')
@@ -133,6 +154,8 @@ def rehearsal(root, kind):
     report = folder / 'first'
     result, first = cli(folder, common, 'check', report,
         ['--base', base, '--manifest', manifest, '--report', str(report)])
+    if result.returncode != 1:
+        raise RuntimeError('initial check did not evaluate; inspect its time log')
     value = json.loads((report / 'report.json').read_bytes())
     if any(line['stop'] for line in value['lines']):
         raise RuntimeError('public inputs produced a false name stop')
@@ -198,14 +221,61 @@ def rehearsal(root, kind):
     print(kind + ': approved; metrics saved')
 
 
+def measure_list(root):
+    """Hold out public material without changing any folding or display rule."""
+    sys.path.insert(0, str(SCRIPT.parent))
+    import new_text
+    tracked = [name for name in git(ROOT, 'ls-files', '-z').split('\0') if name]
+    held = set()
+    selected = {}
+    for kind, count in HOLDOUT_COUNTS:
+        prefix = ROOT / 'docs/specs' / kind
+        cases = sorted((prefix / 'cases').glob('*/case.json'))[:count]
+        if len(cases) != count:
+            raise RuntimeError('not enough cases for holdout')
+        selected[kind] = len(cases)
+        for case in cases:
+            held.update(str(path.relative_to(ROOT)) for path in case.parent.rglob('*') if path.is_file())
+    held.update(name for name in tracked if '/mistakes/' in name or '/recordings/' in name)
+    public = [((ROOT / name).read_bytes(), name) for name in tracked if name not in held]
+    items = []
+    for name in sorted(held):
+        items.append(dict(id=len(items) + 1, path=name, kind='path', data=name.encode(), whole=True))
+        items.append(dict(id=len(items) + 1, path=name, kind='file', data=(ROOT / name).read_bytes()))
+    entries = ['Zqxvoria Plenwick'] + ['Qzvaxoria%02d Pelquendor%02d' % (n, n) for n in range(19)]
+    started = time.monotonic()
+    vocabulary = new_text.Vocabulary()
+    vocabulary.add_many(public, 4)
+    result = new_text.compare(vocabulary, entries, items, 4)
+    report = {k: v for k, v in result.items() if k != 'decoded'}
+    with (root / 'list-report.json').open('w') as output:
+        json.dump(report, output, ensure_ascii=True, indent=2)
+    def group(row):
+        return dict(kind=row['kind'], text=row['text'], count=row['count'],
+                    characters=len(row['text']), files=len(row['files']), digest=row['digest'])
+    metrics = dict(seconds=round(time.monotonic() - started, 3), cases=selected,
+                   public_files=len(public), held_files=len(held), counts=result['counts'],
+                   ten_largest_groups=[group(r) for r in sorted(result['lines'], key=lambda r: (-r['count'], r['digest']))[:10]],
+                   ten_longest_units=[group(r) for r in sorted(result['lines'], key=lambda r: (-len(r['text']), r['digest']))[:10]])
+    (root / 'list-metrics.json').write_text(json.dumps(metrics, ensure_ascii=True, indent=2))
+    print('Holdout counts: ' + json.dumps(result['counts'], sort_keys=True), flush=True)
+    print('Holdout seconds: ' + str(metrics['seconds']), flush=True)
+
+
 def main():
+    global LOG_ROOT
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--scratch', required=True, type=Path)
-    parser.add_argument('--set', choices=('judge', 'conformance'))
+    parser.add_argument('--measure-list', action='store_true')
+    parser.add_argument('--set', choices=('judge', 'conformance', 'steering'))
     args = parser.parse_args()
     if not args.scratch.is_absolute() or not args.scratch.is_dir() or any(args.scratch.iterdir()):
         parser.error('scratch must be an empty absolute directory created with mktemp -d')
-    for kind in ([args.set] if args.set else ('judge', 'conformance')):
+    LOG_ROOT = args.scratch
+    if args.measure_list:
+        measure_list(args.scratch)
+        return
+    for kind in ([args.set] if args.set else ('judge', 'conformance', 'steering')):
         rehearsal(args.scratch, kind)
 
 

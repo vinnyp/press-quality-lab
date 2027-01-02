@@ -191,6 +191,7 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
     found = set()
     masked_keys = set()
     declared_blobs = set()
+    token_seen = set()
 
     pointer_variants, search_rules = [], []
     for pattern in patterns:
@@ -268,10 +269,10 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
         seen.add(identity)
         if reading and chain:
             result['decoded_bytes'].append(blob)
+        children = []
         try:
             if len(blob) > max_bytes or depth > max_depth:
                 raise LimitError()
-            children = []
             child_seen = set()
             opaque_guess = guessed and not printable(blob) and not signature(blob) and b'\x00' not in blob
             # Non-Latin UTF-16 may contain no zero byte. Search both byte
@@ -303,7 +304,10 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                     return
                 child_seen.add(value)
                 if value != blob:
-                    children.append((value, ptr, source_line, chain + (label,), depth + 1, guess))
+                    # A shrinking UTF-16 step cannot expand indefinitely. Long
+                    # NUL-padded numbers otherwise exhaust nesting on guesses.
+                    next_depth = depth if label.startswith('utf-16') and len(value) < len(blob) else depth + 1
+                    children.append((value, ptr, source_line, chain + (label,), next_depth, guess))
                 if len(children) > max_children:
                     raise LimitError()
 
@@ -370,7 +374,16 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
             elif b'\x00' in blob and len(blob) >= 32 and len(blob) % 2 == 0:
                 for codec in ('utf-16-le', 'utf-16-be'):
                     child(blob.decode(codec, 'surrogatepass'), codec)
-            leaves = json_strings(text) if text.lstrip().startswith(('{', '[')) else []
+            json_mode = text.lstrip().startswith(('{', '['))
+            if reading and json_mode:
+                # The publication reader treats malformed or excessively deep
+                # JSON as plain lines. Building every full pointer in a broken
+                # chain of opening objects would take quadratic space and time.
+                try:
+                    json.loads(text, parse_int=lambda value: value, parse_float=lambda value: value)
+                except (ValueError, RecursionError):
+                    json_mode = False
+            leaves = json_strings(text) if json_mode else []
             if leaves:
                 search(' '.join(v for v, _, _, _, _ in leaves), pointer, line, chain + ('JSON fields',), 'parts')
             for value, ptr, source_line, fields, is_key in leaves:
@@ -384,7 +397,7 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                             raw = (base64.b64decode(re.sub(r'\s+', '', value).translate(str.maketrans('-_', '+/')) + '=' * (-len(re.sub(r'\s+', '', value)) % 4), validate=True)
                                    if encoding == 'base64' else bytes.fromhex(value))
                             if raw and not printable(raw) and not signature(raw) and b'\x00' not in raw:
-                                raise UnsupportedEncoding()
+                                refuse(ptr, line + source_line - 1, chain + ('declared encoding',), UnsupportedEncoding(), raw, encoding)
                             declared_blobs.add(raw)
                             child(raw, encoding, ptr, line + source_line - 1)
                             if raw.startswith(b'\x28\xb5\x2f\xfd'):
@@ -407,10 +420,16 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
             # Token boundaries include '=', URL separators and newlines. Trying
             # all four alignments also finds encodings glued to a short prefix.
             token_line, previous = line, 0
+            # Duplicate tokens in one blob share decoding, but a JSON child
+            # must retain its more precise pointer when processed first.
+            token_seen.clear()
             for match in re.finditer(r'[A-Za-z0-9+_/-]{%d,}={0,2}' % (2 if reading else 4), text):
                 token_line += text.count('\n', previous, match.start())
                 previous = match.start()
                 token = match.group()
+                if token in token_seen:
+                    continue
+                token_seen.add(token)
                 for segment in (token, *token.split('/')):
                     for offset in range(4):
                         candidate = segment[offset:]
@@ -429,6 +448,8 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
                 child(re.sub(r'\s+', '', text), 'unwrap')
             queue.extendleft(reversed(children))
         except Exception as error:
+            # A later broken member does not erase the earlier decoded ones.
+            queue.extendleft(reversed(children))
             if not guessed or isinstance(error, LimitError):
                 refuse(pointer, line, chain, error)
     return result
@@ -436,7 +457,6 @@ def scan(data, entries, path=None, *, max_bytes=32 * 1024 * 1024,
 
 def compressed_members(blob, label, max_bytes):
     """Read all members, refusing truncation, trailing bytes and oversized output."""
-    values = []
     total = 0
     while blob:
         if label in ('gzip', 'zlib'):
@@ -450,9 +470,8 @@ def compressed_members(blob, label, max_bytes):
             raise LimitError()
         if not decoder.eof:
             raise ValueError('incomplete member')
-        values.append(value)
+        yield value
         blob = decoder.unused_data
-    return values
 
 
 def self_test():

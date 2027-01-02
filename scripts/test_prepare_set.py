@@ -95,6 +95,7 @@ SCRIPT = HELPERS / 'prepare-set.py'
 MANIFEST = 'docs/specs/judge/published.json'
 CASE = 'docs/specs/judge/cases/added/case.json'
 NAME = 'Zqxvoria Plenwick'
+REHEARSAL_NAME = 'Vezqu' + 'loria Tras' + 'pelwick'
 TOKEN = 'gh' + 'p_' + '7rQ9vLm2Nf8sKp4Wx6Yt3Za5Bc0De1Fg2Hi3'
 
 
@@ -225,6 +226,18 @@ class Prepare(unittest.TestCase):
             self.assertIn(rule.encode(), result.stderr)
         self.assertFalse((report / 'approval.json').exists())
         return value
+
+    def test_worker_counts_bind_same_list(self):
+        one, first, _ = self.cli(extra=('--workers', '1'))
+        several, second, _ = self.cli(extra=('--workers', '3'))
+        self.assertEqual(one.returncode, 1, one.stderr)
+        self.assertEqual(several.returncode, 1, several.stderr)
+        self.assertEqual(first['digest'], second['digest'])
+        self.assertEqual(first['lines'], second['lines'])
+        invalid, value, folder = self.cli(extra=('--workers', '0'))
+        self.assertEqual(invalid.returncode, 2)
+        self.assertIsNone(value)
+        self.assertFalse((folder / 'approval.json').exists())
 
     def test_approval_and_private_report(self):
         approval, value, folder = self.approve()
@@ -763,11 +776,85 @@ class Prepare(unittest.TestCase):
         self.assertIn(b'work-earlier', result.stderr)
         self.assertTrue((folder / 'work-earlier').is_dir())
 
+    def test_measurement_includes_paths(self):
+        source = self.tmp / 'measurement-source'
+        source.mkdir()
+        (source / 'public.txt').write_text('ordinary public vocabulary')
+        expected = set()
+        for kind in ('judge', 'conformance', 'steering'):
+            for tail in ('cases/synthetic/case.json', 'mistakes/synthetic.json'):
+                name = 'docs/specs/' + kind + '/' + tail
+                path = source / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps(dict(id='synthetic', rules=['X1'])))
+                expected.add(name)
+        name = 'docs/specs/conformance/recordings/synthetic.json'
+        path = source / name
+        path.parent.mkdir(parents=True)
+        path.write_text('{"body":"ordinary recording"}')
+        expected.add(name)
+        self.assertEqual(run(['git', '-C', str(source), 'init', '-q']).returncode, 0)
+        self.assertEqual(run(['git', '-C', str(source), 'add', '.']).returncode, 0)
+        destination = self.tmp / 'measurement'
+        destination.mkdir()
+        wrapper = """import importlib.util, pathlib, sys
+spec=importlib.util.spec_from_file_location('rehearsal', sys.argv[1])
+m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.ROOT=pathlib.Path(sys.argv[2]); m.SCRIPT=pathlib.Path(sys.argv[3])
+m.HOLDOUT_COUNTS=(('judge',1),('conformance',1),('steering',1))
+sys.argv=[sys.argv[1],'--scratch',sys.argv[4],'--measure-list']
+m.main()
+"""
+        result = subprocess.run([sys.executable, '-B', '-c', wrapper,
+            str(Path(os.environ.get('PQL_REHEARSE_SCRIPT', ROOT / 'scripts/rehearse-prepare-set.py'))),
+            str(source), str(self.script), str(destination)], capture_output=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads((destination / 'list-report.json').read_bytes())
+        paths = {line['text'] for line in report['lines'] if line['kind'] == 'sentence'}
+        self.assertTrue(expected <= paths, expected - paths)
+        metrics = json.loads((destination / 'list-metrics.json').read_bytes())
+        self.assertEqual(metrics['held_files'], 7)
+        self.assertEqual(metrics['cases'], dict(judge=1, conformance=1, steering=1))
+
+    def test_rehearsal_initial_not_evaluated(self):
+        source = self.tmp / 'public-source'
+        source.mkdir()
+        (source / 'scan.sh').write_bytes((ROOT / 'scan.sh').read_bytes())
+        for collection in ('cases/synthetic', 'mistakes'):
+            (source / 'docs/specs/judge' / collection).mkdir(parents=True)
+        statement = source / 'docs/specs/judge/cases/synthetic/case.json'
+        statement.write_text(json.dumps(dict(id='synthetic-case', rules=['X1'])))
+        self.assertEqual(run(['git', '-C', str(source), 'init', '-q']).returncode, 0)
+        self.assertEqual(run(['git', '-C', str(source), 'add', '.']).returncode, 0)
+        helpers = self.tmp / 'failing-helpers'
+        shutil.copytree(HELPERS, helpers)
+        script = helpers / 'prepare-set.py'
+        code = script.read_text()
+        code = code.replace("write_private(report / 'report.txt',", "raise Refused('synthetic report failure')\n    write_private(report / 'report.txt',")
+        script.write_text(code)
+        destination = self.tmp / 'rehearsal'
+        destination.mkdir()
+        wrapper = """import importlib.util, pathlib, sys
+spec=importlib.util.spec_from_file_location('rehearsal', sys.argv[1])
+m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.ROOT=pathlib.Path(sys.argv[2]); m.SCRIPT=pathlib.Path(sys.argv[3])
+sys.argv=[sys.argv[1],'--scratch',sys.argv[4],'--set','judge']
+m.main()
+"""
+        result = subprocess.run([sys.executable, '-B', '-c', wrapper,
+            str(Path(os.environ.get('PQL_REHEARSE_SCRIPT', ROOT / 'scripts/rehearse-prepare-set.py'))),
+            str(source), str(script), str(destination)], capture_output=True, timeout=60)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b'initial check did not evaluate', result.stderr)
+        self.assertTrue((destination / 'judge/first/report.json').is_file())
+        self.assertFalse((destination / 'judge/answers.json').exists())
+
     def test_rehearsal(self):
         source = self.tmp / 'public-source'
         source.mkdir()
         (source / 'scan.sh').write_bytes((ROOT / 'scan.sh').read_bytes())
-        for kind in ('judge', 'conformance'):
+        (source / 'public-marker.txt').write_text('ZQXVORIA_PLENWICK')
+        for kind in ('judge', 'conformance', 'steering'):
             prefix = source / 'docs/specs' / kind
             case = prefix / 'cases/synthetic/case.json'
             case.parent.mkdir(parents=True)
@@ -780,6 +867,8 @@ class Prepare(unittest.TestCase):
                 recording = prefix / 'recordings/synthetic/exchanges/response.jsonl'
                 recording.parent.mkdir(parents=True)
                 recording.write_text(json.dumps(dict(response=dict(body='Synthetic body', body_encoding='utf8', headers=[]))) + '\n')
+        self.assertEqual(run(['git', '-C', str(source), 'init', '-q']).returncode, 0)
+        self.assertEqual(run(['git', '-C', str(source), 'add', '.']).returncode, 0)
         destination = self.tmp / 'rehearsal'
         destination.mkdir()
         wrapper = """import importlib.util, pathlib, sys
@@ -792,7 +881,7 @@ m.main()
         result = subprocess.run([sys.executable, '-B', '-c', wrapper, str(Path(os.environ.get('PQL_REHEARSE_SCRIPT', ROOT / 'scripts/rehearse-prepare-set.py'))),
             str(source), str(self.script), str(destination)], capture_output=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for kind in ('judge', 'conformance'):
+        for kind in ('judge', 'conformance', 'steering'):
             folder = destination / kind
             metrics = json.loads((folder / 'metrics.json').read_bytes())
             answers = json.loads((folder / 'answers.json').read_bytes())
@@ -811,7 +900,7 @@ m.main()
             body = gzip.decompress(base64.b64decode(response['body']))
         except Exception:
             self.fail('recorded response body is not gzip in base64')
-        self.assertEqual(body, NAME.encode())
+        self.assertEqual(body, REHEARSAL_NAME.encode())
 
     def test_self_tests(self):
         approval, _, _ = self.approve()

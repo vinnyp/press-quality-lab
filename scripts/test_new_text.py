@@ -12,6 +12,8 @@ import io
 import json
 import lzma
 from pathlib import Path
+import sys
+import os
 import unittest
 from unittest import mock
 import zipfile
@@ -19,6 +21,7 @@ import zlib
 
 SPEC = importlib.util.spec_from_file_location('new_text', Path(__file__).with_name('new_text.py'))
 nt = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = nt
 SPEC.loader.exec_module(nt)
 NAME = 'Zqxvoria Plenwick'
 
@@ -38,7 +41,114 @@ def texts(report, kind=None):
     return [line['text'] for line in report['lines'] if kind is None or line['kind'] == kind]
 
 
+def crash_worker(_):
+    os._exit(7)
+
+
+def exit_after_result(value):
+    from multiprocessing.util import Finalize
+    Finalize(None, os._exit, args=(7,), exitpriority=0)
+    return value
+
+
 class NewText(unittest.TestCase):
+    def test_iterable_items_are_not_dropped(self):
+        vocabulary = nt.Vocabulary()
+        items = [item(b'first'), item(b'second'), item(NAME.encode())]
+        expected = nt.compare(vocabulary, [NAME], items, 1)
+        try:
+            actual = nt.compare(vocabulary, [NAME], (value for value in items), 3)
+        except Exception as error:
+            self.fail('iterable input refused: ' + type(error).__name__)
+        self.assertEqual(actual, expected)
+
+    def test_worker_bad_exit_after_last_result_is_not_evaluated(self):
+        with self.assertRaises(nt.CouldNotRead):
+            list(nt.ordered_read(exit_after_result, [1], 2))
+
+    def test_raw_file_bytes_are_reviewable_and_public(self):
+        for raw in (b'\xffZqxvoria Plenwick', b'\xef\xbb\xbfwhole', b'whole\x01', 'whole\u0085'.encode()):
+            report = compare(raw)
+            unread = [r for r in report['lines'] if r['kind'] == 'unread' and any(o.startswith('raw-bytes:sha256:') for o in r['origins'])]
+            self.assertEqual(len(unread), 1)
+            self.assertEqual(unread[0]['text'].encode('utf-8', 'surrogateescape'), raw)
+            self.assertTrue(unread[0]['needs_answer'])
+            self.assertEqual(compare(raw, raw)['lines'], [])
+            changed = compare(raw + b'!')['digest']
+            self.assertNotEqual(changed, report['digest'])
+        self.assertGreater(compare(b'\xffZqxvoria Plenwick')['counts']['stop'], 0)
+        encoded = base64.b64encode(b'\xffZqxvoria Plenwick\x81')
+        self.assertGreater(compare(encoded)['counts']['stop'], 0)
+        self.assertEqual(compare(encoded, encoded)['lines'], [])
+
+    def test_decoded_controls_and_surrogates_are_searched(self):
+        raw = b'\x01Zqxvoria Plenwick'
+        for body in (raw, gzip.compress(raw, mtime=0), bz2.compress(raw), lzma.compress(raw), zlib.compress(raw)):
+            encoded = base64.b64encode(body).decode()
+            report = compare(json.dumps(dict(body=encoded, encoding='base64')).encode(), path='candidate.json')
+            self.assertGreater(report['counts']['stop'], 0)
+            self.assertIn(raw, report['decoded'])
+        report = compare(b'{"x":"\\ud800Zqxvoria Plenwick"}', path='candidate.json')
+        self.assertGreater(report['counts']['stop'], 0)
+        self.assertTrue(any('\ud800' in r['text'] for r in report['lines']))
+        self.assertTrue(texts(report, 'unread'))
+
+    def test_partial_members_remain_searchable(self):
+        for encode in (lambda b: gzip.compress(b, mtime=0), bz2.compress, lzma.compress, zlib.compress):
+            raw = b'\x01' + NAME.encode()
+            body = encode(raw) + b'broken-tail'
+            declared = json.dumps(dict(body=base64.b64encode(body).decode(), encoding='base64')).encode()
+            report = compare(declared, path='candidate.json')
+            self.assertGreater(report['counts']['stop'], 0)
+            self.assertIn(raw, report['decoded'])
+            self.assertTrue(any(row['kind'] == 'unread' and row['text'].encode('utf-8', 'surrogateescape') == body for row in report['lines']))
+
+    def test_public_encoded_path_is_public(self):
+        path = base64.b64encode(NAME.encode()).decode() + '.txt'
+        vocabulary = nt.Vocabulary()
+        vocabulary.add(b'ordinary body', path)
+        report = nt.compare(vocabulary, [NAME], [item(path.encode(), path, True)])
+        self.assertEqual(report['lines'], [])
+        self.assertTrue(report['public_hits'])
+
+    def test_invalid_deep_json_uses_plain_lines(self):
+        raw = b'{"a":' * 3000 + json.dumps(NAME).encode()
+        result = nt.forms.scan(raw, ['unused-name'], reading=True)
+        self.assertFalse(any('JSON key' in f['chain'] for f in result['decoded']))
+        report = compare(raw, path='candidate.json')
+        self.assertGreater(report['counts']['stop'], 0)
+        self.assertTrue(any(t.startswith('does not parse: ') for t in texts(report, 'unread')))
+
+    def test_unencodable_guess_is_listed(self):
+        report = compare(base64.b64encode(b'\xd8\xd8' * 16))
+        self.assertIn('\ud8d8' * 16, texts(report, 'unread'))
+
+    def test_shrinking_utf16_guess_does_not_exhaust_depth(self):
+        raw = json.dumps(dict(estimate='0.' + '0' * (1 << 20) + '1')).encode()
+        result = nt.forms.scan(raw, ['unused-name'], reading=True)
+        self.assertFalse(result['refused'], [(r['exception'], r['chain']) for r in result['refusals']])
+        self.assertTrue(texts(compare(raw, path='candidate.json')))
+        with self.assertRaises(nt.CouldNotRead):
+            with mock.patch.object(nt.forms, 'scan', return_value=dict(refusals=[dict(exception='LimitError')])):
+                compare(raw)
+
+    def test_worker_digest_is_order_independent(self):
+        public = [(b'public words', 'public.txt'), (b'\xffpublic', 'public.bin')]
+        items = [item(b'public words'), item(base64.b64encode(b'New synthetic sentence'), 'body.txt'),
+                 item(b'\xffreviewable', 'binary.txt'), item(b'e00001 e00004', 'numbers.txt')]
+        single = nt.Vocabulary(); single.add_many(public, 1)
+        parallel = nt.Vocabulary(); parallel.add_many(public, 3)
+        self.assertEqual(single.units, parallel.units)
+        self.assertEqual(single.public_words, parallel.public_words)
+        first = nt.compare(single, [NAME], items, 1)
+        many = nt.compare(parallel, [NAME], items, 3)
+        self.assertEqual(first, many)
+        self.assertEqual(first['digest'], many['digest'])
+
+    def test_dead_worker_is_not_evaluated(self):
+        with self.assertRaises(nt.CouldNotRead):
+            list(nt.ordered_read(crash_worker, [1, 2], 2))
+
     def test_words_and_sentences_design_4(self):
         # Every listed separator creates sentence context. Colon, URL syntax
         # and encoded padding remain in a word.
@@ -108,6 +218,7 @@ class NewText(unittest.TestCase):
         result = nt.forms.scan(encoded, ['unused-name'], reading=True)
         self.assertFalse(result['refused'])
         self.assertIn(raw, result['decoded_bytes'])
+        self.assertEqual(sum(bool(f['text']) and not f['text'].strip('\0') for f in result['decoded']), 1)
         self.assertTrue(texts(compare(encoded), 'unread'))
 
     def test_nested_nonprintable_utf16_is_preserved(self):
@@ -123,7 +234,8 @@ class NewText(unittest.TestCase):
             self.assertGreater(report['counts']['stop'], 0)
             self.assertIn(NAME.encode(), report['decoded'])
             declared = json.dumps(dict(body=base64.b64encode(encode(b'clean') + b'trailing').decode(), encoding='base64')).encode()
-            self.assertTrue(texts(compare(declared, path='candidate.json'), 'unread'))
+            unread = compare(declared, path='candidate.json')['lines']
+            self.assertTrue(any(row['kind'] == 'unread' and row['text'].encode('utf-8', 'surrogateescape') == encode(b'clean') + b'trailing' for row in unread))
         # Header-only guesses are ordinary short new words, never scanner errors.
         guess = base64.b64encode(b'\x1f\x8bbroken')
         self.assertIn(guess.decode(), texts(compare(guess)))
@@ -159,6 +271,7 @@ class NewText(unittest.TestCase):
                     output.writestr(info, 'ordinary body')
             report = compare(base64.b64encode(archive.getvalue()))
             self.assertGreater(report['counts']['stop'], 0, location)
+            self.assertTrue(any(origin.endswith(' > zip-comment') for row in report['lines'] for origin in row['origins']), location)
 
     def test_zip_central_extra_is_independent(self):
         archive = io.BytesIO()
@@ -280,8 +393,7 @@ class NewText(unittest.TestCase):
             self.assertTrue(any(t.startswith('does not parse: ') for t in texts(compare(data, path='candidate.json'), 'unread')))
         records = nt.forms.json_strings('{"same":"one","same":"two"}')
         self.assertEqual(sum(r[4] for r in records), 2)
-        with self.assertRaises(nt.CouldNotRead):
-            compare(b'\xff')
+        self.assertTrue(texts(compare(b'\xff'), 'unread'))
 
     def test_unread_definition_design_9_C2_C6_H2_H4(self):
         for data in [b'A' * 33, b'F' * 33, b'%' + b'FF%' * 16 + b'FF', b'!' * 33]:
@@ -381,7 +493,7 @@ class NewText(unittest.TestCase):
         # mutant; a syntax/import failure is an error and does not count.
         original_fold = nt._fold
         mutations = [
-            ('test_words_and_sentences_design_4', nt, 'separator', lambda c: c.isspace()),
+            ('test_words_and_sentences_design_4', nt, '_UNICODE_WORD', nt.re.compile(r'\S+')),
             ('test_words_and_sentences_design_4', nt, '_ASCII_WORD', nt.re.compile(r'\S+')),
             ('test_words_and_sentences_design_4', nt, '_ASCII_SEPARATOR', nt.re.compile(r'\s')),
             ('test_public_units_not_public_bag_of_words', nt.Vocabulary, 'add', lambda *a, **k: None),

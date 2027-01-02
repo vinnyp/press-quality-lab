@@ -22,7 +22,6 @@ import tempfile
 import signal
 import shlex
 import shutil
-import textwrap
 import unicodedata
 
 try:
@@ -86,7 +85,8 @@ def run(argv, **kwargs):
 
 
 def git(repo, *args):
-    result = run(['git', '-C', str(repo), '-c', 'user.name=Synthetic',
+    result = run(['git', '-C', str(repo), '-c', 'gc.auto=0', '-c', 'maintenance.auto=false',
+                  '-c', 'user.name=Synthetic',
                   '-c', 'user.email=synthetic@users.noreply.github.com', *args])
     if result.returncode:
         raise Refused('git operation failed')
@@ -98,11 +98,16 @@ def repository_reads(repo):
     """Retain bounded immutable blobs only for this private repository read."""
     key = str(repo)
     previous = READ_CACHES.get(key)
-    state = dict(objects=OrderedDict(), bytes=0, trees={})
+    batch = subprocess.Popen(['git', '-C', str(repo), 'cat-file', '--batch'],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=clean_env())
+    state = dict(objects=OrderedDict(), bytes=0, trees={}, batch=batch)
     READ_CACHES[key] = state
     try:
         yield state
     finally:
+        batch.stdin.close()
+        batch.stdout.close()
+        batch.wait(timeout=120)
         if previous is None:
             READ_CACHES.pop(key, None)
         else:
@@ -110,17 +115,31 @@ def repository_reads(repo):
 
 
 def object_bytes(repo, kind, oid):
-    state = READ_CACHES.get(str(repo)) if re.fullmatch(r'[0-9a-f]{40,64}', oid) else None
+    state = READ_CACHES.get(str(repo)) if '\n' not in oid and '\0' not in oid else None
     key = (kind, oid)
     if state is not None and key in state['objects']:
         data = state['objects'][key]
         if len(data) > LIMIT:
             raise Refused('object size limit')
         return data
-    size = int(git(repo, 'cat-file', '-s', oid))
-    if size > LIMIT:
-        raise Refused('object size limit')
-    data = git(repo, 'cat-file', kind, oid)
+    if state is not None:
+        batch = state['batch']
+        batch.stdin.write(oid.encode('utf-8') + b'\n')
+        batch.stdin.flush()
+        header = batch.stdout.readline().split()
+        if len(header) != 3 or header[1] != kind.encode():
+            raise Refused('object read failed')
+        size = int(header[2])
+        if size > LIMIT:
+            raise Refused('object size limit')
+        data = batch.stdout.read(size)
+        if len(data) != size or batch.stdout.read(1) != b'\n':
+            raise Refused('object read incomplete')
+    else:
+        size = int(git(repo, 'cat-file', '-s', oid))
+        if size > LIMIT:
+            raise Refused('object size limit')
+        data = git(repo, 'cat-file', kind, oid)
     if state is not None:
         while state['objects'] and state['bytes'] + len(data) > CACHE_BYTES:
             _, evicted = state['objects'].popitem(last=False)
@@ -350,9 +369,13 @@ def credential_findings(raw, identity=False):
         findings.append('home path')
     if not identity and unapproved_email(raw):
         findings.append('email')
+    variables = [name for name in ('ANTHROPIC_API_KEY', 'OPENAI_API_KEY') if name in text]
+    # An assignment cannot exist without its literal variable name. Avoid
+    # retrying the escaped-quote regex at every byte of unrelated binary forms.
+    if not variables and not any(pattern.search(text) for pattern in SCAN.BUILTIN_SHAPES):
+        return findings
     with searched_stdin(text.encode('utf-8')), contextlib.redirect_stdout(io.StringIO()):
-        status = SCAN.cmd_leaks(argparse.Namespace(
-            var=['ANTHROPIC_API_KEY', 'OPENAI_API_KEY'], shape=[], paths=['-']))
+        status = SCAN.cmd_leaks(argparse.Namespace(var=variables, shape=[], paths=['-']))
     if status == 1:
         findings.append('credential')
     elif status != 0:
@@ -495,10 +518,13 @@ def evaluate(args, report, salt):
                 problems.append('history: requires exactly one nonpublic commit')
             vocabulary = new_text.Vocabulary()
             public_tree = tree_entries(repo, main)
+            public_files = []
             for path, (mode, kind, oid) in sorted(public_tree.items()):
-                vocabulary.add(path, None)
                 if kind == b'blob':
-                    vocabulary.add(object_bytes(repo, 'blob', oid.decode()), path.decode('utf-8'))
+                    public_files.append((object_bytes(repo, 'blob', oid.decode()), path.decode('utf-8')))
+                else:
+                    public_files.append((path, None))
+            vocabulary.add_many(public_files, args.workers)
             # Public commit headers/messages also supply public units.
             vocabulary.add(object_bytes(repo, 'commit', main), None)
             def inspect(raw, kind, path=None, whole=False, identity=False):
@@ -552,7 +578,7 @@ def evaluate(args, report, salt):
             for item in manifest['items']:
                 if item['status'] == 'dropped':
                     display.append(dict(kind='drop reason', text=item['reason']))
-            comparison = new_text.compare(vocabulary, entries, items)
+            comparison = new_text.compare(vocabulary, entries, items, args.workers)
             for line in comparison['lines']:
                 if line['stop']:
                     problems.append('names: new standalone listed entry')
@@ -564,7 +590,7 @@ def evaluate(args, report, salt):
                 # of an author header cannot borrow the identity exemption.
                 ordinary = [dict(item, data=without_identities(item['data']))
                             if item['kind'] == 'raw commit' else item for item in items]
-                ordinary_decoded = new_text.compare(vocabulary, entries, ordinary)['decoded']
+                ordinary_decoded = new_text.compare(vocabulary, entries, ordinary, args.workers)['decoded']
                 if any(unapproved_email(raw) for raw in ordinary_decoded):
                     credentials.append('email')
             if credentials:
@@ -610,7 +636,50 @@ def require_self_test():
 def write_private(path, raw):
     with path.open('xb') as output:
         os.chmod(path, 0o600)
-        output.write(raw)
+        if isinstance(raw, bytes):
+            output.write(raw)
+        else:
+            for chunk in raw:
+                output.write(chunk)
+
+
+def json_chunks(value):
+    encoder = json.JSONEncoder(sort_keys=True, ensure_ascii=True, indent=2)
+    for chunk in encoder.iterencode(value):
+        yield chunk.encode('utf-8')
+    yield b'\n'
+
+
+def report_parts(result, files):
+    for item in result['front']:
+        yield item['kind'] + ':'
+        yield item['text']
+        yield json.dumps(item['text'], ensure_ascii=True)
+    yield 'New list:'
+    for line in result['lines']:
+        yield line['kind'] + ': ' + line['text']
+        yield 'Escaped: ' + json.dumps(line['text'], ensure_ascii=True)
+        shown = dict(line, files=line['files'][:3], other_files=max(0, len(line['files']) - 3))
+        yield dumps({key: value for key, value in shown.items() if key not in ('text', 'escaped')}).decode()
+    yield 'List digest: ' + result['digest']
+    yield 'Files requiring individual acceptance:'
+    yield dumps(result['exceptions']).decode()
+    yield 'Counts and file digests:'
+    yield dumps(dict(counts=result['counts'], short_entries=result['short_entries'], files=files)).decode()
+
+
+def report_chunks(result, files):
+    for part in report_parts(result, files):
+        for line in part.split('\n'):
+            # Escape before measuring columns, and retain only a small block
+            # of wrapped output rather than copying the whole report.
+            line = line.encode('utf-8', errors='backslashreplace').decode('utf-8')
+            if not line:
+                yield b'\n'
+            for offset in range(0, len(line), 6400):
+                block = line[offset:offset + 6400]
+                wrapped = [block[start:start + 100] for start in range(0, len(block), 100)]
+                yield ('\n'.join(wrapped) + '\n').encode('utf-8')
 
 
 def leftovers(report):
@@ -630,26 +699,9 @@ def check(args):
         raise Refused('report already exists')
     report.mkdir(mode=0o700)
     approval, result, files, status = evaluate(args, report, os.urandom(32).hex())
-    write_private(report / 'report.json', dumps(result))
+    write_private(report / 'report.json', json_chunks(result))
     write_private(report / 'files.json', dumps(files))
-    # The reading copy is ordered, complete, and ASCII-escaped as a second view.
-    reading = []
-    for item in result['front']:
-        reading.extend([item['kind'] + ':', item['text'], json.dumps(item['text'], ensure_ascii=True)])
-    shown = [dict(line, files=line['files'][:3], other_files=max(0, len(line['files']) - 3)) for line in result['lines']]
-    reading.append('New list:')
-    for line in shown:
-        reading.append(line['kind'] + ': ' + line['text'])
-        reading.append('Escaped: ' + json.dumps(line['text'], ensure_ascii=True))
-        reading.append(dumps({key: value for key, value in line.items() if key not in ('text', 'escaped')}).decode())
-    reading.extend(['List digest: ' + result['digest'],
-                    'Files requiring individual acceptance:', dumps(result['exceptions']).decode(),
-                    'Counts and file digests:', dumps(dict(counts=result['counts'], short_entries=result['short_entries'], files=files)).decode()])
-    wrapped = []
-    for line in '\n'.join(reading).split('\n'):
-        wrapped.extend(textwrap.wrap(line, width=100, replace_whitespace=False,
-            drop_whitespace=False, break_on_hyphens=False) or [''])
-    write_private(report / 'report.txt', '\n'.join(wrapped).encode('utf-8', errors='backslashreplace'))
+    write_private(report / 'report.txt', report_chunks(result, files))
     print(NOTICE)
     print('short entries: ' + ', '.join(map(str, result['short_entries'])))
     print('new list digest: ' + result['digest'])
@@ -725,6 +777,7 @@ def main():
             command.add_argument('--' + name, required=True)
         for name in ('expected-cases', 'expected-mistakes'):
             command.add_argument('--' + name, type=int, required=True)
+        command.add_argument('--workers', type=int, default=4)
         command.add_argument('--allow-signature', action='store_true')
         command.add_argument('--dispositions', '--answers', dest='dispositions')
     for name in ('base', 'manifest', 'report'):
@@ -734,6 +787,8 @@ def main():
     old_umask = os.umask(0o077)
     try:
         args = parser.parse_args()
+        if not 1 <= args.workers <= 32:
+            raise Refused('worker count')
         if args.expected_cases < 0 or args.expected_mistakes < 0:
             raise Refused('negative totals')
         if run(['git', 'check-ref-format', '--branch', args.branch]).returncode:
