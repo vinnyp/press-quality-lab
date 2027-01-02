@@ -21,6 +21,7 @@ A measurement engine for agent-facing command-line tools, written in Go. The REA
 - The declarations `preview`, `stdin`, `single_record`, `item`, a `store` description and a reason for each description (QS6, QS7, QS13), masks that keep a JSON body valid (QL69) and the replay guard for older recordings (QL70) came with collection 1.5. Plan: `docs/plans/2026-12-25-2223-feat-conformance-collection-1-5-plan.md`; change list: `docs/plans/2026-12-26-conformance-1.5-change-list.md`.
 - `docs/live-grading.md`: the user guide to live and replay grades. `docs/steering.md`: the user guide to steering grades. `docs/offline-checks.md`: the user guide to offline grades. `docs/release-notes.md`: what changed for users, how to upgrade and how to go back.
 - An offline grade runs the subject with the user's own privileges, after an approval, in throwaway homes set by environment only.
+- `docs/contributing-a-version.md`: the path from proposing a rule to a version that is ready for approval. Read it before you change a specification.
 - `docs/solutions/`: documented solutions to past problems (bugs, best practices, workflow patterns), organized by category with YAML frontmatter (`module`, `tags`, `problem_type`).
 - `CODING_STANDARDS.md`: the rules code here follows, including the code rules below. Read it before writing or reviewing code, and update it when a change adds or retires a rule.
 - `REVIEW.md`: how review works here, the severity of a finding and the evidence it needs. Read it before reviewing a change or acting on a finding. It repeats the claim-to-verify rule under Review; change both together.
@@ -60,7 +61,7 @@ Test subjects in this repository are synthetic.
 - Hooks and checks are never skipped (`--no-verify` and its equivalents are not used).
 - CI must be green before a merge. A local run is not a substitute for checking the pull request's own checks, with one exception, for evidence that needs macOS.
 - Every check runs the pull request's own code. No check runs `main`'s definition, so a pull request can weaken any check that judges it. A reviewer reads changes to `.github/workflows/`, `check.sh`, `gate.sh`, `scan.sh`, `scripts/`, `cmd/pql/real_cases*_test.go`, `internal/corpusrunner/` or the case runners (`docs/specs/*/*.py`) before trusting `gate`, `cases` and `scan` (`REVIEW.md`).
-- GitHub Actions run on Linux only. Evidence that needs macOS, such as a run of the tests that stop a process group, comes from a run on a machine the owner controls. The pull request states:
+- GitHub Actions run on Linux only. Evidence that needs macOS, such as a run of the tests built with `macos_evidence` (immutable flags, deny ACLs and the root of the baseline store), comes from a run on a machine the owner controls. The pull request states:
   - the exact commit tested;
   - the macOS version and build;
   - the command;
@@ -78,6 +79,7 @@ The tests check that every R and AE number cited under `docs/` resolves to exact
 `gate.sh` uses the `go` first on PATH and requires go1.27.4 (`GOTOOLCHAIN=local`); a machine with another Go puts go1.27.4 first on PATH.
 `check.sh` runs the gate by default (`CHECK_SKIP_GATE=1` skips it), builds the binary, checks each specification folder's file set, schemas and examples and the page on earlier versions, and runs the published cases. It also reports the live corpus's coverage, tests the synthetic recording generator and checker, and validates the recording sets and stated plans the engine writes against their schemas.
 `go run ./cmd/pql-mistakes --check` checks the mistake files, their edits and named tests, and that each change-list row names a mistake or gives a reason for none. It runs no tests and does not show that a mistake is caught. The full command, `go run ./cmd/pql-mistakes --throwaway-environment`, needs a throwaway environment with no real credentials; the runner cannot check that boundary. Run the full set before a version is approved.
+`python3 -I -B scripts/version-changes.py` lists what the commit changes against the last approved set: rules, cases, expectations, recordings and mistakes. It fails when a changed rule has no complete row in its `CHANGES.md`, and exits 2 when it cannot compare. CI runs its tests, not the report.
 `scan.sh` checks tracked files and an optional commit range for home paths, emails and secrets with gitleaks.
 Only noreply@anthropic.com and addresses at `users.noreply.github.com` are allowed emails.
 The `ci` workflow runs parallel Linux jobs: `gate-part` splits the gate into `lint`, `test` and `test-scripted` parts, `cases-part` runs `check.sh`'s kits and corpus parts as seven shards (`kits-1` to `kits-3` and `corpus-1` to `corpus-4`), and `scan` scans tracked files and commits. CI skips the gate inside `check.sh`; the required checks `gate` and `cases` aggregate their parallel parts and fail unless every part succeeds; `cases` also needs `real-cases` to succeed. Every job fails at once on a draft pull request with "not evaluated", runs in full when it is marked ready for review and on each later push, and a newer run on the same pull request cancels the older one; a draft pull request's own runs never pass these checks. A run that failed because the pull request was a draft is not fixed by re-running it; push again, or convert it to draft and mark it ready again.
@@ -105,7 +107,7 @@ Run Python in a specification folder with `PYTHONDONTWRITEBYTECODE=1`; a stray f
 
 ## Review
 
-A non-trivial change is reviewed before it merges by someone, or some agent, that did not write it. Specifications and each phase of the plan also get one review by a different model. Treat a reviewer's finding as a claim to verify against the text and the code before acting on it.
+A non-trivial change is reviewed before it merges by someone, or some agent, that did not write it. Each version of the rules gets one review of its whole difference from the last approved set, which names the commit read and what became of each finding. The contributor arranges it. A further review by a different model is optional. Treat a reviewer's finding as a claim to verify against the text and the code before acting on it.
 
 ## Spending
 
