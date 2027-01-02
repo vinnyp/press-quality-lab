@@ -29,7 +29,7 @@ func TestOfflineApprovalMissingAndFlag(t *testing.T) {
 					t.Fatal("refusal does not say how to approve", diagnostic.String())
 				}
 				if !errors.As(err, &refusal) || refusal.Code != 2 || refusal.Rule != "QE26" || refusal.Cause != "approval_missing" {
-					t.Fatalf("%v", err)
+					t.Fatalf("refusal=%#v", err)
 				}
 			}
 			if !strings.Contains(diagnostic.String(), "The file does not name the binary yet.") {
@@ -75,7 +75,7 @@ func TestOfflineWarningAndEdits(t *testing.T) {
 	text := diagnostic.String()
 	for _, sentence := range []string{`Command ["unknown"]: set changes_remote to true or false`, `Binary: "/synthetic/bin\n\x1b".`, "run with your own privileges.", "read your files and credentials and send them elsewhere.", "The engine does not detect it.", "A delete, though declared local, could reach real data.", `Destructive commands in the required set: ["delete"].`, "Every command is asked for help, remote ones included.", "A subject that ignores the request runs the command.", "What the subject prints is stored. Only the planted secret, and declared environment values and standard input of 8 bytes or more, are masked. The store is", "A subject file from someone else is a program from someone else."} {
 		if !strings.Contains(text, sentence) {
-			t.Errorf("missing %q in %s", sentence, text)
+			t.Errorf("warning contains %q=false: %s", sentence, text)
 		}
 	}
 	if strings.Contains(text, "\x1b") || strings.Contains(text, "bin\n") {
@@ -87,7 +87,7 @@ func TestOfflineWarningAndEdits(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Count(text, root) != 1 {
-		t.Fatal("unexpected user path disclosure")
+		t.Fatalf("store path occurrences=%d", strings.Count(text, root))
 	}
 	for _, fragment := range []string{"Anchor again.", "Accepted regressions and retired checks must be entered again.", `Command ["unknown"]`} {
 		if !strings.Contains(offlineForeignBaselineMessage(offlineEdits(p)), fragment) {

@@ -4,5 +4,19 @@
     "QP11"
   ],
   "fault": "A rewritten file holds the read check.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/decide/planted.go",
+      "find": "p.AtimeMoved && p.SameFile && p.BytesUnchanged",
+      "replace": "p.AtimeMoved && p.SameFile"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/decide",
+    "name": "TestOfflinePlantedProof/changed_bytes"
+  },
+  "expect": "Outcome:held Reason:",
+  "wrong": "held"
 }

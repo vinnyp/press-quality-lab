@@ -4,5 +4,19 @@
     "QP11"
   ],
   "fault": "An unchanged access time holds the read check.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/decide/planted.go",
+      "find": "p.AtimeMoved && p.SameFile && p.BytesUnchanged",
+      "replace": "p.SameFile && p.BytesUnchanged"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/decide",
+    "name": "TestOfflinePlantedProof/no_move"
+  },
+  "expect": "Outcome:held Reason:",
+  "wrong": "held"
 }

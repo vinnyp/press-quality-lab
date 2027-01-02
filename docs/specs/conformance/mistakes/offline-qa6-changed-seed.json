@@ -4,5 +4,19 @@
     "QA6"
   ],
   "fault": "A computation uses the changed seed.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/collect/computation_seed.go",
+      "find": "return &plan.Fault{Rule: \"QA4\", Cause: \"seed changed by computation\"}",
+      "replace": "return nil"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./cmd/pql",
+    "name": "TestReviewQA4ComputationSeed/falsechanged"
+  },
+  "expect": "4 <nil>",
+  "wrong": "4"
 }

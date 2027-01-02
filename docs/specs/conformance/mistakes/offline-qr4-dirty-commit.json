@@ -4,5 +4,19 @@
     "QR4"
   ],
   "fault": "A build with changes reports its commit.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/ruleset/ruleset.go",
+      "find": "&& modified == \"false\"",
+      "replace": "&& (modified == \"false\" || modified == \"true\")"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/ruleset",
+    "name": "TestCurrentModifiedStatus/status_true"
+  },
+  "expect": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "wrong": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 }

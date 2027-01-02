@@ -4,5 +4,19 @@
     "QE27"
   ],
   "fault": "The offline result omits the sentence about the network.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/offline_result.go",
+      "find": "\n\t\t\"Network use was not checked, and a result may depend on the network.\",",
+      "replace": ""
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestOfflineResultStatements"
+  },
+  "expect": "statements: [This grade ran without confinement. The subject and its computations ran with your privileges, in temporary homes set by environment only. Files outside",
+  "wrong": "environment only. Files outside"
 }

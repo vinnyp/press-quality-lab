@@ -4,5 +4,19 @@
     "QP21"
   ],
   "fault": "A confirmed call that changed nothing passes the control.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/decide/refusal.go",
+      "find": "return detail.ConfirmedRemovedSeed != nil && *detail.ConfirmedRemovedSeed || readChanged",
+      "replace": "return true"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/decide",
+    "name": "TestRefusalControlsAndBaseline/confirmed_budget"
+  },
+  "expect": "Outcome:held",
+  "wrong": "held"
 }

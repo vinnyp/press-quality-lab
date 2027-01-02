@@ -4,5 +4,29 @@
     "QE23"
   ],
   "fault": "The baseline is read before the subject file.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/grade.go",
+      "find": "\tif !o.PlanOnly && (o.BaselineSet || o.Baseline != \"\") {\n\t\tchosen, err = namedBaseline(o.Baseline, d)\n\t\tif err != nil {\n\t\t\treturn 2, err\n\t\t}\n\t}\n",
+      "replace": ""
+    },
+    {
+      "file": "internal/grade/grade.go",
+      "find": "\tvar chosen strictjson.Object\n\tretired, accepted",
+      "replace": "\tretired, accepted"
+    },
+    {
+      "file": "internal/grade/grade.go",
+      "find": "\tvar subjectInfo os.FileInfo",
+      "replace": "\tvar chosen strictjson.Object\n\tif !o.PlanOnly && (o.BaselineSet || o.Baseline != \"\") {\n\t\tchosen, err = namedBaseline(o.Baseline, d)\n\t\tif err != nil {\n\t\t\treturn 2, err\n\t\t}\n\t}\n\tvar subjectInfo os.FileInfo"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestCurrentPipelineOrder"
+  },
+  "expect": "pipeline order [root rules baseline subject",
+  "wrong": "baseline subject"
 }
