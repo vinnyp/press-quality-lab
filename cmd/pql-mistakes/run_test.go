@@ -415,7 +415,7 @@ func TestChangesRows(t *testing.T) {
 		t.Run(row.Name, func(t *testing.T) {
 			root := scratch(t)
 			for _, spec := range []string{"judge", "conformance", "steering"} {
-				put(t, root, "docs/specs/"+spec+"/CHANGES.md", "| Rule | Mistake | Notes |\n| --- | --- | --- |\n| X1 | "+row.Cell+" | notes |\n")
+				put(t, root, "docs/specs/"+spec+"/CHANGES.md", "| Rule | Seeded mistake | Notes |\n| --- | --- | --- |\n| X1 | "+row.Cell+" | notes |\n")
 			}
 			err := checkChanges(root, []mistake{{ID: "sample", Rules: []string{"X1"}}})
 			if (err == nil) != row.Want {
@@ -424,6 +424,37 @@ func TestChangesRows(t *testing.T) {
 		})
 	}
 }
+func TestChangesTables(t *testing.T) {
+	for _, row := range []struct {
+		name, text, problem string
+	}{
+		{"other_table", "| Rule | Notes |\n| --- | --- |\n| X2 | removed |\n\n| Rule | Seeded mistake |\n| --- | --- |\n| X1 | sample |\n", ""},
+		{"no_table", "| Rule | Notes |\n| --- | --- |\n| X1 | sample |\n", "no table with a Seeded mistake column"},
+		{"id_in_notes", "| Rule | Seeded mistake | Notes |\n| --- | --- | --- |\n| X1 | absent | sample |\n", "row needs a mistake id"},
+		{"reason_in_notes", "| Rule | Notes | Seeded mistake |\n| --- | --- | --- |\n| X1 | none: control | absent |\n", "row needs a mistake id"},
+		{"missing_cell", "| Rule | Notes | Seeded mistake |\n| --- | --- | --- |\n| X1 | sample |\n", "missing Seeded mistake cell"},
+		{"contract", "| Rule | Seeded mistake |\n| --- | --- |\n| Contract §2, §4 and output schema | sample |\n", ""},
+		{"section", "| Rule | Seeded mistake |\n| --- | --- |\n| §1 Left out, Surface | sample |\n", ""},
+		{"contract_unknown", "| Rule | Seeded mistake |\n| --- | --- |\n| Contract §2 | absent |\n", "row needs a mistake id"},
+		{"wrong_rule", "| Rule | Seeded mistake |\n| --- | --- |\n| X2 | sample |\n", "lists no rule from this row"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			root := scratch(t)
+			for _, spec := range specifications {
+				put(t, root, "docs/specs/"+spec+"/CHANGES.md", row.text)
+			}
+			err := checkChanges(root, []mistake{{ID: "sample", Rules: []string{"X1"}}})
+			if row.problem == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), row.problem) {
+				t.Fatalf("got %v; want %s", err, row.problem)
+			}
+		})
+	}
+}
+
 func TestRemovedMistakes(t *testing.T) {
 	e, _ := fixture(t)
 	put(t, e.Root, "docs/specs/approved.json", `{"approved":[]}`)
@@ -672,7 +703,7 @@ func TestCheckCLI(t *testing.T) {
 			data = `{"id":"judge-sample","rules":["X1"],"fault":"Value becomes two.","status":"runnable","edits":[{"file":"engine.go","find":"var Value = 1","replace":"var Value = 2"}],"test":{"job":"gate","package":"./","name":"TestProbe"},"expect":"wrong value 2","wrong":"2"}`
 		}
 		put(t, e.Root, "docs/specs/"+spec+"/mistakes/"+id+".json", data)
-		put(t, e.Root, "docs/specs/"+spec+"/CHANGES.md", "| Rule | Mistake |\n| --- | --- |\n| X1 | "+id+" |\n")
+		put(t, e.Root, "docs/specs/"+spec+"/CHANGES.md", "| Rule | Seeded mistake |\n| --- | --- |\n| X1 | "+id+" |\n")
 	}
 	put(t, e.Root, "docs/specs/approved.json", `{"approved":[]}`)
 	marker := filepath.Join(e.Root, "test-started")
@@ -753,7 +784,7 @@ func TestChangesRuleAssociation(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			root := scratch(t)
 			for _, spec := range specifications {
-				put(t, root, "docs/specs/"+spec+"/CHANGES.md", "| Rule | Mistake |\n| --- | --- |\n| "+row.cell+" | sample |\n")
+				put(t, root, "docs/specs/"+spec+"/CHANGES.md", "| Rule | Seeded mistake |\n| --- | --- |\n| "+row.cell+" | sample |\n")
 			}
 			err := checkChanges(root, []mistake{{ID: "sample", Rules: []string{row.rule}}})
 			if row.want {
@@ -803,7 +834,7 @@ func readControl(t *testing.T, path string) string {
 func TestChangesEveryNamedMistakeMatches(t *testing.T) {
 	root := scratch(t)
 	for _, spec := range specifications {
-		put(t, root, "docs/specs/"+spec+"/CHANGES.md", "| Rule | Mistake |\n| --- | --- |\n| X1 | valid, unrelated |\n")
+		put(t, root, "docs/specs/"+spec+"/CHANGES.md", "| Rule | Seeded mistake |\n| --- | --- |\n| X1 | valid, unrelated |\n")
 	}
 	err := checkChanges(root, []mistake{{ID: "valid", Rules: []string{"X1"}}, {ID: "unrelated", Rules: []string{"X2"}}})
 	if err == nil || err.Error() != "judge CHANGES.md:3: mistake unrelated lists no rule from this row" {

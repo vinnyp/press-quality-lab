@@ -390,19 +390,7 @@ func TestDirtyExecutableApproval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := exec.Command("sh", "-c", `set -eu
-scratch_dir=$(mktemp -d "${TMPDIR:-/tmp}/pql-dirty-approval.XXXXXX")
-[ -n "$scratch_dir" ]
-printf '%s' "$scratch_dir"`).Output()
-	if err != nil || len(raw) == 0 || !filepath.IsAbs(string(raw)) {
-		t.Fatalf("scratch path: %q: %v", raw, err)
-	}
-	scratch := string(raw)
-	t.Cleanup(func() {
-		if err := os.RemoveAll(scratch); err != nil {
-			t.Error(err)
-		}
-	})
+	scratch := t.TempDir()
 	clone := filepath.Join(scratch, "repo")
 	if out, err := exec.Command("git", "clone", "--quiet", "--no-hardlinks", "--", root, clone).CombinedOutput(); err != nil {
 		t.Fatalf("clone: %s: %v", out, err)
@@ -414,6 +402,13 @@ printf '%s' "$scratch_dir"`).Output()
 			t.Fatalf("git: %s: %v", out, err)
 		}
 	}
+	// The running test embeds working-tree rules, so the executable must too.
+	if err := os.RemoveAll(filepath.Join(clone, "docs/specs")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(filepath.Join(clone, "docs/specs"), os.DirFS(filepath.Join(root, "docs/specs"))); err != nil {
+		t.Fatal(err)
+	}
 	identity, err := Describe(cleanInfo(strings.Repeat("a", 40)))
 	if err != nil {
 		t.Fatal(err)
@@ -421,7 +416,7 @@ printf '%s' "$scratch_dir"`).Output()
 	if err := os.WriteFile(filepath.Join(clone, "docs/specs/approved.json"), approvedBytes(t, identity, "rules-1"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	git("add", "docs/specs/approved.json")
+	git("add", "docs/specs")
 	git("commit", "--quiet", "-m", "test: synthetic matching approval")
 
 	for _, dirty := range []bool{false, true} {

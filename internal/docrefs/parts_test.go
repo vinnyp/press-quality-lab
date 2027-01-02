@@ -522,30 +522,89 @@ func TestCheckBaselineExportCommand(t *testing.T) {
 	}
 }
 
-// These commands must run against the repository defaults, not a fixture subset.
+// Execute the shell functions so a command left only in a comment or an
+// uncalled function cannot satisfy the corpus inventory.
+func corpusCommandProblems(t *testing.T, text string) []string {
+	t.Helper()
+	root := t.TempDir()
+	calls := filepath.Join(root, "calls")
+	stub := "#!/bin/sh\nprintf '%s\n' \"$*\" >> \"$PQL_PYTHON_CALLS\"\n"
+	if err := os.WriteFile(filepath.Join(root, "python3"), []byte(stub), 0700); err != nil {
+		t.Fatal(err)
+	}
+	var problems []string
+	for _, row := range []struct{ function, step, want string }{
+		{"check_collection_gate_tests", "collection-gate-tests", "-I -B scripts/test_collection_gate.py\n-I -B scripts/test_check_history.py\n-I -B scripts/test_check_case_twins.py\n-I -B scripts/test_check_case_ids.py\n-I -B scripts/check-case-twins.py\n-I -B scripts/check-case-ids.py\n"},
+		{"check_history", "history", "-I -B scripts/check-history.py\n"},
+	} {
+		line := "run_step " + row.step + " " + row.function
+		if strings.Count("\n"+text, "\n"+line+"\n") != 1 {
+			problems = append(problems, "missing or duplicate "+line)
+		}
+		block := regexp.MustCompile(`(?ms)^` + row.function + `\(\) \{\n.*?^}\n`).FindString(text)
+		if block == "" {
+			problems = append(problems, "missing function "+row.function)
+			continue
+		}
+		if err := os.WriteFile(calls, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("bash", "-euc", "step() { :; };\n"+block+"\n"+row.function)
+		cmd.Env = append(os.Environ(), "PATH="+root+string(os.PathListSeparator)+os.Getenv("PATH"), "PQL_PYTHON_CALLS="+calls)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: %v: %s", row.function, err, out)
+		}
+		got, err := os.ReadFile(calls)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != row.want {
+			t.Logf("%s calls: %q; want %q", row.function, got, row.want)
+			problems = append(problems, "unexpected calls in "+row.function)
+		}
+	}
+	return problems
+}
+
 func TestCheckCorpusCommands(t *testing.T) {
 	data, err := os.ReadFile("../../check.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, script := range []string{"check-case-twins.py", "check-case-ids.py", "check-history.py"} {
-		t.Run(strings.NewReplacer("-", "_", ".", "_").Replace(script), func(t *testing.T) {
-			want := "PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/" + script
-			count := 0
-			for _, line := range strings.Split(string(data), "\n") {
-				if line == want {
-					count++
-				}
-			}
-			if count != 1 {
-				t.Fatalf("want exactly one %q; got %d", want, count)
-			}
-		})
+	if problems := corpusCommandProblems(t, string(data)); len(problems) != 0 {
+		t.Fatal(problems)
 	}
 	want := ` PYTHONDONTWRITEBYTECODE=1 uv run --offline --with=jsonschema==4.23.0 python -I -B runner.py --draft`
 	block := strings.SplitN(strings.SplitN(string(data), "step collection-schemas ", 2)[1], "step collection-controls ", 2)[0]
 	if !strings.Contains(block, "\n"+want+"\n") {
 		t.Fatal("collection-schemas must validate the active draft")
+	}
+}
+
+func TestCheckCorpusCommandControls(t *testing.T) {
+	data, err := os.ReadFile("../../check.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, row := range []struct{ line, problem string }{
+		{"PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-twins.py", "unexpected calls in check_collection_gate_tests"},
+		{"PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py", "unexpected calls in check_collection_gate_tests"},
+		{"PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-history.py", "unexpected calls in check_history"},
+		{"run_step collection-gate-tests check_collection_gate_tests", "missing or duplicate run_step collection-gate-tests check_collection_gate_tests"},
+		{"run_step history check_history", "missing or duplicate run_step history check_history"},
+	} {
+		line := row.line
+		t.Run(strings.NewReplacer("-", "_", ".", "_", " ", "_").Replace(line), func(t *testing.T) {
+			if strings.Count(text, "\n"+line+"\n") != 1 {
+				t.Fatal("control target absent or duplicated")
+			}
+			mutant := strings.Replace(text, "\n"+line+"\n", "\n", 1)
+			if problems := corpusCommandProblems(t, mutant); !reflect.DeepEqual(problems, []string{row.problem}) {
+				t.Fatalf("removed %s: got %v; want %s", line, problems, row.problem)
+			}
+		})
 	}
 }
 

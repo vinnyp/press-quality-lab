@@ -278,27 +278,40 @@ func checkChanges(root string, ms []mistake) error {
 		}
 		lines := strings.Split(string(data), "\n")
 		separator := regexp.MustCompile(`^[\s|:-]+$`)
+		column, tables := -1, 0
 		for i, line := range lines {
 			if !strings.HasPrefix(strings.TrimSpace(line), "|") {
+				column = -1
 				continue
 			}
 			cells := strings.Split(strings.TrimSpace(line), "|")
-			if len(cells) < 4 {
+			if i+1 < len(lines) && separator.MatchString(lines[i+1]) {
+				column = -1
+				for index, cell := range cells {
+					if strings.TrimSpace(cell) == "Seeded mistake" {
+						column = index
+						tables++
+					}
+				}
 				continue
 			}
-			if separator.MatchString(line) || (i+1 < len(lines) && separator.MatchString(lines[i+1])) {
+			if column < 0 || separator.MatchString(line) {
 				continue
 			}
+			if column >= len(cells)-1 {
+				return fmt.Errorf("%s CHANGES.md:%d: missing Seeded mistake cell", spec, i+1)
+			}
+			cell := cells[column]
 			waived := false
-			if at := strings.Index(line, "none:"); at >= 0 {
-				reason, _, _ := strings.Cut(line[at+5:], "|")
+			if at := strings.Index(cell, "none:"); at >= 0 {
+				reason, _, _ := strings.Cut(cell[at+5:], "|")
 				waived = strings.TrimSpace(reason) != ""
 			}
 
 			found := false
 			for id, rules := range ids {
-				if regexp.MustCompile(`(?:^|[^a-zA-Z0-9_-])` + regexp.QuoteMeta(id) + `(?:$|[^a-zA-Z0-9_-])`).MatchString(line) {
-					matches := false
+				if regexp.MustCompile(`(?:^|[^a-zA-Z0-9_-])` + regexp.QuoteMeta(id) + `(?:$|[^a-zA-Z0-9_-])`).MatchString(cell) {
+					matches := !regexp.MustCompile(`\b[A-Z]+[0-9]+[a-z]*\b`).MatchString(cells[1])
 					for _, rule := range rules {
 						matches = matches || rowHasRule(cells[1], rule)
 					}
@@ -311,6 +324,9 @@ func checkChanges(root string, ms []mistake) error {
 			if !found && !waived {
 				return fmt.Errorf("%s CHANGES.md:%d: row needs a mistake id or none: and a reason", spec, i+1)
 			}
+		}
+		if tables == 0 {
+			return fmt.Errorf("%s CHANGES.md: no table with a Seeded mistake column", spec)
 		}
 	}
 	return nil

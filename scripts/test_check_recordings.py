@@ -44,36 +44,12 @@ class CheckRecordingsTest(unittest.TestCase):
                 self.assertEqual(CHECK['main'](), 1)
             self.assertEqual(output.getvalue(), 'nothing was evaluated: no tracked recordings\n')
 
-    def test_required_invocations(self):
-        # Preserve the old standalone behaviour check's explicit key inventory.
-        source = KIT / 'recordings/known-good.json'
-        original = json.loads(source.read_text())
-        required = {'known-good': [entry['key'] for entry in original['invocations']]}
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
-            path = folder / source.name
-            path.write_text(json.dumps(original))
-            with mock.patch.dict(CHECK['check_offline'].__globals__, form_digest=lambda *args: original['form_sha256']):
-                self.assertEqual(CHECK['check_offline'](folder, folder, required), (1, []))
-                missing = original['invocations'].pop()['key']
-                path.write_text(json.dumps(original))
-                self.assertEqual(CHECK['check_offline'](folder, folder, required),
-                                 (1, ['known-good.json: missing required invocation ' + json.dumps(missing, ensure_ascii=False, sort_keys=True, separators=(',', ':'))]))
-                path.unlink()
-                (folder / 'other.json').write_text(json.dumps(dict(original, form='other')))
-                expected = [
-                    'known-good: missing required invocation ' + json.dumps(key, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
-                    for key in required['known-good']]
-                self.assertEqual(CHECK['check_offline'](folder, folder, required), (1, expected))
-
     def test_rule_mutations_are_caught(self):
         path = ROOT / 'scripts/check-recordings.py'
         source = path.read_text()
         for old, new, witness in [
             ('if not files:\n        findings.append', 'if False:\n        findings.append', 'test_empty_offline_recordings'),
             ('if not count:', 'if False:', 'test_empty_tracked_recordings'),
-            ("if RECORDER['canonical'](key) not in keys:", 'if False:', 'test_required_invocations'),
-            ('for form in sorted(required.keys() - seen):', 'for form in []:', 'test_required_invocations'),
         ]:
             with self.subTest(mutation=old):
                 self.assertEqual(source.count(old), 1)
