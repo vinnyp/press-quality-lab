@@ -167,16 +167,18 @@ At 95cbf803. Nine ran together in a throwaway Linux virtual machine (arm64, 10 p
 - **Weaker than planned.** `steering-ls1-version` is held by a reader test. No stored steering case uses a version 1.5 file. `offline-qr21-uncommitted` tests QR20, not QR21.
 - **Projection.** It scales the average of these ten and assumes the rest cost about the same. A set with more corpus cases takes longer.
 
-## First run of all the public mistakes (2027-01-01)
+## Run of all the public mistakes (2027-01-01)
 
-At a5ff2d02: 77 mistakes, all runnable. Every one was caught, on two machines.
+**An earlier result is withdrawn.** At a5ff2d02 all 77 were reported caught. A test review then showed that `judge-x5-plain-only` was caught by any broken judge: its test prints the expected text when its first, valid request goes wrong. A line added to the test's helper in the same change had hidden that from step 3. `offline-qd3-unused-unstated` expected `held`, which `not_held` contains. Twelve mistakes now expect text that names their own wrong result, the broken judge answers `{}` in place of nothing, and the runner refuses a bare word.
+
+At a1218b93: 77 mistakes, all runnable. Every one was caught, on two machines.
 
 | Machine | Ran | Result | Time |
 |---|---|---|---|
-| A throwaway Linux virtual machine, arm64, four workers, no folder of the host | 77 | 75 caught, 0 not caught, 2 not evaluated | 4 min 20 s |
-| macOS, arm64, an empty home and a cleared environment | the 2 left over | 2 caught | 20 s |
+| A throwaway Linux virtual machine, arm64, four workers, no folder of the host, no network | 77 | 76 caught, 0 not caught, 1 not evaluated | 3 min 48 s |
+| macOS, arm64 | the 1 left over, and `live-ql66-hint` again | 2 caught | 13 s |
 
-- **The two.** `live-ql66-hint` and `live-ql2-refused-relay` use tests that run only on darwin/arm64 and linux/amd64. `offline-qe20-mounted-cleanup` was caught on Linux and has not run anywhere else.
+- **The one.** `live-ql2-refused-relay` uses a test that runs only on darwin/arm64 and linux/amd64. `offline-qe20-mounted-cleanup` was caught on Linux and has not run anywhere else.
 - **Not shown.** No single machine has evaluated all 77, so the runner has never exited 0. That needs linux/amd64. Under emulation on an arm Mac, Go itself crashed. The run before the approval of a version has to find such a machine.
 - **Reasons instead of values.** Four mistakes give a reason in place of a wrong value, because the test prints none: `offline-qe2-remote-in-id`, `offline-qh25-removed`, `offline-qh3-removed` and `offline-qh8-removed`. The runner marks them for a reviewer.
 - **A rename can empty a mistake.** A fix gave one test a further level of subtests. `--check` still passed, and only a run showed that the mistake's test no longer printed its text. `--check` is no evidence that a mistake is caught.
