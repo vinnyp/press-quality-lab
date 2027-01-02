@@ -31,6 +31,7 @@ A pull request that changes `.github/workflows/`, `check.sh`, `gate.sh`, `scan.s
 - each expected result follows from the text, not from what the engine printed;
 - each changed expectation in the report of `scripts/version-changes.py` is the point of the change, and each removed case or mistake has a reason;
 - each seeded mistake breaks the rule it names, and its expected text names that wrong result. Text that any broken engine would print does not show that the rule was tested;
+- each `none:` reason in the change list holds when the rule's old and new text are read side by side, for every rule in the row (`CODING_STANDARDS.md`);
 - nothing recorded from a real tool is committed or attached, even with names removed. A contributor runs the recorder's own check before the first push, because a push cannot be taken back.
 
 The review names the commit it read and what became of each finding. One review by a person or a model that did not write the change is required. Deriving the cases from the text alone, mistakes written by another model, and a further review by a different model are optional.
