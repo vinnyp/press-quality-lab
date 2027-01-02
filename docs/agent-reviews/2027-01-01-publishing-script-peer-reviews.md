@@ -11,7 +11,9 @@ The first two versions looked for private text by decoding every form it might t
 
 Both faults have one cause. The script stayed silent about what it did not understand.
 
-## Design note (revision 6)
+## Design note (revision 7)
+
+**What revision 7 changes.** An attack on revision 6 brought made-up names and telephone numbers through to an approval, and nothing in the report showed them. `Kim` is valid base64 and `4155553267` is valid hex, so the list showed their decoded bytes in their place. From now on what stands in the file is what is listed. A decoding may stand beside it, and may stand for it only where the original is too long to be a name, a number or a word. The findings and decisions are under "Attack on revision 6".
 
 **What revision 6 changes.** Revision 5 was built and measured on public cases held out as if private. Its list had 52,807 lines, and 11,373 of them needed an answer. Nobody can read that, so an approval of it would have meant nothing. Most of it was noise the script made: plain text read a second time as UTF-16, paths that differ in a case number, digests, and encoded words beside their decoded text. Revision 6 lists each piece of content once, in the reading that a person can read. Everything is still searched for names in every reading. The price is stated under "What a clean result proves".
 
@@ -27,18 +29,21 @@ The script takes every *unit* of the candidate and removes each one that public 
 - **Sentences** are each JSON string, key or value, and each line of other text, that holds at least one separator of any kind. A path, a branch name, a title and a commit header line are each one unit as well, whole.
 - **Reading JSON.** `.json` and `.jsonl` are read by a scanner that visits every key and value, repeated keys included, with escapes decoded. Words are also taken from the raw text. Text that does not parse is read as plain lines and the file is marked `does not parse`.
 - **Decoded text goes through the same rule.** What `private_forms.py` decodes from a word or a declared body is split into units and compared with `main` again, so a clean recorded body disappears and only its new words are listed, with where they came from. Compressed data is read to its last member. Bytes left over are `could not read`.
-- **One listing for each piece of content.** Bytes *read as text* when they are UTF-8 with no control character but tab and line ends. Bytes that do are listed in that reading alone; a UTF-16 reading of the same bytes is searched for names and not listed. Bytes that do not, but are UTF-16 whose characters are all printable and at least half of them ASCII, are listed in that reading. All other bytes are one `could not read` line. An encoded word or body whose bytes are listed in a decoded reading is not also listed encoded: the decoded lines name it as their origin. If nothing new is left after decoding, the encoded word still counts, in one line that gives the number of such words.
+- **One listing for each piece of content.** Bytes *read as text* when they are UTF-8 with no control character but tab and line ends. Bytes that do are listed in that reading alone; a UTF-16 reading of the same bytes is searched for names and not listed. Bytes that do not, but are UTF-16 whose characters are all printable and at least half of them ASCII, are listed in that reading. All other bytes are one `could not read` line. 
+- **The original stands.** A word of at most 32 characters, and a word with a `%`, is listed as it is, whatever it decodes to, and a sentence shows it as it is. If it decodes to readable text, its line adds `may also read as` and that text, whole. Only a base64 or hex word of more than 32 characters, or a declared body, whose bytes read as text is replaced: the decoded lines name it as their origin, and a sentence that holds it shows `<encoded, N characters>` in its place. If nothing new is left after decoding such a long word, it counts in one line that gives the number of such words and their files.
+- **A hidden reading belongs to one value.** What is not listed is settled for one encoded value at one place, by the value itself and the whole chain of bodies it came from. A place in one body is never taken for the same place in another.
+- **Only listed readings are public words.** A reading of a public file that would not be listed adds nothing to the vocabulary.
 - **`could not read`** is a new word of more than 32 characters made only of an encoding's characters (base64, base32, hex, ascii85, percent) that does not decode to UTF-8 text, or any declared body that does not. Shorter ones are ordinary new words, shown as they are.
 - **Numbered names.** A word of letters, `_` or `-` followed by at most 6 digits, not preceded by a backslash, folds to its name, so `e02119` is `e#`. A name on `main` is public. A new one is one line with its count and its lowest and highest member. Nothing else with digits is folded: addresses, dates, times and telephone numbers are listed.
 - **Digests.** A run of exactly 64 lower-case hex digits, wherever it stands, that does not read as text. Its 32 bytes read as text when they are UTF-8 with no control character but tab and line ends, or UTF-16 of either byte order whose characters are all printable and at least half of them ASCII, the same test as above. By itself it joins one line that gives the count and the files. Inside a longer word it is shown as `<sha256>`, and the rest of the word is a unit as usual, so `<sha256>/37/se` and `<sha256>/38/se` are `<sha256>/#/se`. Its decoded bytes are not a `could not read` line of their own.
-- **Paths of cases.** In a path of the candidate the number in `cases/case-<number>/` folds, so each file name of a case is one line with its count. A path is never `could not read`.
-- **Shown in full.** No unit is cut. A long one is wrapped. Each line names at most three files and the number of others; the whole map is in the JSON report. Characters outside printable ASCII are also shown as escapes.
+- **Paths of cases.** In a path of the candidate a number of at most 6 digits in `cases/case-<number>/` folds, with its lowest and highest shown, so each file name of a case is one line with its count. A path is never `could not read`.
+- **Shown in full.** No unit is cut. A long one is wrapped. Each line names at most three files and the number of others; the whole map is in the JSON report. Characters outside printable ASCII are also shown as escapes. In the readable line every control and format character except a line end is an escape too, so the report can be read in a terminal. Findings stand first in the report, before the title, and their kinds are printed.
 
 ### Layer 2: names that must not appear
 
 The owner's list is searched for in every unit, old and new, and in decoded text. One matcher does it; the older searches in `private_forms.py` and `private-text-scan.py` are no longer used for names.
 
-- Both sides are reduced: NFKD, case folding, NFKD again, accents and invisible characters removed, look-alike letters mapped, then only letters and digits kept. `Zqx-Corp`, `ZQX_CORP` and `zqx corp` are one name. An entry of several words is also searched with its words reversed.
+- Both sides are reduced: NFKD, case folding, NFKD again, accents and invisible characters removed, look-alike letters mapped, letters that do not decompose mapped to their usual spelling (`ø` o, `ł` l, `đ` d, `ħ` h, `æ` ae, `œ` oe, `þ` th, `ð` d), then only letters and digits kept. An entry with `ä`, `ö` or `ü` is also searched with `ae`, `oe` or `ue`. `Zqx-Corp`, `ZQX_CORP` and `zqx corp` are one name. An entry of several words is also searched with its words reversed.
 - The search runs inside each string or line, across neighbouring lines of plain text, and across neighbouring *values* in JSON. It does not run across keys and punctuation, where `"green", "expect"` would hold a surname.
 
 | Where the entry is found | What happens |
@@ -73,6 +78,7 @@ It proves that every unit was public already, or was listed and accepted, and th
 - a number of at most 6 digits after a public name means nothing;
 - a value of 64 hex digits is a digest. It could be 32 bytes of anything, or sixteen characters of a script other than Latin in UTF-16. The list says how many there are and where;
 - bytes that read as text in one way mean nothing in another. Only a listed name is found there;
+- a listed name is found in a form that is not named here: with a middle initial, as `first:… last:…`, across the columns of a hex dump, as octal or decimal bytes, in base32 or ascii85, or `Jürgen` when the list has `Juergen`. Such text is on the list;
 - nobody hid something on purpose, in an order or in numbers. The author of the candidate is trusted not to.
 
 ### Could not evaluate
@@ -86,6 +92,23 @@ Each attack of the second review and each exact input of the design review becom
 ### What is removed
 
 The `doubtful` questions, grouped answers, guessing at UTF-16 in short fragments, refusing a guess that only looks like an archive, and the manifest's own totals. Rules are read from the case files. Each form in `private_forms.py` stays, and no others are added.
+
+## Attack on revision 6: disposition
+
+Reviewed at 46d190fe by a security reviewer that did not write it, with made-up data, through the real command. Its verdict was not to let the script near private content. I ran the cause of the first finding again, and it held.
+
+| Finding | Decision |
+|---|---|
+| Critical. Short names and numbers that are valid base64 or hex were replaced by their decoded bytes, or only counted. About 1 in 10 telephone numbers of 10 digits | Fixed by "The original stands" |
+| High. A body that could not be decoded hid a readable body at the same place in another document | Fixed by "A hidden reading belongs to one value" |
+| Medium. `Søren` and `Soren` were two names to the search | Letters mapped, and planted in the self-test |
+| Medium. The readable report held live terminal control sequences | Escaped |
+| Low. Findings stood only in the JSON report | They stand first |
+| Low. Case numbers of any length folded in paths | At most 6 digits, with lowest and highest |
+| Low. Hidden readings of public files made public words | They add nothing |
+| Info. Forms in which a listed name is not recognised | Stated as limits. The text is on the list |
+
+The approval, the copy and the printed push held: a change to anything bound was refused, and the push made one branch and nothing else.
 
 ## Attack review of the second version: disposition
 
