@@ -17,6 +17,6 @@
     "package": "./internal/unconfined",
     "name": "TestLiveControl"
   },
-  "expect": "extra-3",
-  "wrong": "extra-3"
+  "expect": "inherited descriptor=\"extra-3\"",
+  "wrong": "\"extra-3\""
 }

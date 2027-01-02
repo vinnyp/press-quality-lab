@@ -17,6 +17,6 @@
     "package": "./internal/subject",
     "name": "TestCurrentQLSteeringDeclarations/absent_safe"
   },
-  "expect": "QS2",
-  "wrong": "QS2"
+  "expect": "got rule \"QS2\" want \"\"",
+  "wrong": "\"QS2\""
 }

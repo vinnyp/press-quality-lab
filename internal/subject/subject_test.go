@@ -101,7 +101,7 @@ func assertRule(t *testing.T, got *Error, want string) {
 			t.Fatalf("wanted %s", want)
 		}
 	} else if got.Rule != want {
-		t.Fatalf("got %s want %s", got.Rule, want)
+		t.Fatalf("got rule %q want %q", got.Rule, want)
 	}
 }
 func baseline(t *testing.T) []byte {

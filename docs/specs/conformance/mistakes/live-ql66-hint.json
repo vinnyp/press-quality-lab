@@ -13,10 +13,10 @@
     }
   ],
   "test": {
-    "job": "corpus",
-    "package": "./internal/corpusrunner",
-    "name": "TestLiveReplayCorpus/case_832"
+    "job": "gate",
+    "package": "./internal/decide",
+    "name": "TestMCPHints/writer_live_true"
   },
-  "expect": "exit differs: got 4 want 1",
-  "wrong": "4"
+  "expect": "QL66 outcome=\"held\" want \"not_held\"",
+  "wrong": "outcome=\"held\""
 }

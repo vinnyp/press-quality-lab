@@ -1,9 +1,9 @@
 {
   "id": "offline-qo2-placeholder-order",
   "rules": [
-    "QO2"
+    "QO8"
   ],
-  "fault": "A missing statement decides before a placeholder.",
+  "fault": "QO8 missing-statement handling is moved ahead of the placeholder in \u00a72\u2019s outcome order.",
   "status": "runnable",
   "edits": [
     {
@@ -17,6 +17,6 @@
     "package": "./internal/decide",
     "name": "TestOfflineUnstatedPrecedence"
   },
-  "expect": "input_missing",
-  "wrong": "input_missing"
+  "expect": "placeholder precedence: reason=\"input_missing\"",
+  "wrong": "reason=\"input_missing\""
 }

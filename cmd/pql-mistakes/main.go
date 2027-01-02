@@ -2,16 +2,19 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -23,6 +26,8 @@ type options struct {
 	Jobs             int
 	Timeout          time.Duration
 }
+
+var effectiveUID = os.Geteuid
 
 func main() { os.Exit(cli(os.Args[1:], os.Stdout, os.Stderr)) }
 func cli(args []string, out, errOut io.Writer) (code int) {
@@ -36,7 +41,7 @@ func cli(args []string, out, errOut io.Writer) (code int) {
 		}
 	}()
 	var o options
-	command := &cobra.Command{Use: "pql-mistakes", Short: "Check or run seeded mistakes", SilenceErrors: true, SilenceUsage: true, Args: cobra.NoArgs}
+	command := &cobra.Command{Use: "pql-mistakes", Short: "Check or run seeded mistakes", Long: "Check or run seeded mistakes. Interrupts and time limits stop child process groups. A program that starts its own session escapes this cleanup and the time limit.", SilenceErrors: true, SilenceUsage: true, Args: cobra.NoArgs}
 	command.SetOut(out)
 	command.SetErr(errOut)
 	command.SetArgs(args)
@@ -65,7 +70,9 @@ func execute(o options, out, errOut io.Writer) int {
 	if err != nil {
 		return refuse(out, err)
 	}
-	x, err := baseExecutor(o.Timeout)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	x, err := executorWithContext(ctx, o.Timeout, os.Environ())
 	if err != nil {
 		return refuse(out, err)
 	}
@@ -79,7 +86,7 @@ func execute(o options, out, errOut io.Writer) int {
 			return refuse(out, fmt.Errorf("--throwaway-environment is required"))
 		}
 		printLine(errOut, "The runner cannot verify that this environment has no credentials. Mistakes run as you, can use the network, read your real home, and alter build caches.")
-		if os.Geteuid() == 0 {
+		if effectiveUID() == 0 {
 			return refuse(out, fmt.Errorf("must not run as root"))
 		}
 		status, err := x.git(root, "status", "--porcelain", "--untracked-files=all")
@@ -171,7 +178,7 @@ func execute(o options, out, errOut io.Writer) int {
 			printFormat(errOut, "remove runner folder: %v\n", err)
 		}
 	}()
-	e := engine{Root: root, Work: work, X: x, Jobs: jobs, Commands: commands, Break: brokenEngine, Workers: o.Jobs}
+	e := engine{Root: root, Commit: strings.TrimSpace(string(commit)), Work: work, X: x, Jobs: jobs, Commands: commands, Break: brokenEngine, Workers: o.Jobs}
 	rs, err := e.run(ms, waivers)
 	if err != nil {
 		return refuse(out, err)
@@ -281,6 +288,9 @@ func checkChanges(root string, ms []mistake) error {
 		column, tables := -1, 0
 		for i, line := range lines {
 			if !strings.HasPrefix(strings.TrimSpace(line), "|") {
+				if column >= 0 && strings.TrimSpace(line) != "" {
+					return fmt.Errorf("%s CHANGES.md:%d: table row lacks leading bar", spec, i+1)
+				}
 				column = -1
 				continue
 			}
@@ -302,6 +312,11 @@ func checkChanges(root string, ms []mistake) error {
 				return fmt.Errorf("%s CHANGES.md:%d: missing Seeded mistake cell", spec, i+1)
 			}
 			cell := cells[column]
+			for _, match := range regexp.MustCompile("`([a-zA-Z0-9][a-zA-Z0-9_-]*-[a-zA-Z0-9_-]*)`").FindAllStringSubmatch(cell, -1) {
+				if _, ok := ids[match[1]]; !ok {
+					return fmt.Errorf("%s CHANGES.md:%d: unknown mistake %s", spec, i+1, match[1])
+				}
+			}
 			waived := false
 			if at := strings.Index(cell, "none:"); at >= 0 {
 				reason, _, _ := strings.Cut(cell[at+5:], "|")

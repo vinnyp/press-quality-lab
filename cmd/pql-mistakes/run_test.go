@@ -63,8 +63,10 @@ func Read() int { return Value }
 	put(t, root, "scripted.go", "//go:build scripted\n\npackage controls\nconst TagValue = \"scripted\"\n")
 	put(t, root, "cmd/pql/main.go", `package main
 import ("os"; controls "example.invalid/controls")
-func main(){ _ = controls.Read(); os.Exit(0) }
+func main() {
+ _ = controls.Read(); os.Exit(0) }
 `)
+	put(t, root, "internal/judge/judge.go", "package judge\nfunc Judge(input []byte) (output []byte, exitCode int) { return []byte(`{\"outcome\":\"verdict\"}`), 0 }\n")
 	put(t, root, "cmd/pql-relay/main.go", "package main\nfunc main(){}\n")
 	put(t, root, "engine_test.go", `package controls
 import("os";"os/exec";"strings";"testing";"time")
@@ -89,6 +91,8 @@ func TestParent(t *testing.T){t.Run("Exact",func(t *testing.T){if Dead{t.Fatal("
 func TestSkippedParent(t *testing.T){t.Skip("unsupported fixture platform");t.Run("Exact",func(t *testing.T){t.Error("wrong value 2")})}
 func TestSkippedAncestor(t *testing.T){t.Run("Middle",func(t *testing.T){t.Skip("unsupported nested platform");t.Run("Exact",func(t *testing.T){t.Error("wrong value 2")})})}
 func TestBlind(t *testing.T){if Read()==2{t.Error("wrong value 2")}}
+func TestAlwaysFails(t *testing.T){t.Fatal("unchanged failure")}
+func TestDeadSkip(t *testing.T){if Dead{t.Skip("dead control skipped")};if Read()==2{t.Error("wrong value 2")}}
 func TestChildPanic(t *testing.T){if os.Getenv("RUN_CHILD_PANIC")=="1"{panic("child program")}}
 func TestSub(t *testing.T){t.Run("Exact",func(t *testing.T){if Dead{t.Fatal("dead engine output")};if Read()==2{t.Error("wrong value 2")}})}
 `)
@@ -100,9 +104,25 @@ func TestSub(t *testing.T){t.Run("Exact",func(t *testing.T){if Dead{t.Fatal("dea
 	if err != nil {
 		t.Fatal(err)
 	}
-	x.Env = append(x.Env, "GOCACHE="+strings.TrimSpace(string(cache)), "HOME="+work)
+	moduleCache, err := x.command(root, "go", "env", "GOMODCACHE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.Env = environmentWith(x.Env, "GOCACHE", strings.TrimSpace(string(cache)))
+	x.Env = environmentWith(x.Env, "GOMODCACHE", strings.TrimSpace(string(moduleCache)))
+	x.Env = environmentWith(x.Env, "HOME", work)
 	if out, err := x.git(root, "init", "--quiet"); err != nil {
 		t.Fatalf("init: %s: %v", out, err)
+	}
+	if err := x.commit(root); err != nil {
+		t.Fatal(err)
+	}
+	for _, pkg := range []string{"importguard", "docrefs"} {
+		put(t, root, "internal/"+pkg+"/probe.go", "package probe\n")
+		put(t, root, "internal/"+pkg+"/probe_test.go", `package probe
+import ("testing"; controls "example.invalid/controls")
+func TestProbe(t *testing.T){if controls.Dead{t.Fatal("dead engine output")};if controls.Read()==2{t.Error("wrong value 2")}}
+`)
 	}
 	if err := x.commit(root); err != nil {
 		t.Fatal(err)
@@ -121,6 +141,10 @@ func TestPositiveControls(t *testing.T) {
 		Change              func(*mistake)
 	}
 	rows := []control{
+		{"review_importguard", "Caught", "wrong value 2", func(m *mistake) { m.Test.Package = "./internal/importguard" }},
+		{"review_docrefs", "Caught", "wrong value 2", func(m *mistake) { m.Test.Package = "./internal/docrefs" }},
+		{"unchanged_failure", "Not evaluated", "unchanged test did not pass", func(m *mistake) { m.Test.Name = "TestAlwaysFails" }},
+		{"control_skipped", "Not evaluated", "skipped", func(m *mistake) { m.Test.Name = "TestDeadSkip" }},
 		{"caught", "Caught", "wrong value 2", func(m *mistake) {}},
 		{"no_match", "Not evaluated", "matches 0", func(m *mistake) {
 			m.Edits[0].Find = "absent"
@@ -203,9 +227,9 @@ func TestPositiveControls(t *testing.T) {
 			switch row.Name {
 			case "no_match", "two_matches", "cancel", "broken_plain", "broken_scripted", "broken_test_compile":
 				expectedStep = 4
-			case "dead_text":
+			case "dead_text", "control_skipped":
 				expectedStep = 3
-			case "unchanged_text", "misspelt", "skip_parent", "skip_ancestor":
+			case "unchanged_failure", "unchanged_text", "misspelt", "skip_parent", "skip_ancestor":
 				expectedStep = 2
 			case "log_only", "child_text":
 				expectedStep = 6
@@ -219,6 +243,9 @@ func TestPositiveControls(t *testing.T) {
 			}
 			if r.Step != expectedStep {
 				t.Fatalf("step=%d want=%d: %+v", r.Step, expectedStep, r)
+			}
+			if strings.HasPrefix(row.Name, "review_") && !r.Review {
+				t.Fatalf("source-reading test not marked: %+v", r)
 			}
 			if r.State != row.State || !strings.Contains(r.Reason, row.Reason) {
 				t.Fatalf("result=%+v want %s with %q", r, row.State, row.Reason)
@@ -303,6 +330,10 @@ func TestFileForm(t *testing.T) {
 	base := `{"id":"sample","rules":["X1"],"fault":"wrong value","status":"runnable","edits":[{"file":"engine.go","find":"one","replace":"two"}],"test":{"job":"fixture","package":"./","name":"TestProbe"},"expect":"wrong value 2","wrong":"2"}`
 	for _, row := range []struct{ Name, Data, Want string }{
 		{"valid", base, ""},
+		{"bare", strings.Replace(base, `"expect":"wrong value 2"`, `"expect":"2"`, 1), "one bare word"},
+		{"filename", strings.Replace(base, `"id":"sample"`, `"id":"other"`, 1), "id must match file name"},
+		{"missing_wrong", strings.Replace(base, `,"wrong":"2"`, "", 1), "wrong is required"},
+		{"parent_path", strings.Replace(base, `"file":"engine.go"`, `"file":"../engine.go"`, 1), "invalid edit path"},
 		{"unknown", strings.Replace(base, `"id":"sample"`, `"id":"sample","unknown":1`, 1), "unknown field"},
 		{"duplicate", strings.Replace(base, `"find":"one"`, `"find":"one","find":"two"`, 1), "duplicate key"},
 		{"reason", strings.Replace(base, `"wrong":"2"`, `"wrong":{"reason":"assertion prints no wrong value"}`, 1), ""},
@@ -334,7 +365,7 @@ func TestFileForm(t *testing.T) {
 	}
 }
 func TestFolderControls(t *testing.T) {
-	for _, name := range []string{"valid", "empty", "stray", "stale_waiver", "all_waived"} {
+	for _, name := range []string{"valid", "empty", "stray", "stale_waiver", "all_waived", "duplicate_id", "blank_waiver"} {
 		t.Run(name, func(t *testing.T) {
 			root := scratch(t)
 			for _, spec := range []string{"judge", "conformance", "steering"} {
@@ -343,6 +374,12 @@ func TestFolderControls(t *testing.T) {
 			}
 			want := ""
 			switch name {
+			case "duplicate_id":
+				put(t, root, "docs/specs/steering/mistakes/judge.json", `{"id":"judge","rules":["X1"],"fault":"wrong value","status":"pending"}`)
+				want = "duplicate id judge"
+			case "blank_waiver":
+				put(t, root, "docs/specs/waived-mistakes.json", `{"judge":" "}`)
+				want = "empty waiver reason judge"
 			case "empty":
 				if err := os.Remove(filepath.Join(root, "docs/specs/judge/mistakes/judge.json")); err != nil {
 					t.Fatal(err)
@@ -435,6 +472,9 @@ func TestChangesTables(t *testing.T) {
 	for _, row := range []struct {
 		name, text, problem string
 	}{
+		{"missing_bar", "| Rule | Seeded mistake |\n| --- | --- |\n| X1 | sample |\nX2 | none: reason |\n", "table row lacks leading bar"},
+		{"unknown_alongside_valid", "| Rule | Seeded mistake |\n| --- | --- |\n| X1 | sample, `judge-absent` |\n", "unknown mistake judge-absent"},
+		{"unknown_custom_id", "| Rule | Seeded mistake |\n| --- | --- |\n| X1 | sample, `custom_id-absent` |\n", "unknown mistake custom_id-absent"},
 		{"other_table", "| Rule | Notes |\n| --- | --- |\n| X2 | removed |\n\n| Rule | Seeded mistake |\n| --- | --- |\n| X1 | sample |\n", ""},
 		{"no_table", "| Rule | Notes |\n| --- | --- |\n| X1 | sample |\n", "no table with a Seeded mistake column"},
 		{"id_in_notes", "| Rule | Seeded mistake | Notes |\n| --- | --- | --- |\n| X1 | absent | sample |\n", "row needs a mistake id"},

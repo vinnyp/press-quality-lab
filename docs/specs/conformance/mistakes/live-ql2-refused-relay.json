@@ -3,18 +3,13 @@
   "rules": [
     "QL2"
   ],
-  "fault": "A version 1.5 file without live starts the relay before being refused.",
+  "fault": "A version 1.5 file without live reaches the real relay launcher check before refusal. This tests preflight ordering, not a relay start.",
   "status": "runnable",
   "edits": [
     {
       "file": "internal/grade/grade.go",
-      "find": "\"os/signal\"",
-      "replace": "\"os/signal\"\n\t\"path/filepath\""
-    },
-    {
-      "file": "internal/grade/grade.go",
       "find": "bindings, err = liveDeclarationsWithCredentials(o, s, d.Masker, func() error {",
-      "replace": "if s[\"subject_file_version\"] == \"1.5\" && s[\"live\"] == nil {\n            executable, _ := os.Executable()\n            path := filepath.Join(filepath.Dir(executable), \"pql-relay\")\n            if relay, e := os.StartProcess(path, []string{path}, &os.ProcAttr{}); e == nil {\n                _, _ = relay.Wait()\n            }\n        }\n        bindings, err = liveDeclarationsWithCredentials(o, s, d.Masker, func() error {"
+      "replace": "if d.LivePreflight != nil {\n            if _, _, earlyErr := d.LivePreflight(workspace); earlyErr != nil { return 2, earlyErr }\n        }\n        bindings, err = liveDeclarationsWithCredentials(o, s, d.Masker, func() error {"
     }
   ],
   "test": {
@@ -22,6 +17,6 @@
     "package": "./cmd/pql",
     "name": "TestMissingLiveDoesNotStartRelayProcess"
   },
-  "expect": "relay started before missing-live refusal: \"started\"",
-  "wrong": "started"
+  "expect": "launcher check reached before missing-live refusal: cause=relay_unusable",
+  "wrong": "cause=relay_unusable"
 }

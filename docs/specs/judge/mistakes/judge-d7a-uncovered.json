@@ -17,6 +17,6 @@
     "package": "./internal/judge",
     "name": "TestJudgeCurrentMatchesStoredCases/case-384"
   },
-  "expect": "exit 4 want 0",
-  "wrong": "4"
+  "expect": "dimension \"response-correctness\" state=\"UNCOVERED\" rule=\"D8\"",
+  "wrong": "state=\"UNCOVERED\""
 }

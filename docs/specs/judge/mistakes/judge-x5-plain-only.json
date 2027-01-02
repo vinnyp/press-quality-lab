@@ -17,6 +17,6 @@
     "package": "./internal/judge",
     "name": "Test11X5Kinds/prompt_surface"
   },
-  "expect": "\"outcome\":\"verdict\"",
-  "wrong": "\"outcome\":\"verdict\""
+  "expect": "X5 rejection: outcome=\"verdict\"",
+  "wrong": "outcome=\"verdict\""
 }

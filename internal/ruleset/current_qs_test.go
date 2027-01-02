@@ -48,7 +48,7 @@ func TestCurrentModifiedStatus(t *testing.T) {
 		t.Run("status_"+status, func(t *testing.T) {
 			got := answer(t, files, list, debug.BuildInfo{Settings: []debug.BuildSetting{{Key: "vcs.revision", Value: strings.Repeat("a", 40)}, {Key: "vcs.modified", Value: status}}})
 			if got.Commit != "unknown" || got.Name != nil || got.Reason == nil || *got.Reason != "unknown_commit" {
-				t.Fatal(got)
+				t.Fatalf("commit=%q want %q: %+v", got.Commit, "unknown", got)
 			}
 		})
 	}

@@ -132,6 +132,9 @@ func decodeMistake(data []byte, name string, rules map[string]bool) (mistake, er
 	if len(m.Edits) == 0 || m.Test.Job == "" || m.Test.Package == "" || m.Test.Name == "" || m.Expect == "" {
 		return m, fmt.Errorf("runnable file needs edits, test and expect")
 	}
+	if regexp.MustCompile(`^[A-Za-z0-9_.-]+$`).MatchString(m.Expect) {
+		return m, fmt.Errorf("expect must not be one bare word")
+	}
 	raw, hasWrong := members["wrong"]
 	if !hasWrong {
 		return m, fmt.Errorf("wrong is required")

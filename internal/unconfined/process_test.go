@@ -61,6 +61,11 @@ exit 0`
 	}
 	lines := strings.Split(string(got.Stdout), "\n")
 	if len(lines) != 5 || !strings.HasPrefix(lines[1], "session:") {
+		for _, line := range lines {
+			if strings.HasPrefix(line, "extra-") {
+				t.Errorf("inherited descriptor=%q", line)
+			}
+		}
 		t.Fatalf("control streams %q %q", got.Stdout, got.Stderr)
 	}
 	pgid, parseErr := strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(lines[1], "session:")))

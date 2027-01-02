@@ -17,6 +17,6 @@
     "package": "./internal/subject",
     "name": "TestSteeringRefusalBoundaries/version15"
   },
-  "expect": "QS1",
-  "wrong": "QS1"
+  "expect": "got rule \"QS1\" want \"\"",
+  "wrong": "\"QS1\""
 }

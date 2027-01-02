@@ -17,6 +17,6 @@
     "package": "./internal/collect",
     "name": "TestLeftOutMakesNoResult"
   },
-  "expect": "held",
-  "wrong": "held"
+  "expect": "left-out evidence outcome=\"held\"",
+  "wrong": "outcome=\"held\""
 }

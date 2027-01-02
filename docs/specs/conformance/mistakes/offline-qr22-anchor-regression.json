@@ -17,6 +17,6 @@
     "package": "./internal/grade",
     "name": "TestCurrentForeignDigestPipeline/judge_anchor"
   },
-  "expect": "old_edit",
-  "wrong": "old_edit"
+  "expect": "accepted_regressions=[\"old_edit\"]",
+  "wrong": "[\"old_edit\"]"
 }

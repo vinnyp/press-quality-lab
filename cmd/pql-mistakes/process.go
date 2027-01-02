@@ -16,12 +16,17 @@ import (
 )
 
 type executor struct {
-	Env   []string
-	Limit time.Duration
+	Context context.Context
+	Env     []string
+	Limit   time.Duration
 }
 
 func (x executor) command(dir string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), x.Limit)
+	parent := x.Context
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(parent, x.Limit)
 	defer cancel()
 	command := exec.CommandContext(ctx, args[0], args[1:]...)
 	command.Dir = dir
@@ -52,7 +57,7 @@ func (x executor) goCommand(root string, j job, args ...string) ([]byte, error) 
 	child := x
 	child.Env = append([]string(nil), x.Env...)
 	for k, v := range j.Environment {
-		child.Env = append(child.Env, k+"="+v)
+		child.Env = environmentWith(child.Env, k, v)
 	}
 	command := []string{"go"}
 	if j.UV {
@@ -68,14 +73,16 @@ func (x executor) withWork(work string, processors int) (executor, error) {
 			return child, err
 		}
 	}
-	child.Env = append(child.Env, "HOME="+filepath.Join(work, "home"), "TMPDIR="+filepath.Join(work, "tmp"), "GOMAXPROCS="+strconv.Itoa(processors))
+	child.Env = environmentWith(child.Env, "HOME", filepath.Join(work, "home"))
+	child.Env = environmentWith(child.Env, "TMPDIR", filepath.Join(work, "tmp"))
+	child.Env = environmentWith(child.Env, "GOMAXPROCS", strconv.Itoa(processors))
 	return child, nil
 }
 
-func baseExecutor(limit time.Duration) (executor, error) {
-	return executorFromEnvironment(limit, os.Environ())
-}
 func executorFromEnvironment(limit time.Duration, original []string) (executor, error) {
+	return executorWithContext(context.Background(), limit, original)
+}
+func executorWithContext(ctx context.Context, limit time.Duration, original []string) (executor, error) {
 	value := func(key string) string {
 		result := ""
 		for _, entry := range original {
@@ -87,8 +94,8 @@ func executorFromEnvironment(limit time.Duration, original []string) (executor, 
 	}
 	// Locate effective caches before dropping user Go configuration or replacing
 	// HOME. Only these read-only probes receive the original environment.
-	probe := executor{Env: append(append([]string(nil), original...), "GOTOOLCHAIN=local"), Limit: limit}
-	seed := executor{Env: []string{"PATH=" + value("PATH"), "HOME=" + value("HOME"), "GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off"}, Limit: limit}
+	probe := executor{Context: ctx, Env: environmentWith(original, "GOTOOLCHAIN", "local"), Limit: limit}
+	seed := executor{Context: ctx, Env: []string{"PATH=" + value("PATH"), "HOME=" + value("HOME"), "GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off"}, Limit: limit}
 	out, err := probe.command(".", "go", "env", "-json", "GOCACHE", "GOMODCACHE")
 	if err != nil {
 		return seed, fmt.Errorf("go caches: %s: %w", out, err)
@@ -140,10 +147,13 @@ func writeChanges(root string, files map[string][]byte) error {
 	}
 	return nil
 }
-func (x executor) clone(root, destination string) error {
-	out, err := x.command(filepath.Dir(destination), "git", "clone", "--quiet", "--no-hardlinks", "--", root, destination)
+func (x executor) cloneAt(root, destination, commit string) error {
+	out, err := x.command(filepath.Dir(destination), "git", "clone", "--quiet", "--no-hardlinks", "--no-checkout", "--", root, destination)
 	if err != nil {
 		return fmt.Errorf("clone: %s: %w", out, err)
+	}
+	if out, err := x.git(destination, "checkout", "--quiet", "--detach", commit); err != nil {
+		return fmt.Errorf("checkout pinned commit: %s: %w", out, err)
 	}
 	return nil
 }
@@ -195,4 +205,16 @@ func (x executor) test(root string, j job, ref testRef) (observation, error) {
 		return o, fmt.Errorf("test did not end: %w", err)
 	}
 	return o, nil
+}
+
+// A child receives each setting once: Go keeps the first duplicate supplied
+// through ForkExec, so appending an override can silently retain the old home.
+func environmentWith(env []string, key, value string) []string {
+	result := make([]string, 0, len(env)+1)
+	for _, entry := range env {
+		if !strings.HasPrefix(entry, key+"=") {
+			result = append(result, entry)
+		}
+	}
+	return append(result, key+"="+value)
 }

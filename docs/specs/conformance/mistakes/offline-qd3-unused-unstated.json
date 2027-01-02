@@ -17,6 +17,6 @@
     "package": "./internal/decide",
     "name": "TestDiscoveryUnstatedOutsideScope/1"
   },
-  "expect": "held",
-  "wrong": "held"
+  "expect": "discovery outcome=\"held\"",
+  "wrong": "outcome=\"held\""
 }

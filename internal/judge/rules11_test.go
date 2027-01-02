@@ -12,9 +12,6 @@ func assert11(t *testing.T, f fixture) {
 	if defect != nil {
 		t.Fatal(defect)
 	}
-	if len(output) == 0 {
-		t.Fatalf("judge returned no output (exit %d)", code)
-	}
 	if !bytes.Equal(output, write(f.want)) || code != f.want["exit_code"] {
 		t.Fatalf("document differs (exit %d)\n got %s\nwant %s", code, output, write(f.want))
 	}
@@ -116,7 +113,14 @@ func Test11X5Kinds(t *testing.T) {
 					f.c(id)[key] = true
 				}
 				f.want = rejectedExpected(X5)
-				assert11(t, f)
+				output, code := Judge(write(f.in))
+				got, ok := readDocument(output, nil)
+				if !ok {
+					t.Fatalf("X5 invalid document: %s", output)
+				}
+				if !bytes.Equal(output, write(f.want)) || code != f.want["exit_code"] {
+					t.Fatalf("X5 rejection: outcome=%q exit=%d document=%s", str(obj(got)["outcome"]), code, output)
+				}
 			})
 		}
 	}

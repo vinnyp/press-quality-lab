@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -18,17 +19,17 @@ type result struct {
 	Duration          time.Duration
 }
 type engine struct {
-	Root, Work string
-	X          executor
-	Jobs       []job
-	Commands   []string
-	Break      []edit
-	Workers    int
+	Root, Work, Commit string
+	X                  executor
+	Jobs               []job
+	Commands           []string
+	Break              []edit
+	Workers            int
 }
 
 var brokenEngine = []edit{
 	{File: "cmd/pql/main.go", Find: "func main() {", Replace: "func main() { os.Exit(70)"},
-	{File: "internal/judge/judge.go", Find: "func Judge(input []byte) (output []byte, exitCode int) {", Replace: "func Judge(input []byte) (output []byte, exitCode int) { return nil, 70;"},
+	{File: "internal/judge/judge.go", Find: "func Judge(input []byte) (output []byte, exitCode int) {", Replace: `func Judge(input []byte) (output []byte, exitCode int) { return []byte("{}"), 70;`},
 }
 
 func selectedJob(j job, ref testRef, work string) job {
@@ -116,7 +117,7 @@ func (e engine) evaluateGroup(ms []mistake, worker string, state *workerState) [
 	changed := filepath.Join(worker, "changed")
 	if !state.Cloned {
 		for _, dir := range []string{plain, dead, changed} {
-			if err := x.clone(e.Root, dir); err != nil {
+			if err := x.cloneAt(e.Root, dir, e.Commit); err != nil {
 				return failAll(1, err)
 			}
 		}
@@ -225,7 +226,7 @@ func (e engine) evaluateGroup(ms []mistake, worker string, state *workerState) [
 		// Only our own clone is reset. The caller's tree is never written.
 		// A fixed origin revision avoids depending on whether a failure happened
 		// before or after the mistake commit.
-		if out, err := x.git(changed, "reset", "--hard", "origin/HEAD"); err != nil {
+		if out, err := x.git(changed, "reset", "--hard", e.Commit); err != nil {
 			results[len(results)-1] = notEvaluated(m, 4, fmt.Sprintf("reset: %s: %v", out, err))
 			for _, rest := range ms[index+1:] {
 				results = append(results, notEvaluated(rest, 4, "worker reset failed"))
@@ -251,6 +252,22 @@ func matchedLine(output, expected string) string {
 	return expected
 }
 func (e engine) run(ms []mistake, waivers map[string]string) ([]result, error) {
+	if e.Commit == "" {
+		out, err := e.X.git(e.Root, "rev-parse", "HEAD")
+		if err != nil {
+			return nil, err
+		}
+		e.Commit = strings.TrimSpace(string(out))
+	}
+	if err := os.MkdirAll(e.Work, 0700); err != nil {
+		return nil, err
+	}
+	snapshot := filepath.Join(e.Work, "source")
+	if err := e.X.cloneAt(e.Root, snapshot, e.Commit); err != nil {
+		return nil, err
+	}
+	e.Root = snapshot
+
 	// A stale breaking edit is a refusal of the entire run, even when only
 	// pending or waived files were selected.
 	all := map[string]bool{}
@@ -294,6 +311,9 @@ func (e engine) run(ms []mistake, waivers map[string]string) ([]result, error) {
 		}(i)
 	}
 	wg.Wait()
+	if e.X.Context != nil && e.X.Context.Err() != nil {
+		return nil, e.X.Context.Err()
+	}
 	slices.SortFunc(results, func(a, b result) int { return strings.Compare(a.ID, b.ID) })
 	return results, nil
 }

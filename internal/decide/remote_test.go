@@ -16,7 +16,7 @@ func TestOfflineUnstatedPrecedence(t *testing.T) {
 	}
 	ch.Subject["binary"] = plan.Object{"placeholder": "supply binary"}
 	if r := Resolve(ch, observe.Controls{}, facts); r.Reason != "placeholder_unfilled" {
-		t.Fatal(r)
+		t.Fatalf("placeholder precedence: reason=%q want %q: %+v", r.Reason, "placeholder_unfilled", r)
 	}
 }
 
@@ -45,7 +45,7 @@ func TestDiscoveryUnstatedOutsideScope(t *testing.T) {
 			r := Resolve(ch, observe.Controls{PrivateCopyUnchanged: true}, Evidence{Discovery: &Discovery{Ran: true, FoundCount: 1}})
 			if count == "1" {
 				if r.Outcome != NotObserved || r.Cause != "remote_effect_unstated" || r.Reason != "input_missing" {
-					t.Fatal(r)
+					t.Fatalf("discovery outcome=%q: %+v", r.Outcome, r)
 				}
 			} else if r.Outcome != "not_held" || r.FailureKind != "predicate" {
 				t.Fatal(r)
