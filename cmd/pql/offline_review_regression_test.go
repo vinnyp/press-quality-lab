@@ -158,7 +158,7 @@ func TestReviewQA4ComputationSeed(t *testing.T) {
 				}
 				if ending != "unchanged" && ending != "no_seed" {
 					if code != 70 || err == nil || !strings.Contains(err.Error(), "QA4") {
-						t.Fatalf("%d %v", code, err)
+						t.Fatalf("seed %s computation: code=%d error=%v", ending, code, err)
 					}
 				} else {
 					if err != nil || code == 70 || code == 2 {

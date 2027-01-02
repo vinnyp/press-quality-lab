@@ -1,0 +1,22 @@
+{
+  "id": "offline-qo8-source-guard",
+  "rules": [
+    "QO8"
+  ],
+  "fault": "The source runs a remote call when planning is bypassed.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/observe/offline_calls.go",
+      "find": "if r.Statement != subject.Local {",
+      "replace": "if r.Statement != subject.Local && r.Statement != subject.Remote {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/observe",
+    "name": "TestRemoteSecondGuard"
+  },
+  "expect": "remote guard accepted: <nil>",
+  "wrong": "<nil>"
+}

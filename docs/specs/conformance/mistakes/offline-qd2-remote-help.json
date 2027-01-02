@@ -1,0 +1,22 @@
+{
+  "id": "offline-qd2-remote-help",
+  "rules": [
+    "QD2"
+  ],
+  "fault": "Help is not asked of a remote command.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/collect/discovery.go",
+      "find": "// Discovery is exempt; call MayServe",
+      "replace": "if !ch.Mode.IsLive() && subject.StatementByFile(ch.Subject, words).Statement == subject.Remote {\n\t\t\trelease(current)\n\t\t\tcontinue\n\t\t}\n\t\t// Discovery is exempt; call MayServe"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/collect",
+    "name": "TestRemoteDiscoveryHelp"
+  },
+  "expect": "discovered=[[erase]] help requests=[[]]",
+  "wrong": "help requests=[[]]"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "offline-qo2-placeholder-order",
+  "rules": [
+    "QO8"
+  ],
+  "fault": "QO8 missing-statement handling is moved ahead of the placeholder in \u00a72\u2019s outcome order.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/decide/level2.go",
+      "find": "if blocked {",
+      "replace": "if !ch.Mode.IsLive() && ch.Remote.Unstated {\n\t\treturn offlineStatement(ch, observe.Controls{}, Evidence{})\n\t}\n\tif blocked {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/decide",
+    "name": "TestOfflineUnstatedPrecedence"
+  },
+  "expect": "placeholder precedence: reason=\"input_missing\"",
+  "wrong": "reason=\"input_missing\""
+}

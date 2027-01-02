@@ -1,0 +1,22 @@
+{
+  "id": "offline-qp13-bound-held",
+  "rules": [
+    "QP13"
+  ],
+  "fault": "A leak scan that reached its bound counts as complete.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/decide/planted.go",
+      "find": " || inv.Run.Details.LeakScan.BoundReached",
+      "replace": ""
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/decide",
+    "name": "TestOfflinePlantedProof/scan_bound"
+  },
+  "expect": "Outcome:held",
+  "wrong": "held"
+}

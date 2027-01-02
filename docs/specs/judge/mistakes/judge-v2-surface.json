@@ -1,0 +1,22 @@
+{
+  "id": "judge-v2-surface",
+  "rules": [
+    "V2"
+  ],
+  "fault": "A surface check satisfies V2.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/results.go",
+      "find": "&& !boolean(c[\"surface\"]) && green",
+      "replace": "&& green"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11SubstantialGreen/HelpOnly"
+  },
+  "expect": "\"token\":\"PASSED\"",
+  "wrong": "\"token\":\"PASSED\""
+}

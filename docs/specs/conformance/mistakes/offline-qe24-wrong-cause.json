@@ -1,0 +1,22 @@
+{
+  "id": "offline-qe24-wrong-cause",
+  "rules": [
+    "QE24"
+  ],
+  "fault": "The result reports a wrong cause.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/record/interim.go",
+      "find": "entry[\"cause\"], entry[\"action\"] = cause, text",
+      "replace": "entry[\"cause\"], entry[\"action\"] = \"ordinary_run_failed\", text"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestRefusalCauseReachesTheNextAction"
+  },
+  "expect": "\"cause\":\"ordinary_run_failed\"",
+  "wrong": "ordinary_run_failed"
+}

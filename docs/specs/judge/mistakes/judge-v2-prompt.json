@@ -1,0 +1,22 @@
+{
+  "id": "judge-v2-prompt",
+  "rules": [
+    "V2"
+  ],
+  "fault": "A prompt check satisfies V2.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/results.go",
+      "find": "enum[Kind](c[\"kind\"]) == Plain && result == HeldCrediting",
+      "replace": "(enum[Kind](c[\"kind\"]) == Plain || enum[Kind](c[\"kind\"]) == Prompt) && result == HeldCrediting"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11RemoteWithAgentChecks/PromptOnly"
+  },
+  "expect": "\"token\":\"PASSED\"",
+  "wrong": "\"token\":\"PASSED\""
+}

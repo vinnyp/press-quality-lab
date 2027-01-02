@@ -113,7 +113,14 @@ func Test11X5Kinds(t *testing.T) {
 					f.c(id)[key] = true
 				}
 				f.want = rejectedExpected(X5)
-				assert11(t, f)
+				output, code := Judge(write(f.in))
+				got, ok := readDocument(output, nil)
+				if !ok {
+					t.Fatalf("X5 invalid document: %s", output)
+				}
+				if !bytes.Equal(output, write(f.want)) || code != f.want["exit_code"] {
+					t.Fatalf("X5 rejection: outcome=%q exit=%d document=%s", str(obj(got)["outcome"]), code, output)
+				}
 			})
 		}
 	}
@@ -354,12 +361,12 @@ func Test11MissingAndRetirement(t *testing.T) {
 			}
 			f.want["comparison"] = object{"result": "not_measured", "rule": R2, "next_action": "re_anchor", "entries": array{object{"check_id": "execution", "class": "missing", "rule": rule}}, "new": ids}
 			f.runVerdict("PROVISIONAL", "gaps", "not_measured", 4)
-			assert11(t, f)
+			t.Run("Comparison", func(t *testing.T) { assert11(t, f) })
 			// Own verdict is PASSED; retiring is the only permission N5 lacks.
 			f.want["verdict"] = object{"token": "PASSED", "sub_label": nil, "plain": "green"}
 			f.want["exit_code"] = 0
 			makeAnchorExpected(f, N5, "unretired_check", array{"execution"}, nil, array{})
-			assert11(t, f)
+			t.Run("N5Refusal", func(t *testing.T) { assert11(t, f) })
 			f.in["retired"] = array{"execution"}
 			entries := array{}
 			for _, v := range conformanceEntries(f) {
@@ -370,7 +377,7 @@ func Test11MissingAndRetirement(t *testing.T) {
 			}
 			f.want["verdict"] = f.want["own_verdict"]
 			makeAnchorExpected(f, N7, nil, array{}, entries, array{e})
-			assert11(t, f)
+			t.Run("RetiredAnchor", func(t *testing.T) { assert11(t, f) })
 		})
 	}
 	t.Run("RetiredWithoutBaseline", func(t *testing.T) {

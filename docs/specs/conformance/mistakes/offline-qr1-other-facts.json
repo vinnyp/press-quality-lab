@@ -1,0 +1,22 @@
+{
+  "id": "offline-qr1-other-facts",
+  "rules": [
+    "QR1"
+  ],
+  "fault": "A non-macOS host retains host facts returned by the reader.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/host.go",
+      "find": "fields[\"os_version\"], fields[\"os_build\"], fields[\"arch\"] = nil, nil, nil",
+      "replace": "fields[\"os_version\"], fields[\"os_build\"], fields[\"arch\"] = fields[\"os_version\"], fields[\"os_build\"], fields[\"arch\"]"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestLinuxHostFacts"
+  },
+  "expect": "linux host facts={\"arch\":\"x86_64\",\"os_build\":\"synthetic\",\"os_version\":\"6.1\"}",
+  "wrong": "\"os_version\":\"6.1\""
+}

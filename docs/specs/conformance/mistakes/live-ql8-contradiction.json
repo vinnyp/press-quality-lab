@@ -1,0 +1,23 @@
+{
+  "id": "live-ql8-contradiction",
+  "rules": [
+    "QL8",
+    "QS14"
+  ],
+  "fault": "A local command paired with a live writer is accepted.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/subject/version15.go",
+      "find": "if c[\"changes_remote\"] == false && live[key(c[\"words\"])][\"remote_effect\"] == \"writes\" {",
+      "replace": "if false && c[\"changes_remote\"] == false && live[key(c[\"words\"])][\"remote_effect\"] == \"writes\" {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/subject",
+    "name": "TestSeededLiveContradiction"
+  },
+  "expect": "QL8 QS14 contradictory local command and live writer accepted",
+  "wrong": "accepted"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "judge-x5-plain-only",
+  "rules": [
+    "X5"
+  ],
+  "fault": "Only plain checks are tested for forbidden not_run and surface marks.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/requests.go",
+      "find": "kind != Plain && (r.leftOut(c) || boolean(c[\"surface\"]))",
+      "replace": "kind != Plain && false && (r.leftOut(c) || boolean(c[\"surface\"]))"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11X5Kinds/prompt_surface"
+  },
+  "expect": "X5 rejection: outcome=\"verdict\"",
+  "wrong": "outcome=\"verdict\""
+}

@@ -1,0 +1,22 @@
+{
+  "id": "judge-d7a-uncovered",
+  "rules": [
+    "D7a"
+  ],
+  "fault": "A dimension whose crediting check was left out is UNCOVERED.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/results.go",
+      "find": "return DimensionNotChecked, D7a, Remote",
+      "replace": "return DimensionUncovered, D8, nil"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "TestJudgeCurrentMatchesStoredCases/case-384"
+  },
+  "expect": "dimension \"response-correctness\" state=\"UNCOVERED\" rule=\"D8\"",
+  "wrong": "state=\"UNCOVERED\""
+}

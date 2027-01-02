@@ -16,6 +16,8 @@ var versionedFolder = regexp.MustCompile(`(?:judge|conformance-collection|steeri
 // Synthetic historical citations test that only the current kit supplies definitions.
 var historicalNames = map[string]string{
 	"internal/docrefs/rootdocs_test.go": "synthetic historical-citation fixtures",
+	"scripts/version-changes.py":        "compares with the last sealed versions, which only history holds",
+	"scripts/test_version_changes.py":   "synthetic repositories in the old layout",
 }
 
 func versionedProblems(files map[string][]byte, exceptions map[string]string) []string {

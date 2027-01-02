@@ -1,0 +1,22 @@
+{
+  "id": "live-ql60-report-version",
+  "rules": [
+    "QL60"
+  ],
+  "fault": "A live report carries report version 5.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/presentation.go",
+      "find": "\"report_version\": \"6\"",
+      "replace": "\"report_version\": \"5\""
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestLiveReportVersion"
+  },
+  "expect": "live report_version=5",
+  "wrong": "report_version=5"
+}

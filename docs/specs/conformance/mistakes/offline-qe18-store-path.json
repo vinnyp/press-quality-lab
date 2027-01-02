@@ -1,0 +1,23 @@
+{
+  "id": "offline-qe18-store-path",
+  "rules": [
+    "QE18",
+    "QE17"
+  ],
+  "fault": "The store path is not stated before a grade.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "cmd/pql/offline_front.go",
+      "find": "offlineLine(p, \"%q\", root) + \".\\nA subject file",
+      "replace": "offlineLine(p, \"%q\", \"\") + \".\\nA subject file"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./cmd/pql",
+    "name": "TestOfflineWarningAndEdits"
+  },
+  "expect": "The store is \\\"\\\".",
+  "wrong": "\\\"\\\""
+}

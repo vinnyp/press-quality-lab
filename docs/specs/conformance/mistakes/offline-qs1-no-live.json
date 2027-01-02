@@ -1,0 +1,22 @@
+{
+  "id": "offline-qs1-no-live",
+  "rules": [
+    "QS1"
+  ],
+  "fault": "A version 1.5 subject file without live is rejected.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/subject/subject.go",
+      "find": "!exists && root[\"subject_file_version\"] != \"1.5\"",
+      "replace": "!exists"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/subject",
+    "name": "TestSeededOptionalLive"
+  },
+  "expect": "QS1 version 1.5 without live rejected: rule=QL9",
+  "wrong": "rejected: rule=QL9"
+}

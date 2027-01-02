@@ -1,0 +1,23 @@
+{
+  "id": "offline-qs6-older-file",
+  "rules": [
+    "QS1",
+    "QS6"
+  ],
+  "fault": "A version 1.4 file holding changes_remote on a command is accepted by discarding that member before availability and shape validation.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/subject/subject.go",
+      "find": "\tversion15Availability(root, failures)",
+      "replace": "\tif root[\"subject_file_version\"] == \"1.4\" {\n\t\tfor _, value := range arr(root[\"commands\"]) {\n\t\t\tdelete(obj(value), \"changes_remote\")\n\t\t}\n\t}\n\tversion15Availability(root, failures)"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/subject",
+    "name": "TestRemoteDeclarationRefusals/older_file"
+  },
+  "expect": "got rule \"\" want \"QS1\"",
+  "wrong": "\"\""
+}

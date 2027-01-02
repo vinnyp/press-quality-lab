@@ -1,0 +1,23 @@
+{
+  "id": "offline-qo8-left-out-evidence",
+  "rules": [
+    "QO8",
+    "QE8"
+  ],
+  "fault": "A left-out check gets evidence.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/collect/collect.go",
+      "find": "if ch.Remote.LeftOut || scheduled[i]",
+      "replace": "if ch.Remote.LeftOut {\n\t\t\tchecks[i] = Check{Plan: ch, Result: decide.Result{Outcome: \"held\", Level: 8}}\n\t\t}\n\t\tif ch.Remote.LeftOut || scheduled[i]"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/collect",
+    "name": "TestLeftOutMakesNoResult"
+  },
+  "expect": "left-out evidence outcome=\"held\"",
+  "wrong": "outcome=\"held\""
+}

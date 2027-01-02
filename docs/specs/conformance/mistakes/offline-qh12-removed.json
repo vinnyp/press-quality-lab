@@ -1,0 +1,22 @@
+{
+  "id": "offline-qh12-removed",
+  "rules": [
+    "QH12"
+  ],
+  "fault": "An offline declaration may override HOME.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/unconfined/environment.go",
+      "find": "case \"HOME\", \"TMPDIR\", \"PATH\", \"LANG\", \"LC_ALL\", \"TZ\":",
+      "replace": "case \"TMPDIR\", \"PATH\", \"LANG\", \"LC_ALL\", \"TZ\":"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/unconfined",
+    "name": "TestOfflineEnvironment/HOME"
+  },
+  "expect": "name HOME: <nil>",
+  "wrong": "<nil>"
+}

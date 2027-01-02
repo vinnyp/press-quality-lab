@@ -1,0 +1,22 @@
+{
+  "id": "offline-qe26-flag-warning",
+  "rules": [
+    "QE26"
+  ],
+  "fault": "The warning is omitted when the approval flag is given.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "cmd/pql/offline_front.go",
+      "find": "if _, err := io.WriteString(diagnostic, offlineEdits(p)+\"\\n\"+offlineWarning(p, root)); err != nil {",
+      "replace": "if _, err := io.WriteString(diagnostic, offlineEdits(p)+\"\\n\"+func() string { if o.ApproveUnconfined { return \"\" }; return offlineWarning(p, root) }()); err != nil {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./cmd/pql",
+    "name": "TestOfflineWarningAndEdits"
+  },
+  "expect": "warning contains \"run with your own privileges.\"=false",
+  "wrong": "false"
+}

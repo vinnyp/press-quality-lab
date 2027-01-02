@@ -1,0 +1,22 @@
+{
+  "id": "judge-v2-clause-missing",
+  "rules": [
+    "V2"
+  ],
+  "fault": "A run with left-out checks passes without a held plain crediting nonsurface check on a GREEN or XPASS dimension.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/results.go",
+      "find": "return remote && !substantial",
+      "replace": "return remote && !substantial && false"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11SubstantialGreen/HelpOnly"
+  },
+  "expect": "\"token\":\"PASSED\"",
+  "wrong": "\"token\":\"PASSED\""
+}

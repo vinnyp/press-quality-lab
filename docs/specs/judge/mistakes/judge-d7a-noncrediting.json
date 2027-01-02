@@ -1,0 +1,23 @@
+{
+  "id": "judge-d7a-noncrediting",
+  "rules": [
+    "D7a",
+    "D8"
+  ],
+  "fault": "A left-out check giving no credit makes its dimension NOT-CHECKED.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/results.go",
+      "find": "result != NotRun || boolean(r.byID[str(o[\"id\"])][\"crediting\"])",
+      "replace": "true"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11RemoteDimension/NonCrediting"
+  },
+  "expect": "\"rule\":\"D7a\",\"state\":\"NOT-CHECKED\"",
+  "wrong": "\"rule\":\"D7a\",\"state\":\"NOT-CHECKED\""
+}

@@ -1,0 +1,22 @@
+{
+  "id": "offline-qh26-removed",
+  "rules": [
+    "QH26"
+  ],
+  "fault": "Read calibration reports a read-recording volume even when access time did not move.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/throwaway/read_calibration.go",
+      "find": "return after.Access.After(before.Access), nil",
+      "replace": "return !after.Access.Before(before.Access), nil"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/throwaway",
+    "name": "TestPortableReadCalibration"
+  },
+  "expect": "volume records=false moved=true",
+  "wrong": "true"
+}

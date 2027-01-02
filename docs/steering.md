@@ -158,6 +158,7 @@ Facts about approval and cost:
 - The plan-only run and the approving grade must be given the same cap, agent and script, because the plan holds them (QL27).
 - Before each launch, `pql` adds the dollars this run has charged to the next trial's worst case. When the sum passes the cap, the run stops with `cap_reached`. A running trial is never stopped by the cap (LS43). A cap of `0` is allowed and stops before the first trial.
 - The first thing a grade does after the approval is start the subject's server once to compare its tool list with the plan's frozen list. A different list is recorded as the new frozen list and the run stops with `condition_changed`, before any trial. The next plan states the new list (LS45).
+- The price table is part of the rules. Before a steering version is approved, every value in it is read again from the provider's public pages (`docs/contributing-a-version.md`). Between versions a published price can change and the table does not.
 - The dollar figures are an estimate at the public API's prices. Under a subscription credential the grade does not pay them, and the plan's usage limits apply (LS36, LS41).
 
 ## The trial store

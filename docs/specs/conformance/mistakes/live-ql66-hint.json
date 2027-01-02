@@ -1,0 +1,22 @@
+{
+  "id": "live-ql66-hint",
+  "rules": [
+    "QL66"
+  ],
+  "fault": "A hint that contradicts the file is not reported.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/decide/mcp_hints.go",
+      "find": "return decl[\"remote_effect\"] == \"writes\" && h.ReadOnly == true || decl[\"destructive\"] == true && h.Destructive == false",
+      "replace": "return false"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/decide",
+    "name": "TestMCPHints/writer_live_true"
+  },
+  "expect": "QL66 outcome=\"held\" want \"not_held\"",
+  "wrong": "outcome=\"held\""
+}

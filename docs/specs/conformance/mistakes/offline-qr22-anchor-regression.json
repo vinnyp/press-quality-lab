@@ -1,0 +1,22 @@
+{
+  "id": "offline-qr22-anchor-regression",
+  "rules": [
+    "QR22"
+  ],
+  "fault": "An anchor carries an accepted regression from a foreign offline baseline over.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/grade.go",
+      "find": "chosen, retired, accepted = nil, strictjson.Array{}, strictjson.Array{}",
+      "replace": "chosen, retired = nil, strictjson.Array{}"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestCurrentForeignDigestPipeline/judge_anchor"
+  },
+  "expect": "accepted_regressions=[\"old_edit\"]",
+  "wrong": "[\"old_edit\"]"
+}

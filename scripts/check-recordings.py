@@ -118,11 +118,9 @@ def form_digest(form, source):
     return RECORDER['digest'](RECORDER['canonical'](manifest).encode())
 
 
-def check_offline(path, source, required=None):
+def check_offline(path, source):
     """Check the current corpus independently of legacy recording sets."""
     findings = []
-    seen = set()
-    required = required or {}
     if path.exists() and not path.is_dir():
         return 0, ['recordings path is not a directory']
     files = sorted(path.glob('*.json')) if path.exists() else []
@@ -133,11 +131,6 @@ def check_offline(path, source, required=None):
             document = RECORDER['load'](file, preserved=True)
             problems = check_behaviour2(document)
             if not problems:
-                seen.add(document['form'])
-                keys = {RECORDER['canonical'](entry['key']) for entry in document['invocations']}
-                for key in required.get(document['form'], []):
-                    if RECORDER['canonical'](key) not in keys:
-                        problems.append('missing required invocation ' + RECORDER['canonical'](key))
                 if file.stem != document['form']:
                     problems.append('recording name differs from form')
                 if document['form_sha256'] != form_digest(document['form'], source):
@@ -145,9 +138,6 @@ def check_offline(path, source, required=None):
         except (OSError, ValueError, subprocess.CalledProcessError):
             problems = ['cannot evaluate recording or source']
         findings.extend(file.name + ': ' + problem for problem in problems)
-    for form in sorted(required.keys() - seen):
-        for key in required[form]:
-            findings.append(form + ': missing required invocation ' + RECORDER['canonical'](key))
     return len(files), findings
 
 
@@ -339,7 +329,6 @@ def main():
     parser.add_argument('--tracked', action='store_true')
     parser.add_argument('--witnesses', type=Path)
     parser.add_argument('--offline-recordings', type=Path)
-    parser.add_argument('--required-keys', type=Path, help='JSON object mapping forms to required invocation keys')
     parser.add_argument('--source', type=Path, default=ROOT / 'testdata/offline-subject')
     args = parser.parse_args()
     if not args.sets and not args.tracked and args.offline_recordings is None:
@@ -349,8 +338,7 @@ def main():
         print(finding)
     failed = bool(tracked)
     if args.offline_recordings is not None:
-        required = json.loads(args.required_keys.read_text()) if args.required_keys else None
-        count, problems = check_offline(args.offline_recordings, args.source, required)
+        count, problems = check_offline(args.offline_recordings, args.source)
         print(f'current offline recordings: {count}')
         for problem in problems:
             print(problem)

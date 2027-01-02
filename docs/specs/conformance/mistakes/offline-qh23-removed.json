@@ -1,0 +1,22 @@
+{
+  "id": "offline-qh23-removed",
+  "rules": [
+    "QH23"
+  ],
+  "fault": "A process group still present after the wait bound is reported as ended.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/unconfined/offline_group.go",
+      "find": "if !time.Now().Before(deadline) {\n\t\t\treturn true, nil",
+      "replace": "if !time.Now().Before(deadline) {\n\t\t\treturn false, nil"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/unconfined",
+    "name": "TestOfflineGroupWait"
+  },
+  "expect": "left=true got=false",
+  "wrong": "false"
+}

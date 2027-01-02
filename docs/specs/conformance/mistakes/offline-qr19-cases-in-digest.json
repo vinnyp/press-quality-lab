@@ -1,0 +1,22 @@
+{
+  "id": "offline-qr19-cases-in-digest",
+  "rules": [
+    "QR19"
+  ],
+  "fault": "The rules digest includes case files even though QR19 limits it to rule files.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/ruleset/ruleset.go",
+      "find": "[]string{folder + \"/*.md\", folder + \"/schema/*.json\"}",
+      "replace": "[]string{folder + \"/*.md\", folder + \"/schema/*.json\", folder + \"/cases/*/case.json\"}"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/ruleset",
+    "name": "TestCaseOutsideRulesDigest"
+  },
+  "expect": "case changed rules digest=true",
+  "wrong": "digest=true"
+}

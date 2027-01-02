@@ -43,6 +43,10 @@ func TestJudgeCurrentMatchesStoredCases(t *testing.T) {
 			}
 			expect := maybeObject(maybeObject(stored)["expect"])
 			if expect["exit_code"] != number(strconv.Itoa(code)) {
+				for _, dimension := range arr(actual["dimensions"]) {
+					d := obj(dimension)
+					t.Errorf("dimension %q state=%q rule=%q", d["dimension"], d["state"], d["rule"])
+				}
 				t.Fatalf("exit %d want %v", code, expect["exit_code"])
 			}
 			compareStored(t, "", expect, actual)

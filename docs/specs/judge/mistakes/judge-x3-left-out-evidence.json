@@ -1,0 +1,22 @@
+{
+  "id": "judge-x3-left-out-evidence",
+  "rules": [
+    "X3"
+  ],
+  "fault": "Evidence for a left-out check is ignored.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/requests.go",
+      "find": "leftOut[id] || seen[id]",
+      "replace": "leftOut[id] && false || seen[id]"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11X3LeftOutEvidence/held"
+  },
+  "expect": "\"result\":\"not_run\",\"rule\":\"C0\"",
+  "wrong": "not_run"
+}

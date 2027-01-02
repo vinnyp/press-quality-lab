@@ -1,0 +1,22 @@
+{
+  "id": "offline-qh27-removed",
+  "rules": [
+    "QH27"
+  ],
+  "fault": "A planted file replaced by a different inode still shows the sign of a read.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/observe/derivations.go",
+      "find": " && before.Inode == after.Inode",
+      "replace": ""
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/observe",
+    "name": "TestPlantedFacts/Inode"
+  },
+  "expect": "SameFile:true",
+  "wrong": "true"
+}

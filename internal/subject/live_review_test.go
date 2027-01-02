@@ -72,8 +72,8 @@ func TestLiveReviewRefusals(t *testing.T) {
 			l := obj(s["live"])
 			s["offline"] = A{File{"applies_to": A{A{"get"}}, "args": A{}, "env": File{text(obj(arr(l["credentials"])[0])["env"]): "synthetic"}}}
 		}},
-		{"offlinereserved", "QL21", nil, func(s File) {
-			s["offline"] = A{File{"applies_to": A{A{"get"}}, "args": A{}, "env": File{"GODEBUG": "synthetic"}}}
+		{"livereserved", "QL18", nil, func(s File) {
+			obj(s["live"])["env"] = File{"GODEBUG": "synthetic"}
 		}},
 		{"truncationdimension", "QL45", func(s File) { requestBook(s) }, func(s File) { _, c := requestBook(s); c["expects_truncation"] = true }},
 		{"latercomparison", "QL39", func(s File) { requestBook(s) }, func(s File) { _, c := requestBook(s); c["compares"] = File{"steps": A{"read", "later"}} }},

@@ -1,0 +1,22 @@
+{
+  "id": "offline-qh25-link-home",
+  "rules": [
+    "QH25"
+  ],
+  "fault": "Inspection follows a link substituted for the home.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/throwaway/home.go",
+      "find": "root, err := hooks.root(home)",
+      "replace": "root, err := os.OpenRoot(home)"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/throwaway",
+    "name": "TestSeededLinkedHome"
+  },
+  "expect": "QH25 linked home inspected: target file=kept",
+  "wrong": "target file=kept"
+}

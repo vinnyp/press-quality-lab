@@ -1,0 +1,23 @@
+{
+  "id": "offline-qa6-changed-seed",
+  "rules": [
+    "QA6",
+    "QA4"
+  ],
+  "fault": "A computation uses the changed seed.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/collect/computation_seed.go",
+      "find": "return &plan.Fault{Rule: \"QA4\", Cause: \"seed changed by computation\"}",
+      "replace": "return nil"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./cmd/pql",
+    "name": "TestReviewQA4ComputationSeed/falsechanged"
+  },
+  "expect": "seed changed computation: code=4 error=<nil>",
+  "wrong": "code=4 error=<nil>"
+}

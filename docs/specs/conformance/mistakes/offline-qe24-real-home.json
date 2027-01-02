@@ -1,0 +1,22 @@
+{
+  "id": "offline-qe24-real-home",
+  "rules": [
+    "QE24"
+  ],
+  "fault": "A changed real home loses its dedicated cause.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/offline_home.go",
+      "find": "ch.Result.Cause = \"real_home_changed\"",
+      "replace": "ch.Result.Cause = \"\""
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestSeededRealHomeCause"
+  },
+  "expect": "QE24 changed real home: outcome=not_observed reason=precondition_unmet cause=\"\"",
+  "wrong": "cause=\"\""
+}

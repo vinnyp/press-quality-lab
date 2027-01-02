@@ -1,0 +1,22 @@
+{
+  "id": "live-ql19-root-comment",
+  "rules": [
+    "QL19"
+  ],
+  "fault": "The created subject file omits its root comment. ",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/subject/create.go",
+      "find": "\t\t\"comment\": \"An offline grade runs a command only when changes_remote is false. False claims that every offline call cannot change remote data; true says it can change remote data. A command without changes_remote leaves the grade not green. Set takes_arguments to true when words after the command are arguments rather than subcommands, including a command group that also acts by itself.\",\n",
+      "replace": ""
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/subject",
+    "name": "TestCreateVersion15"
+  },
+  "expect": "create root comment=<nil> present=false",
+  "wrong": "comment=<nil> present=false"
+}

@@ -103,6 +103,6 @@ func TestLinuxHostFacts(t *testing.T) {
 	}
 	h, err := readHostFor("linux")
 	if err != nil || h.Kind != "other" || string(strictjson.Write(h.recordFields())) != "{\"arch\":null,\"os_build\":null,\"os_version\":null}\n" {
-		t.Fatalf("%+v %v", h, err)
+		t.Fatalf("linux host facts=%s error=%v", strictjson.Write(h.recordFields()), err)
 	}
 }

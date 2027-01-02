@@ -122,7 +122,7 @@ func TestCurrentForeignDigestPipeline(t *testing.T) {
 				}
 				input := subjectObject(saved.JudgeInput)
 				if input["baseline"] != nil || len(subjectArray(input["retired"])) != 0 || len(subjectArray(input["accepted_regressions"])) != 0 || result.ForeignBaseline != "baseline_other_rules" {
-					t.Fatal("foreign bookkeeping survived", input)
+					t.Fatalf("foreign bookkeeping survived: accepted_regressions=%q retired=%q baseline=%v cause=%q", input["accepted_regressions"], input["retired"], input["baseline"], result.ForeignBaseline)
 				}
 			})
 		}

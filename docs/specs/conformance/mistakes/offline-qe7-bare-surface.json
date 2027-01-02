@@ -1,0 +1,22 @@
+{
+  "id": "offline-qe7-bare-surface",
+  "rules": [
+    "QE7"
+  ],
+  "fault": "An undeclared bare run is not marked as a surface check.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/plan/judge.go",
+      "find": "if len(command) == 0 && DeclaredCommand(ch.Subject, Array{}) == nil {",
+      "replace": "if false && len(command) == 0 && DeclaredCommand(ch.Subject, Array{}) == nil {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/plan",
+    "name": "TestJudgeRequiredMarks/undeclared_bare"
+  },
+  "expect": "got map[id:id kind:plain]",
+  "wrong": "map[id:id kind:plain]"
+}

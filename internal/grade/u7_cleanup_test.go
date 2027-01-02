@@ -18,7 +18,7 @@ func TestU7CleanupKeepsJudgeCode(t *testing.T) {
 	d.Remove = func(*throwaway.Workspace) error { return errors.New("synthetic removal failure") }
 	code, err := Run(o, d, &out)
 	if code != 70 || err == nil || saved.ExitCode != 4 {
-		t.Fatalf("code %d err %v saved %d", code, err, saved.ExitCode)
+		t.Fatalf("cleanup result: code=%d error=%v saved=%d", code, err, saved.ExitCode)
 	}
 	lines := strings.Split(strings.TrimSuffix(diagnostic.String(), "\n"), "\n")
 	if !strings.HasPrefix(lines[len(lines)-1], "cleanup failed; directory left behind: ") {

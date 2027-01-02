@@ -1,0 +1,22 @@
+{
+  "id": "offline-qe19-wrong-commit",
+  "rules": [
+    "QE19"
+  ],
+  "fault": "The engine writes a wrong commit in the record.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/grade.go",
+      "find": "r := store.Record{Rules: result.Rules.Document(),",
+      "replace": "r := store.Record{Rules: func() strictjson.Object { rules := result.Rules.Document(); rules[\"commit\"] = \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"; return rules }(),"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestResultRulesSurfaces/offline/no_match"
+  },
+  "expect": "commit:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "wrong": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+}

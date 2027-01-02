@@ -1,0 +1,22 @@
+{
+  "id": "live-ql59-unknown-standing",
+  "rules": [
+    "QL59"
+  ],
+  "fault": "An unknown mode report carries a standing.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/presentation.go",
+      "find": "if mode != \"live\" && mode != \"replay\" {",
+      "replace": "if mode == \"offline\" {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestUnknownModeHasNoStanding"
+  },
+  "expect": "unknown mode standing=not_determined",
+  "wrong": "standing=not_determined"
+}

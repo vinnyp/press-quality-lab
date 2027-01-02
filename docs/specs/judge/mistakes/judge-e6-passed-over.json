@@ -1,0 +1,22 @@
+{
+  "id": "judge-e6-passed-over",
+  "rules": [
+    "E6"
+  ],
+  "fault": "A baseline entry whose check was left out is passed over.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/baseline.go",
+      "find": "return Missing, E6",
+      "replace": "if result == NotRun { return SetAside, B2 }; return Missing, E6"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11MissingAndRetirement/prompt/Comparison"
+  },
+  "expect": "\"class\":\"set_aside\",\"rule\":\"B2\"",
+  "wrong": "set_aside"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "offline-qe20-replaced-directory",
+  "rules": [
+    "QE20"
+  ],
+  "fault": "Cleanup accepts the replacement run directory as its own.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/throwaway/throwaway.go",
+      "find": "if err := prepareRunCleanup(parent, filepath.Base(w.path), w.identity, b); err != nil {",
+      "replace": "w.identity, _ = os.Stat(w.path)\n\tif err := prepareRunCleanup(parent, filepath.Base(w.path), w.identity, b); err != nil {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/throwaway",
+    "name": "TestSeededReplacedRunCleanup"
+  },
+  "expect": "QE20 replacement directory cleaned: kept file missing",
+  "wrong": "kept file missing"
+}

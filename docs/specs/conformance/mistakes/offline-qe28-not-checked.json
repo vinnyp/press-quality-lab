@@ -1,0 +1,22 @@
+{
+  "id": "offline-qe28-not-checked",
+  "rules": [
+    "QE28"
+  ],
+  "fault": "The dimensions not checked are left off the result.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/offline_summary.go",
+      "find": "left[\"not_checked\"] = append(subjectArray(left[\"not_checked\"]), d[\"dimension\"])",
+      "replace": "left[\"not_checked\"] = strictjson.Array{}"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestResultFactsAgree"
+  },
+  "expect": "Not checked: none.",
+  "wrong": "none"
+}

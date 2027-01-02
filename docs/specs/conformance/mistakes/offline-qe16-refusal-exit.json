@@ -1,0 +1,22 @@
+{
+  "id": "offline-qe16-refusal-exit",
+  "rules": [
+    "QE16"
+  ],
+  "fault": "A refusal exits 70.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "cmd/pql/offline_front.go",
+      "find": "Code: 2, Rule: \"QE26\", Cause: \"approval_missing\"",
+      "replace": "Code: 70, Rule: \"QE26\", Cause: \"approval_missing\""
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./cmd/pql",
+    "name": "TestOfflineApprovalMissingAndFlag"
+  },
+  "expect": "Code:70, Rule:\"QE26\", Cause:\"approval_missing\"",
+  "wrong": "Code:70"
+}

@@ -41,13 +41,6 @@ func liveSemantic(s File, bad map[string]bool) {
 	}
 	liveCredentials(s, live, bad)
 	liveEnvironment(live, bad)
-	for _, v := range arr(s["offline"]) {
-		for name := range obj(obj(v)["env"]) {
-			if liveReserved(name) {
-				bad["QL21"] = true
-			}
-		}
-	}
 	for _, v := range arr(live["kept_headers"]) {
 		h := text(v)
 		for _, forbidden := range []string{"auth", "token", "key", "secret", "session", "signature", "cookie", "csrf"} {

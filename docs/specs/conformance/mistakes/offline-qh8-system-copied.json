@@ -1,0 +1,22 @@
+{
+  "id": "offline-qh8-system-copied",
+  "rules": [
+    "QH8"
+  ],
+  "fault": "An absolute system computation is staged and run from a private copy.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/unconfined/process.go",
+      "find": "if !SystemExecutable(executable) {\n\t\t\treturn result, fmt.Errorf(\"system executable outside allowed directories\")\n\t\t}",
+      "replace": "if !SystemExecutable(executable) {\n\t\t\treturn result, fmt.Errorf(\"system executable outside allowed directories\")\n\t\t}\n\t\tcopy, copyErr := s.Workspace.StageLive(executable, true, filepath.Dir(executable))\n\t\tif copyErr != nil {\n\t\t\treturn result, copyErr\n\t\t}\n\t\texecutable = copy.Path"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./cmd/pql",
+    "name": "TestSeededSystemComputationInPlace/Bin"
+  },
+  "expect": "QH8 system computation copied: source=/bin/sh copies=1",
+  "wrong": "copies=1"
+}

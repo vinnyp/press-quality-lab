@@ -1,0 +1,22 @@
+{
+  "id": "offline-qh34-absent-path",
+  "rules": [
+    "QH34"
+  ],
+  "fault": "An absent real-home path counts as changed.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/unconfined/offline_guard.go",
+      "find": "if !ok || a.Unreadable || b.Unreadable || a != b {",
+      "replace": "if !ok || a.Absent || a.Unreadable || b.Unreadable || a != b {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/unconfined",
+    "name": "TestOfflineGuardAbsentBeforeRemainsAbsent"
+  },
+  "expect": "before failure lost: [store store-journal store-wal]",
+  "wrong": "[store store-journal store-wal]"
+}

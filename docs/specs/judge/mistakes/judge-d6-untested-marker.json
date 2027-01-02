@@ -1,0 +1,22 @@
+{
+  "id": "judge-d6-untested-marker",
+  "rules": [
+    "D6"
+  ],
+  "fault": "Every marker on a dimension counts even when a check was left out.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/results.go",
+      "find": "tested[markerKey{str(c[\"record\"]), enum[Dimension](c[\"dimension\"])}] = false",
+      "replace": "tested[markerKey{str(c[\"record\"]), enum[Dimension](c[\"dimension\"])}] = true"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11TestedMarkers/Dormant"
+  },
+  "expect": "\"rule\":\"D6\",\"state\":\"XPASS\"",
+  "wrong": "\"rule\":\"D6\",\"state\":\"XPASS\""
+}

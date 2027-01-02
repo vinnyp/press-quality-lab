@@ -21,7 +21,8 @@ import (
 // command process tests also cover hidden modes, judge, create, help and invalid input.
 // macos_evidence is excluded: those tests explicitly authorize native process evidence.
 var reviewedProcessTests = map[string]string{
-	"internal/kitpath/versioned_test.go":                      "d36ff3a29f6210a59ddd81f96b0f9bdf29398ea833732ab9e296a1cda9a25f67",
+	"internal/throwaway/seeded_home_rules_test.go":            "04754e4bd2005dabcce4165e829dc55676d89ebc23c6eda67a04c2f07435ae74",
+	"internal/kitpath/versioned_test.go":                      "dfda01665fb526a050d3d0a36380bb191a9e1256df829f3af558b4b170b5d1cc",
 	"cmd/pql/release_boundary_test.go":                        "d071fb7867821b5242a736b5634dc9ed1a5e17b5d1ef058e708cfd290cfe1b27",
 	"internal/throwaway/run_directory_cleanup_darwin_test.go": "1fee303e40a0a2a7a880ab0ccb365f4099011258c035f4ca584a2b2210807b11",
 	"cmd/pql/run_directory_removed_scripted_test.go":          "ed728143ae09b5c4e2aafd998328d45e0f40e55a65b8a9a70beb15628572f8bb",
@@ -98,7 +99,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/gateway/server_process_test.go":          "5d86e5e4d5826e1e221b28c09a3a836627518a92770ede1e46a4d83a3549a714",
 	"cmd/pql/u19_j_test.go":                            "8a83c96656ffb56eff3ef5738b6a20dd1db52dd6c2209afa55bb13aab2bef021",
 	"internal/docrefs/u19_guards_test.go":              "00d47f4d972a5e0a88d1e8687ad350a6efc6ecb85644f4419676ffa32f833b7f",
-	"internal/docrefs/parts_test.go":                   "fa631c08339b5db75eff63af493174a935c089dae4d6c38663a673a87ee8ab0e",
+	"internal/docrefs/parts_test.go":                   "0169b577bda1ca8838651d926cd79e352a407bff5b05062ef3f89b606efc362a",
 	"cmd/pql/u19h_test.go":                             "ea3a1a19866c7ac1e2afaa52154cd733939e7e0df10c5fd264c71683f2872a04",
 	"internal/corpusrunner/u19_execution_test.go":      "ffff7e006a8c7883dd3a3891269e709d721b195125d197a98cc497caa73142f7",
 	"cmd/pql/u18_release_fixture_test.go":              "20fcffb9cb4126b806121627358f4fc8ef474dbb4ddcc6f85a63de4c17794279",
@@ -169,7 +170,7 @@ var reviewedProcessTests = map[string]string{
 	"internal/throwaway/abandoned_test.go":     "1faaf2e326ffc29e29b12c09cd60e3524e24b29d9adc563c5deb02d4390f0628",
 	"internal/throwaway/races_test.go":         "0993871355230184ab18f3816a179412e97f5524a4bdee0899583e07d43a2fec",
 	"cmd/pql/claude_compat_test.go":            "3190d6951b120ddd2c09f337864547c9d5ffad3fc5c7ce5de3969f6c25da046a",
-	"internal/ruleset/ruleset_test.go":         "80c63accd88a252f45c11558b59f1f14fff020e661ce4a7574d694f89260d878",
+	"internal/ruleset/ruleset_test.go":         "26876f71069248cfc037c31bb67645b3b01e0741797b257d2413024f8e71f4e5",
 
 	"internal/throwaway/directory_identity_darwin_test.go": "0be1cea2887b6aaed7ef95f372599152d92ae625c575d2221d0233c61e0c50e1",
 }

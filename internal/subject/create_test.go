@@ -15,7 +15,7 @@ func TestCreateVersion15(t *testing.T) {
 	}
 	comment, ok := s["comment"].(string)
 	if !ok {
-		t.Fatal("missing comment")
+		t.Fatalf("create root comment=%v present=%v", s["comment"], ok)
 	}
 	for _, phrase := range []string{"offline grade runs a command only when changes_remote is false", "cannot change remote data", "true says it can change remote data", "without changes_remote leaves the grade not green", "takes_arguments", "arguments rather than subcommands", "group that also acts by itself"} {
 		if !strings.Contains(comment, phrase) {

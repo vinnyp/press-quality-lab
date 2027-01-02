@@ -1,0 +1,22 @@
+{
+  "id": "offline-qs7-invocation-settings",
+  "rules": [
+    "QS7"
+  ],
+  "fault": "Settings that change an invocation command are accepted.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/subject/version15.go",
+      "find": "if !strictjson.EqualJSON(command, offlineCommandWords(s, call)) {",
+      "replace": "if false && !strictjson.EqualJSON(command, offlineCommandWords(s, call)) {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/subject",
+    "name": "TestInvocationSettingsCannotChangeCommand"
+  },
+  "expect": "command-changing settings accepted: true; fault: <nil>",
+  "wrong": "true"
+}

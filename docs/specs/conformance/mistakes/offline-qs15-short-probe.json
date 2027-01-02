@@ -1,0 +1,22 @@
+{
+  "id": "offline-qs15-short-probe",
+  "rules": [
+    "QS15"
+  ],
+  "fault": "4095 letters count as the argument probe.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/subject/call_statement.go",
+      "find": "rest[0] == strings.Repeat(\"a\", 4096)",
+      "replace": "(rest[0] == strings.Repeat(\"a\", 4096) || rest[0] == strings.Repeat(\"a\", 4095))"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/subject",
+    "name": "TestCallStatementTable/not_probe"
+  },
+  "expect": "got {Statement:local",
+  "wrong": "local"
+}

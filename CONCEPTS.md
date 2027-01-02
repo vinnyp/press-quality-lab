@@ -34,6 +34,14 @@ The project's rule, quoted in full: "The judge decides every verdict. Code that 
 
 The part of a collection specification's corpus that stays outside every repository and is never published: private cases in the public case format, and a catalogue of collection mistakes that are seeded into a build and that the build's own tests must catch. A separate scoring party runs it against a build and reports counts only, so it catches code that fits the public cases without following the rules, and tests too weak to notice a mistake.
 
+### Seeded mistake
+
+A fault written down as exact edits to the engine, with the test that must fail on it and the text that test prints. A rule's mistake shows that its tests would notice the rule being broken. It is runnable or pending; only the owner can waive one. All are run before a version is approved.
+
+### Change list
+
+The file in a specification's folder (`docs/specs/judge/CHANGES.md` is one) with one row for each rule that differs from the last approved version, or from the last sealed one while none is approved, with its cases and its **seeded mistake**. It records; it binds nothing.
+
 ## Checks
 
 ### Coverage floor

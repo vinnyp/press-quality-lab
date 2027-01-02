@@ -1,0 +1,22 @@
+{
+  "id": "offline-qe3-dropped-required",
+  "rules": [
+    "QE3"
+  ],
+  "fault": "A check left out as remote is removed from the fixed required set.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/grade.go",
+      "find": "required = append(required, plan.JudgeRequired(ch))",
+      "replace": "if !ch.Remote.LeftOut { required = append(required, plan.JudgeRequired(ch)) }"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/grade",
+    "name": "TestCurrentFixedSetThroughCollection/remote"
+  },
+  "expect": "required set count=2 planned=6",
+  "wrong": "count=2 planned=6"
+}

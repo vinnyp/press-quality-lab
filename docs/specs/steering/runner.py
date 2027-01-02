@@ -25,7 +25,7 @@ KIT = Path(__file__).resolve().parent
 TEXTS = ["steering-rules.md", "harness.md", "trials.md", "plan-and-cost.md", "json-shapes.md",
          "readings.md", "fixed-texts.md", "corpus-inputs.md", "CASES.md"]
 ALLOWED_FILES = set(TEXTS) | {"runner.py", "common.py", "oracle.py", "KIT.sha256", "CHANGES.md"}
-ALLOWED_DIRS = {"schema", "examples", "cases", "subjects", "captures"}
+ALLOWED_DIRS = {"schema", "examples", "cases", "subjects", "captures", "mistakes"}
 FIXED = ["framing", "refusal", "subject_gone", "past_bound", "subject_faulted",
          "result_too_large", "method_not_found", "invalid_request",
          "sampling_unknown", "cost_estimate", "data_to_model", "writers_live",

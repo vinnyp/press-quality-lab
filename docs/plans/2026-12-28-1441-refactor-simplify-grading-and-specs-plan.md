@@ -804,6 +804,7 @@ Separate because the owner must first take `promotion` out of the required check
 
 Waits on: PR4, merge order only.
 Separate because the publishing script must be reviewed and merged before it guards a push that cannot be undone.
+Changed 2027-01-02: U25 merges in a pull request of its own after this one. Attacks on its first builds got made-up names past it, and U17 and U18 do not depend on it.
 
 ### U17. Seeded-mistake runner
 
@@ -865,7 +866,7 @@ Separate because the publishing script must be reviewed and merged before it gua
 
 ### PR6: The judge's private set
 
-Waits on: PR5, needed before start.
+Waits on: PR5 and U25's own pull request, needed before start.
 Separate because the owner must approve its exact files by digest (WR21), and publishing them cannot be undone.
 
 ### U19. Publish the judge's private set

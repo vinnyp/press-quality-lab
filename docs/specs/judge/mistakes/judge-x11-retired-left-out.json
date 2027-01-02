@@ -1,0 +1,22 @@
+{
+  "id": "judge-x11-retired-left-out",
+  "rules": [
+    "X11"
+  ],
+  "fault": "Every retired check in the required set is rejected.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/requests.go",
+      "find": "c != nil && !r.leftOut(c)",
+      "replace": "c != nil"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11MissingAndRetirement/RetiredWithoutBaseline"
+  },
+  "expect": "\"rejected_by\":\"X11\"",
+  "wrong": "\"X11\""
+}

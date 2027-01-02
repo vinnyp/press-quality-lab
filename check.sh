@@ -286,10 +286,16 @@ check_collection_gate_tests() {
 step collection-gate-tests 'test collection gate controls'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_collection_gate.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_history.py
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_version_changes.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_case_twins.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/test_check_case_ids.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-twins.py
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-case-ids.py
+}
+
+check_version_changes() {
+step version-changes 'report changes since the last approved rules'
+PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/version-changes.py
 }
 
 check_recording_tests() {
@@ -410,6 +416,11 @@ step history 'verify sealed specification history'
 PYTHONDONTWRITEBYTECODE=1 python3 -I -B scripts/check-history.py
 }
 
+check_mistakes() {
+step mistakes 'check seeded mistake files and application'
+GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local go run ./cmd/pql-mistakes --check
+}
+
 check_rule_growth() {
 step rule-growth 'check rule and pending-case ratchets'
 need python3
@@ -430,6 +441,7 @@ run_step collection-draft check_collection_draft
 run_step live-coverage check_live_coverage
 run_step approved-tests check_approved_tests
 run_step collection-gate-tests check_collection_gate_tests
+run_step version-changes check_version_changes
 run_step recording-tests check_recording_tests
 run_step steering-captures check_steering_captures
 run_step steering-oracle check_steering_oracle
@@ -442,5 +454,6 @@ run_step corpus-schema-controls check_corpus_schema_controls
 run_step corpus-records check_corpus_records
 run_step export check_export
 run_step history check_history
+run_step mistakes check_mistakes
 run_step rule-growth check_rule_growth
 if [[ "$LIST_STEPS" == 0 ]]; then echo 'CHECK PASSED'; fi

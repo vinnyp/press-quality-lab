@@ -35,7 +35,7 @@ func TestMCPHints(t *testing.T) {
 						want = "not_held"
 					}
 					if got.Fault != nil || got.Outcome != want || got.Cause != "" {
-						t.Fatalf("got %+v want %s", got, want)
+						t.Fatalf("QL66 outcome=%q want %q: %+v", got.Outcome, want, got)
 					}
 					m.Names = nil
 					m.Hints = nil

@@ -1,0 +1,22 @@
+{
+  "id": "judge-e7-all-versions",
+  "rules": [
+    "E7"
+  ],
+  "fault": "Every baseline rulebook version compares.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/judge/baseline.go",
+      "find": "!r.comparable(str(e[\"rulebook_version\"]))",
+      "replace": "!prompt && !r.comparable(str(e[\"rulebook_version\"]))"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/judge",
+    "name": "Test11BaselineVersions/prompt_2_0"
+  },
+  "expect": "\"class\":\"same\",\"rule\":\"E10\"",
+  "wrong": "\"class\":\"same\",\"rule\":\"E10\""
+}

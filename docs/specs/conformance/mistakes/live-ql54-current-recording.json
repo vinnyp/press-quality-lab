@@ -1,0 +1,23 @@
+{
+  "id": "live-ql54-current-recording",
+  "rules": [
+    "QL54",
+    "QL55"
+  ],
+  "fault": "A recording set from collection 2.0 is refused by the reader.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/recording/replay_schema_data.go",
+      "find": "\"spec_version\":{\"enum\":[\"1.2\",\"1.3\",\"1.4\",\"1.5\",\"2.0\"]}",
+      "replace": "\"spec_version\":{\"enum\":[\"1.2\",\"1.3\",\"1.4\",\"1.5\"]}"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/recording",
+    "name": "TestReplayStoreWriterReaderNumberMasks"
+  },
+  "expect": "Unusable:\"recording schema: facts.json\"",
+  "wrong": "recording schema: facts.json"
+}

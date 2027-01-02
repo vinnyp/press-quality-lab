@@ -1,0 +1,22 @@
+{
+  "id": "offline-qr4-dirty-commit",
+  "rules": [
+    "QR4"
+  ],
+  "fault": "A build with changes reports its commit.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/ruleset/ruleset.go",
+      "find": "&& modified == \"false\"",
+      "replace": "&& (modified == \"false\" || modified == \"true\")"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/ruleset",
+    "name": "TestCurrentModifiedStatus/status_true"
+  },
+  "expect": "commit=\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+  "wrong": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
+}

@@ -1,0 +1,24 @@
+{
+  "id": "offline-qh3-removed",
+  "rules": [
+    "QH3"
+  ],
+  "fault": "An effective root user is allowed to run checks.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/unconfined/process.go",
+      "find": "if uid == 0 {",
+      "replace": "if uid < 0 {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/unconfined",
+    "name": "TestRoot"
+  },
+  "expect": "root accepted",
+  "wrong": {
+    "reason": "The assertion reports that root was accepted; it does not print the returned error value."
+  }
+}

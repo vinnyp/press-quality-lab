@@ -1,0 +1,22 @@
+{
+  "id": "offline-qp20-remote-read-back",
+  "rules": [
+    "QP20"
+  ],
+  "fault": "A refusal check is eligible to run despite its read-back being remote.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/plan/remote.go",
+      "find": "if key[\"computation\"] != nil {",
+      "replace": "if key[\"computation\"] != nil || obj(key[\"refusal\"])[\"role\"] == \"read_first\" || obj(key[\"refusal\"])[\"role\"] == \"read_refused\" || obj(key[\"refusal\"])[\"role\"] == \"read_confirmed\" || obj(key[\"refusal\"])[\"role\"] == \"read_last\" || obj(key[\"refusal\"])[\"role\"] == \"read_repeat\" {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/plan",
+    "name": "TestRemoteRefusalAndSecretMarks/remote"
+  },
+  "expect": "probe refusal left_out=false unstated=false",
+  "wrong": "left_out=false unstated=false"
+}
