@@ -4,5 +4,19 @@
     "QO8"
   ],
   "fault": "A remote call outranks a missing statement.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/plan/remote.go",
+      "find": "suffix.LeftOut = suffix.LeftOut && !suffix.Unstated",
+      "replace": "suffix.Unstated = suffix.Unstated && !suffix.LeftOut"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/plan",
+    "name": "TestRemoteRunbookMarks/unstated_third_outranks_remote_second"
+  },
+  "expect": "step 1: {LeftOut:true Unstated:false",
+  "wrong": "LeftOut:true Unstated:false"
 }

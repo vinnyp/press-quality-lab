@@ -4,5 +4,19 @@
     "QO2"
   ],
   "fault": "A missing statement decides before a placeholder.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/decide/level2.go",
+      "find": "if blocked {",
+      "replace": "if !ch.Mode.IsLive() && ch.Remote.Unstated {\n\t\treturn offlineStatement(ch, observe.Controls{}, Evidence{})\n\t}\n\tif blocked {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/decide",
+    "name": "TestOfflineUnstatedPrecedence"
+  },
+  "expect": "input_missing",
+  "wrong": "input_missing"
 }

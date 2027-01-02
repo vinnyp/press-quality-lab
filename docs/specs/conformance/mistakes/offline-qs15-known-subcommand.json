@@ -4,5 +4,19 @@
     "QS15"
   ],
   "fault": "A word naming a known subcommand is taken for an argument.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/subject/call_statement.go",
+      "find": "ok && known[name]",
+      "replace": "ok && known[name] && command[\"takes_arguments\"] != true"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/subject",
+    "name": "TestCallStatementTable/hidden"
+  },
+  "expect": "got {Statement:local",
+  "wrong": "local"
 }

@@ -4,5 +4,19 @@
     "QS16"
   ],
   "fault": "live.config_paths is used instead of root config_paths.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "cmd/pql/offline_home.go",
+      "find": "if paths, ok := file[\"config_paths\"].(strictjson.Array); ok {",
+      "replace": "liveConfig, _ := file[\"live\"].(strictjson.Object)\n\tif paths, ok := liveConfig[\"config_paths\"].(strictjson.Array); ok {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./cmd/pql",
+    "name": "TestOfflineHomeFactsNoPlacesAndRootOrder/root"
+  },
+  "expect": "root facts {Compared:[store unused]",
+  "wrong": "[store unused]"
 }

@@ -21,6 +21,7 @@ import (
 // command process tests also cover hidden modes, judge, create, help and invalid input.
 // macos_evidence is excluded: those tests explicitly authorize native process evidence.
 var reviewedProcessTests = map[string]string{
+	"cmd/pql/seeded_missing_live_process_test.go":             "1e2b2176252e19cb851a1204b044a172bef26cf976c47439e828e2648cc12deb",
 	"internal/kitpath/versioned_test.go":                      "d36ff3a29f6210a59ddd81f96b0f9bdf29398ea833732ab9e296a1cda9a25f67",
 	"cmd/pql/release_boundary_test.go":                        "d071fb7867821b5242a736b5634dc9ed1a5e17b5d1ef058e708cfd290cfe1b27",
 	"internal/throwaway/run_directory_cleanup_darwin_test.go": "1fee303e40a0a2a7a880ab0ccb365f4099011258c035f4ca584a2b2210807b11",

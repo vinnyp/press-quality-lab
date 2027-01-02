@@ -4,5 +4,19 @@
     "QS15"
   ],
   "fault": "takes_arguments applies when help failed.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/subject/call_statement.go",
+      "find": "(h.State == \"read\" || h.State == \"not_asked\")",
+      "replace": "(h.State == \"read\" || h.State == \"not_asked\" || h.State == \"failed\")"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/subject",
+    "name": "TestCallStatementTable/failed_arguments"
+  },
+  "expect": "got {Statement:local",
+  "wrong": "local"
 }

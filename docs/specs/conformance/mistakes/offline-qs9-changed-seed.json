@@ -4,5 +4,19 @@
     "QS9"
   ],
   "fault": "A changed offline seed copy is used.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/collect/homes.go",
+      "find": "copied.Incomplete || actual != expected",
+      "replace": "copied.Incomplete || actual != expected && ch.Mode.IsLive()"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/collect",
+    "name": "TestRoundASeedChanged"
+  },
+  "expect": "seed fault: <nil>",
+  "wrong": "<nil>"
 }

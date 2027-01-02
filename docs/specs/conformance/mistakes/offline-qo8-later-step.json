@@ -4,5 +4,19 @@
     "QO8"
   ],
   "fault": "A later runbook step runs after the runbook stops.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/plan/remote.go",
+      "find": "if i >= stop {",
+      "replace": "if i == stop {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./cmd/pql",
+    "name": "TestOfflineRemoteRunbookStarts/false"
+  },
+  "expect": "\"records first\" \"records third\"]",
+  "wrong": "records third"
 }

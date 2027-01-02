@@ -3,6 +3,25 @@
   "rules": [
     "QL2"
   ],
-  "fault": "A version 1.5 file without live starts the relay instead of being refused.",
-  "status": "pending"
+  "fault": "A version 1.5 file without live starts the relay before being refused.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/grade/grade.go",
+      "find": "\"os/signal\"",
+      "replace": "\"os/signal\"\n\t\"path/filepath\""
+    },
+    {
+      "file": "internal/grade/grade.go",
+      "find": "bindings, err = liveDeclarationsWithCredentials(o, s, d.Masker, func() error {",
+      "replace": "if s[\"subject_file_version\"] == \"1.5\" && s[\"live\"] == nil {\n            executable, _ := os.Executable()\n            path := filepath.Join(filepath.Dir(executable), \"pql-relay\")\n            if relay, e := os.StartProcess(path, []string{path}, &os.ProcAttr{}); e == nil {\n                _, _ = relay.Wait()\n            }\n        }\n        bindings, err = liveDeclarationsWithCredentials(o, s, d.Masker, func() error {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./cmd/pql",
+    "name": "TestMissingLiveDoesNotStartRelayProcess"
+  },
+  "expect": "relay started before missing-live refusal: \"started\"",
+  "wrong": "started"
 }

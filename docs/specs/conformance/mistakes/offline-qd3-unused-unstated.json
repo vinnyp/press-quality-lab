@@ -3,6 +3,20 @@
   "rules": [
     "QD3"
   ],
-  "fault": "Only listed commands that a check needs count towards unstated discovery.",
-  "status": "pending"
+  "fault": "A declared destructive command without a check in scope does not count towards unstated discovery.",
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/decide/discovery.go",
+      "find": "if ch.Subject[\"subject_file_version\"] != \"1.5\" {",
+      "replace": "needed := c[\"class\"] != \"destructive\"\n            for _, scope := range ch.Scopes {\n                needed = needed || scope == \"destructive\"\n            }\n            if !needed { continue }\n            if ch.Subject[\"subject_file_version\"] != \"1.5\" {"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/decide",
+    "name": "TestDiscoveryUnstatedOutsideScope/1"
+  },
+  "expect": "held",
+  "wrong": "held"
 }

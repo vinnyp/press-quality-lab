@@ -4,5 +4,21 @@
     "QE2"
   ],
   "fault": "changes_remote enters the check id.",
-  "status": "pending"
+  "status": "runnable",
+  "edits": [
+    {
+      "file": "internal/plan/plan.go",
+      "find": "rows, credit, empty := placeRows(s, in.Mode, pre, credit, empty)",
+      "replace": "rows, credit, empty := placeRows(s, in.Mode, pre, credit, empty)\n\t\tpre[\"changes_remote\"] = DeclaredCommand(s, arr(pre[\"words\"]))[\"changes_remote\"]"
+    }
+  ],
+  "test": {
+    "job": "gate",
+    "package": "./internal/plan",
+    "name": "TestRemoteRunbookMarks/remote_second"
+  },
+  "expect": "statement entered check identity",
+  "wrong": {
+    "reason": "The identity comparison prints no actual digest; this assertion reports that changing the remote declaration changed check identity."
+  }
 }
